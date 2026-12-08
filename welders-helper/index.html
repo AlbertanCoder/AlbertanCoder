@@ -37,11 +37,12 @@ button{font:inherit;color:inherit}
 #hud.p3 #pat{color:var(--bad)}
 @keyframes pp{50%{opacity:.35}}
 #strk{color:var(--dy);letter-spacing:2px}
-.tgb{flex:none;font:800 11px/1 var(--fc);letter-spacing:.06em;color:#fff;background:var(--tg);padding:4px 6px 3px;border-radius:4px;border-bottom:2px solid var(--bl)}
-@container hud (max-width:520px){.tgb{display:none}}
+.tgb{flex:none;display:block;width:64px;height:auto;filter:drop-shadow(0 1px 2px #000a)}
+.logo{display:block;width:min(230px,60%);height:auto;filter:drop-shadow(0 3px 8px #000c)}
+@container hud (max-width:520px){.tgbw{display:none}}
 @container hud (max-width:440px){.hi .ap{display:none}}
 @container hud (max-width:375px){.hi{gap:2px}.hi>b{font-size:8.5px}.hi>span{font-size:13px}.pat{min-width:56px}}
-@supports not (container-type:inline-size){@media (max-width:700px){.hi .ap,.tgb{display:none}}}
+@supports not (container-type:inline-size){@media (max-width:700px){.hi .ap,.tgbw{display:none}}}
 
 /* Scene */
 #scene{grid-area:scene;position:relative;overflow:hidden;background:#070b15}
@@ -206,9 +207,6 @@ button{font:inherit;color:inherit}
 .ov[hidden]{display:none}
 .card{width:min(1000px,100%);margin:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px 30px;align-items:center}
 @media (max-width:700px) and (orientation:portrait){.card{grid-template-columns:minmax(0,1fr)}}
-.badge{display:inline-flex;flex-direction:column;align-items:center;padding:7px 14px 5px;background:var(--tg);border-radius:6px;border-bottom:4px solid var(--bl);box-shadow:0 0 0 2px #fff2 inset;transform:rotate(-2deg)}
-.badge span{font:800 22px/1 var(--fc);letter-spacing:.08em;color:#fff}
-.badge small{font:800 11px/1.1 var(--fc);letter-spacing:.32em;color:var(--yl);margin-right:-.32em}
 .ttl{margin:12px 0 0;font:800 clamp(34px,6vw,62px)/.95 var(--fc);text-wrap:balance}
 .ttl em{font-style:normal;color:var(--hv)}
 .lede{margin:12px 0 0;font:500 15px/1.45 var(--fb);color:#dbe2ea;max-width:54ch}
@@ -244,7 +242,7 @@ button{font:inherit;color:inherit}
 @media (orientation:portrait) and (pointer:coarse){body:not(.np) #rot{display:flex}}
 @media (orientation:landscape) and (max-height:520px){
  .ttl{font-size:clamp(30px,5vw,44px);margin-top:8px}.lede{font-size:13px;line-height:1.38;margin-top:8px}.spec{margin-top:8px}.spec span{font-size:10.5px;padding:5px 6px}
- .badge span{font-size:18px}.badge small{font-size:9.5px}
+ .logo{width:min(170px,50%)}
  .rules{gap:6px}.rules li{font-size:12px;line-height:1.3;grid-template-columns:24px minmax(0,1fr);gap:8px}.rules li::before{width:24px;height:24px;font-size:14px;line-height:24px}.rules b{font-size:14.5px}
  .gos{margin-top:10px}.go{min-height:50px;font-size:19px}.card{gap:10px 24px}.ov{padding-top:10px;padding-bottom:10px}
  .xr{gap:4px}.xr li{padding:5px 9px;font-size:12.5px}.stats{gap:6px 14px;font-size:13.5px}.stats dd{font-size:17px}.gq{font-size:13.5px;margin-top:10px}
@@ -255,7 +253,7 @@ button{font:inherit;color:inherit}
 <body>
 <div id="app">
  <header id="hud">
-  <span class="tgb">TOP GUNN</span>
+  <span class="tgbw" data-logo="tgb"></span>
   <div class="hi pat"><b>GRIFF'S PATIENCE</b><div class="prow"><div id="pbar"><i id="pfill"></i></div><span id="pat">100</span></div></div>
   <div class="hi"><b>DYLAN</b><span id="strk">○○○</span></div>
   <div class="hi"><b>JOINT</b><span id="joint">1/5</span></div>
@@ -273,7 +271,7 @@ button{font:inherit;color:inherit}
  <div class="ov" id="intro">
   <div class="card">
    <div>
-    <div class="badge"><span>TOP GUNN</span><small>WELDING</small></div>
+    <span data-logo="logo"></span>
     <h1 class="ttl">Welder's <em>Helper</em> Simulator</h1>
     <p class="lede">You're the helper for Griff Gunn: fastest, loudest stabber on the spread. Poor boy crew, northern Alberta bush, middle of winter. Griff runs the root. Everything else is on you. Keep him dialed, keep ahead of the hot pass and don't give Dylan the foreman a reason to come over.</p>
     <div class="spec" id="jobcard"></div>
@@ -480,6 +478,23 @@ function fmtClock(h){let H=Math.floor(h),m=Math.floor((h-H)*60);const ap=H>=12?'
 function lightAt(h){return h<7.8?'Dark':h<8.8?'First light':h<9.8?'Sunrise-ish':h<14.2?'Low sun':h<15.6?'Sun dropping':h<16.6?'Dusk':'Dark again'}
 function tempAt(h){return Math.round(-32+10*clamp((h-8.5)/5,0,1)-6*clamp((h-14)/4,0,1))}
 
+/* ======================= TOP GUNN WELDING LOGO ======================= */
+// Griff's sticker: navy wings, white and red stripes, TOP GUNN / WELDING, five stars. Drawn from shapes so it works on the page and on the 3D truck.
+const LOGO=(()=>{const xl=y=>4+1.224*(y-6),bar=(y,h,x1)=>{const a=xl(y)+9,b=xl(y+h)+9;return[`M${a.toFixed(1)} ${y}H${x1}L${x1-2} ${y+h}H${b.toFixed(1)}Z`,`M${(400-a).toFixed(1)} ${y}H${400-x1}L${402-x1} ${y+h}H${(400-b).toFixed(1)}Z`]};
+ const star=(cx,cy,r)=>{let d='';for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.42:r;d+=(i?'L':'M')+(cx+rr*Math.cos(a)).toFixed(1)+' '+(cy+rr*Math.sin(a)).toFixed(1)}return d+'Z'};
+ return{shape:'M4 6H396L276 104V152H124V104Z',white:bar(12,8,128),red:[...bar(27,8,125),...bar(41,8,122),...bar(55,8,119),...bar(86,7,128)],
+  stars:[[158,129,4.5],[179,129,6.5],[200,128,8.5],[221,129,6.5],[242,129,4.5]].map(a=>star(...a))}})();
+function logoSVG(cls){const P=(d,f)=>`<path d="${d}" fill="${f}"/>`;
+ return `<svg class="${cls}" viewBox="0 0 400 160" role="img" aria-label="Top Gunn Welding"><path d="${LOGO.shape}" fill="#1c1f45" stroke="#dfe4ea" stroke-width="3" stroke-linejoin="round"/>${LOGO.white.map(d=>P(d,'#fff')).join('')}${LOGO.red.map(d=>P(d,'#d8262c')).join('')}
+ <text x="200" y="77" text-anchor="middle" fill="#fff" font-family="'Barlow Condensed',Impact,'Arial Narrow',sans-serif" font-weight="800" font-size="64" textLength="144" lengthAdjust="spacingAndGlyphs">TOP GUNN</text>
+ <text x="200" y="111" text-anchor="middle" fill="#fff" font-family="'Barlow Condensed',Impact,'Arial Narrow',sans-serif" font-weight="800" font-size="27" textLength="130" lengthAdjust="spacingAndGlyphs">WELDING</text>${LOGO.stars.map(d=>P(d,'#fff')).join('')}</svg>`}
+function drawLogo(x,w,h){x.save();x.scale(w/400,h/160);x.lineJoin='round';
+ const sh=new Path2D(LOGO.shape);x.fillStyle='#1c1f45';x.fill(sh);x.strokeStyle='#dfe4ea';x.lineWidth=4;x.stroke(sh);
+ x.fillStyle='#fff';LOGO.white.forEach(d=>x.fill(new Path2D(d)));x.fillStyle='#d8262c';LOGO.red.forEach(d=>x.fill(new Path2D(d)));x.fillStyle='#fff';LOGO.stars.forEach(d=>x.fill(new Path2D(d)));
+ const txt=(t,y,size,wd)=>{x.font=`800 ${size}px Impact,"Barlow Condensed","Arial Narrow",sans-serif`;const m=x.measureText(t).width||1;x.save();x.translate(200,y);x.scale(wd/m,1);x.textAlign='center';x.fillText(t,0,0);x.restore()};
+ txt('TOP GUNN',77,64,144);txt('WELDING',111,27,130);x.restore()}
+document.querySelectorAll('[data-logo]').forEach(e=>{e.outerHTML=logoSVG(e.dataset.logo)});
+
 /* ======================= SOUND ======================= */
 const AU={ctx:null,on:true};
 function audio(){
@@ -525,9 +540,9 @@ function build3D(){
  const UP=new T.Vector3(0,1,0),tv2=new T.Vector3();
  const rodM=(r,m,seg)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r,1,seg||8),m);sc.add(o);return o};
  const setRod=(o,a,b)=>{tv2.subVectors(b,a);const l=tv2.length()||1e-4;o.position.copy(a).addScaledVector(tv2,.5);o.scale.set(1,l,1);o.quaternion.setFromUnitVectors(UP,tv2.divideScalar(l))};
- const label=(lines,w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
-  for(const L of lines){x.font=L.f;x.lineWidth=L.lw||0;if(L.lw){x.strokeStyle='#111';x.strokeText(L.t,w/2,L.y)}x.fillStyle=L.c;x.fillText(L.t,w/2,L.y)}
-  const t=new T.CanvasTexture(c);t.anisotropy=4;return M(0xffffff,{map:t,transparent:true,depthWrite:false})};
+ const logoM=(()=>{const c=document.createElement('canvas');c.width=512;c.height=205;drawLogo(c.getContext('2d'),512,205);const t=new T.CanvasTexture(c);t.anisotropy=4;
+  const m=M(0xffffff,{map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{const x=c.getContext('2d');x.clearRect(0,0,512,205);drawLogo(x,512,205);t.needsUpdate=true});return m})();
 
  // ground + windrows + tracks
  {const g=new T.PlaneGeometry(460,460,110,110);g.rotateX(-Math.PI/2);const p=g.attributes.position;
@@ -595,10 +610,9 @@ function build3D(){
   const pb=new T.Mesh(new T.CylinderGeometry(.17,.17,.8,16),Ph(0xe4e7ea,60));pb.position.set(2.3,1.33,-.55);rig.add(pb);
   box(rig,.12,.14,.4,new T.MeshBasicMaterial({color:0xfff3d6}),-.25,1.68,0);
   // TOP GUNN WELDING on the doors, hood and headache rack
-  const dm=label([{t:'TOP GUNN',f:'900 92px Impact,"Arial Black",sans-serif',c:'#ffffff',y:66,lw:12},{t:'WELDING',f:'900 46px "Arial Black",Impact,sans-serif',c:'#ffd23f',y:132,lw:9}],512,170);
-  for(const s of[1,-1]){const p=new T.Mesh(new T.PlaneGeometry(1.25,.42),dm);p.position.set(-1.12,1.2,s*.935);if(s<0)p.rotation.y=Math.PI;rig.add(p)}
-  {const p=new T.Mesh(new T.PlaneGeometry(.95,.32),dm);p.rotation.x=-Math.PI/2;p.position.set(-2.55,1.365,0);p.rotation.z=-Math.PI/2;rig.add(p)}
-  {const p=new T.Mesh(new T.PlaneGeometry(1.3,.44),dm);p.rotation.y=Math.PI/2;p.position.set(-.26,1.38,0);rig.add(p)}}
+  for(const s of[1,-1]){const p=new T.Mesh(new T.PlaneGeometry(1.1,.44),logoM);p.position.set(-1.12,1.13,s*.935);if(s<0)p.rotation.y=Math.PI;rig.add(p)}
+  {const p=new T.Mesh(new T.PlaneGeometry(.9,.36),logoM);p.rotation.set(-Math.PI/2,0,-Math.PI/2);p.position.set(-2.55,1.365,0);rig.add(p)}
+  {const p=new T.Mesh(new T.PlaneGeometry(1.4,.56),logoM);p.rotation.y=Math.PI/2;p.position.set(-.26,1.38,0);rig.add(p)}}
  rig.position.set(-4.6,0,-3.3);rig.rotation.y=-.25;sc.add(rig);rig.updateMatrixWorld();
  const W=(x,y,z)=>new T.Vector3(x,y,z).applyMatrix4(rig.matrixWorld);
  const rigSpot=new T.SpotLight(0xfff1d6,0,22,.55,.6,1);rigSpot.position.copy(W(-.25,1.75,0));rigSpot.target.position.set(0,.8,0);sc.add(rigSpot,rigSpot.target);
@@ -634,7 +648,7 @@ function build3D(){
   if(o.beard)box(hd,.2,.09,.08,M(o.beard),0,-.08,.085);
   const face=new T.Object3D();face.position.set(0,-.04,.15);hd.add(face);
   if(o.hat){const hm=Ph(o.hat,70);const sh=new T.Mesh(new T.SphereGeometry(.145,16,10,0,6.3,0,1.55),hm);sh.position.y=.04;hd.add(sh);const br=new T.Mesh(new T.CylinderGeometry(.18,.18,.02,18),hm);br.position.set(0,.04,.02);hd.add(br);
-   if(o.sticker)box(hd,.07,.035,.01,M(o.sticker),0,.11,.14)}
+   if(o.sticker){const p=new T.Mesh(new T.PlaneGeometry(.13,.052),logoM);p.position.set(0,.112,.132);p.rotation.x=-.54;hd.add(p)}}
   const lamp=box(hd,.07,.05,.04,new T.MeshBasicMaterial({color:0xfffbe8}),0,o.hat?.1:.08,.14);lamp.visible=!!o.lamp;
   const hl=new T.SpotLight(0xfff4dd,0,8,.45,.7,1);hl.position.set(0,.08,.14);hd.add(hl);const ht=new T.Object3D();ht.position.set(0,-1.4,1.3);hd.add(ht);hl.target=ht;
   sc.add(g);return {g,up,hd,arms,face,lamp,hl,o};
@@ -643,7 +657,8 @@ function build3D(){
   box(hp,.22,.38,.05,hm,0,-.2,.17);box(hp,.22,.05,.22,hm,0,-.005,.07);box(hp,.05,.36,.2,hm,-.11,-.18,.07);box(hp,.05,.36,.2,hm,.11,-.18,.07);
   const lens=new T.MeshBasicMaterial({color:0x0d2b1a});box(hp,.11,.05,.012,lens,0,-.12,.198);
   if(stick){const cs=[0xff3b30,0xffd23f,0x3ddc84,0x5aa0ff,0xffffff,0xff8a1f,0xd21f26];
-   [[-.06,-.26,.198],[.055,-.3,.198],[-.02,-.33,.198],[.06,-.21,.198]].forEach((p,i)=>box(hp,.05,.04,.006,M(cs[i]),p[0],p[1],p[2]));
+   {const p=new T.Mesh(new T.PlaneGeometry(.2,.08),logoM);p.position.set(0,-.27,.197);hp.add(p)}
+   [[-.065,-.345,.198],[.06,-.35,.198]].forEach((p,i)=>box(hp,.05,.035,.006,M(cs[i]),p[0],p[1],p[2]));
    for(const s of[-1,1])[[-.06,.02],[-.2,.08],[-.28,-.01]].forEach((p,i)=>box(hp,.006,.05,.06,M(cs[(i+(s>0?3:0))%cs.length]),s*.138,p[0],p[1]))}
   return {hp,lens}}
  const griff=person({cov:0x5a4630,top:0x5a4630,refl:0xdfe36a,reflE:0x2a2c08,glove:0x8a6a3e,beard:0x3b2b1e,lean:.3});
@@ -652,7 +667,7 @@ function build3D(){
  const stinger=new T.Group();griff.arms[1].add(stinger);stinger.position.set(0,-.62,0);
  {const s=new T.Mesh(new T.CylinderGeometry(.02,.02,.2,6),M(0x111111));s.position.y=-.06;stinger.add(s);const r=new T.Mesh(new T.CylinderGeometry(.004,.004,.3,4),M(0xc9b48a));r.position.set(0,-.29,0);stinger.add(r)}
  griff.g.position.set(-.28,0,-.68);griff.g.rotation.y=.25;
- const me=person({cov:0xff6a13,refl:0xdfe4ea,reflE:0x3a3d40,glove:0x222222,lean:.18,vest:1,hat:0xf4f4f0,sticker:0xd21f26,lamp:1});
+ const me=person({cov:0xff6a13,refl:0xdfe4ea,reflE:0x3a3d40,glove:0x222222,lean:.18,vest:1,hat:0xc9ced3,sticker:1,lamp:1});
  const remote=box(me.arms[0],.1,.16,.06,Ph(0xffd23f,60),0,-.66,.06);box(remote,.06,.03,.01,new T.MeshBasicMaterial({color:0xff4b3e}),0,.03,.035);
  const grinder=new T.Group();me.arms[1].add(grinder);grinder.position.set(0,-.66,.05);box(grinder,.07,.07,.24,Ph(0x2f80c8,50),0,0,0);{const d=new T.Mesh(new T.CylinderGeometry(.06,.06,.01,16),M(0x555a60));d.position.set(0,-.04,.1);grinder.add(d)}
  me.g.position.set(.95,0,.42);me.g.rotation.y=-2.0;
@@ -688,7 +703,7 @@ function build3D(){
  function puff(who){const s=breath[bi=(bi+1)%breath.length];who.face.getWorldPosition(s.position);who.g.getWorldDirection(tv);s.userData={life:1.6,max:1.6,vx:tv.x*.35,vz:tv.z*.35};s.scale.set(.06,.06,1)}
  const breathT=[1.2,2.1,1.7,2.4];
  // camera: per-task views, drag to orbit, pinch/wheel to zoom
- const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7}};
+ const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2}};
  let vName='wide';const camT=new T.Vector3(0,1.2,0),camTT=new T.Vector3(0,1.2,0);const CV={az:-.7,el:.3,r:7},cv={az:-.7,el:.3,r:7};
  function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1.1?1.18:a<1.5?1.06:1}
  function view(n){vName=n;const v=VIEWS[n];camTT.set(v.t[0],v.t[1],v.t[2]);CV.az=v.az;CV.el=v.el;CV.r=v.r*aspK()}
@@ -794,7 +809,7 @@ function build3D(){
  const wp=new T.Vector3(),pq=new T.Quaternion(),down=new T.Vector3(0,-1,0);
  function aimArm(arm,target){arm.getWorldPosition(wp);const d=target.clone().sub(wp).normalize();arm.parent.getWorldQuaternion(pq);d.applyQuaternion(pq.invert());arm.quaternion.slerp(tq.setFromUnitVectors(down,d),.35)}
  function relax(arm,dt,x,z){const e=new T.Euler(x,0,z);arm.quaternion.slerp(tq.setFromEuler(e),Math.min(1,dt*5))}
- new ResizeObserver(()=>{resize()}).observe(host);resize();view('wide');
+ new ResizeObserver(()=>{resize()}).observe(host);resize();view('rig');
  return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,resetView(){view(vName)},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
@@ -1291,7 +1306,7 @@ function showStub(kind,tip,best,T){
  const e=$('end'),full=kind==='done',hrs=full?12:clamp(Math.round((G.clock-6)*2)/2,1,12),p=paystub(hrs,full),dock=G.docks;
  const gross=p.base+p.otp+p.loa+tip-dock;const c=fmtClock(G.clock);
  e.innerHTML=`<div class="card"><div>
-  <div class="badge"><span>TOP GUNN</span><small>WELDING</small></div>
+  ${logoSVG('logo')}
   <p class="endk" style="margin-top:12px">${full?'SHIFT DONE · '+G.N+' OF '+G.N+' JOINTS':'JOINT '+(G.j+1)+' OF '+G.N+' · '+c[0]+' '+c[1]}</p>
   <h1 class="endt${T?' '+T[3]:''}">${full?(G.stats.perfect/Math.max(1,G.stats.tasks)>.6&&G.strikes===0?'Griff wants you back':'You made it'):esc(T[0])}</h1>
   <p class="lede">${full?(G.strikes?`Dylan came by ${G.strikes} time${G.strikes>1?'s':''}, but you finished the day. `:'Not one visit from Dylan. ')+'Griff didn\'t say thanks. He did say "same time tomorrow", which is the same thing.':esc(T[1])}</p>
@@ -1306,7 +1321,7 @@ function showStub(kind,tip,best,T){
    <dt>Dylan strikes</dt><dd>${G.strikes} of 3</dd><dt>Griff's patience</dt><dd>${G.pat}</dd></dl>
   <div class="gos"><button class="btn go" id="again" type="button">Another shift</button><button class="btn sec go" id="menu" type="button">Main menu</button></div>
   ${best&&G.score<=best?`<p style="margin:8px 0 0;text-align:center;color:var(--mu);font:600 12.5px/1.2 var(--fb)">Best score: ${best.toLocaleString()}</p>`:''}</div></div>`;
- $('again').addEventListener('click',()=>startShift(G.N));$('menu').addEventListener('click',()=>{$('end').hidden=true;$('intro').hidden=false;G=null;S3.view('wide');idle()});$('again').focus();
+ $('again').addEventListener('click',()=>startShift(G.N));$('menu').addEventListener('click',()=>{$('end').hidden=true;$('intro').hidden=false;G=null;S3.view('rig');idle()});$('again').focus();
 }
 
 /* ---- HUD ---- */
@@ -1368,7 +1383,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{if(e.code==='Space'&&G&&G.mode==='preheat'&&IN.torch){IN.torch=false;$('bT')&&$('bT').classList.remove('on');release()}});
 addEventListener('blur',()=>{if(IN.torch){IN.torch=false;release()}});
-if(location.search.indexOf('bot')>=0){window.__G=()=>G;window.__F={stance,signal,landAns,tack,release,step,grindDone,packPick,pickTool,choose,dyAns,afterVerdict,startJoint}}
+if(location.search.indexOf('bot')>=0){window.__S3=S3;window.__G=()=>G;window.__F={stance,signal,landAns,tack,release,step,grindDone,packPick,pickTool,choose,dyAns,afterVerdict,startJoint}}
 idle();
 requestAnimationFrame(frame);
 }
