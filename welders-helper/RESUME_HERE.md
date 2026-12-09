@@ -3,7 +3,7 @@
 Read this first, then `NOTES.md` (the full build notes; the "Look and realism (owner decisions)" section is the current plan).
 The Desktop button "Welder's Helper - Pick Up Where I Left Off.bat" opens a fresh Claude window that reads this file.
 
-**Last saved:** 2026-12-08, about 10 pm. All five look steps done and published (2026-12-08 night). Nothing marked CURRENT: wait for Shad's answer on clamp colour and his reaction to the new look before starting anything else. The session updates this file after every step.
+**Last saved:** 2026-12-09. All five look steps done and published. Shad answered on 2026-12-09: the clamp **stays red**, and the new look is **good, move on**. Now on Round 3, camera cuts (see the list at the bottom). The session updates this file after every step.
 
 ## Before touching anything
 
@@ -19,11 +19,15 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 
 - [x] 1. Shelter: white pop-up canopy, orange tarps, heater and duct (done 2026-12-08, published).
 - [x] 2a. Arc shadow only: Griff's shadow on the tarps while he welds; tarps glow (done 2026-12-08, published).
-- [x] 2b. Line-up clamp: rebuilt as a real external cage clamp after Shad said the old one looked nothing like a real clamp (done 2026-12-08 night, published). Research: YouTube maker and field videos (ids nUqAbJvQgVA, wP-iL_8TxL0, LQIzm5N7Czg, B_6iGc6TS_s, nQK776sWEPA). Picture: `tests/clamp_compare.png` (not in git). **Ask Shad in the morning:** which colour and style his crew's clamps are (kept red for now).
+- [x] 2b. Line-up clamp: rebuilt as a real external cage clamp after Shad said the old one looked nothing like a real clamp (done 2026-12-08 night, published). Research: YouTube maker and field videos (ids nUqAbJvQgVA, wP-iL_8TxL0, LQIzm5N7Czg, B_6iGc6TS_s, nQK776sWEPA). Picture: `tests/clamp_compare.png` (not in git). Shad confirmed 2026-12-09: his crew's clamps are **red**, so it stays as built.
 - [x] 3. Griff's rig: red crew-cab dually with a flat deck, ranch bumper, tow mirrors, headache rack with work lights, underbody toolboxes, the blue welder (same spot), two lead reels side by side at the back with the leads coming off them, rod oven, oxygen and propane bottles in a rack by the cab, vise, Top Gunn on the doors, hood and rack (done 2026-12-08 night, published). Picture: `tests/rig_sheet.png`.
 - [x] 4. People's gear (done 2026-12-08 night, published). Griff: leather welding sleeves with a yoke round the shoulders, long tan gauntlets (toque and brown taped coveralls were already there). Helper: frosted black balaclava, safety glasses, hard hat covered in stickers (plus the Top Gunn one), long tan gauntlets, clear face shield that is down while buffing or grinding and flipped up the rest of the time. Kurt and Tanner got stickers and glasses too. Pictures: `tests/crew_sheet.png`, `tests/crew_griff.png`.
 - [x] 5a. Pipe markings (done 2026-12-08 night): lighter coating green with handling scuffs, yellow and red mill bands near one end of every length, and the mill stencil along the pipe (`API 5L X52 PSL2   <size> OD x 0.250" WT   FBE   HEAT 4471`), all one shared texture. Bare ends were already there. No per-joint numbers yet (would need one texture per length).
 - [x] 5b. Right-of-way (done 2026-12-08 night, published): snow-capped spoil pile in front of the old windrow, orange snow fence on green T-posts at the far edge (gap where the rig came in), a parked yellow sideboom with its boom over the line and hook block hanging, and a light tower behind the hoarding whose lamps glow at night (glow sprites, no extra real light). Picture: `tests/row_sheet.png`.
+
+## Round 3: camera cuts (Shad said "good, move on" to the look, 2026-12-09)
+
+- [ ] 1. **CURRENT.** Dylan's pickup in 3D: when Dylan visits, cut to a shot of his truck sliding to a stop, then cut to him yelling; when he leaves, the truck drives off down the right-of-way. (Accuracy item 10 in `NOTES.md`.)
 
 ## How Shad wants to work
 
