@@ -254,3 +254,8 @@ Looked at real photos (Wikimedia Commons: "Gas pipeline welding, Azna 2017", "Ga
 - Colours come from a shader on a shared material: part per vertex (skin, clothes, gloves, boots, from each vertex's main bone), bind-pose height for the reflective stripes, the leather sleeve area, the vest stripe and the balaclava. `cCov`/`cTop` uniforms are the figure's own `cov`/`topM` colour objects, so `setHelper` recolouring still works.
 - Hats, hoods, glasses, lamps and shields are moved onto a holder (`acc`) inside the head group, placed each frame at the real head's centre and scaled to its size.
 - Known: in the headless test browser, a random basic (vertex-colour) material sometimes fails to link on the first page load since the model was added. Standard three.js shader, not ours; logs are empty; shows up in roughly half of first loads, never on later pages. Watch for it on real phones.
+
+## Dylan's character (Shad, 2026-12-09)
+- 28, sharp pipeliner, no patience for slow or sloppy. Best buddy or screaming, nothing in between.
+- Runs on no sleep, energy drinks and money: day trades and bets on everything from his phone (up or down thousands on oil and gas, fifty bucks on the crew's joint count).
+- Shad said no drink or drug jokes; sleep is fine. Shad asked for "very conservative, far right"; left out because he's a real person and politics is personal. Ask Shad if he wants it anyway, and whether Dylan knows about the game.

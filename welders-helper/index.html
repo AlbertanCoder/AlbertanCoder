@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: loud, funny, blue-collar; Griff is fast and dialed, Dylan swings from best buddy to screaming in a second. Work gags only.
+/* VOICE: loud, funny, blue-collar; Griff is fast and dialed, Dylan (28, sharp pipeliner, no patience for slow) swings from best buddy to screaming in a second; runs on no sleep, energy drinks and money: day trades and bets on everything from his phone. Work, money and sleep gags only: no drink, drugs, politics or personal life.
    PICTURE: live 3D right-of-way in the northern Alberta bush: pipe on skids, a hoe swinging the next joint, Griff in a pipeliner hood, red one-ton with the blue welder
    COLOUR and TYPE: dark panels, snow white, Top Gunn red, welder blue, hi-vis orange; Barlow Condensed headings, JetBrains Mono numbers
    LAYOUT: landscape: slim HUD over the scene, full-height thumb panel right. Portrait: HUD, scene, talk strip, panel stacked */
@@ -605,15 +605,16 @@ const spD=()=>!!G&&G.sp==='dylan',spN=()=>spD()?'Dylan':'Kurt',spK=()=>spD()?'dy
 const KURT={start:["Gap's off and she ain't sitting right. Help me out.","Stub's in. Get Shayne to nudge 'er.","Let's space this thing before Griff starts yelling."],
  nudge:["Little more.","Easy...","Keep going.","There... almost."]};
 const DY={
- hi:["Heyyy buddy! How we doing, how we feeling?","My guy! Love the energy out here. LOVE it.","Boys! Beautiful morning on the right-of-way, eh?","Hey bud! Want a coffee? I got like four in the truck."],
- caught:["WHY IS RUSTY STANDING THERE?! THE HOT PASS IS WATCHING YOU GRIND! ARE YOU HAILED OUT?!","THE HOT PASS IS ON YOUR ASS! THE WHOLE SPREAD IS WAITING ON ONE HELPER! YOU'RE RIGHT OUT OF IT!"],
- slow:["WHAT ARE WE DOING?! WHAT ARE WE DOING?! I'VE GOT THE CLIENT ON THE PHONE! MOVE!","THERE'S A SCHEDULE! IT'S LAMINATED! IT'S IN MY TRUCK! HURRY UP!","YOU'RE HAILED OUT! YOU'RE COMPLETELY HAILED OUT! PICK IT UP!"],
- calm:["...Anyways! Good stuff, bud. Keep 'er going.","...Okay. Okay! Love you, buddy. Grab a coffee.","...Anyway, great work out here. Seriously. Love the hustle."],
+ hi:["Heyyy buddy! How we doing, how we feeling?","My guy! Love the energy out here. LOVE it.","Boys! Beautiful morning on the right-of-way, eh?","Hey bud! Want a coffee? I got like four in the truck.","Buddy! I'm up eleven grand on oil since breakfast! Nobody talk to me! ...No, talk to me. How we doing?","Hey bud! Haven't slept since Thursday. Feel AMAZING. How we feeling?"],
+ caught:["WHY IS RUSTY STANDING THERE?! THE HOT PASS IS WATCHING YOU GRIND! ARE YOU HAILED OUT?!","THE HOT PASS IS ON YOUR ASS! THE WHOLE SPREAD IS WAITING ON ONE HELPER! YOU'RE RIGHT OUT OF IT!","MY PHONE SAYS THE MARKET'S DOWN AND MY EYES SAY THE HOT PASS IS ON YOUR ASS! GUESS WHICH ONE I'M MADDER ABOUT?!"],
+ slow:["WHAT ARE WE DOING?! WHAT ARE WE DOING?! I'VE GOT THE CLIENT ON THE PHONE! MOVE!","THERE'S A SCHEDULE! IT'S LAMINATED! IT'S IN MY TRUCK! HURRY UP!","YOU'RE HAILED OUT! YOU'RE COMPLETELY HAILED OUT! PICK IT UP!","I'VE GOT MONEY ON THIS SPREAD! REAL MONEY! YOU'RE COSTING ME MONEY BY STANDING THERE!","I'VE BEEN AWAKE THIRTY-ONE HOURS AND I'M STILL FASTER THAN YOU! MOVE!","I WAS ON PIPE WHEN YOU WERE IN DIAPERS! ...Okay, I'm twenty-eight. BUT STILL! MOVE!"],
+ calm:["...Anyways! Good stuff, bud. Keep 'er going.","...Okay. Okay! Love you, buddy. Grab a coffee.","...Anyway, great work out here. Seriously. Love the hustle.","...Okay. Sorry. I'm down four grand on natural gas and it's not your fault. It's a little your fault.","...Anyway! Love you, bud. I got fifty on this crew doing six joints today. Don't make me lose fifty."],
  resp:[
   {t:"\"Yes boss. Picking it up right now.\"",dp:0,d:"THAT'S WHAT I LIKE TO HEAR!"},
   {t:"\"We had a problem with the bevel, it slowed us down—\"",dp:-3,d:"I DON'T CARE ABOUT THE BEVEL! THE BEVEL IS NOT ON THE SCHEDULE!"},
-  {t:"\"Relax, man. It's one joint.\"",dp:-8,d:"RELAX?! RELAX?! DO I LOOK RELAXED TO YOU?!",g:"Don't argue with Dylan, Kid. Just nod."}],
- fired:"YOU KNOW WHAT? YOU'RE DONE! GO SIT IN MY TRUCK! ...Seatbelt on, bud. Safety first."
+  {t:"\"Relax, man. It's one joint.\"",dp:-8,d:"RELAX?! RELAX?! DO I LOOK RELAXED TO YOU?!",g:"Don't argue with Dylan, Kid. Just nod."},
+  {t:"\"Bet you fifty we're caught up by lunch.\"",dp:1,d:"...What? ...You're on. FIFTY BUCKS! NOW MOVE!"}],
+ fired:"YOU KNOW WHAT? YOU'RE DONE! I BET ON EVERYTHING AND I WOULDN'T BET ON YOU! GO SIT IN MY TRUCK! ...Seatbelt on, bud. Safety first."
 };
 // the day: 6:30 tailgate safety meeting, first joint at 7:00, one 30-minute lunch in the truck
 const TAILGATE={winter:"Cold stress. Check each other's faces for frostbite. Warm up in the trucks when you need to. Trucks stay plugged in.",
@@ -628,6 +629,7 @@ const LUNCH={winter:"Thirty minutes in the cab with the heater cranked. Griff ea
 const FLAV=[
  {h:'Tied in',w:'winter',x:"Kurt's already walking the clamp to the next joint. Shayne's eating a frozen sandwich in the hoe cab with the heater cranked.",who:'griff',d:"Fucking dialed. Grab the leads, Kid."},
  {h:'Drive-by',x:"The foreman truck rolls past slow, window down. Dylan's got a gas-station coffee in each hand and he's beaming.",who:'dylan',d:"BOYS! Looking good! Looking GOOD! ...Keep 'er moving though."},
+ {h:'Drive-by',x:"The foreman truck crawls past. Dylan's staring at a stock chart on his phone and hasn't blinked in a while.",who:'dylan',d:"SELL! SELL! ...Not you guys. You guys WELD."},
  {h:'Rusty chirps',x:"Rusty yells from back down the line, hood flipped up.",who:'rusty',d:"Keep 'er moving up there, Gunn! I'm coming for ya!"},
  {h:'Warm-up',w:'winter',x:"Two minutes in the cab with the heater on full. Your toes come back. Griff eats a whole sleeve of crackers without talking.",who:'griff',d:"Alright. Break's over. Hurry up fuck."},
  {h:'Ravens',x:"Two ravens are going through the hot pass crew's lunch kit on the tailgate.",who:'griff',d:"Leave 'em. Not our lunch. Not our problem."},
@@ -1647,7 +1649,7 @@ const CREW=[
  {v:'ikurt',who:'kurt',name:'Kurt',role:'Spacer',set:"Kurt runs the line-up clamp and spaces every joint. You hand him the rod stub, the bar and the wedges.",line:"Stub, bar, wedges. When I ask. Not after."},
  {v:'ishayne',who:'shayne',name:'Shayne',role:'Hoe operator',set:"Shayne swings every joint in with the hoe. He can't see the bevel from the cab, so he goes by your hand signals.",line:"Signal me clean and we'll get along great."},
  {v:'ihot',who:'rusty',name:'Rusty & Tanner',role:'Hot pass crew',set:"Right behind you all day. The hot pass has to go on within five minutes of the root, so if you're slow grinding, they catch you.",line:"We'll be breathing down your neck all day, bud."},
- {v:'idylan',who:'dylan',name:'Dylan',role:'Foreman',set:"The foreman. He drives the right-of-way all day. Every time he has to stop at your joint it's a strike. Three strikes and you're gone. Not today though: it's orientation.",line:"Boys! Safety meeting in five! ...Who's the new guy? LOVE IT."}];
+ {v:'idylan',who:'dylan',name:'Dylan',role:'Foreman',set:"The foreman. Twenty-eight, sharp, been on pipe since he was a kid. Runs on no sleep, energy drinks and his trading app. Best guy on the spread or screaming at you, nothing in between. Every time he has to stop at your joint it's a strike. Three strikes and you're gone. Not today though: it's orientation.",line:"Boys! Safety meeting in five! ...Who's the new guy? LOVE IT. Fifty bucks says he lasts a week."}];
 function card(c){const e=$('card');if(!c){e.hidden=true;return}$('cdN').textContent=c.name;$('cdR').textContent=c.role;e.style.borderLeftColor=(WHO[c.who]||WHO.griff)[2];e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation=''}
 function arrival(){G.mode='arrive';G.ai=-1;G.clock=5+50/60;S3.light(lightAt(6));updHUD();nextShot()}
 function nextShot(){
@@ -2142,7 +2144,7 @@ function dylan(reason){
  G.strikes++;G.mode='dylan';G.dyl=1;S3.cut('dytruck');
  const t=G.t={reason,ph:0,t:0,lim:9,done:false,opts:shuffle(DY.resp)};
  head('Dylan\'s here','The foreman · visit '+G.strikes+' of 3');
- body(`<p class="setup">The foreman truck slides to a stop in the ${SE.land}. Dylan hops out with an energy drink in one hand and a gas-station coffee in the other, grinning ear to ear.</p><div id="dyo" class="pin"></div>`);
+ body(`<p class="setup">The foreman truck slides to a stop in the ${SE.land}. Dylan hops out with an energy drink in one hand and his phone in the other, a stock chart on the screen, grinning ear to ear.</p><div id="dyo" class="pin"></div>`);
  say('dylan',pick(DY.hi));tone(880,.08,'triangle',.06);updHUD();
 }
 function updDylan(dt){
