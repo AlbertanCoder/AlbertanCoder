@@ -56,19 +56,16 @@ One step at a time; Shad tries each before the next.
 - [x] R2c. Prototype (`tests/proto_crew.html?who=kurt|griff|dylan&clip=...`, needs `python -m http.server 8765` in welders-helper): coveralls painted into the body texture by each vertex's main bone, muscles smoothed out and the suit puffed out, stripes drawn in the shader, beard and eyebrows on the head bone, hard hat seated on the head. Picture: `tests/proto_compare.png` (old figure vs new Kurt and Griff).
 - [x] R2d. Shad OK'd the models (2026-12-09). Whole crew now uses them in the game (`crew-model.js`, built by `tools/build_crew.py`); the old figures drive them, so every move and tool still works. Details in NOTES.md "Real crew models".
 - [ ] R2e. **CURRENT: Shad looks at the crew in the game** (and checks a phone stays smooth). Then R3.
-## Round 6: the plan Shad approved 2026-12-09 (full plan: ~/.claude/plans/concurrent-squishing-papert-*.md)
-One step at a time; Shad tries each before the next. Artifact is PUBLIC now: publish with shared_live "public" + title.
-- [x] H2. Grind the root hands-on (2026-12-09, published). Press on the root bead in 3D and drag; camera follows round the pipe; lumps, slag, starts and tie-ins sit on the bead; wagon tracks are dark edge lines per eighth; ground metal turns bright, glows red near grind-through. Test: `tests/check_grind.py index.html [--size=WxH]`.
-- [ ] **CURRENT: Shad tries hands-on grinding** (and buffing). Then H3.
-- [ ] H3. Preheat hands-on: drag the torch round, heat colour per sector, temp stick check at the end.
-- [ ] H4. Signal the hoe with swipes (boom up/down, swing, fist to stop), land the joint at the clamp.
-- [ ] H5. Fit-up and tool calls: tap the real tool in 3D to hand it over.
-- [ ] H6. Pack the leads: tap Griff's gear in the scene.
-- [ ] H7. Root amps: twist a 3D knob on the remote.
-- [ ] P2. People move like people: real walk/crouch/kneel clips, fix collar specks.
-- [ ] P3. Machines (R3): real sideboom, excavator, trucks (ask before downloading).
-- [ ] P4. Variety: more lines, random events per joint, harder through the day.
-- Job-site problems stay as choices.
+## Round 6 (replaced 2026-12-09): real job simulation. Full plan: ~/.claude/plans/concurrent-squishing-papert-*.md
+Shad's answers and the research are in NOTES.md ("Shad's answers for the realism rebuild", "Pipeline spread research"). Page is PUBLIC; Shad OK'd publishing (shared_live "public" + title). Old step game stays until the new mode covers a whole joint.
+- [x] H2 hands-on grinding published; hard hat ridge fixed (no line through faces).
+- [ ] S1.1 **CURRENT** Free-roam controls: "Work a joint" mode, thumb stick + action button + drag to look (WASD/E/mouse on PC), third-person follow camera, simple bumping.
+- [ ] S1.2 Things you can use: nearest-thing action button, carry one tool.
+- [ ] S1.3 One joint in real time: sideboom + signal, Kurt clamps, buff, preheat + temp stick, ground clamp, Griff's root (rod calls, amp calls, grind behind him), clamp off at half, wagon tracks, pull ground, leapfrog.
+- [ ] S1.4 Scoring in the world (patience, Dylan, X-ray). S1.5 tests/check_freeroam.py, publish, Shad tries.
+- [ ] S2 Look real: line + crib stacks, red 2016 dually + welder in the box, sideboom, shack, crews behind (ask fill crew names), welds by pass, gear.
+- [ ] S3 People move like people (clips, kneel/crouch, collar specks).
+- [ ] S4 Full shift and variety.
 - Later ideas still open: sound pass; audio folder for Griff's real voice clips.
 
 ## How Shad wants to work
