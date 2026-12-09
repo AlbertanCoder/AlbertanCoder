@@ -455,7 +455,7 @@ const HINT={
  fit:"Signal Shayne to nudge the pipe until both needles sit in the green, then hit Clamp it.",
  preheat:"Hold the torch. Let go in the green: the temp stick melts at 100°C.",
  root:"Griff burns fast. Keep the amps in the green as he calls changes on the way around.",
- grind:"Drag back and forth along the root till the dark edge lines (wagon tracks) are gone. Stop on bad spots to feather them. Red means stop.",
+ grind:"Press on the root and drag the grinder along it; the view follows you round the pipe. Grind till the dark edge lines (wagon tracks) are gone, and stop on lumps and dark spots till they're flush. Glowing red means get off it.",
  pack:"Grab all six of Griff's things. Only his.",
  tool:"Put the right thing in his hand. Fast.",
  prob:"Make the right call before the clock runs out."
@@ -784,7 +784,7 @@ const chime=()=>{tone(784,.1,'triangle',.07);setTimeout(()=>tone(1175,.16,'trian
 const bang=()=>{tone(70,.35,'square',.14);tone(180,.2,'sawtooth',.06)};
 
 /* ======================= 3D SCENE ======================= */
-const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},handPtr(){return{dn:false,c:null}},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
+const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},grindHands(){},beadPt(){return{x:0,y:0}},handPtr(){return{dn:false,c:null}},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
 if(!window.THREE)$('no3d').hidden=false;
 
 function build3D(){
@@ -1299,11 +1299,12 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  const breathT=[1.2,2.1,1.7,2.4];
  // hands-on buffing: rust and frost patches on the open pipe end (the bevel face and the band just behind it) and a grinder that
  // follows your finger round the rim. Clock positions as you look at the pipe end: 12 at the top, 3 to your right (-z).
- const HB={on:false,segs:null,pat:[],c:null,dn:false,grp:new T.Group(),jx:0};
+ const HB={on:false,mode:'buff',segs:null,pat:[],c:null,dn:false,grp:new T.Group(),jx:0,gt:null,gp:[],gx:0,vc:0};
  {const g=HB.grp;sc.add(g);g.visible=false;
   // bright metal under the patches: the bevel face and a band behind it
   const BR=Ph(0x9aa0a6,30,{specular:0x444444});const face=new T.Mesh(new T.RingGeometry(PR-.016,PR+.002,48).rotateY(Math.PI/2),BR);face.position.x=.001;g.add(face);
   const band=new T.Mesh(new T.CylinderGeometry(PR+.0035,PR+.0035,.06,48,1,true).rotateZ(Math.PI/2).translate(-.03,0,0),BR);g.add(band);
+  HB.bf=new T.Group();g.add(HB.bf);HB.bf.add(face,band);HB.gg=new T.Group();g.add(HB.gg);// buffing pieces / root-grinding pieces
   HB.mats={rust:0x7e3812,ice:0xe2f0fa};
   // the grinder you hold: spindle along local y (into the metal), body along local x
   // your headlamp: lights the work when you're up close (always in the scene, just off, so turning it on doesn't recompile anything)
@@ -1315,7 +1316,8 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   box(gr,.06,.05,.06,M(0x4a4e54),0,.05,0);
   const body=new T.Mesh(new T.CylinderGeometry(.034,.03,.22,12).rotateZ(Math.PI/2),Ph(0x2f80c8,50));body.position.set(.14,.06,0);gr.add(body);
   const cord=new T.Mesh(new T.CylinderGeometry(.007,.007,.3,6).rotateZ(Math.PI/2),M(0x141414));cord.position.set(.39,.06,0);gr.add(cord)}
- function handsOn(segs){HB.segs=segs;HB.on=!!segs;HB.dn=false;HB.c=null;for(const m of HB.pat)HB.grp.remove(m);HB.pat.length=0;if(!segs)return;
+ function handsOn(segs){HB.segs=segs;HB.on=!!segs;HB.mode='buff';HB.gt=null;HB.dn=false;HB.c=null;for(const m of HB.pat)HB.grp.remove(m);HB.pat.length=0;
+  for(const m of HB.gp){HB.gg.remove(m);m.traverse(o=>{if(o.geometry)o.geometry.dispose()})}HB.gp.length=0;if(!segs)return;
   const w=Math.PI/8*.92;
   // each spot is a few overlapping blotches of different size on the bevel face and the bare band behind it, so it looks like rust or frost, not paint
   segs.forEach((sg,i)=>{if(!sg.d)return;const c=i*Math.PI/4,mt=new T.MeshLambertMaterial({color:HB.mats[sg.d],transparent:true,depthWrite:false,side:T.DoubleSide});
@@ -1325,10 +1327,37 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
     const f=new T.Mesh(new T.RingGeometry(PR*rand(.86,.92),PR+.004,6,1,Math.PI/2-a0-ww,ww*2).rotateY(Math.PI/2),mt);f.position.x=.002+q*.0004;
     const b=new T.Mesh(new T.CylinderGeometry(r,r,L,6,1,true,Math.PI/2+a0-ww*.9,ww*1.8).rotateZ(Math.PI/2).translate(-L/2,0,0),mt);k.add(f,b)}
    k.userData={sg,mt};HB.grp.add(k);HB.pat.push(k)})}
+ // hands-on root grinding: wagon tracks (dark lines down both edges of the root) in 8 sections, bad spots sitting on the bead.
+ // The game state object (t.secs, t.spots) is read live every frame, so the 3D shows exactly what the game counts.
+ const BRIGHT=new T.Color(0xd8dde2);
+ function handsGrind(t){handsOn(null);if(!t)return;HB.on=true;HB.mode='grind';HB.gt=t;HB.c=null;HB.vc=0;HB.gx=0;
+  const R1=RR+RT,Y=new T.Vector3(0,1,0);
+  t.secs.forEach((sc,i)=>{const a0=Math.PI/2+i*Math.PI/4,w=Math.PI/4,k=new T.Group();
+   const wm=new T.MeshLambertMaterial({color:0x15110d,transparent:true,depthWrite:false});
+   for(const sx of[-1,1]){const m=new T.Mesh(new T.CylinderGeometry(RR+.0039,RR+.0039,.0024,12,1,true,a0,w).rotateZ(Math.PI/2),wm);m.position.x=sx*RT*.88;k.add(m)}
+   const gm=Ph(0xd5dade,70,{specular:0x999999,transparent:true,opacity:0,depthWrite:false,emissive:0xff3c00,emissiveIntensity:0});
+   k.add(new T.Mesh(new T.CylinderGeometry(R1+.0006,R1+.0006,RT*2.1,12,1,true,a0,w).rotateZ(Math.PI/2),gm));
+   k.userData={sc,wm,gm};HB.gg.add(k);HB.gp.push(k)});
+  const COL={tie:0x3d3b37,ss:0x2e2822,hi:0x80858a,slag:0x2b2118};
+  t.spots.forEach(s=>{const c=s.p/100*Math.PI*2,ry=Math.cos(c),rz=-Math.sin(c),k=new T.Group(),c0=new T.Color(COL[s.k]);
+   const m=Ph(COL[s.k],28,{specular:0x222222,emissive:0xff3c00,emissiveIntensity:0});
+   k.position.set(0,(R1-.002)*ry,(R1-.002)*rz);k.quaternion.setFromUnitVectors(Y,tv.set(0,ry,rz));
+   const add=(g,x,y,z,sx,sy,sz)=>{const e=new T.Mesh(g,m);e.position.set(x,y,z);e.scale.set(sx,sy,sz);k.add(e);return e};
+   // local frame: y out of the pipe, x along the pipe (across the bead), z along the bead
+   if(s.k==='hi')add(new T.SphereGeometry(.009,10,6),0,0,0,1.1,.6,2.4);
+   else if(s.k==='slag'){add(new T.SphereGeometry(.007,8,5),0,.001,0,1.3,.45,2);add(new T.SphereGeometry(.004,6,4),.003,.001,.011,1,.5,1.4)}
+   else if(s.k==='ss'){add(new T.TorusGeometry(.0065,.0026,6,12).rotateX(Math.PI/2),0,.001,0,1,1,1.3);add(new T.SphereGeometry(.0045,8,5),0,0,0,1,.5,1)}
+   else{add(new T.SphereGeometry(.0095,10,6),0,0,0,1.25,.65,1.6);add(new T.BoxGeometry(.02,.003,.0018),0,.006,0,1,1,1)}// tie-in: a lump with the seam across it
+   if(s.faint)k.scale.setScalar(.72);
+   k.userData={s,m,c0,sc0:k.scale.x};HB.gg.add(k);HB.gp.push(k)})}
  // where your finger points on the plane of the pipe end: the clock angle, if it's near the rim
  const hbRay=new T.Raycaster(),hbV=new T.Vector2();
  function hbAt(e){const c=R.domElement,r=c.getBoundingClientRect();hbV.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);hbRay.setFromCamera(hbV,cam);
-  const o=hbRay.ray.origin,d=hbRay.ray.direction;if(Math.abs(d.x)<1e-4)return;const k=(HB.jx-o.x)/d.x;if(k<=0)return;const y=o.y+d.y*k-PY,z=o.z+d.z*k,rr=Math.hypot(y,z);
+  const o=hbRay.ray.origin,d=hbRay.ray.direction;
+  if(HB.mode==='grind'){const P=HB.grp.position,ox=o.x-P.x,oy=o.y-P.y,oz=o.z-P.z,R1=RR+RT,a=d.y*d.y+d.z*d.z,b=2*(oy*d.y+oz*d.z),D=b*b-4*a*(oy*oy+oz*oz-R1*R1);
+   const k=D>=0?(-b-Math.sqrt(D))/(2*a):-b/(2*a);if(!(k>0))return;const x=ox+d.x*k,y=oy+d.y*k,z=oz+d.z*k;
+   if((D<0&&Math.hypot(y,z)>R1*1.8)||Math.abs(x)>.25)return;HB.gx=x;let an=Math.atan2(-z,y);if(an<0)an+=Math.PI*2;HB.c=an;return}
+  if(Math.abs(d.x)<1e-4)return;const k=(HB.jx-o.x)/d.x;if(k<=0)return;const y=o.y+d.y*k-PY,z=o.z+d.z*k,rr=Math.hypot(y,z);
   if(rr<PR*.35||rr>PR*2.6)return;let a=Math.atan2(-z,y);if(a<0)a+=Math.PI*2;HB.c=a}
  // camera: per-task views, drag to orbit, pinch/wheel to zoom
  const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85},idrive:{t:[-10,1.2,4.9],az:2.3,el:.08,r:8.5},igriff:{t:[-.28,1.45,-.68],az:.25,el:.06,r:2},ikurt:{t:[2.75,1.45,-1.2],az:-1.16,el:.06,r:2.2},ishayne:{t:[3.9,1.5,3.4],az:-2.18,el:.05,r:2.1},ihot:{t:[-12.1,1.4,1.25],az:2.72,el:.06,r:2.7},idylan:{t:[-9.1,1.5,3.5],az:2.16,el:.02,r:2.55},hbuff:{t:[-.03,.8,0],az:2.0,el:.3,r:.9},bead:{t:[0,.9,-.06],az:.9,el:.55,r:.62},itg:{t:[-13.9,1.3,5.1],az:-1.571,el:.17,r:4.9},itg2:{t:[-13.6,1.55,5.1],az:-1.38,el:.03,r:1.33},itgG:{t:[-15.55,1.45,5.53],az:1.13,el:.04,r:1.85}};
@@ -1341,7 +1370,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   if(n==='dylan'&&dylan.g.visible){const p=dylan.g.position,dx=1.95-p.x,dz=1.55-p.z,d=Math.hypot(dx,dz);if(d>1.8){p.x=1.95-dx/d*1.8;p.z=1.55-dz/d*1.8;dylan.g.rotation.y=Math.atan2(dx,dz)}}}
  {const ptrs=new Map();let pd=0;const c=R.domElement;
   c.addEventListener('pointerdown',e=>{if(HB.on){c.setPointerCapture(e.pointerId);HB.dn=true;hbAt(e);return}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});c.setPointerCapture(e.pointerId);if(ptrs.size===2){const[a,b]=[...ptrs.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
-  c.addEventListener('pointermove',e=>{if(HB.on){if(HB.dn)hbAt(e);return}const p=ptrs.get(e.pointerId);if(!p)return;if(ptrs.size===1){CV.az-=(e.clientX-p.x)*.006;CV.el=clamp(CV.el+(e.clientY-p.y)*.005,.02,1.2)}p.x=e.clientX;p.y=e.clientY;
+  c.addEventListener('pointermove',e=>{if(HB.on){if(HB.dn||e.pointerType==='mouse')hbAt(e);return}const p=ptrs.get(e.pointerId);if(!p)return;if(ptrs.size===1){CV.az-=(e.clientX-p.x)*.006;CV.el=clamp(CV.el+(e.clientY-p.y)*.005,.02,1.2)}p.x=e.clientX;p.y=e.clientY;
    if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pd)CV.r=clamp(CV.r*pd/d,1.5,14);pd=d}});
   const up=e=>{HB.dn=false;ptrs.delete(e.pointerId);pd=0};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   c.addEventListener('wheel',e=>{e.preventDefault();CV.r=clamp(CV.r*(1+Math.sign(e.deltaY)*.1),1.5,14)},{passive:false})}
@@ -1410,20 +1439,34 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
    if(Math.random()<.4+amp*.5)emit(ap,1+Math.round(amp*3),.9+amp*1.4,ARCSP);J.heat=Math.min(1,J.heat+dt*2);GH.lens.color.setHex(0x3dff8a);stick(ap,a)}
   else{arcSh.intensity=0;setShadows(false);hoardFx.tarp.emissiveIntensity=.6;arcS.visible=false;arcH.visible=false;tail.visible=false;GH.lens.color.setHex(0x0d2b1a);if(s.strike>0&&J)stick(tv.set(jw.x,PY+RR+.03,0),0);else{unstick();relax(griff.arms[1],dt,-.5,-.15)}}
   // hands-on buffing: patches fade as you clean them, the grinder rides the rim where your finger is
-  if(HB.on&&s.mode!=='buff')handsOn(null);
-  HB.grp.visible=HB.on;me.g.visible=!HB.on;
-  HB.lamp.intensity=HB.on?1.5:0;if(HB.on)HB.lamp.position.copy(cam.position).add(tv.set(0,.15,0));
-  if(HB.on){HB.jx=jw.x;HB.grp.position.copy(jw);
+  if(HB.on&&s.mode!==HB.mode)handsOn(null);
+  HB.grp.visible=HB.on;HB.bf.visible=HB.mode==='buff';HB.gg.visible=HB.mode==='grind';me.g.visible=!HB.on;
+  HB.lamp.intensity=HB.on?(HB.mode==='grind'?.55:1.5):0;if(HB.on)HB.lamp.position.copy(cam.position).add(tv.set(0,.15,0));
+  if(HB.on&&HB.mode==='buff'){HB.jx=jw.x;HB.grp.position.copy(jw);
    for(const k of HB.pat){const u=k.userData;u.mt.opacity=u.sg.d?1-u.sg.p*.85:Math.max(0,u.mt.opacity-dt*3);k.visible=u.mt.opacity>.01}
    const tl=HB.tool;tl.visible=HB.c!=null;
    if(HB.c!=null){const c=HB.c,ry=Math.cos(c),rz=-Math.sin(c),n=tv.set(.75,ry,rz).normalize().clone(),tg=new T.Vector3(0,-Math.sin(c),-Math.cos(c)),z=new T.Vector3().crossVectors(tg,n);
     tl.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(tg,n,z));tl.position.set(.005+n.x*(HB.dn?.004:.03),(PR-.004)*ry+n.y*(HB.dn?.004:.03),(PR-.004)*rz+n.z*(HB.dn?.004:.03));
     if(HB.dn){HB.disc.rotation.y+=dt*80;tl.position.x+=Math.sin(time*90)*.0015;
      if(s.buffing){const gp=new T.Vector3(.01,PR*ry,PR*rz).add(jw);emit(gp,s.buffing==='ice'?1:3,1.3,{x:1.2,z:rz*1.5})}}}}
+  else if(HB.on){HB.grp.position.copy(jw);const R1=RR+RT;
+   for(const k of HB.gp){const u=k.userData;
+    if(u.sc){const g=u.sc.g,th=u.sc.st==='thru';u.wm.opacity=Math.max(0,1-g)*.92;u.gm.opacity=th?1:Math.min(1,g*1.25);
+     if(th){u.gm.color.setHex(0x0b0b0b);u.gm.emissiveIntensity=.55}else u.gm.emissiveIntensity=clamp((g-1.6)/(SEC_THRU-1.6),0,1)*.95}// glows red as you get close to grinding through
+    else{const q=u.s,g=Math.min(1,q.g);k.scale.set(u.sc0,u.sc0*Math.max(.1,1-g*.9),u.sc0);
+     if(q.st==='thru'){u.m.color.setHex(0x060606);u.m.emissiveIntensity=.6}else{u.m.color.copy(u.c0).lerp(BRIGHT,g);u.m.emissiveIntensity=clamp((q.g-1.15)/.45,0,1)*.95}}}
+   // the camera follows the grinder round the pipe (only once it nears the edge of the view), so you can reach the bottom
+   if(HB.c!=null){let d=HB.c-HB.vc;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)>.3)HB.vc+=Math.sign(d)*Math.min(Math.abs(d)-.3,dt*2.4)}
+   {const v=HB.vc,dr=tv.set(.95,Math.cos(v),-Math.sin(v)).normalize();camTT.set(jw.x,jw.y+R1*Math.cos(v),jw.z-R1*Math.sin(v));CV.el=Math.asin(dr.y);CV.az=Math.atan2(dr.x,dr.z);CV.r=(.16+PR*.75)*aspK()}
+   const tl=HB.tool;tl.visible=HB.c!=null;
+   if(HB.c!=null){const c=HB.c,ry=Math.cos(c),rz=-Math.sin(c),n=new T.Vector3(-.5,ry,rz).normalize(),tg=new T.Vector3(0,-Math.sin(c),-Math.cos(c)),z=new T.Vector3().crossVectors(tg,n),lift=HB.dn?.002:.025,gx=clamp(HB.gx,-.06,.06);// leans away from you so you can see the disc on the root
+    tl.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(tg,n,z));tl.position.set(gx+n.x*lift,R1*ry+n.y*lift,R1*rz+n.z*lift);
+    if(HB.dn){HB.disc.rotation.y+=dt*80;tl.position.x+=Math.sin(time*90)*.0015;const gt=HB.gt;
+     if(gt&&(gt.act>=0||gt.sa>=0)){const gp=new T.Vector3(gx,R1*ry,R1*rz).add(jw);emit(gp,3,1.5,{x:.5,z:-Math.cos(c)*1.4,dn:ry<0?1:0})}}}}
   // weld smoke: rises, spreads and thins out
   for(const q of wsm){const u=q.userData;if(!q.visible)continue;u.l-=dt;if(u.l<=0){q.visible=false;continue}const a=1-u.l/2.6;q.position.addScaledVector(u.v,dt);u.v.y*=1-dt*.25;const z=.05+a*.55;q.scale.set(z,z,1);q.material.opacity=Math.min(1,a*8)*(1-a)*.42}
   // grinder sparks
-  if(s.grind!=null&&J){const a=s.grind*Math.PI*2,gp=tv.set(jw.x,PY+(PR+.01)*Math.cos(a),(PR+.01)*Math.sin(a)).clone();emit(gp,3,1.6,{x:.8,z:.6});aimArm(me.arms[1],gp)}
+  if(s.grind!=null&&J&&!HB.on){const a=s.grind*Math.PI*2,gp=tv.set(jw.x,PY+(PR+.01)*Math.cos(a),(PR+.01)*Math.sin(a)).clone();emit(gp,3,1.6,{x:.8,z:.6});aimArm(me.arms[1],gp)}
   if(s.burst&&J){emit(tv.set(jw.x,PY+.2,.06).clone(),50,2.6)}
   for(let i=0;i<SPK;i++){const q=i*3,o=i*6;if(sp.l[i]>0){sp.l[i]-=dt;sp.v[q+1]-=6*dt;sp.p[q]+=sp.v[q]*dt;sp.p[q+1]+=sp.v[q+1]*dt;sp.p[q+2]+=sp.v[q+2]*dt;if(sp.p[q+1]<.02){sp.v[q+1]*=-.3;sp.p[q+1]=.02}if(sp.l[i]<=0)sp.p[q+1]=-10}
    const k=.018;spL[o]=sp.p[q];spL[o+1]=sp.p[q+1];spL[o+2]=sp.p[q+2];spL[o+3]=sp.p[q]-sp.v[q]*k;spL[o+4]=sp.p[q+1]-sp.v[q+1]*k;spL[o+5]=sp.p[q+2]-sp.v[q+2]*k}
@@ -1620,7 +1663,8 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   }
  }
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},hands:handsOn,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length}},
+ return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},hands:handsOn,grindHands:handsGrind,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length,gx:HB.gx}},
+  beadPt(c){const R1=RR+RT,v=new T.Vector3(0,R1*Math.cos(c),-R1*Math.sin(c)).add(jw).project(cam),r=R.domElement.getBoundingClientRect();return{x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height,vc:HB.vc}},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
 }
@@ -2013,39 +2057,35 @@ function enterGrind(){
  // secs: the whole root is ground into a U to take out the wagon tracks (8 sections around the pipe); spots: tie-ins, starts, high spots, slag that need feathering
  const t=G.t={spots:pos.map((p,i)=>({p,k:types[i],g:0,st:'bad',faint:Math.random()<.4})),secs:Array.from({length:8},()=>({g:0,need:rand(.5,.8),st:'bad'})),sa:-1,sp:0,act:-1,t:0,chase:0,cs:G.chaseK/dur,done:false,miss:0,thru:0,yell:0};
  G.mode='grind';S3.view('grind');
- taskHead('grind','Grind the root','Grind out the wagon tracks. Feather bad spots. Don\'t grind through.');
+ taskHead('grind','Grind the root','Grind out the wagon tracks. Feather the bad spots. Don\'t grind through.');
  body(`<div class="mrow" style="grid-template-columns:auto minmax(0,1fr)"><span id="cT" style="font-variant-numeric:tabular-nums">HOT PASS 5:00</span><div class="meter chs"><i id="cH"></i></div></div><p class="want" id="gS"></p>
- <div class="strip" id="gs"><div class="bead"></div>${t.secs.map((s,i)=>`<div class="rootsec" id="sc${i}" style="left:${i*12.5}%"><b class="gp"><u></u></b></div>`).join('')}${t.spots.map((s,i)=>`<button class="spot k-${s.k}${s.faint?' faint':''}" id="sp${i}" data-i="${i}" type="button" style="left:${s.p.toFixed(1)}%" aria-label="${SPOT[s.k].n}"><i></i><b class="gp"><u></u></b></button>`).join('')}
- <span class="clk" style="left:2px">12</span><span class="clk" style="left:25%">3</span><span class="clk" style="left:50%">6</span><span class="clk" style="left:75%">9</span><span class="clk" style="left:calc(100% - 2px)">12</span></div>
+ <p class="setup" id="gL"></p>
  <button class="btn pin" id="gD" type="button">Root's clean. Go!</button>`);
- const gs=$('gs');
- // the grinder works on whatever is under your finger: a bad spot if there is one, otherwise that section of root
- const hit=e=>{const r=gs.getBoundingClientRect();return {x:clamp((e.clientX-r.left)/r.width*100,0,99.9),y:(e.clientY-r.top)/r.height}};
- gs.addEventListener('pointerdown',e=>{e.preventDefault();audio();const h=hit(e);
-  if(h.y>.12&&h.y<.88){t.dn=1;t.sp=h.x;try{gs.setPointerCapture(e.pointerId)}catch(_){}grindAt()}
-  else{t.miss++;t.chase+=.03;tone(220,.06,'square',.04);if(G.time-t.yell>1.4){t.yell=G.time;say('griff',pick(["That's the bevel. Grind the root.","Root's in the middle, Kid.","What are you grinding? Stay on the root!"]))}}});
- gs.addEventListener('pointermove',e=>{if(!t.dn)return;t.sp=hit(e).x;grindAt()});
- const up=()=>{t.dn=0;grindAt()};
- gs.addEventListener('pointerup',up);gs.addEventListener('pointercancel',up);gs.addEventListener('lostpointercapture',up);
+ S3.grindHands(t);
  $('gD').addEventListener('click',()=>grindDone(false));
  say('griff',pick(["Grind it. Rusty's coming. Hurry up fuck.","Get them wagon tracks out, Kid. Feather the tie-ins. Don't you grind through my root.","Clean that up before Rusty gets here."]));
  updGrindUI();
 }
-function updGrindUI(){const t=G.t;if(!$('cH'))return;$('cH').style.width=Math.min(100,t.chase*100)+'%';
+function updGrindUI(){const t=G.t;if(!$('cH'))return;
+ {const n=t.spots.filter(s=>s.st==='bad').length,w=t.secs.filter(s=>s.st==='bad').length,l=$('gL');if(l)l.textContent=`Bad spots left: ${n} · Wagon tracks left: ${w} of 8`}$('cH').style.width=Math.min(100,t.chase*100)+'%';
  {const s=Math.max(0,Math.ceil((1-t.chase)*300));$('cT').textContent='HOT PASS '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')} // the hot pass must start within 5 minutes of the root
  const left=t.spots.filter(s=>s.st==='bad').length+t.secs.filter(s=>s.st==='bad').length;
- $('gS').textContent=t.chase>.75?"Rusty's right behind you!":t.chase>.4?`Rusty's on his way up · ${left} spot${left===1?'':'s'} left?`:`Rusty's finishing the last joint · grind out the wagon tracks`;
+ $('gS').textContent=t.chase>.75?"Rusty's right behind you!":t.chase>.4?"Rusty's on his way up":`Rusty's finishing the last joint · grind out the wagon tracks`;
  if(t.act>=0){const s=t.spots[t.act],u=document.querySelector('#sp'+t.act+' .gp u');if(u){u.style.width=Math.min(100,s.g/1.6*100)+'%';u.style.background=s.g<1?'var(--yl)':s.g<1.35?'var(--ok)':'var(--bad)'}}
  if(t.sa>=0){const s=t.secs[t.sa],u=document.querySelector('#sc'+t.sa+' .gp u');if(u){u.style.width=Math.min(100,s.g/SEC_THRU*100)+'%';u.style.background=s.g<1?'var(--yl)':s.g<SEC_WARN?'var(--ok)':'var(--bad)'}}}
 const SEC_WARN=2.2,SEC_THRU=2.8;// a section is clean at 1 (about 2 sweeps); it glows red at SEC_WARN and you're through the root at SEC_THRU
 function grindAt(){const t=G.t;let a=-1,s=-1;
- if(t.dn){a=t.spots.findIndex(q=>(q.st==='bad'||q.st==='flush')&&Math.abs(q.p-t.sp)<5.5);if(a<0)s=Math.floor(t.sp/12.5)}
+ if(t.dn){const wn=clamp(7.2/JOB.pipe.od/Math.PI,2.2,5.5);/* about the grinder disc's reach, in % of the way round */a=t.spots.findIndex(q=>(q.st==='bad'||q.st==='flush')&&Math.min(Math.abs(q.p-t.sp),100-Math.abs(q.p-t.sp))<wn);if(a<0)s=Math.floor(t.sp/12.5)}
  if(t.act>=0&&t.act!==a){const q=t.spots[t.act],el=$('sp'+t.act);el&&el.classList.remove('grinding','hot');if(q.st==='flush'){q.st='clean';el&&(el.className='spot clean');tone(1200,.06,'triangle',.05)}}
  if(t.sa>=0&&t.sa!==s){const el=$('sc'+t.sa);el&&el.classList.remove('grinding','hot')}
  if(a>=0&&a!==t.act){const el=$('sp'+a);el&&el.classList.add('grinding')}
  t.act=a;t.sa=s}
 function updGrind(dt){
  const t=G.t;if(t.done)return;t.t+=dt;t.chase+=t.cs*dt;
+ // hands-on: the grinder works on the root wherever it's pressed in the 3D view; pressing on the bevel or the pipe beside it is wasted time
+ {const h=S3.handPtr(),on=h.dn&&h.c!=null,root=on&&Math.abs(h.gx||0)<.035;t.dn=root?1:0;if(root)t.sp=h.c/(Math.PI*2)*100;
+  if(on&&!root){t.off=(t.off||0)+dt;if(t.off>.7){t.off=0;t.miss++;t.chase+=.03;tone(220,.06,'square',.04);if(G.time-t.yell>1.4){t.yell=G.time;say('griff',pick(["That's the bevel. Grind the root.","Root's in the middle, Kid.","What are you grinding? Stay on the root!"]))}}}else t.off=0;
+  grindAt();if(t.dn&&Math.random()<dt*14)tone(rand(170,230),.05,'sawtooth',.018)}
  if(t.sa>=0&&t.secs[t.sa].st!=='thru'){const s=t.secs[t.sa],el=$('sc'+t.sa);s.g+=dt*G.grindK/s.need;
   if(el){el.classList.add('grinding');el.style.setProperty('--w',Math.max(0,1-s.g).toFixed(2))}
   if(s.g>=1&&s.st==='bad'){s.st='clean';el&&el.classList.add('clean');tone(1200,.05,'triangle',.04)}

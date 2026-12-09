@@ -58,7 +58,8 @@ One step at a time; Shad tries each before the next.
 - [ ] R2e. **CURRENT: Shad looks at the crew in the game** (and checks a phone stays smooth). Then R3.
 ## Round 6: the plan Shad approved 2026-12-09 (full plan: ~/.claude/plans/concurrent-squishing-papert-*.md)
 One step at a time; Shad tries each before the next. Artifact is PUBLIC now: publish with shared_live "public" + title.
-- [ ] H2. **CURRENT** Grind the root hands-on: drag the grinder along the bead, bad spots painted on the bead, camera follows round the pipe, hot pass still chasing.
+- [x] H2. Grind the root hands-on (2026-12-09, published). Press on the root bead in 3D and drag; camera follows round the pipe; lumps, slag, starts and tie-ins sit on the bead; wagon tracks are dark edge lines per eighth; ground metal turns bright, glows red near grind-through. Test: `tests/check_grind.py index.html [--size=WxH]`.
+- [ ] **CURRENT: Shad tries hands-on grinding** (and buffing). Then H3.
 - [ ] H3. Preheat hands-on: drag the torch round, heat colour per sector, temp stick check at the end.
 - [ ] H4. Signal the hoe with swipes (boom up/down, swing, fist to stop), land the joint at the clamp.
 - [ ] H5. Fit-up and tool calls: tap the real tool in 3D to hand it over.

@@ -259,3 +259,11 @@ Looked at real photos (Wikimedia Commons: "Gas pipeline welding, Azna 2017", "Ga
 - 28, sharp pipeliner, no patience for slow or sloppy. Best buddy or screaming, nothing in between.
 - Runs on no sleep, energy drinks and money: day trades and bets on everything from his phone (up or down thousands on oil and gas, fifty bucks on the crew's joint count).
 - Shad said no drink or drug jokes; sleep is fine. Shad asked for "very conservative, far right"; left out because he's a real person and politics is personal. Ask Shad if he wants it anyway, and whether Dylan knows about the game.
+
+## H2 hands-on root grinding (2026-12-09)
+- `handsGrind(t)` in build3D (exposed as `S3.grindHands`) builds, in `HB.gg`: per section (8, clock i*45° to (i+1)*45°) two dark wagon-track strips at the bead edges and a bright ground band over the crown; per spot a small mesh on the bead (hi lump, slag blobs, start crater, tie-in lump with a seam). It reads `t.secs`/`t.spots` live each frame: tracks fade, band brightens, red glow from g 1.6 up to SEC_THRU, black when through; spots flatten and brighten, glow from 1.15, black when through.
+- `HB.mode` is 'buff' or 'grind'; buffing pieces moved into `HB.bf`. `hbAt` in grind mode hits a cylinder of radius RR+RT round the pipe axis and sets `HB.c` (clock) and `HB.gx` (distance along the pipe from the joint). Grinding counts only when |gx| < 3.5 cm; pressing beside it for 0.7 s is a miss (Griff yells).
+- Camera: `HB.vc` eases toward the grinder once it's more than 0.3 rad off-centre; target is the bead at `HB.vc`, looking from the +x side.
+- Spot reach is now the disc size: 7.2/od/pi % of the way round (2.2 to 5.5 %), not a flat 5.5 %.
+- With a mouse, hovering aims the grinder (pointermove updates `HB.c` for mouse pointers); touch needs a press.
+- Headlamp 0.55 in grind mode (1.5 washed the close-up out).
