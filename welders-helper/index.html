@@ -1014,6 +1014,49 @@ function build3D(){
  {const g=new T.Group();g.position.set(1.45,0,-.95);sc.add(g);const m=Ph(0xe4e7ea,60);
   const c=new T.Mesh(new T.CylinderGeometry(.19,.19,.95,18),m);c.position.y=.5;g.add(c);const d=new T.Mesh(new T.SphereGeometry(.19,18,8,0,6.3,0,1.57),m);d.position.y=.97;g.add(d);
   const col=new T.Mesh(new T.CylinderGeometry(.1,.1,.16,12,1,true),M(0x9aa1a8,{side:T.DoubleSide}));col.position.y=1.2;g.add(col)}
+ // right-of-way on the far side: spoil pile, orange snow fence on T-posts (gap where the rig drove in), a parked sideboom, a light tower aimed at the hoarding.
+ // All merged meshes and glow sprites: no extra real lights. Snow parts use the snow colour so they hide in summer.
+ const towerGlowM=new T.SpriteMaterial({map:glow('rgba(255,250,236,1)','rgba(255,236,190,.45)'),blending:T.AdditiveBlending,depthWrite:false,transparent:true});
+ {const e=new T.Euler(),q=new T.Quaternion(),m4=new T.Matrix4(),v=new T.Vector3(),sv=new T.Vector3(),Y=new T.Vector3(0,1,0);
+  const put=(list,g,x,y,z,hex,rx,ry,rz,sx,sy,sz)=>{e.set(rx||0,ry||0,rz||0);q.setFromEuler(e);m4.compose(v.set(x,y,z),q,sv.set(sx||1,sy||1,sz||1));list.push([g.applyMatrix4(m4),hex])};
+  const rod=(list,a,b,r,hex)=>{const d=b.clone().sub(a),l=d.length();q.setFromUnitVectors(Y,d.normalize());m4.compose(a.clone().add(b).multiplyScalar(.5),q,sv.set(1,1,1));list.push([new T.CylinderGeometry(r,r,l,8).applyMatrix4(m4),hex])};
+  const snowMesh=(list,p)=>{const g=mergeParts(list);g.deleteAttribute('color');const m=new T.Mesh(g,M(0xf3f6fa));p.add(m);return m};
+  const vc=(list,p,mat)=>{const m=new T.Mesh(mergeParts(list),mat);p.add(m);return m};
+  // spoil pile: frozen dirt with snow on top, between the far track and the windrow
+  {const D=[],SN=[];for(let x=-70;x<=70;x+=2.6){const sy=rand(.75,1.15),sx=rand(1.8,2.4),zz=-7.45+rand(-.15,.15),xx=x+rand(-.6,.6),ry=rand(-.2,.2);
+    put(D,new T.SphereGeometry(1,12,8),xx,-.15,zz,Math.random()<.3?0x6b5a44:0x4f4237,0,ry,0,sx,sy*1.1,1.2);
+    put(SN,new T.SphereGeometry(1,12,4,0,Math.PI*2,0,Math.PI/3.4),xx,-.15,zz,0xffffff,0,ry,0,sx*1.03,sy*1.13,1.24)}// snow only on the top, dirt shows on the sides
+   vc(D,sc,M(0xffffff,{vertexColors:true}));snowMesh(SN,sc)}
+  // snow fence: orange plastic mesh (thick enough to stay solid far away) on green T-posts at z=-6
+  {const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';for(let y=0;y<64;y+=21)x.fillRect(0,y,64,8);for(let i=0;i<64;i+=16)x.fillRect(i,0,5,64);
+   const P=[];for(const[x0,x1]of[[-42,-9],[-1.5,42]]){const len=x1-x0,t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(len/.42,1.15/.36);
+    const fm=new T.Mesh(new T.PlaneGeometry(len,1.15),M(0xff5a14,{map:t,alphaTest:.3,side:T.DoubleSide}));fm.position.set((x0+x1)/2,.62,-6);sc.add(fm);
+    for(let px=x0;px<=x1+.01;px+=2.4){put(P,new T.BoxGeometry(.045,1.5,.05),px,.7,-6.03,0x2f4a2a);put(P,new T.BoxGeometry(.11,.02,.05),px,.06,-6.03,0x2f4a2a)}}
+   vc(P,sc,M(0xffffff,{vertexColors:true}))}
+  // sideboom (pipelayer) parked ahead: tracks, yellow body, cab, counterweight on the far side, A-frame boom over the line, hook block
+  {const S=[],K=[],G=[],SN=[],YL=0xf2b70f,BK=0x1b1d20,X=13,Z=-3.8;
+   const bx=(l,xa,xb,ya,yb,za,zb,h)=>put(l,new T.BoxGeometry(xb-xa,yb-ya,zb-za),X+(xa+xb)/2,(ya+yb)/2,Z+(za+zb)/2,h);
+   for(const z of[-1.05,1.05]){bx(K,-2.1,2.1,.05,.75,z-.32,z+.32,BK);for(const x of[-2.1,2.1])put(K,new T.CylinderGeometry(.35,.35,.64,14),X+x,.4,Z+z,BK,Math.PI/2)}
+   bx(S,-1.7,1.7,.75,1.75,-.9,.9,YL);bx(S,-2.3,-1.7,.8,1.45,-.75,.75,YL);bx(K,-2.32,-2.3,.9,1.35,-.6,.6,0x2a2d31);
+   bx(G,.27,1.53,2.1,2.85,-.78,.58,0x10161d);for(const x of[.27,1.53])for(const z of[-.78,.58])bx(S,x-.04,x+.04,1.75,2.95,z-.04,z+.04,YL);
+   bx(S,.27,1.53,1.75,2.1,-.78,.58,YL);bx(S,.22,1.58,2.95,3.02,-.83,.63,YL);bx(SN,.24,1.56,3.02,3.08,-.81,.61);bx(SN,-1.68,.2,1.75,1.8,-.88,.88);
+   put(K,new T.CylinderGeometry(.06,.06,.7,8),X-1.2,2.1,Z-.5,BK);
+   for(let k=0;k<4;k++)bx(S,-1.4,1.4,.9+k*.32,1.17+k*.32,-1.78,-1.42,k%2?BK:YL);
+   const tip=new T.Vector3(X,6.4,Z+3.9);for(const x of[-1.2,1.2])rod(S,new T.Vector3(X+x,1.0,Z+1.05),tip,.07,YL);
+   for(const f of[.3,.6]){const a=new T.Vector3(X-1.2,1.0,Z+1.05).lerp(tip,f),b=new T.Vector3(X+1.2,1.0,Z+1.05).lerp(tip,f);rod(S,a,b,.04,YL)}
+   rod(K,tip,new T.Vector3(X-.2,3.1,Z-.4),.012,0x222222);for(const d of[-.05,.05])rod(K,tip.clone().add(new T.Vector3(d,0,0)),new T.Vector3(X+d,2.65,Z+3.9),.01,0x222222);
+   bx(S,-.15,.15,2.25,2.65,3.8,4.0,YL);put(K,new T.TorusGeometry(.09,.025,6,12,4.4),X,2.12,Z+3.9,0x2a2d31,0,Math.PI/2,0);
+   vc(S,sc,Ph(0xffffff,50,{vertexColors:true}));vc(K,sc,M(0xffffff,{vertexColors:true}));vc(G,sc,Ph(0xffffff,120,{vertexColors:true,specular:0x8899aa}));snowMesh(SN,sc)}
+  // light tower: trailer with a genset, outriggers, mast, four lamps tilted down at the hoarding; glow sprites brighten at night
+  {const S=[],K=[],LT=[],tw=new T.Group();tw.position.set(5.8,0,-4.6);tw.rotation.y=Math.atan2(-5.8,4.6);sc.add(tw);
+   put(S,new T.BoxGeometry(1.0,.95,1.4),0,.95,0,0xdedbd2);put(K,new T.BoxGeometry(1.1,.12,1.6),0,.42,0,BKc());put(K,new T.BoxGeometry(.08,.08,1.1),0,.42,-1.3,BKc());
+   for(const x of[-.62,.62])put(K,new T.CylinderGeometry(.3,.3,.18,12),x,.3,.15,0x141414,0,0,Math.PI/2);
+   for(const x of[-.5,.5])for(const z of[-.75,.75])put(K,new T.BoxGeometry(.06,.55,.06),x*1.5,.25,z*1.3,BKc(),0,0,x>0?-.5:.5);
+   put(S,new T.CylinderGeometry(.075,.085,5.9,10),0,4.35,-.2,0x9aa0a6);put(S,new T.BoxGeometry(1.7,.08,.08),0,7.25,-.2,0x9aa0a6);
+   for(const[x,y]of[[-.62,7.45],[-.2,7.45],[.2,7.45],[.62,7.45]]){put(K,new T.BoxGeometry(.38,.3,.14),x,y,-.15,0x2a2d31,.55);put(LT,new T.BoxGeometry(.32,.24,.01),x,y-.04,-.07,0xfff8e6,.55);
+    const sp=new T.Sprite(towerGlowM);sp.position.set(x,y-.08,-.02);sp.scale.set(1.5,1.5,1);tw.add(sp)}
+   vc(S,tw,Ph(0xffffff,40,{vertexColors:true}));vc(K,tw,M(0xffffff,{vertexColors:true}));vc(LT,tw,new T.MeshBasicMaterial({vertexColors:true}))}
+  function BKc(){return 0x1b1d20}}
  // hoe (excavator) that swings the next joint in
  const hoe=new T.Group();hoe.position.set(6.2,0,5.0);sc.add(hoe);
  const yl=Ph(0xf2b70f,50),hblk=M(0x1b1d20);const pivot=new T.Vector3(6.2,1.9,4.1);
@@ -1166,7 +1209,7 @@ function build3D(){
   const p=LP[Lt],k=Math.min(1,dt*.8);Lc.sky.lerp(tcol.setHex(p[0]),k);Lc.hemi=lerp(Lc.hemi,p[1],k);Lc.sun=lerp(Lc.sun,p[2],k);Lc.el=lerp(Lc.el,p[3],k);Lc.night=lerp(Lc.night,p[4],k);
   sc.background.copy(Lc.sky);sc.fog.color.copy(Lc.sky);sc.fog.density=lerp(.012,.03,Lc.night);hemi.intensity=Lc.hemi+.06;hemi.groundColor.copy(Lc.sky).multiplyScalar(.5).add(gcol.setRGB(.25,.27,.3));
   sun.intensity=Lc.sun;sun.position.set(-55,Lc.el*60+2,-40);sun.color.setHex(Lc.el<.15?0xffa66a:0xffe6cc);
-  const n=Lc.night;rigSpot.intensity=1.1*n;hoardLamp.intensity=.55*n+.08;me.hl.intensity=.9*n;if(PK==='snow')snM.color.setScalar(lerp(1,.75,n));
+  const n=Lc.night;rigSpot.intensity=1.1*n;towerGlowM.opacity=.15+.85*n;hoardLamp.intensity=.55*n+.08;me.hl.intensity=.9*n;if(PK==='snow')snM.color.setScalar(lerp(1,.75,n));
   // pipe string slides so the current joint sits at x=0; sections ahead are strung out beside the line
   pipe.position.x=lerp(pipe.position.x,-s.j*SEC,Math.min(1,dt*2.2));
   for(const i in secs){const g=secs[i],ii=+i;let tx=ii*SEC+SEC/2,ty=PY,tz=0,hanging=false;
