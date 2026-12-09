@@ -1213,7 +1213,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
    mesh(hd,new T.SphereGeometry(.148,16,10,0,Math.PI*2,0,Math.PI/2),hm,0,.03,0,1,.82,1.08);
    mesh(hd,new T.CylinderGeometry(.154,.154,.022,18),hm,0,.035,0,1,1,1.08);
    mesh(hd,new T.CylinderGeometry(.19,.19,.016,18,1,false,-.9,1.8),hm,0,.03,.012);
-   mesh(hd,new T.SphereGeometry(.15,12,8),hm,0,.032,0,.12,.84,1.1);
+   mesh(hd,new T.SphereGeometry(.15,12,8,0,Math.PI*2,0,Math.PI/2),hm,0,.032,0,.12,.84,1.1);// centre ridge: top half only, so it can't poke through the face
    if(o.lamp)mesh(hd,new T.CylinderGeometry(.142,.142,.018,18,1,true),dark,0,.075,0,1,1,1.08);
    if(o.stickers){const SC=[0xd21f26,0xffd23f,0x2a9d4a,0x2f6fd0,0xffffff,0xff8a1f,0x111111,0x8e44ad],SP=[[1.25,.32],[1.8,.62],[2.35,.28],[2.95,.5],[-2.55,.3],[-2.1,.72],[.75,.92],[3.1,1.05],[2.2,1.0],[-2.95,.82],[1.0,.55]],parts=[],qq=new T.Quaternion(),mm=new T.Matrix4(),Z=new T.Vector3(0,0,1),one=new T.Vector3(1,1,1);
     for(let i=0;i<Math.min(o.stickers,SP.length);i++){const[ph,th]=SP[i],n=new T.Vector3(Math.sin(ph)*Math.cos(th),Math.sin(th),Math.cos(ph)*Math.cos(th));
@@ -1587,7 +1587,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   const eb=eyes?new T.Box3().setFromObject(eyes):null,EY=eb?((eb.min.y+eb.max.y)/2-bb.min.y)/H:.93,EZ=eb?eb.min.z/SCL-.03:0;
   const bm=body.material;if(bm.map)bm.map.encoding=T.LinearEncoding;// the game draws in plain (linear) colour like the rest of the scene
   // head size and centre, to seat the existing hats, hoods and glasses on the real head
-  const hk=Math.min(1.15,Math.max(.9,(hb.max.x-hb.min.x)/2/.125)),hC=new T.Vector3((hb.min.x+hb.max.x)/2,hb.max.y-.125*hk,(hb.min.z+hb.max.z)/2);
+  const hk=Math.min(1.15,Math.max(.9,(hb.max.x-hb.min.x)/2/.125)),hC=new T.Vector3((hb.min.x+hb.max.x)/2,hb.max.y-.125*hk+.016,(hb.min.z+hb.max.z)/2);
   // rest pose (T-pose) of the bones, in the figure's own space
   const bone=n=>BN.find(b=>b.name===n),W=n=>{const b=bone(n),p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();b.matrixWorld.decompose(p,q,s);return{p,q}};
   const off={},Z=new T.Vector3(0,0,1),rz=a=>new T.Quaternion().setFromAxisAngle(Z,a);
