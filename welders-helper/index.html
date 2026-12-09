@@ -47,6 +47,14 @@ button{font:inherit;color:inherit}
 /* Scene */
 #scene{grid-area:scene;position:relative;overflow:hidden;background:#070b15}
 #scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* free roam: no side panel, a thumb stick bottom-left and one action button bottom-right */
+body.roam #panel{display:none!important}
+body.roam #app{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;grid-template-areas:"hud" "scene" "talk"!important}
+#roamUI{position:absolute;inset:0;pointer-events:none;z-index:4}#roamUI[hidden]{display:none}
+#stick{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:16px;width:124px;height:124px;border-radius:50%;background:#ffffff12;border:2px solid #ffffff45;pointer-events:auto;touch-action:none}
+#stick i{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:50%;background:#ffffffb8;box-shadow:0 2px 8px #0009;pointer-events:none}
+#act{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:20px;min-width:112px;max-width:180px;min-height:112px;border-radius:56px;background:var(--hv);color:#1a0d02;font:800 16px/1.1 var(--fc);pointer-events:auto;border:0;padding:8px 14px;box-shadow:0 4px 14px #000a;touch-action:none}
+#act[hidden]{display:none}
 .sbtn{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:3}
 .sb{border:1px solid #ffffff33;background:#000a;border-radius:8px;padding:0 10px;height:34px;font:700 12.5px/1 var(--fc);letter-spacing:.04em;cursor:pointer;white-space:nowrap}
 .sb:focus-visible{outline:2px solid var(--arc)}
@@ -215,6 +223,7 @@ body.coach .tbar{visibility:hidden}/* Day 1 guided joint: no clock */
 @media (orientation:landscape){
  #app{grid-template-columns:minmax(0,1fr) clamp(300px,36vw,380px);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"hud panel" "scene panel"}
  #panel{border-left:3px solid var(--hv)}
+ body.roam #talk{margin:0 210px 10px 160px}
  #talk{grid-area:scene;align-self:end;margin:0 8px 8px;border:1px solid var(--line);border-left:4px solid var(--hv);border-radius:9px;background:#0b0e12e8;min-height:0}
  #hud{padding:4px 10px 5px}
 }
@@ -365,7 +374,8 @@ body.coach .tbar{visibility:hidden}/* Day 1 guided joint: no clock */
  <div id="scene">
   <div id="flash"></div><div id="toasts"></div>
   <div id="card" hidden><b id="cdN"></b><span id="cdR"></span></div>
-  <div class="sbtn"><button class="sb" id="mute" type="button">Sound on</button><button class="sb" id="reset" type="button">Reset view</button></div>
+  <div class="sbtn"><button class="sb" id="rquit" type="button" hidden>Menu</button><button class="sb" id="mute" type="button">Sound on</button><button class="sb" id="reset" type="button">Reset view</button></div>
+  <div id="roamUI" hidden><div id="stick" aria-label="Move"><i></i></div><button id="act" type="button" hidden></button></div>
   <div id="no3d" hidden>The 3D job site needs an internet connection to load. The game still plays.</div>
  </div>
  <div id="talk"><div id="av">G</div><div class="dt"><div id="wname">GRIFF · TOP GUNN WELDING</div><div id="wline">You the new helper? Grab the torch. Hurry up fuck.</div></div></div>
@@ -784,7 +794,7 @@ const chime=()=>{tone(784,.1,'triangle',.07);setTimeout(()=>tone(1175,.16,'trian
 const bang=()=>{tone(70,.35,'square',.14);tone(180,.2,'sawtooth',.06)};
 
 /* ======================= 3D SCENE ======================= */
-const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},grindHands(){},beadPt(){return{x:0,y:0}},handPtr(){return{dn:false,c:null}},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
+const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},grindHands(){},beadPt(){return{x:0,y:0}},handPtr(){return{dn:false,c:null}},resetView(){},roam(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
 if(!window.THREE)$('no3d').hidden=false;
 
 function build3D(){
@@ -1379,6 +1389,23 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  const LP={'Dark':[0x070b15,.12,0,.05,1],'First light':[0x1b2442,.2,.04,.05,.9],'Sunrise-ish':[0xc98f7e,.4,.32,.12,.6],'Low sun':[0xa3bad0,.55,.68,.25,.2],'Daylight':[0x8fb2d2,.62,.95,.6,0],'Sun dropping':[0xcf9a74,.46,.48,.14,.35],'Dusk':[0x2a2444,.22,.08,.03,.85],'Dark again':[0x070b15,.12,0,.05,1]};
  const Lc={sky:new T.Color(0x070b15),hemi:.12,sun:0,el:.05,night:1};let Lt='Dark';const tcol=new T.Color(),gcol=new T.Color();
  let shakeA=0,time=0,swT=9,swOn=false,stT=9,wasWeld=false;const jw=new T.Vector3(),hang=new T.Vector3(),hp0=new T.Vector3();
+ // ---- free roam: the stick (or WASD) drives your helper relative to where the camera looks; drag the screen to look around
+ const RM={on:false,box:null,b:new T.Box3()};
+ function roam(on){RM.on=!!on;if(!on)return;rig.updateMatrixWorld(true);RM.box=new T.Box3().setFromObject(rig).expandByScalar(.15);
+  me.g.position.set(1.4,0,1.7);me.g.rotation.y=Math.PI+.6;vName='roam';
+  camTT.set(1.4,1.25,1.7);camT.copy(camTT);CV.az=cv.az=me.g.rotation.y+Math.PI;CV.el=cv.el=.3;CV.r=cv.r=3.1}
+ function roamMe(dt,s){const mv=s.mv||{x:0,y:0},g=me.g,az=cv.az;
+  const vx=-Math.sin(az)*mv.y+Math.cos(az)*mv.x,vz=-Math.cos(az)*mv.y-Math.sin(az)*mv.x,m=Math.min(1,Math.hypot(vx,vz));
+  const under=Math.abs(g.position.z)<.34;// under the pipe: crouch and shuffle
+  if(m>.06){const d=Math.hypot(vx,vz);walk(me,g.position.x+vx/d,g.position.z+vz/d,dt,(m>.93?2.8:1.7)*m*(under?.45:1))}else walk(me,g.position.x,g.position.z,dt);
+  // bump into the crew and Griff's rig instead of walking through them
+  for(const p of[griff,kurt,dylan,rusty,tanner,shayne]){if(!p.g.visible)continue;const q=p.g.position,dx=g.position.x-q.x,dz=g.position.z-q.z,d=Math.hypot(dx,dz);if(d<.5&&d>1e-4){g.position.x=q.x+dx/d*.5;g.position.z=q.z+dz/d*.5}}
+  const B=RM.box;if(B){const x=g.position.x,z=g.position.z;if(x>B.min.x&&x<B.max.x&&z>B.min.z&&z<B.max.z){const o=[x-B.min.x,B.max.x-x,z-B.min.z,B.max.z-z],i=o.indexOf(Math.min(...o));if(i===0)g.position.x=B.min.x;else if(i===1)g.position.x=B.max.x;else if(i===2)g.position.z=B.min.z;else g.position.z=B.max.z}}
+  g.position.x=clamp(g.position.x,-30,30);g.position.z=clamp(g.position.z,-12,12);
+  me.up.rotation.x=lerp(me.up.rotation.x,under?.95:.12,dt*6);relax(me.arms[0],dt,-.25,.2);relax(me.arms[1],dt,-.25,-.2);
+  // the camera rides behind and above; walking forward slowly swings it in behind you
+  camTT.set(g.position.x,under?.95:1.3,g.position.z);camT.lerp(camTT,Math.min(1,dt*7));
+  if(mv.y>.5&&Math.abs(mv.x)<.5)CV.az=lerpAng(CV.az,g.rotation.y+Math.PI,Math.min(1,dt*1.3))}
  function walk(p,x,z,dt,spd){const g=p.g,dx=x-g.position.x,dz=z-g.position.z,d=Math.hypot(dx,dz);if(d>.03){const s=Math.min(d,(spd||2.2)*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;g.rotation.y=lerpAng(g.rotation.y,Math.atan2(dx,dz),Math.min(1,dt*8));g.position.y=Math.abs(Math.sin(time*9))*.04;if(p.legs){const w=Math.sin(time*9)*.45;p.legs[0].rotation.x=w;p.legs[1].rotation.x=-w}return true}g.position.y=0;if(p.legs)for(const l of p.legs)l.rotation.x*=.8;return false}
  function face(p,x,z,dt){p.g.rotation.y=lerpAng(p.g.rotation.y,Math.atan2(x-p.g.position.x,z-p.g.position.z),Math.min(1,dt*5))}
  function lerpAng(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t}
@@ -1476,13 +1503,15 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   griff.hd.rotation.y=Math.sin(time*31)*shakeA*.25+(welding?0:Math.sin(time*.5)*.25);
   griff.up.rotation.x=.3+(welding||s.strike>0?.12:0)+Math.sin(time*1.6)*.015;
   griff.arms[0].rotation.x=lerp(griff.arms[0].rotation.x,welding?-1.0:-.3,dt*4);
-  // helper: walks to where the task is
+  // helper: walks to where the task is (or, in free roam, wherever you drive him)
+  if(s.mode==='roam')roamMe(dt,s);else{
   const mt=s.mode==='signal'?[1.3,3.5]:s.mode==='root'?[atWelder.x,atWelder.z]:s.mode==='pack'?[-1.7,.9]:s.mode==='grind'||s.mode==='buff'?[.78,-.74]:s.mode==='fit'?[.75,.6]:[.95,.42];
   const moving=walk(me,mt[0],mt[1],dt);
   if(!moving){if(s.mode==='signal')face(me,6.2,4.2,dt);else if(s.mode==='root')face(me,welderPt.x,welderPt.z,dt);else face(me,0,0,dt)}
   if(pre){me.up.rotation.x=lerp(me.up.rotation.x,.32,dt*5);aimArm(me.arms[0],tFrom.clone());aimArm(me.arms[1],tFrom.clone().lerp(tTo,.25))}
   else if(s.mode==='signal'&&!moving){me.up.rotation.x=lerp(me.up.rotation.x,.05,dt*5);const c=s.cmd;relax(me.arms[0],dt,c==='U'?-2.9:c==='L'?-1.6:-1.3,c==='L'?-.9:-.2);relax(me.arms[1],dt,c==='S'?-1.6:c==='D'?-.4:c==='R'?-1.6:-.3,c==='R'?.9:c==='S'?.6:.15)}
   else{me.up.rotation.x=lerp(me.up.rotation.x,s.grind!=null?.38:.12,dt*5);relax(me.arms[0],dt,s.mode==='root'?-1.1:-.3,.25);if(s.grind==null)relax(me.arms[1],dt,s.mode==='tool'?-1.3:-.2,-.15)}
+  }
   me.hd.rotation.y=Math.sin(time*.7)*.18;
   // Kurt the spacer: at the clamp for signal/fit, otherwise off to the side
   lineClamp.visible=!!s.clampOn;
@@ -1663,7 +1692,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   }
  }
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},hands:handsOn,grindHands:handsGrind,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length,gx:HB.gx}},
+ return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){if(RM.on){CV.az=me.g.rotation.y+Math.PI;CV.el=.3;CV.r=3.1}else view(vName)},roam,mePos(){return me.g.position.toArray()},hands:handsOn,grindHands:handsGrind,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length,gx:HB.gx}},
   beadPt(c){const R1=RR+RT,v=new T.Vector3(0,R1*Math.cos(c),-R1*Math.sin(c)).add(jw).project(cam),r=R.domElement.getBoundingClientRect();return{x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height,vc:HB.vc}},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
@@ -1671,21 +1700,30 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
 
 /* ======================= GAME ======================= */
 let G=null;
-const IN={torch:false};
+const IN={torch:false,sx:0,sy:0,K:{}};
 const BASE=['buff','signal','fit','preheat','root','grind','pack'];
 
 const inSeason=x=>!x.w||(Array.isArray(x.w)?x.w.includes(SE.k):x.w===SE.k);
 // o (career only): tm timer multiplier, loss patience-loss multiplier, drift/heatK/grindK/toolK/chaseK/fitK tool and camp effects, gw Dylan goodwill, pat starting patience, orient
+/* ---- free roam (new): walk your helper around the joint ---- */
+function roamMv(){const K=IN.K;let x=IN.sx+((K.KeyD||K.ArrowRight)?1:0)-((K.KeyA||K.ArrowLeft)?1:0),y=IN.sy+((K.KeyW||K.ArrowUp)?1:0)-((K.KeyS||K.ArrowDown)?1:0);const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}return{x,y}}
+function startRoam(){audio();CM=false;if(SE!==SEASONS[0]){SE=SEASONS[0];S3.season(SE)}
+ G=mkG(1,{});G.mode='roam';G.t={};S3.clear();$('intro').hidden=true;$('end').hidden=true;
+ document.body.classList.add('roam');$('roamUI').hidden=false;$('rquit').hidden=false;S3.roam(true);requestAnimationFrame(()=>S3.resize());
+ say('griff',pick(["Walk around, get a feel for it. Then get over here. Hurry up fuck.","Quit standing there, Kid. Come here."]))}
+function quitRoam(){document.body.classList.remove('roam');$('roamUI').hidden=true;$('rquit').hidden=true;IN.sx=IN.sy=0;IN.K={};S3.roam(false);G=null;menu();$('intro').hidden=false;requestAnimationFrame(()=>S3.resize())}
+function updRoam(dt){}
 function startShift(N,o){
  o=o||{};audio();CM=!!o.career;
  if(!CM&&SE!==SEASONS[0]){SE=SEASONS[0];S3.season(SE)}// quick shifts are always winter
- G={N,j:0,ti:0,tasks:[],pat:o.pat||100,strikes:0,slow:0,score:0,jr:[],amps:irand(114,130),over:false,mode:'idle',t:null,vd:null,seen:{},docks:0,
-  probs:shuffle(PROB.filter(inSeason)),tools:[],flav:shuffle(FLAV.filter(inSeason)),stats:{perfect:0,tasks:0,caught:0},time:0,clock:6.5,placed:false,dyl:0,burst:0,
-  career:CM,orient:!!o.orient,day:CM?DAYS[C.shift]:0,tm:o.tm||1,loss:o.loss||1,drift:o.drift||1,heatK:o.heatK||1,grindK:o.grindK||1,toolK:o.toolK||1,chaseK:o.chaseK||1,fitK:o.fitK||1,roots:o.orient||N<2?N:irand(20,30),gw:o.gw||0,floor:o.orient?15:0,reps:null,banked:null};
+ G=mkG(N,o);
  S3.clear();
  $('intro').hidden=true;$('end').hidden=true;
  if(G.orient)arrival();else tailgate();
 }
+function mkG(N,o){return{N,j:0,ti:0,tasks:[],pat:o.pat||100,strikes:0,slow:0,score:0,jr:[],amps:irand(114,130),over:false,mode:'idle',t:null,vd:null,seen:{},docks:0,
+  probs:shuffle(PROB.filter(inSeason)),tools:[],flav:shuffle(FLAV.filter(inSeason)),stats:{perfect:0,tasks:0,caught:0},time:0,clock:6.5,placed:false,dyl:0,burst:0,
+  career:CM,orient:!!o.orient,day:CM?DAYS[C.shift]:0,tm:o.tm||1,loss:o.loss||1,drift:o.drift||1,heatK:o.heatK||1,grindK:o.grindK||1,toolK:o.toolK||1,chaseK:o.chaseK||1,fitK:o.fitK||1,roots:o.orient||N<2?N:irand(20,30),gw:o.gw||0,floor:o.orient?15:0,reps:null,banked:null}}
 // Day 1 orientation opens like a sim: ride in with Griff, then meet each person (camera cut, name card, a line from them), then the tailgate
 const CREW=[
  {v:'idrive',k:'drive',who:'griff',set:"5:50 AM, pitch black, minus thirty. Griff picked you up at the motel in the red dually. He didn't say a word the whole drive. The heater's on full and the radio's off.",line:"Day one, eh? Grab your lunch kit. Don't touch my leads."},
@@ -2376,12 +2414,13 @@ function menu(){
  C=loadC();CM=false;applyLooks();let armed=false;
  $('gos').innerHTML=(C?`<button class="btn go" id="contB" type="button">Continue career<small>${esc(hitchLabel())}</small></button><button class="btn sec go" id="newB" type="button">New career<small id="newS">Start over</small></button>`
   :`<button class="btn go wide" id="newB" type="button">Start a career<small>From "Hey You" to "My Helper" · four seasons</small></button>`)+
-  `<button class="btn sec go" id="start" type="button">Quick shift<small>${JOB.N} joints · winter</small></button><button class="btn sec go" id="short" type="button">Short shift<small>2 joints · 4 min</small></button>`;
+  `<button class="btn sec go" id="start" type="button">Quick shift<small>${JOB.N} joints · winter</small></button><button class="btn sec go" id="short" type="button">Short shift<small>2 joints · 4 min</small></button><button class="btn sec go" id="roamB" type="button">Work a joint · NEW<small>Walk around and do the job yourself (test build)</small></button>`;
  $('saveNote').innerHTML=C?`Saved on this phone: <b>${esc(C.name||'Helper')}</b>, ${money(C.bank)} banked. Clearing browser data, or private browsing, wipes it.`:'Careers save on this phone only. Clearing browser data, or private browsing, wipes them.';
  if(C)$('contB').addEventListener('click',()=>{audio();hub()});
  $('newB').addEventListener('click',()=>{audio();if(C&&!armed){armed=true;$('newS').textContent=`Tap again: erases ${C.name||'your'} career`;$('newB').classList.add('bad');return}newCareer()});
  $('start').addEventListener('click',()=>startShift(JOB.N));
  $('short').addEventListener('click',()=>startShift(2));
+ $('roamB').addEventListener('click',startRoam);
 }
 
 function newCareer(){
@@ -2517,7 +2556,14 @@ function updHUD(){
 
 /* ======================= LOOP ======================= */
 let last=performance.now(),now0=0;
-const UPD={signal:updSignal,buff:updBuff,fit:updFit,preheat:updPreheat,root:updRoot,grind:updGrind,pack:updPack,tool:updTool,prob:updProb,dylan:updDylan,verdict:updVerdict};
+document.addEventListener('keyup',e=>{delete IN.K[e.code]});window.addEventListener('blur',()=>{IN.K={}});
+$('rquit').addEventListener('click',()=>{audio();quitRoam()});
+(()=>{const st=$('stick'),kn=st.firstElementChild,R=50;let id=null,cx=0,cy=0;
+ const mv=e=>{if(e.pointerId!==id)return;let dx=e.clientX-cx,dy=e.clientY-cy;const d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d}IN.sx=dx/R;IN.sy=-dy/R;kn.style.transform=`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`};
+ st.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;try{st.setPointerCapture(id)}catch(_){}const r=st.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;mv(e)});
+ st.addEventListener('pointermove',mv);const end=e=>{if(e.pointerId!==id)return;id=null;IN.sx=IN.sy=0;kn.style.transform=''};
+ st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);st.addEventListener('lostpointercapture',end)})();
+const UPD={roam:updRoam,signal:updSignal,buff:updBuff,fit:updFit,preheat:updPreheat,root:updRoot,grind:updGrind,pack:updPack,tool:updTool,prob:updProb,dylan:updDylan,verdict:updVerdict};
 function frame(now){
  requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000);last=now;if(document.hidden)return;now0+=dt;
  if(G){G.time=now0;const f=UPD[G.mode];if(f){
@@ -2531,7 +2577,7 @@ function frame(now){
  const sig=G&&tk==='signal'&&(m==='signal'||m==='verdict');
  const grindA=m==='grind'&&t&&t.act>=0?t.spots[t.act].p/100:m==='grind'&&t&&t.sa>=0?t.sp/100:null;
  const CL=!!G&&!!G.tasks&&!G.clampOff&&G.ti>=G.tasks.indexOf('signal')&&G.ti<=G.tasks.indexOf('root');
- S3.update(dt,{j:G?G.j:0,mode:vis,torch:IN.torch,T:m==='preheat'&&t?t.T:0,amps:m==='root'&&t?t.amps:0,weld:m==='root'&&t&&!t.done&&t.grace<=0&&!(t.sw>0),strike:m==='root'&&t&&!t.done?(t.grace>0?t.grace:t.sw>0&&t.side?t.sw:0):0,prog:m==='root'&&t?t.prog:0,
+ S3.update(dt,{mv:m==='roam'?roamMv():null,j:G?G.j:0,mode:vis,torch:IN.torch,T:m==='preheat'&&t?t.T:0,amps:m==='root'&&t?t.amps:0,weld:m==='root'&&t&&!t.done&&t.grace<=0&&!(t.sw>0),strike:m==='root'&&t&&!t.done?(t.grace>0?t.grace:t.sw>0&&t.side?t.sw:0):0,prog:m==='root'&&t?t.prog:0,
   amb:G?amb():-30,burst:G&&G.burst,placed:G?G.placed:true,hang:sig&&!G.placed&&m==='signal'?{x:t.x+Math.sin(now0*1.7)*.02,y:t.y}:null,cmd:m==='signal'&&t?t.cmd:'S',
   grind:grindA,buffing:m==='buff'&&t&&t.on,chase:m==='grind'&&t?t.chase:(m==='verdict'&&tk==='grind'&&G.vd&&G.vd.v.strike?1:0),dylan:G?G.dyl:0,clampOn:CL,dySpace:CL&&G.sp==='dylan'});
  if(G)G.burst=0;
@@ -2549,6 +2595,7 @@ $('rotOk').addEventListener('click',()=>document.body.classList.add('np'));
 let orient=matchMedia('(orientation:portrait)').matches;
 addEventListener('resize',()=>{const o=matchMedia('(orientation:portrait)').matches;if(o!==orient){orient=o;ui.panel.scrollTop=0;S3.resize();S3.resetView()}});
 document.addEventListener('keydown',e=>{
+ if(G&&G.mode==='roam'){if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();IN.K[e.code]=1}return}
  if(!G||G.over){if(e.key==='Enter'){const o=[...document.querySelectorAll('.ov')].find(x=>!x.hidden),b=o&&o.querySelector('.btn.go:not([disabled])');if(b&&b.offsetParent){e.preventDefault();b.click()}}return}
  const k=e.key,m=G.mode,t=G.t;
  if(m==='preheat'&&e.code==='Space'){e.preventDefault();if(!IN.torch&&!t.done){IN.torch=true;$('bT')&&$('bT').classList.add('on')}}
