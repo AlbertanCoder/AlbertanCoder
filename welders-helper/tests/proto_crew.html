@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>crew model test</title>
+<style>html,body{margin:0;background:#111;overflow:hidden}canvas{display:block}</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+</head><body><script>
+// Test page only (not shipped): loads the CC0 base body, dresses it as a pipeline crew member, plays an idle clip.
+const T=THREE,SRC='../_assets_src/ubc/Universal Base Characters[Standard]/',BODY=SRC+'Base Characters/Godot - UE/Superhero_Male_FullBody.gltf',
+ HAIR=SRC+'Hairstyles/Origin at 0/glTF (Godot)/',ANIM='../_assets_src/ual/Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb';
+const qs=new URLSearchParams(location.search),LOOK={
+ kurt:{cov:'#1f3f8f',stripe:'#e8ff3a',glove:'#7d5a3a',boot:'#2a211a',hat:0xf2c230,beard:0},
+ griff:{cov:'#3a2a1c',stripe:'#d8e22a',glove:'#9a6a3a',boot:'#1e1a16',hat:0x7a7f86,beard:1,leather:'#4e2a20'},
+ dylan:{cov:'#9ac22a',stripe:'#e9eef0',glove:'#222',boot:'#222',hat:0xf4f4f4,beard:1}}[qs.get('who')||'kurt'];
+const R=new T.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);R.outputEncoding=T.sRGBEncoding;document.body.appendChild(R.domElement);
+const sc=new T.Scene();sc.background=new T.Color(0x0d1420);sc.fog=new T.Fog(0x0d1420,8,30);
+const cam=new T.PerspectiveCamera(35,innerWidth/innerHeight,.05,100);
+sc.add(new T.HemisphereLight(0xbfd4ff,0x5a5550,.9));const key=new T.DirectionalLight(0xfff1dc,1.4);key.position.set(2,4,3);sc.add(key);
+const fill=new T.PointLight(0xffb070,.6,6);fill.position.set(-1.5,1.6,1.2);sc.add(fill);
+{const g=new T.Mesh(new T.CircleGeometry(12,40),new T.MeshLambertMaterial({color:0xdfe6ee}));g.rotation.x=-Math.PI/2;sc.add(g)}
+const L=new T.GLTFLoader(),load=u=>new Promise((ok,no)=>L.load(u,ok,undefined,no));
+window.INFO={};
+function img2canvas(img,S){const c=document.createElement('canvas');c.width=c.height=S;c.getContext('2d').drawImage(img,0,0,S,S);return c}
+(async()=>{
+ const [g,an,beard,brow]=await Promise.all([load(BODY),load(ANIM),load(HAIR+'Hair_Beard.gltf'),load(HAIR+'Eyebrows_Regular.gltf')]);
+ const root=g.scene;sc.add(root);root.updateMatrixWorld(true);
+ let body=null;root.traverse(o=>{if(o.isSkinnedMesh&&o.geometry.attributes.position.count>3000)body=o});
+ const bb=new T.Box3().setFromObject(body);INFO.height=+(bb.max.y-bb.min.y).toFixed(3);INFO.bones=body.skeleton.bones.length;
+ // --- which body part each vertex belongs to (its heaviest bone), and its height in the bind pose
+ const geo=body.geometry,P=geo.attributes.position,N=geo.attributes.normal,UV=geo.attributes.uv,SI=geo.attributes.skinIndex,SW=geo.attributes.skinWeight,B=body.skeleton.bones;
+ const wp=new T.Vector3(),part=[],hy=[],ax=[];
+ for(let i=0;i<P.count;i++){let bi=0,bw=-1;for(let k=0;k<4;k++){const w=SW["get"+"XYZW"[k]](i);if(w>bw){bw=w;bi=SI["get"+"XYZW"[k]](i)}}
+  const n=B[bi].name;part.push(/Head|neck/.test(n)?'skin':/hand|index|middle|ring|pinky|thumb/.test(n)?'glove':/foot|ball/.test(n)?'boot':'cloth');
+  wp.fromBufferAttribute(P,i).applyMatrix4(body.matrixWorld);hy.push((wp.y-bb.min.y)/INFO.height);ax.push(Math.abs(wp.x))}
+ for(let i=0;i<P.count;i++)if(part[i]==='cloth'&&hy[i]<.085)part[i]='boot';// boot tops up the shin
+ // --- paint the coveralls into the textures (colour, flat normal so no muscles show through, rough fabric)
+ const mat=body.material,S=1024,cC=img2canvas(mat.map.image,S),cN=img2canvas(mat.normalMap.image,S),cRo=mat.roughnessMap?img2canvas(mat.roughnessMap.image,S):null;
+ const xC=cC.getContext('2d'),xN=cN.getContext('2d'),xR=cRo&&cRo.getContext('2d');
+ const idx=geo.index.array,col=(i)=>{const p=part[i];if(p==='skin')return null;if(p==='glove')return LOOK.glove;if(p==='boot')return LOOK.boot;return(LOOK.leather&&ax[i]>.2&&hy[i]>.6)?LOOK.leather:LOOK.cov};
+ for(let t=0;t<idx.length;t+=3){const a=idx[t],b=idx[t+1],c=idx[t+2],cl=col(a)||col(b)||col(c);if(!cl||!col(a)&&!col(b)||!col(a)&&!col(c)||!col(b)&&!col(c))continue;
+  const pts=[a,b,c].map(v=>[UV.getX(v)*S,UV.getY(v)*S]);const tri=(x,f)=>{x.fillStyle=f;x.strokeStyle=f;x.lineWidth=1.5;x.beginPath();x.moveTo(...pts[0]);x.lineTo(...pts[1]);x.lineTo(...pts[2]);x.closePath();x.fill();x.stroke()};
+  tri(xC,cl);tri(xN,'#8080ff');if(xR)tri(xR,'#e6e6e6')}
+ xC.globalAlpha=.05;for(let i=0;i<4000;i++){xC.fillStyle=Math.random()<.5?'#000':'#fff';xC.fillRect(Math.random()*S,Math.random()*S,1,2+Math.random()*3)}xC.globalAlpha=1;
+ const tex=(c,srgb)=>{const t=new T.CanvasTexture(c);t.flipY=false;if(srgb)t.encoding=T.sRGBEncoding;return t};
+ mat.map=tex(cC,1);mat.normalMap=tex(cN);if(cRo)mat.roughnessMap=tex(cRo);
+ // --- clean reflective stripes drawn in the shader from each vertex's bind-pose height (they follow the body as it moves)
+ const aH=new Float32Array(P.count),aX=new Float32Array(P.count),aC=new Float32Array(P.count);
+ for(let i=0;i<P.count;i++){aH[i]=hy[i];aX[i]=ax[i];aC[i]=part[i]==='cloth'&&!(LOOK.leather&&ax[i]>.2&&hy[i]>.6)?1:0}
+ geo.setAttribute('aH',new T.BufferAttribute(aH,1));geo.setAttribute('aX',new T.BufferAttribute(aX,1));geo.setAttribute('aC',new T.BufferAttribute(aC,1));
+ const sCol=new T.Color(LOOK.stripe).convertSRGBToLinear();
+ mat.onBeforeCompile=sh=>{sh.uniforms.sCol={value:sCol};
+  sh.vertexShader='attribute float aH;attribute float aX;attribute float aC;varying float vH;varying float vX;varying float vC;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvH=aH;vX=aX;vC=aC;');
+  sh.fragmentShader='uniform vec3 sCol;varying float vH;varying float vX;varying float vC;\nfloat bnd(float v,float a,float b){return smoothstep(a-.002,a+.002,v)*(1.-smoothstep(b-.002,b+.002,v));}\n'+sh.fragmentShader.replace('#include <map_fragment>',
+   '#include <map_fragment>\nfloat st=bnd(vH,.17,.192)+bnd(vH,.235,.257)+bnd(vH,.575,.597)+bnd(vH,.69,.712)*(1.-step(.24,vX))+bnd(vX,.36,.4)*step(.7,vH);\ndiffuseColor.rgb=mix(diffuseColor.rgb,sCol,clamp(st,0.,1.)*step(.5,vC));')};
+ mat.needsUpdate=true;
+ // --- loose coveralls: smooth the muscles out of everything under the suit, then puff it out
+ const key=i=>Math.round(P.getX(i)*1e3)+','+Math.round(P.getY(i)*1e3)+','+Math.round(P.getZ(i)*1e3);
+ const wid=new Int32Array(P.count),reps=[],km=new Map();for(let i=0;i<P.count;i++){const k=key(i);if(!km.has(k)){km.set(k,reps.length);reps.push([])}wid[i]=km.get(k);reps[wid[i]].push(i)}
+ const W=reps.length,adj=Array.from({length:W},()=>new Set());for(let t=0;t<idx.length;t+=3){const w=[wid[idx[t]],wid[idx[t+1]],wid[idx[t+2]]];for(const a of w)for(const b of w)if(a!==b)adj[a].add(b)}
+ const isC=reps.map(r=>r.every(i=>part[i]==='cloth'||part[i]==='boot'));
+ const pos=new Float32Array(W*3);reps.forEach((r,w)=>{pos[w*3]=P.getX(r[0]);pos[w*3+1]=P.getY(r[0]);pos[w*3+2]=P.getZ(r[0])});
+ for(let it=0;it<10;it++){const nx=pos.slice();for(let w=0;w<W;w++){if(!isC[w])continue;let x=0,y=0,z=0,n=0;for(const b of adj[w]){x+=pos[b*3];y+=pos[b*3+1];z+=pos[b*3+2];n++}if(!n)continue;
+   nx[w*3]+=(x/n-pos[w*3])*.55;nx[w*3+1]+=(y/n-pos[w*3+1])*.55;nx[w*3+2]+=(z/n-pos[w*3+2])*.55}pos.set(nx)}
+ // normals per welded point (no hard seams), then puff out along them
+ const nrm=new Float32Array(W*3),va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3();
+ for(let t=0;t<idx.length;t+=3){const a=wid[idx[t]],b=wid[idx[t+1]],c=wid[idx[t+2]];va.fromArray(pos,a*3);vb.fromArray(pos,b*3).sub(va);vc.fromArray(pos,c*3).sub(va);vb.cross(vc);for(const w of[a,b,c]){nrm[w*3]+=vb.x;nrm[w*3+1]+=vb.y;nrm[w*3+2]+=vb.z}}
+ const sc0=new T.Vector3().setFromMatrixScale(body.matrixWorld).x;
+ reps.forEach((r,w)=>{va.fromArray(nrm,w*3).normalize();const i0=r[0],p=part[i0];const k=(p==='cloth'?(hy[i0]>.45&&hy[i0]<.8&&ax[i0]<.25?.03:.02):p==='boot'?.012:p==='glove'?.008:0)/sc0;
+  for(const i of r){P.setXYZ(i,pos[w*3]+va.x*k,pos[w*3+1]+va.y*k,pos[w*3+2]+va.z*k);if(p!=='skin')N.setXYZ(i,va.x,va.y,va.z)}});
+ P.needsUpdate=N.needsUpdate=true;geo.computeBoundingSphere();
+ // stripes measured on the smoothed body so their edges run straight
+ for(let i=0;i<P.count;i++){wp.fromBufferAttribute(P,i).applyMatrix4(body.matrixWorld);aH[i]=(wp.y-bb.min.y)/INFO.height;aX[i]=Math.abs(wp.x)}geo.attributes.aH.needsUpdate=geo.attributes.aX.needsUpdate=true;
+ // --- beard and eyebrows on the head bone; hard hat on top
+ const head=B.find(b=>b.name==='Head');
+ for(const h of[LOOK.beard?beard:null,brow]){if(!h)continue;const m=h.scene;sc.add(m);m.updateMatrixWorld(true);head.attach(m)}
+ const hb=new T.Box3();for(let i=0;i<P.count;i++)if(part[i]==='skin'&&hy[i]>.93){wp.fromBufferAttribute(P,i).applyMatrix4(body.matrixWorld);hb.expandByPoint(wp)}
+ const cx=(hb.min.x+hb.max.x)/2,cz=(hb.min.z+hb.max.z)/2-.005,top=hb.max.y;
+ const hat=new T.Group(),hm=new T.MeshStandardMaterial({color:LOOK.hat,roughness:.45}),hemi=r=>new T.SphereGeometry(r,24,12,0,Math.PI*2,0,Math.PI/2);
+ hat.add(new T.Mesh(hemi(.135),hm));
+ {const br=new T.Mesh(new T.CylinderGeometry(.15,.152,.012,28),hm);br.position.y=.004;hat.add(br);const pk=new T.Mesh(new T.CylinderGeometry(.19,.19,.01,24,1,false,-.8,1.6),hm);pk.position.set(0,.004,.015);hat.add(pk);
+  const rd=new T.Mesh(hemi(.139),hm);rd.scale.set(.12,1,1.05);hat.add(rd)}
+ hat.scale.set(1,.85,1.12);hat.position.set(cx,top-.05,cz);sc.add(hat);hat.updateMatrixWorld(true);head.attach(hat);
+ INFO.hatAt=[cx,cz,top].map(v=>+v.toFixed(3));
+ // --- animation from the library (same 65-bone rig, bound by bone name)
+ const mix=new T.AnimationMixer(root),clip=an.animations.find(a=>a.name===(qs.get('clip')||'Idle_Loop'));INFO.clip=clip&&clip.name;
+ if(clip)mix.clipAction(clip).play();
+ const tgt=new T.Vector3(cx,bb.min.y+INFO.height*.62,cz);cam.position.set(cx+1.1,tgt.y+.25,cz+2.7);cam.lookAt(tgt);
+ const clk=new T.Clock();(function f(){requestAnimationFrame(f);mix.update(Math.min(.05,clk.getDelta()));R.render(sc,cam)})();
+ if(qs.get('t'))mix.update(+qs.get('t'));
+ INFO.ready=1;
+})().catch(e=>{INFO.err=String(e);console.error(e)});
+</script></body></html>
