@@ -1584,7 +1584,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
    if(drv){const k=Math.min(1,introT/3.6),e=1-(1-k)*(1-k);rig.position.set(-40+31*e,0,5.1);rig.rotation.y=Math.PI}
    else{rig.position.copy(rigHome.p);rig.rotation.y=rigHome.r;if(dyS.st!==2){dyS.st=2;dyS.t=0}dyT.visible=true;shayne.g.visible=true;face(shayne,2.2,2.2,dt);face(tanner,-11,-1.2,dt)}}// Rusty stays on his hot pass; Tanner turns to meet you
   // his truck: slides in when the camera is on it, otherwise it is just parked there; he gets out at the driver door (hoarding side)
-  if(dv&&(dyS.st===0||dyS.st===3)){dyS.st=vName==='dytruck'?1:2;dyS.t=0;dyT.visible=true}
+  if(dv&&(dyS.st===0||dyS.st===3)){dyS.st=vName==='dytruck'||s.roam?1:2;dyS.t=0;dyT.visible=true}
   if(dyS.st){dyS.t+=dt;let x=DYP.x,yaw=0,sp=0;
    if(dyS.st===1){const k=Math.min(1,dyS.t/1.7);x=DYP.x-17*(1-k)*(1-k);sp=20*(1-k);yaw=Math.sin(k*7)*.16*Math.sin(k*Math.PI);if(dyS.t>=1.7)dyS.st=2}
    else if(dyS.st===3){x=DYP.x-1.6*dyS.t*dyS.t;sp=3.2*dyS.t;if(x<-60){dyS.st=0;dyT.visible=false}}
@@ -1765,7 +1765,7 @@ const inSeason=x=>!x.w||(Array.isArray(x.w)?x.w.includes(SE.k):x.w===SE.k);
 /* ---- free roam (new): walk your helper around the joint ---- */
 function roamMv(){const K=IN.K;let x=IN.sx+((K.KeyD||K.ArrowRight)?1:0)-((K.KeyA||K.ArrowLeft)?1:0),y=IN.sy+((K.KeyW||K.ArrowUp)?1:0)-((K.KeyS||K.ArrowDown)?1:0);const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}return{x,y}}
 function startRoam(){audio();CM=false;if(SE!==SEASONS[0]){SE=SEASONS[0];S3.season(SE)}
- G=mkG(5,{});G.mode='roam';G.t=roamNew();S3.clear();S3.setJoint(0);S3.carry(null,{});IN.torch=false;$('intro').hidden=true;$('end').hidden=true;
+ G=mkG(5,{});G.roam=true;G.jr[0]={def:[]};G.dy=null;G.mode='roam';G.t=roamNew();S3.clear();S3.setJoint(0);S3.carry(null,{});IN.torch=false;$('intro').hidden=true;$('end').hidden=true;
  document.body.classList.add('roam');$('roamUI').hidden=false;$('rquit').hidden=false;S3.roam(true);requestAnimationFrame(()=>S3.resize());
  say('griff',pick(["Walk around, get a feel for it. Then get over here. Hurry up fuck.","Quit standing there, Kid. Come here."]))}
 function quitRoam(){document.body.classList.remove('roam');$('roamUI').hidden=true;S3.carry(null,{});IN.torch=false;if(G&&G.gside){G.gside=0;S3.griffSide(0)}$('rquit').hidden=true;IN.sx=IN.sy=0;IN.K={};S3.roam(false);G=null;menu();$('intro').hidden=false;requestAnimationFrame(()=>S3.resize())}
@@ -1806,7 +1806,18 @@ function roamRootStart(){const t=G.t,base=irand(116,126),tg=[base];tg[1]=clamp(b
  Object.assign(t,{ph:'root',wm:'root',tg,seg:0,target:tg[0],amps:t.amps||G.amps||irand(108,132),prog:0,rodT:0,strike:1.4,weld:false,call:false,ready:false,waitT:0,wy:0,
   half:false,sw:0,side:0,stops:0,missed:0,badT:0,ampY:0,dT:0,drift:0,gT:0});
  IN.torch=false;t.heating=false;say('griff',pick(Q.strike(t.target)))}
-function updRoam(dt){const t=G.t;t.t+=dt;const me=S3.mePos();
+function roamDef(k,at){(G.jr[G.j]=G.jr[G.j]||{def:[]}).def.push({k,at:at||clk(rand(0,100))})}
+function roamStops(){const t=G.t;for(let i=0;i<(t.stops||0);i++)roamDef('por');t.stops=0}
+// Dylan pulls up in his truck: every visit is a strike, three and you're done. No menu: he yells, you keep working.
+function roamDylan(reason){if(G.dy||G.over)return;G.strikes++;G.dy={t:0,reason,ph:0};G.dyl=1;updHUD();tone(880,.08,'triangle',.06);say('dylan',pick(DY.hi))}
+function roamDy(dt){const d=G.dy;if(!d)return;d.t+=dt;
+ if(d.ph===0&&d.t>=2.9){d.ph=1;G.dyl=2;S3.shake(.8);flash(true);tone(90,.5,'sawtooth',.16);tone(140,.4,'square',.08);toast(G.strikes>=3?'Strike three':'Dylan · strike '+G.strikes+' of 3','b');say('dylan',pick(DY[d.reason]||DY.slow))}
+ if(d.ph===1&&d.t>=7.5){d.ph=2;if(G.strikes>=3){say('dylan',DY.fired);roamEnd('fired',2500)}else{G.dyl=0;say('dylan',pick(DY.calm));G.dy=null}}}
+function roamEnd(kind,ms){const t=G.t;if(t.ending)return;t.ending=1;t.ph=t.ph==='over'?'over':'shift';$('act').hidden=true;$('spad').hidden=true;$('apad').hidden=true;IN.torch=false;
+ setTimeout(()=>{if(!G||G.mode!=='roam')return;document.body.classList.remove('roam');$('roamUI').hidden=true;$('rquit').hidden=true;IN.sx=IN.sy=0;IN.K={};if(t.close)roamClose(false);S3.carry(null,{});S3.roam(false);if(G.gside){G.gside=0;S3.griffSide(0)}requestAnimationFrame(()=>S3.resize());endShift(kind)},ms||0)}
+function updRoam(dt){const t=G.t;t.t+=dt;const me=S3.mePos();roamDy(dt);
+ if(G.pat<=0&&!t.ending){say('griff',"That's it. Go sit in the truck. I'll grind my own shit.");roamEnd('patience',2500)}
+ if(t.ending){t.weld=false;return}
  // --- buff the open pipe end (the hands-on close-up opens from the joint)
  if(t.ph==='buff'){t.wm=t.close?'buff':'idle';const left=t.segs.filter(q=>q.d).length;
   roamJob(t.close?`Drag the grinder round the rim. Hold it on the <b>rust</b> and <b>frost</b> till it's bright. Dirty spots left: <b>${left}</b>`:t.carry==='grinder'?`Go to the <b>open pipe end</b> and buff the bevel.`:`Get Griff's <b>grinder</b> off the back of the truck.`);
@@ -1832,7 +1843,7 @@ function updRoam(dt){const t=G.t;t.t+=dt;const me=S3.mePos();
  else if(t.ph==='fit'){t.wm='fit';t.fitT+=dt;roamJob(`Kurt's spacing the joint and putting the clamp on.`);if(t.fitT>1.5)t.clamp=true;
   if(t.fitT>5){t.ph='prep';t.T=amb();say('kurt',"Clamp's on. She's yours, Griff.");setTimeout(()=>G&&G.t===t&&say('griff',"Ground on, preheat, then I strike. Go."),1800)}}
  // --- get Griff ready to strike: ground clamp on, preheat (torch, then temp stick)
- else if(t.ph==='prep'){t.wm='preheat';
+ else if(t.ph==='prep'){t.wm='preheat';t.prepT=(t.prepT||0)+dt;if(t.prepT>75&&!t.dySlow){t.dySlow=1;roamDylan('slow')}
   t.heating=IN.torch&&!!t.near&&!!t.near.hold;
   if(t.heating)t.T+=(44+Math.sin(G.time*2.3)*6)*G.heatK*dt;else t.T-=.025*(t.T-amb())*dt;
   if(t.T>=200&&!t.cooked){t.cooked=1;IN.torch=false;addPat(-7);updHUD();bang();flash();toast('Cooked the bevel','b');say('griff',"It's PREHEAT, not a barbecue! Now we wait for it to cool!")}
@@ -1863,7 +1874,7 @@ function roamRoot(dt){const t=G.t;t.weld=false;
  if(t.strike>0){t.strike-=dt;return}
  if(t.rodT>=ROD){// rod's burnt: he's standing there until you hand him one
   if(t.ready){t.ready=false;t.rodT=0;t.strike=.9;t.waitT=0;return}
-  t.waitT+=dt;if(t.waitT>2.5){t.waitT=0;t.wy++;addPat(-2);updHUD();lowTone();say('griff',pick(["ROD! Where's my rod?","Hurry up fuck! ROD!","I'm standing here with a stub, Kid!","Rod. Now."]))}
+  t.waitT+=dt;t.waitAll=(t.waitAll||0)+dt;if(t.waitAll>9&&!t.dySlow){t.dySlow=1;roamDylan('slow')}if(t.waitT>2.5){t.waitT=0;t.wy++;addPat(-2);updHUD();lowTone();say('griff',pick(["ROD! Where's my rod?","Hurry up fuck! ROD!","I'm standing here with a stub, Kid!","Rod. Now."]))}
   return}
  t.weld=true;t.rodT+=dt;t.prog=Math.min(1,t.prog+dt/(6*ROD));
  if(!t.call&&!t.ready&&t.rodT>=ROD-Math.min(6,ROD*.35)){t.call=true;tone(660,.08,'square',.05);say('griff',pick(["Rod!","Rod, Kid!","Gimme a rod!"]))}
@@ -1872,11 +1883,11 @@ function roamRoot(dt){const t=G.t;t.weld=false;
  const hp=t.prog<.5?t.prog*2:(t.prog-.5)*2,seg=hp<.34?0:hp<.67?1:2;
  if(seg!==t.seg){const o=t.target;t.seg=seg;t.target=t.tg[seg];const df=t.target-o;tone(660,.08,'square',.05);
   say('griff',df>0?pick([`Gimme ${df}! ${t.target}!`,`Bump me ${df}, it's freezing up!`,`Up ${df}! Hurry up fuck!`]):pick([`Drop me ${-df}! ${t.target}!`,`Back it off ${-df}, I'm at the bottom!`,`Down ${-df}! I'm blowing out!`]))}
- if(Math.abs(t.amps-t.target)>4){t.badT+=dt;t.ampY+=dt;if(t.ampY>3.5){t.ampY=0;addPat(-1);updHUD();say('griff',t.amps>t.target?pick([`Too hot! ${t.target}!`,`I'm blowing through! Down!`]):pick([`Too cold! ${t.target}!`,`It's freezing up! Gimme some!`]))}}else t.ampY=Math.max(0,t.ampY-dt);
+ if(Math.abs(t.amps-t.target)>4){t.badT+=dt;if(t.amps>t.target)t.hotT=(t.hotT||0)+dt;else t.coldT=(t.coldT||0)+dt;t.ampY+=dt;if(t.ampY>3.5){t.ampY=0;addPat(-1);updHUD();say('griff',t.amps>t.target?pick([`Too hot! ${t.target}!`,`I'm blowing through! Down!`]):pick([`Too cold! ${t.target}!`,`It's freezing up! Gimme some!`]))}}else t.ampY=Math.max(0,t.ampY-dt);
  // half way: clamp off, he goes round
  if(!t.half&&t.prog>=.5){t.half=true;t.prog=.5;t.weld=false;t.sw=1.8;t.clampOff=1;t.seg=0;t.target=t.tg[0];t.stops++;t.rodT=ROD;t.call=true;t.ready=false;
   say('kurt',pick(["Clamp's off.","Pulling the clamp. Keep 'er lit."]))}
- if(t.prog>=1){t.weld=false;t.stops++;t.ph='tracks';roamGrindNew();chime();if(G.gside){G.gside=0;S3.griffSide(0)}say('griff',t.badT>8?"Root's in. Watch my amps next time.":pick(["Root's in. Not bad, Kid.","There. Now grind it."]))}}
+ if(t.prog>=1){t.weld=false;t.stops++;if(t.hotT>4)roamDef('bt');if(t.coldT>4)roamDef('lof');t.ph='tracks';roamGrindNew();chime();if(G.gside){G.gside=0;S3.griffSide(0)}say('griff',t.badT>8?"Root's in. Watch my amps next time.":pick(["Root's in. Not bad, Kid.","There. Now grind it."]))}}
 // wagon tracks: the whole root gets ground into a U (8 sections), plus the bad spots (tie-ins, starts, high spots, slag). Rusty's hot pass is walking up.
 function roamGrindNew(){const t=G.t,n=irand(3,5),pos=[];let guard=0;while(pos.length<n&&guard++<300){const p=rand(6,94);if(pos.every(q=>Math.abs(q-p)>13))pos.push(p)}pos.sort((a,b)=>a-b);
  const types=shuffle(['tie','ss',...Array.from({length:pos.length-2},()=>pick(['hi','slag','ss']))]);
@@ -1890,21 +1901,21 @@ function roamTracks(dt){const t=G.t,g=t.gr;t.wm=t.close?'grind':'idle';g.chase+=
   let a=-1,sc=-1;if(g.dn){const wn=clamp(7.2/JOB.pipe.od/Math.PI,2.2,5.5);a=g.spots.findIndex(q=>(q.st==='bad'||q.st==='flush')&&Math.min(Math.abs(q.p-g.sp),100-Math.abs(q.p-g.sp))<wn);if(a<0)sc=Math.floor(g.sp/12.5)}
   if(g.act>=0&&g.act!==a){const q=g.spots[g.act];if(q.st==='flush'){q.st='clean';tone(1200,.06,'triangle',.05)}}
   g.act=a;g.sa=sc;if(g.dn&&Math.random()<dt*14)tone(rand(170,230),.05,'sawtooth',.018);
-  const thru=()=>{g.thru++;bang();S3.shake(.4);flash();toast('Ground through!','b');addPat(-5);updHUD();say('griff',"You ground through my fucking root!")};
+  const thru=()=>{g.thru++;roamDef('thin',clk(g.sp));bang();S3.shake(.4);flash();toast('Ground through!','b');addPat(-5);updHUD();say('griff',"You ground through my fucking root!")};
   if(sc>=0&&g.secs[sc].st!=='thru'){const q=g.secs[sc];q.g+=dt*G.grindK/q.need;if(q.g>=1&&q.st==='bad'){q.st='clean';tone(1200,.05,'triangle',.04)}if(q.g>=SEC_THRU){q.st='thru';g.sa=-1;thru()}}
   if(a>=0){const q=g.spots[a];q.g+=dt*G.grindK/SPOT[q.k].need;if(q.g>=1&&q.st==='bad')q.st='flush';if(q.g>=1.6){q.st='thru';g.act=-1;thru()}}}
  const nl=g.spots.filter(q=>q.st==='bad').length+g.secs.filter(q=>q.st==='bad').length;
- if(!nl&&!g.spots.some(q=>q.st==='flush')){if(t.close)roamClose(false);t.ph='pull';chime();addPat(g.thru?0:3);updHUD();say('griff',g.thru?"Clean, except where you went through.":pick(["Fucking dialed. Rusty's gonna be bored.","That's clean. Pull my ground."]));setTimeout(()=>G&&G.t===t&&say('rusty',pick(["Nice and clean, bud.","Moving in."])),2200);return}
- if(g.chase>=1){if(t.close)roamClose(false);t.ph='pull';addPat(-12);updHUD();bang();flash();toast('Hot pass caught you','b');
-  g.spots.filter(q=>q.st==='bad').forEach(q=>t.def.push({k:SPOT[q.k].def,at:clk(q.p)}));g.secs.forEach((q,i)=>{if(q.st==='bad')t.def.push({k:'wt',at:clk(i*12.5+6.25)})});
+ if(!nl&&!g.spots.some(q=>q.st==='flush')){if(t.close)roamClose(false);t.ph='pull';roamStops();chime();addPat(g.thru?0:3);updHUD();say('griff',g.thru?"Clean, except where you went through.":pick(["Fucking dialed. Rusty's gonna be bored.","That's clean. Pull my ground."]));setTimeout(()=>G&&G.t===t&&say('rusty',pick(["Nice and clean, bud.","Moving in."])),2200);return}
+ if(g.chase>=1){if(t.close)roamClose(false);t.ph='pull';roamStops();addPat(-12);updHUD();bang();flash();toast('Hot pass caught you','b');
+  g.spots.filter(q=>q.st==='bad').forEach(q=>roamDef(SPOT[q.k].def,clk(q.p)));g.secs.forEach((q,i)=>{if(q.st==='bad')roamDef('wt',clk(i*12.5+6.25))});roamDef('cr');roamDylan('caught');
   say('griff',"Rusty's standing there with his hood down! Hurry up FUCK!")}}
-function roamNext(){const o=G.t;G.j++;if(G.j>=G.N){o.ph='shift';roamJob(`<b>That's ${G.N} joints.</b> Griff's patience: <b>${G.pat}</b>. The full shift and the X-ray come next in the build. Tap Menu.`);say('griff',"That's a shift, Kid. Not bad.");return}
- G.placed=false;S3.setJoint(G.j);S3.ground(0);const t=roamNew();t.carry=o.carry;t.belt=o.belt;t.def=o.def;G.t=t;G.clock=(G.clock||6.5)+.75;updHUD();roamCarry();
+function roamNext(){const o=G.t;G.j++;if(G.j>=G.N){G.j=G.N-1;o.ph='shift';roamJob(`<b>That's ${G.N} joints.</b> Leads in the truck.`);roamEnd('done',1500);return}
+ G.placed=false;S3.setJoint(G.j);S3.ground(0);G.jr[G.j]={def:[]};const t=roamNew();t.carry=o.carry;t.belt=o.belt;t.def=o.def;G.t=t;G.clock=(G.clock||6.5)+.75;updHUD();roamCarry();
  say('griff',pick(["Buff the end, Kid. Shayne's coming with the next one.","New joint. Get my bevel clean."]))}
 function roamAmp(d){const t=G.t;if(!t.belt.remote)return;t.amps=clamp(Math.round((t.amps||G.amps||120)+d),90,150);click()}
 function roamSig(c){const t=G.t;t.cmd=c;document.querySelectorAll('#spad button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
-function roamBump(bevel){const t=G.t;if(t.bcd>0)return;t.bcd=1;t.bumps++;bang();S3.shake(.5);flash();toast(bevel?'Bang! On the bevel':'Bang!','b');say(bevel?'griff':'shayne',bevel?"Off my bevel! What the fuck!":"Whoa! Easy, bud.")}
-function roamOver(head,detail){const t=G.t;t.ph='over';t.sigOn=false;$('spad').hidden=true;$('act').hidden=true;roamJob(`<b>${esc(head)}.</b> ${esc(detail)} Tap Menu to try again.`);say('dylan',"WHOA WHOA WHOA! Nope. Go sit in my truck.");return}
+function roamBump(bevel){const t=G.t;if(t.bcd>0)return;t.bcd=1;t.bumps++;if(bevel)roamDef('bevel');bang();S3.shake(.5);flash();toast(bevel?'Bang! On the bevel':'Bang!','b');say(bevel?'griff':'shayne',bevel?"Off my bevel! What the fuck!":"Whoa! Easy, bud.")}
+function roamOver(head,detail){const t=G.t;t.ph='over';t.sigOn=false;$('spad').hidden=true;$('act').hidden=true;roamJob(`<b>${esc(head)}.</b> ${esc(detail)} Tap Menu to try again.`);say('dylan',"WHOA WHOA WHOA! Nope. Go sit in my truck.");G.dyl=2;roamEnd('runoff',3500);return}
 function roamDo(){if(!G||G.mode!=='roam'||!G.t.near)return;audio();const n=G.t.near;if(n.hold){IN.torch=true;return}n.f()}
 function roamUp(){if(IN.torch&&G&&G.mode==='roam'){IN.torch=false;G.t.relT=G.t.t}}
 function startShift(N,o){
@@ -2562,7 +2573,7 @@ function showStub(kind,tip,best,T){
    :`<button class="btn go" id="again" type="button">Another shift</button><button class="btn sec go" id="menu" type="button">Main menu</button>`}</div>
   ${!cr&&best&&G.score<=best?`<p style="margin:8px 0 0;text-align:center;color:var(--mu);font:600 12.5px/1.2 var(--fb)">Best score: ${best.toLocaleString()}</p>`:''}</div></div>`;
  e.scrollTop=0;
- $('again').addEventListener('click',()=>{if(!cr)return startShift(G.N);C.shift>=5?revealX('DAY 14 · 6:30 TAILGATE',daysOff):camp()});$('menu').addEventListener('click',toMenu);$('again').focus();
+ $('again').addEventListener('click',()=>{if(!cr)return G.roam?startRoam():startShift(G.N);C.shift>=5?revealX('DAY 14 · 6:30 TAILGATE',daysOff):camp()});$('menu').addEventListener('click',toMenu);$('again').focus();
 }
 function toMenu(){card(null);document.body.classList.remove('coach');S3.intro(null);$('end').hidden=true;$('intro').hidden=false;G=null;CM=false;S3.view('rig');menu();idle()}
 
