@@ -29,7 +29,8 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 
 - [x] 1. Dylan's pickup (done 2026-12-09, published). Shad picked a **white half-ton crew cab**: amber light bar that flashes, orange whip flag, road salt up the sides, snow on the roof and hood in winter. When Dylan visits, the camera cuts to the truck sliding to a stop down the travel lane (snow spray, dirt in summer), Dylan hops out at the driver door, then it cuts to him striding into the hoarding and yelling. When he leaves he walks back and the truck backs out down the ROW (the hoe blocks the lane ahead). Check: `tests/check_dytruck.py index.html <prefix>`. Pictures: `tests/dyt_*.png` (night), `tests/dyd_*.png` (day), `tests/dys_*.png` (summer).
 - [x] 2. Hoe swing cut (done 2026-12-09, published). When signalling starts, the camera cuts to a shot from up the travel lane: the hoe in front, boom and slings, the next joint lifting off its skids (the skids now stay on the ground), swinging over and coming down to where the helper takes over, the crew waiting in the hoarding behind. Then it cuts back to the helper. It takes 2.6 s every joint; the arrow buttons wait for it, but the "where do you stand" question can be answered while it plays. Check: `tests/check_swing.py index.html <prefix>`. Pictures: `tests/sw_*.png`.
-- [ ] 3. **CURRENT: ask Shad** which camera cut is next (one question, recommended first). Ideas offered before: close-up when Griff strikes the arc, Griff's rig driving in at dawn. Also ask whether the 2.6 s swing every joint feels too long.
+- [ ] 3. **CURRENT.** Arc strike cut (Shad picked it 2026-12-09; he also said keep the 2.6 s hoe swing on every joint): when the root starts, a close-up on Griff's hood and stinger as he strikes, flash and sparks, his shadow jumping up on the tarp, then back to the joint view.
+- [ ] 4. After that, ask Shad again. Idea left over: Griff's rig driving in at dawn.
 
 ## How Shad wants to work
 
