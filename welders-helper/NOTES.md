@@ -231,3 +231,7 @@ The original Playwright bots (not in this repo, and not found on this PC on 2026
 - 844×390 (phone sideways)
 - 740×300 (Claude app preview)
 - 390×844 (portrait)
+
+## Hands-on steps (round 4, from 2026-12-09)
+- Owner: "It doesn't seem like a real good simulation"; his reason: you don't do the work hands-on. Steps move from side-panel buttons to doing it yourself in the 3D view, one step at a time.
+- **Buffing (H1):** in `build3D`, `HB` holds it: `handsOn(segs)` (`S3.hands`) builds the patches from the step's `t.segs` (same objects, so the 3D reads `d` and `p` live) as a few blotches each on the bevel face and the band behind it; `S3.hands(null)` clears it, and the 3D clears it by itself when the mode isn't `'buff'`. While it's on, canvas drags don't orbit the camera: `hbAt(e)` intersects the finger's ray with the plane of the pipe end and stores the clock angle `HB.c` (0 at the top, clockwise as you look at the end, 3 o'clock is -z); `S3.handPtr()` gives `{dn,c}`. `updBuff` buffs the spot under the angle (spot i covers i×45° ± 22.5°) while held; 1.2 s on clean metal is a waste (+0.6 s, Griff line). The helper is hidden and a headlamp (`HB.lamp`, always in the scene at intensity 0 when off) lights the end. View `hbuff` (distance set from pipe size: `PR*5.2`). Sparks come from `s.buffing` ('rust' or 'ice'), not the old `grindA`. The old tap buttons are gone; `buffTap` still exists but nothing calls it.

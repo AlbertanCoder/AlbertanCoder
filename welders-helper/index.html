@@ -448,7 +448,7 @@ const DEF={
 const clk=p=>{const h=Math.round(p/100*12)%12;return (h||12)+" o'clock"};
 const HINT={
  signal:"Hold a direction and Shayne moves the pipe. Let go and he stops. Park the pipe end on the green crosshair and let go.",
- buff:"Tap every rusty or frosty spot to buff it. Don't waste time on the clean ones.",
+ buff:"Press on the pipe end and drag the grinder round the rim. Hold it on the brown rust and white frost till it's bright. Leave the clean metal.",
  fit:"Signal Shayne to nudge the pipe until both needles sit in the green, then hit Clamp it.",
  preheat:"Hold the torch. Let go in the green: the temp stick melts at 100°C.",
  root:"Griff burns fast. Keep the amps in the green as he calls changes on the way around.",
@@ -779,7 +779,7 @@ const chime=()=>{tone(784,.1,'triangle',.07);setTimeout(()=>tone(1175,.16,'trian
 const bang=()=>{tone(70,.35,'square',.14);tone(180,.2,'sawtooth',.06)};
 
 /* ======================= 3D SCENE ======================= */
-const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
+const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},handPtr(){return{dn:false,c:null}},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
 if(!window.THREE)$('no3d').hidden=false;
 
 function build3D(){
@@ -1258,8 +1258,42 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  let bi=0;const tv=new T.Vector3(),tq=new T.Quaternion();
  function puff(who){const s=breath[bi=(bi+1)%breath.length];who.face.getWorldPosition(s.position);who.g.getWorldDirection(tv);s.userData={life:1.6,max:1.6,vx:tv.x*.35,vz:tv.z*.35};s.scale.set(.06,.06,1)}
  const breathT=[1.2,2.1,1.7,2.4];
+ // hands-on buffing: rust and frost patches on the open pipe end (the bevel face and the band just behind it) and a grinder that
+ // follows your finger round the rim. Clock positions as you look at the pipe end: 12 at the top, 3 to your right (-z).
+ const HB={on:false,segs:null,pat:[],c:null,dn:false,grp:new T.Group(),jx:0};
+ {const g=HB.grp;sc.add(g);g.visible=false;
+  // bright metal under the patches: the bevel face and a band behind it
+  const BR=M(0xc3c9cf);const face=new T.Mesh(new T.RingGeometry(PR-.016,PR+.002,48).rotateY(Math.PI/2),BR);face.position.x=.001;g.add(face);
+  const band=new T.Mesh(new T.CylinderGeometry(PR+.0035,PR+.0035,.06,48,1,true).rotateZ(Math.PI/2).translate(-.03,0,0),BR);g.add(band);
+  HB.mats={rust:0x7e3812,ice:0xe2f0fa};
+  // the grinder you hold: spindle along local y (into the metal), body along local x
+  // your headlamp: lights the work when you're up close (always in the scene, just off, so turning it on doesn't recompile anything)
+  HB.lamp=new T.PointLight(0xfff1dc,0,2.2,1.4);sc.add(HB.lamp);
+  const gr=HB.tool=new T.Group();g.add(gr);gr.scale.setScalar(.8);
+  const disc=HB.disc=new T.Mesh(new T.CylinderGeometry(.058,.058,.008,20),M(0x3a3d42));gr.add(disc);
+  const flap=new T.Mesh(new T.RingGeometry(.03,.058,20).rotateX(-Math.PI/2),M(0xc46a1c,{side:T.DoubleSide}));flap.position.y=-.0045;disc.add(flap);
+  const guard=new T.Mesh(new T.CylinderGeometry(.064,.064,.03,20,1,true,0,Math.PI),M(0x55595e,{side:T.DoubleSide}));guard.position.y=.02;gr.add(guard);
+  box(gr,.06,.05,.06,M(0x4a4e54),0,.05,0);
+  const body=new T.Mesh(new T.CylinderGeometry(.034,.03,.22,12).rotateZ(Math.PI/2),Ph(0x2f80c8,50));body.position.set(.14,.06,0);gr.add(body);
+  const cord=new T.Mesh(new T.CylinderGeometry(.007,.007,.3,6).rotateZ(Math.PI/2),M(0x141414));cord.position.set(.39,.06,0);gr.add(cord)}
+ function handsOn(segs){HB.segs=segs;HB.on=!!segs;HB.dn=false;HB.c=null;for(const m of HB.pat)HB.grp.remove(m);HB.pat.length=0;if(!segs)return;
+  const w=Math.PI/8*.92;
+  // each spot is a few overlapping blotches of different size on the bevel face and the bare band behind it, so it looks like rust or frost, not paint
+  segs.forEach((sg,i)=>{if(!sg.d)return;const c=i*Math.PI/4,mt=new T.MeshLambertMaterial({color:HB.mats[sg.d],transparent:true,depthWrite:false,side:T.DoubleSide});
+   if(sg.d==='ice')mt.emissive.setHex(0x34495a);
+   const k=new T.Group();
+   for(let q=0;q<4;q++){const a0=c+rand(-.75,.75)*w,ww=w*rand(.35,.75),L=rand(.04,.11),r=PR+.006+q*.0008;
+    const f=new T.Mesh(new T.RingGeometry(PR*rand(.86,.92),PR+.004,6,1,Math.PI/2-a0-ww,ww*2).rotateY(Math.PI/2),mt);f.position.x=.002+q*.0004;
+    const b=new T.Mesh(new T.CylinderGeometry(r,r,L,6,1,true,Math.PI/2+a0-ww*.9,ww*1.8).rotateZ(Math.PI/2).translate(-L/2,0,0),mt);k.add(f,b)}
+   k.userData={sg,mt};HB.grp.add(k);HB.pat.push(k)})}
+ // where your finger points on the plane of the pipe end: the clock angle, if it's near the rim
+ const hbRay=new T.Raycaster(),hbV=new T.Vector2();
+ function hbAt(e){const c=R.domElement,r=c.getBoundingClientRect();hbV.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);hbRay.setFromCamera(hbV,cam);
+  const o=hbRay.ray.origin,d=hbRay.ray.direction;if(Math.abs(d.x)<1e-4)return;const k=(HB.jx-o.x)/d.x;if(k<=0)return;const y=o.y+d.y*k-PY,z=o.z+d.z*k,rr=Math.hypot(y,z);
+  if(rr<PR*.35||rr>PR*2.6)return;let a=Math.atan2(-z,y);if(a<0)a+=Math.PI*2;HB.c=a}
  // camera: per-task views, drag to orbit, pinch/wheel to zoom
- const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85},idrive:{t:[-10,1.2,4.9],az:2.3,el:.08,r:8.5},igriff:{t:[-.28,1.45,-.68],az:.25,el:.06,r:2},ikurt:{t:[2.75,1.45,-1.2],az:-1.16,el:.06,r:2.2},ishayne:{t:[3.9,1.5,3.4],az:-2.18,el:.05,r:2.1},ihot:{t:[-12.1,1.4,1.25],az:2.72,el:.06,r:2.7},idylan:{t:[-9.1,1.5,3.5],az:2.16,el:.02,r:2.55},itg:{t:[-13.9,1.3,5.1],az:-1.571,el:.17,r:4.9},itg2:{t:[-13.6,1.55,5.1],az:-1.38,el:.03,r:1.33},itgG:{t:[-15.55,1.45,5.53],az:1.13,el:.04,r:1.85}};
+ const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85},idrive:{t:[-10,1.2,4.9],az:2.3,el:.08,r:8.5},igriff:{t:[-.28,1.45,-.68],az:.25,el:.06,r:2},ikurt:{t:[2.75,1.45,-1.2],az:-1.16,el:.06,r:2.2},ishayne:{t:[3.9,1.5,3.4],az:-2.18,el:.05,r:2.1},ihot:{t:[-12.1,1.4,1.25],az:2.72,el:.06,r:2.7},idylan:{t:[-9.1,1.5,3.5],az:2.16,el:.02,r:2.55},hbuff:{t:[-.03,.8,0],az:2.0,el:.3,r:.9},itg:{t:[-13.9,1.3,5.1],az:-1.571,el:.17,r:4.9},itg2:{t:[-13.6,1.55,5.1],az:-1.38,el:.03,r:1.33},itgG:{t:[-15.55,1.45,5.53],az:1.13,el:.04,r:1.85}};
+ VIEWS.hbuff.r=PR*5.2;// close enough that the pipe end fills the view whatever the pipe size
  let vName='wide';const camT=new T.Vector3(0,1.2,0),camTT=new T.Vector3(0,1.2,0);const CV={az:-.7,el:.3,r:7},cv={az:-.7,el:.3,r:7};
  function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1.1?1.18:a<1.5?1.06:1}
  function view(n){if(cutNext){cutNext=false;return cut(n)}vName=n;const v=VIEWS[n];camTT.set(v.t[0],v.t[1],v.t[2]);CV.az=v.az;CV.el=v.el;CV.r=v.r*aspK()}
@@ -1267,10 +1301,10 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  function cut(n){cutNext=false;view(n);camT.copy(camTT);cv.az=CV.az;cv.el=CV.el;cv.r=CV.r;
   if(n==='dylan'&&dylan.g.visible){const p=dylan.g.position,dx=1.95-p.x,dz=1.55-p.z,d=Math.hypot(dx,dz);if(d>1.8){p.x=1.95-dx/d*1.8;p.z=1.55-dz/d*1.8;dylan.g.rotation.y=Math.atan2(dx,dz)}}}
  {const ptrs=new Map();let pd=0;const c=R.domElement;
-  c.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});c.setPointerCapture(e.pointerId);if(ptrs.size===2){const[a,b]=[...ptrs.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
-  c.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;if(ptrs.size===1){CV.az-=(e.clientX-p.x)*.006;CV.el=clamp(CV.el+(e.clientY-p.y)*.005,.02,1.2)}p.x=e.clientX;p.y=e.clientY;
+  c.addEventListener('pointerdown',e=>{if(HB.on){c.setPointerCapture(e.pointerId);HB.dn=true;hbAt(e);return}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});c.setPointerCapture(e.pointerId);if(ptrs.size===2){const[a,b]=[...ptrs.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
+  c.addEventListener('pointermove',e=>{if(HB.on){if(HB.dn)hbAt(e);return}const p=ptrs.get(e.pointerId);if(!p)return;if(ptrs.size===1){CV.az-=(e.clientX-p.x)*.006;CV.el=clamp(CV.el+(e.clientY-p.y)*.005,.02,1.2)}p.x=e.clientX;p.y=e.clientY;
    if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pd)CV.r=clamp(CV.r*pd/d,1.5,14);pd=d}});
-  const up=e=>{ptrs.delete(e.pointerId);pd=0};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+  const up=e=>{HB.dn=false;ptrs.delete(e.pointerId);pd=0};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   c.addEventListener('wheel',e=>{e.preventDefault();CV.r=clamp(CV.r*(1+Math.sign(e.deltaY)*.1),1.5,14)},{passive:false})}
  function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  // light presets: sky, hemi, sun, sun elevation, night (work lights)
@@ -1335,6 +1369,17 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
    arcS.visible=true;arcS.position.copy(ap);const z=(.16+amp*.3)*(.7+Math.random()*.6)*(first?2:1);arcS.scale.set(z,z,1);if(first&&stT<=dt*1.5)emit(ap,26,2.2);
    if(Math.random()<.4+amp*.5)emit(ap,1+Math.round(amp*3),.9+amp*1.4);J.heat=Math.min(1,J.heat+dt*2);GH.lens.color.setHex(0x3dff8a);stick(ap,a)}
   else{arcSh.intensity=0;setShadows(false);hoardFx.tarp.emissiveIntensity=.6;arcS.visible=false;GH.lens.color.setHex(0x0d2b1a);if(s.strike>0&&J)stick(tv.set(jw.x,PY+RR+.03,0),0);else{unstick();relax(griff.arms[1],dt,-.5,-.15)}}
+  // hands-on buffing: patches fade as you clean them, the grinder rides the rim where your finger is
+  if(HB.on&&s.mode!=='buff')handsOn(null);
+  HB.grp.visible=HB.on;me.g.visible=!HB.on;
+  HB.lamp.intensity=HB.on?1.5:0;if(HB.on)HB.lamp.position.copy(cam.position).add(tv.set(0,.15,0));
+  if(HB.on){HB.jx=jw.x;HB.grp.position.copy(jw);
+   for(const k of HB.pat){const u=k.userData;u.mt.opacity=u.sg.d?1-u.sg.p*.85:Math.max(0,u.mt.opacity-dt*3);k.visible=u.mt.opacity>.01}
+   const tl=HB.tool;tl.visible=HB.c!=null;
+   if(HB.c!=null){const c=HB.c,ry=Math.cos(c),rz=-Math.sin(c),n=tv.set(.75,ry,rz).normalize().clone(),tg=new T.Vector3(0,-Math.sin(c),-Math.cos(c)),z=new T.Vector3().crossVectors(tg,n);
+    tl.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(tg,n,z));tl.position.set(.005+n.x*(HB.dn?.004:.03),(PR-.004)*ry+n.y*(HB.dn?.004:.03),(PR-.004)*rz+n.z*(HB.dn?.004:.03));
+    if(HB.dn){HB.disc.rotation.y+=dt*80;tl.position.x+=Math.sin(time*90)*.0015;
+     if(s.buffing){const gp=new T.Vector3(.01,PR*ry,PR*rz).add(jw);emit(gp,s.buffing==='ice'?1:3,1.3,{x:1.2,z:rz*1.5})}}}}
   // grinder sparks
   if(s.grind!=null&&J){const a=s.grind*Math.PI*2,gp=tv.set(jw.x,PY+(PR+.01)*Math.cos(a),(PR+.01)*Math.sin(a)).clone();emit(gp,3,1.6,{x:.8,z:.6});aimArm(me.arms[1],gp)}
   if(s.burst&&J){emit(tv.set(jw.x,PY+.2,.06).clone(),50,2.6)}
@@ -1433,7 +1478,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  new ResizeObserver(()=>{resize()}).observe(host);resize();view('rig');
  for(const p of[griff,me,dylan,kurt,rusty,tanner])p.g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},
+ return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},hands:handsOn,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length}},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
 }
@@ -1512,7 +1557,7 @@ function tailgate(){
 // Day 1 guided joint: before each step Griff shows it (camera on the thing), then you try it with no clock while he coaches
 const OGUIDE={
  signal:{v:'hoe',name:'Signal the pipe in',line:"Shayne can't see the bevel from the cab, so you're his eyes. Stand clear while it swings, then signal him in. Fist means stop. Not a wave, a fist."},
- buff:{v:'grind',name:'Buff the bevels',line:"Rust or frost on the bevel and my weld's full of holes. Buff the dirty spots to bright metal. Leave the clean ones, I'm not paying you to polish."},
+ buff:{v:'hbuff',name:'Buff the bevels',line:"Rust or frost on the bevel and my weld's full of holes. Buff the dirty spots to bright metal. Leave the clean ones, I'm not paying you to polish."},
  fit:{v:'joint',name:'Fit up',line:"Two numbers. Gap: the space between the pipe ends. High-low: how far one sits above the other. Get Shayne to nudge it till both are green, then clamp it."},
  preheat:{v:'joint2',name:'Preheat',line:"Cold pipe cracks. Torch it till the temp stick melts, then let go. Too hot and you cook it."},
  root:{v:'strike',name:'The root pass',line:"I run the root, you run the machine. When I call amps, you give me amps. Fast. Twelve down to six, my side, then I swap."},
@@ -1522,7 +1567,7 @@ const OGUIDE={
  prob:{v:'joint',name:'Make the call',line:"Stuff goes sideways out here every day. When it does, you make a call. A good one."}};
 const OCOACH={
  signal:["Little moves. Let go and he stops.","Get the end on the green cross, then let go."],
- buff:["Only the brown and the blue ones. Rust and frost.","Bright metal. That's what I want to see."],
+ buff:["Brown is rust, white is frost. Hold it there till it's shiny.","Go round the rim. Bright metal all the way, that's what I want."],
  fit:["Watch both needles. Green and green.","Nudge it. Nudge. Not a shove."],
  preheat:["Easy. Watch the number.","Let go in the green. The stick melts at a hundred."],
  grind:["Back and forth along the edges. Get the dark lines.","Red means stop. You're cooking it."],
@@ -1624,26 +1669,30 @@ function sigBump(bevel){const t=G.t;if(t.bcd>0)return;t.bcd=1;t.bumps++;if(bevel
 /* ---- 2: buff the bevels, check the land ---- */
 const CLK8=['12','1:30','3','4:30','6','7:30','9','10:30'];
 function enterBuff(){
- G.mode='buff';S3.view('joint');
+ G.mode='buff';S3.view('hbuff');
  const n=irand(4,6),idx=shuffle([0,1,2,3,4,5,6,7]).slice(0,n);
- const t=G.t={ph:'buff',segs:Array.from({length:8},(_,i)=>({d:idx.includes(i)?(Math.random()<.5?'rust':'ice'):null,p:0,go:false})),act:-1,t:0,lim:easy(16),done:false,landNeed:Math.random()<.4,waste:0};
+ const t=G.t={ph:'buff',segs:Array.from({length:8},(_,i)=>({d:idx.includes(i)?(Math.random()<.5?'rust':'ice'):null,p:0,go:false})),act:-1,t:0,lim:easy(16),done:false,landNeed:Math.random()<.4,waste:0,idle:0};
  t.land=t.landNeed?rand(2.1,2.8):rand(.9,1.5);
- taskHead('buff','Buff the bevels','Tap the rust and frost. Leave the clean ones.');
- body(`<div class="tbar" id="tb"><i></i></div><p class="want" id="bS">Tap each <b>rust</b> and <b>frost</b> spot to buff it to bright metal.</p>
- <div class="bvg" id="bv">${t.segs.map((s,i)=>`<button class="btn sec bv ${s.d||'cl'}" id="bv${i}" data-i="${i}" type="button"><b>${CLK8[i]}</b><span>${s.d==='rust'?'Rust':s.d==='ice'?'Frost':'Clean'}</span><u></u></button>`).join('')}</div><div id="land" class="pin"></div>`);
- $('bv').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();buffTap(+b.dataset.i)});
+ taskHead('buff','Buff the bevels','Grind the rust and frost off the pipe end.');
+ body(`<div class="tbar" id="tb"><i></i></div><p class="want" id="bS">Press on the pipe end and drag the grinder round the rim. Hold it on the <b>rust</b> (brown) and <b>frost</b> (white) till it's bright metal.</p><p class="setup" id="bL"></p><div id="bv"></div><div id="land" class="pin"></div>`);
+ S3.hands(t.segs);
  say('griff',pick(["Buff 'em. Bright metal. Hurry up fuck.","Clean bevels, Kid. I'm not welding through rust.","Get the frost off that bevel."]));
  updBuffUI();
 }
 function buffTap(i){const t=G.t;if(G.mode!=='buff'||t.ph!=='buff'||t.done)return;audio();const s=t.segs[i];
  if(!s.d){t.waste++;t.t+=.6;tone(220,.06,'square',.04);if(t.waste%2===1)say('griff',pick(["That one's clean. Leave it.","It's already shiny, Kid.","Quit polishing, it's clean."]));return}
  if(!s.go){s.go=true;click()}}
-function updBuffUI(){const t=G.t;t.segs.forEach((s,i)=>{const u=document.querySelector('#bv'+i+' u');if(u)u.style.width=(s.d?s.p*100:0)+'%'});timerUI($('tb'),t.lim-t.t,t.lim)}
+function updBuffUI(){const t=G.t,n=t.segs.filter(s=>s.d).length,l=$('bL');if(l)l.textContent=t.ph==='buff'?`Dirty spots left: ${n}`:'';timerUI($('tb'),t.lim-t.t,t.lim)}
 function updBuff(dt){
  const t=G.t;if(t.done)return;t.t+=dt;
- if(t.ph==='buff'){t.act=-1;
-  t.segs.forEach((s,i)=>{if(s.go&&s.d){t.act=i;s.p+=dt/.4;if(s.p>=1){s.d=null;const b=$('bv'+i);if(b){b.className='btn sec bv done';b.querySelector('span').textContent='Bright'}tone(1300,.05,'triangle',.05)}}});
-  if(t.segs.every(s=>!s.d)){t.ph='land';t.lim=Math.max(t.lim,t.t+easy(7));t.act=-1;
+ if(t.ph==='buff'){t.act=-1;t.on=null;
+  // hands-on: whatever spot is under the grinder gets buffed while you hold it there
+  const h=S3.handPtr();
+  if(h.dn&&h.c!=null){const i=Math.round(h.c/(Math.PI/4))%8,sg=t.segs[i];
+   if(sg.d){t.act=i;t.on=sg.d;t.idle=0;sg.p+=dt*G.grindK/.8;if(Math.random()<dt*14)tone(rand(170,230),.05,'sawtooth',.018)}
+   else{t.idle+=dt;if(Math.random()<dt*10)tone(rand(300,340),.04,'sawtooth',.01);if(t.idle>1.2){t.idle=0;t.waste++;t.t+=.6;if(t.waste%2===1)say('griff',pick(["That one's clean. Leave it.","It's already shiny, Kid.","Quit polishing, it's clean."]))}}}
+  t.segs.forEach((s,i)=>{if(s.go&&s.d){t.act=i;s.p+=dt/.4}if(s.d&&s.p>=1){s.d=null;s.go=false;tone(1300,.05,'triangle',.05)}});
+  if(t.segs.every(s=>!s.d)){t.ph='land';S3.hands(null);t.lim=Math.max(t.lim,t.t+easy(7));t.act=-1;
    $('bv').style.display='none';
    $('bS').innerHTML=`Clean. Gauge on the land: <b>${inch(t.land)}</b>. WPS says 1/32 to 1/16".`;
    $('land').innerHTML=`<div class="opts" id="so"><button class="btn sec opt" data-i="0" type="button">Land's good. Call Kurt.</button><button class="btn sec opt" data-i="1" type="button">File the land down first</button></div>`;
@@ -2298,11 +2347,11 @@ function frame(now){
  const m=G?G.mode:'idle',t=G&&G.t,tk=G&&G.tasks[G.ti];
  const vis=m==='verdict'?tk:m;
  const sig=G&&tk==='signal'&&(m==='signal'||m==='verdict');
- const grindA=m==='grind'&&t&&t.act>=0?t.spots[t.act].p/100:m==='grind'&&t&&t.sa>=0?t.sp/100:m==='buff'&&t&&t.act>=0&&t.segs[t.act]&&t.segs[t.act].d?t.act/8:null;
+ const grindA=m==='grind'&&t&&t.act>=0?t.spots[t.act].p/100:m==='grind'&&t&&t.sa>=0?t.sp/100:null;
  const CL=!!G&&!!G.tasks&&!G.clampOff&&G.ti>=G.tasks.indexOf('signal')&&G.ti<=G.tasks.indexOf('root');
  S3.update(dt,{j:G?G.j:0,mode:vis,torch:IN.torch,T:m==='preheat'&&t?t.T:0,amps:m==='root'&&t?t.amps:0,weld:m==='root'&&t&&!t.done&&t.grace<=0&&!(t.sw>0),strike:m==='root'&&t&&!t.done?(t.grace>0?t.grace:t.sw>0&&t.side?t.sw:0):0,prog:m==='root'&&t?t.prog:0,
   amb:G?amb():-30,burst:G&&G.burst,placed:G?G.placed:true,hang:sig&&!G.placed&&m==='signal'?{x:t.x+Math.sin(now0*1.7)*.02,y:t.y}:null,cmd:m==='signal'&&t?t.cmd:'S',
-  grind:grindA,chase:m==='grind'&&t?t.chase:(m==='verdict'&&tk==='grind'&&G.vd&&G.vd.v.strike?1:0),dylan:G?G.dyl:0,clampOn:CL,dySpace:CL&&G.sp==='dylan'});
+  grind:grindA,buffing:m==='buff'&&t&&t.on,chase:m==='grind'&&t?t.chase:(m==='verdict'&&tk==='grind'&&G.vd&&G.vd.v.strike?1:0),dylan:G?G.dyl:0,clampOn:CL,dySpace:CL&&G.sp==='dylan'});
  if(G)G.burst=0;
  const weld=m==='root'&&t&&!t.done&&t.grace<=0;aset(AU.arc,weld?(.025+clamp((t.amps-90)/60,0,1)*.07)*(Math.random()<.15?.3:.7+Math.random()*.3):0);
  aset(AU.torch,m==='preheat'&&IN.torch?.2:0);aset(AU.eng,G?.045:.02);aset(AU.wind,.03);

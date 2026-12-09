@@ -45,7 +45,8 @@ Today it's a normal joint with easy timers, no strikes and "How:" boxes. Rebuild
 
 ## Round 4: hands-on steps (do the work yourself in 3D, no side-panel buttons)
 One step at a time; Shad tries each before the next.
-- [ ] H1. **CURRENT.** Buffing hands-on: close-up of the pipe end, rust and frost patches on the bevel, drag the grinder over them yourself (sparks, patch fades to bright metal). The side panel keeps only the instructions.
+- [x] H1. Buffing hands-on (done 2026-12-09, published). Close-up of the open pipe end with brown rust and white frost blotches on the rim and the band behind it. Press and drag: a grinder rides the rim under your finger, sparks fly and the spot fades to bright metal while you hold it there. Lingering on clean metal costs time and Griff tells you off. The helper has a headlamp during close-ups. The side panel only has the instructions, a dirty spot count, then the land question (unchanged). Check: `tests/check_buff.py index.html <prefix> [--size=844x390]`, pictures `tests/hb_*.png`, `tests/hbp_*.png`.
+- [ ] **CURRENT: Shad tries hands-on buffing**, then ask which step goes hands-on next.
 - [ ] H2 and on: the other steps the same way (preheat torch, grind the root, signal the hoe, fit-up, packing up). Order to be asked.
 - Later ideas still open: sound pass; audio folder for Griff's real voice clips.
 
