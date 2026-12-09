@@ -23,5 +23,14 @@ with sync_playwright() as p:
         fits = pg.evaluate("(()=>{const b=document.getElementById('anx').getBoundingClientRect();return b.bottom<=innerHeight&&b.right<=innerWidth})()")
         print(n, info, "| Next button on screen:", fits)
         pg.click("#anx")
+    k = 0
+    while pg.evaluate("__G().mode") == "tailgate" and k < 12:
+        pg.wait_for_timeout(2200); n += 1; k += 1
+        pg.screenshot(path=str(here / f"{prefix}_{n}.png"))
+        print(n, pg.evaluate("document.getElementById('ps').textContent+' | '+document.getElementById('wline').textContent"))
+        if pg.evaluate("!!document.querySelector('#tq button')"): pg.click("#tq button >> nth=0")
+        else: pg.click("#tn")
+    pg.wait_for_timeout(4000); n += 1; pg.screenshot(path=str(here / f"{prefix}_{n}.png"))
+    print("after the tailgate: mode", pg.evaluate("__G().mode"), "| truck", pg.evaluate("__S3.dyS()"), f"| first joint shot: {prefix}_{n}.png")
     print("after the intro: mode", pg.evaluate("__G().mode"), "| card hidden:", pg.evaluate("document.getElementById('card').hidden"), "| errors:", errs or "none")
     b.close()
