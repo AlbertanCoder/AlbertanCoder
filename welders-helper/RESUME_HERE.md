@@ -3,7 +3,7 @@
 Read this first, then `NOTES.md` (the full build notes; the "Look and realism (owner decisions)" section is the current plan).
 The Desktop button "Welder's Helper - Pick Up Where I Left Off.bat" opens a fresh Claude window that reads this file.
 
-**Last saved:** 2026-12-09. All five look steps done and published. Shad answered on 2026-12-09: the clamp **stays red**, and the new look is **good, move on**. Now on Round 3, camera cuts (see the list at the bottom). The session updates this file after every step.
+**Last saved:** 2026-12-09. All five look steps done and published. Shad answered on 2026-12-09: the clamp **stays red**, and the new look is **good, move on**. Now on Round 3, camera cuts (see the list at the bottom). Dylan's pickup is done and published. The session updates this file after every step.
 
 ## Before touching anything
 
@@ -27,7 +27,8 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 
 ## Round 3: camera cuts (Shad said "good, move on" to the look, 2026-12-09)
 
-- [ ] 1. **CURRENT.** Dylan's pickup in 3D: when Dylan visits, cut to a shot of his truck sliding to a stop, then cut to him yelling; when he leaves, the truck drives off down the right-of-way. (Accuracy item 10 in `NOTES.md`.)
+- [x] 1. Dylan's pickup (done 2026-12-09, published). Shad picked a **white half-ton crew cab**: amber light bar that flashes, orange whip flag, road salt up the sides, snow on the roof and hood in winter. When Dylan visits, the camera cuts to the truck sliding to a stop down the travel lane (snow spray, dirt in summer), Dylan hops out at the driver door, then it cuts to him striding into the hoarding and yelling. When he leaves he walks back and the truck backs out down the ROW (the hoe blocks the lane ahead). Check: `tests/check_dytruck.py index.html <prefix>`. Pictures: `tests/dyt_*.png` (night), `tests/dyd_*.png` (day), `tests/dys_*.png` (summer).
+- [ ] 2. **Next: ask Shad** which camera cut to do next (one question, recommended first). Ideas: a cut to the hoe swinging the pipe in while signalling, a close-up when Griff strikes the arc, a drive-in shot of Griff's rig at the start of the day.
 
 ## How Shad wants to work
 
