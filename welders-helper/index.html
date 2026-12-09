@@ -121,6 +121,7 @@ button{font:inherit;color:inherit}
 /* signal */
 .sigv{flex:none;height:clamp(84px,15dvh,140px);border-radius:9px;background:#0a0e14;border:2px solid var(--line);overflow:hidden}
 .sigv svg{width:100%;height:100%;display:block}
+#pb:has(.tip) .sigv{height:clamp(56px,9dvh,96px)}
 .sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .sgrid .btn{min-height:50px;font-size:17px;padding:4px}
 .sgrid .stp{grid-column:span 2;background:var(--bad);color:#fff;box-shadow:0 4px 0 #7a1a12}
@@ -228,6 +229,7 @@ button{font:inherit;color:inherit}
  .big{font-size:25px}.gauge{height:20px}.strip{height:58px}.want{font-size:12px}.setup{font-size:12.5px}
  .tools{grid-auto-rows:minmax(40px,1fr)}.pk{grid-auto-rows:minmax(40px,1fr)}.call{font-size:19px}
  .stamp{font-size:19px;padding:4px 10px}.det,.qt{font-size:12px}
+ #intro .rules,#intro .spec{display:none}#intro .logo{width:130px}
  #talk{padding:4px 8px}#wline{font-size:12.5px}
 }
 @media (orientation:portrait){#panel{border-top:3px solid var(--hv)}}
@@ -277,6 +279,59 @@ button{font:inherit;color:inherit}
  .gos{margin-top:10px}.go{min-height:50px;font-size:19px}.card{gap:10px 24px}.ov{padding-top:10px;padding-bottom:10px}
  .xr{gap:4px}.xr li{padding:5px 9px;font-size:12.5px}.stats{gap:6px 14px;font-size:13.5px}.stats dd{font-size:17px}.gq{font-size:13.5px;margin-top:10px}
 }
+/* career: title, sign-on, camp, truck/shop, days off */
+.gos .wide{grid-column:1/-1}
+.note{margin:10px 0 0;font:600 12px/1.35 var(--fb);color:var(--mu)}
+.note b{color:var(--yl)}
+.fl{display:block;margin:12px 0 6px;font:700 11.5px/1 var(--fc);letter-spacing:.09em;color:var(--mu);text-transform:uppercase}
+.fl:first-child{margin-top:0}
+.inp{display:block;width:100%;height:50px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:#0a0e14;color:var(--ink);font:700 20px/1 var(--fb);-webkit-user-select:text;user-select:text}
+.inp:focus{outline:none;border-color:var(--hv)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.seg button{appearance:none;border:2px solid var(--line);border-radius:10px;background:var(--pn2);min-height:48px;padding:6px 8px;font:800 17px/1.05 var(--fc);letter-spacing:.02em;cursor:pointer;text-align:center}
+.seg button small{display:block;margin-top:3px;font:600 11px/1.15 var(--fb);letter-spacing:0;color:var(--mu)}
+.seg button.on{border-color:var(--hv);background:#2b1a0b;color:var(--hv)}
+.sws{display:flex;flex-wrap:wrap;gap:8px}
+.sw{appearance:none;width:46px;height:46px;border-radius:50%;border:3px solid #ffffff2a;cursor:pointer;box-shadow:inset 0 -6px 0 #0004}
+.sw.on{border-color:var(--ink);box-shadow:0 0 0 3px var(--hv),inset 0 -6px 0 #0004}
+.sw.lock{position:relative;border-style:dashed;border-color:#ffffff66}
+.sw.lock::after{content:attr(data-p);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:800 11px/1 var(--fm);color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000}
+.chk{display:flex;align-items:center;gap:10px;margin-top:14px;font:600 14px/1.3 var(--fb);color:#dbe2ea;cursor:pointer}
+.chk input{width:24px;height:24px;accent-color:var(--hv);flex:none}
+.warn{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#3a1512;border:1px solid #ff4b3e66;color:#ffd6d2;font:600 13px/1.3 var(--fb)}
+.promo{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:linear-gradient(90deg,#3a2408,#1b222a);border:1px solid var(--hv);font:700 15px/1.3 var(--fb)}
+.promo b{color:var(--hv);font:800 22px/1 var(--fc);letter-spacing:.02em}
+.rk{margin:10px 0 0}
+.rk .rkt{display:flex;justify-content:space-between;gap:8px;font:700 12px/1.2 var(--fb);color:var(--mu)}
+.rk .rkt b{color:var(--ink)}
+.rk .meter{height:9px;margin-top:5px}.rk .meter>i{background:linear-gradient(90deg,var(--hv),var(--yl))}
+.shop{display:flex;flex-direction:column;gap:6px}
+.shop h4{margin:8px 0 0;font:800 14px/1 var(--fc);letter-spacing:.08em;color:var(--yl);text-transform:uppercase}
+.shop h4:first-child{margin-top:0}
+.si{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:7px 9px 7px 11px;border-radius:9px;background:#ffffff0b;border:1px solid #ffffff14}
+.si.need{border-color:#ff8a1f88;background:#ff8a1f12}
+.si b{font:700 14px/1.2 var(--fb)}
+.si small{grid-column:1;font:500 12px/1.25 var(--fb);color:var(--mu)}
+.si .btn{grid-row:1/span 2;grid-column:2;min-height:40px;padding:4px 12px;font-size:16px;white-space:nowrap}
+.si .own{grid-row:1/span 2;grid-column:2;font:800 13px/1 var(--fc);letter-spacing:.06em;color:var(--ok)}
+.si i.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff5}
+.bank{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 11px;border-radius:9px;background:#0d2a1b;border:1px solid #2f6b45;margin-bottom:4px}
+.bank span{font:700 12px/1 var(--fc);letter-spacing:.08em;color:#8ef0b5}.bank b{font:800 22px/1 var(--fm);color:#b9ffd6}
+.copts{display:flex;flex-direction:column;gap:8px}
+.cres{margin:12px 0 0}
+.fx{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fx span{font:700 12px/1 var(--fm);padding:5px 8px;border-radius:6px;background:#ffffff10;border:1px solid #ffffff1f}
+.fx .p{color:var(--ok)}.fx .m{color:var(--bad)}.fx .n{color:var(--yl)}
+.hday{display:flex}
+.hubc{align-items:start}
+.hubt{font-size:clamp(30px,4.6vw,44px)}.hubc .gos{margin-top:10px}.hubc .lede{margin-top:10px}
+@media (orientation:landscape){.hubc{height:100%;margin:0 auto}.hubc>div{max-height:100%;overflow-y:auto;overscroll-behavior:contain;align-self:stretch;padding-right:4px}}
+@container hud (max-width:600px){.hday{display:none}}
+@media (orientation:landscape) and (max-height:520px){
+ .fl{margin:8px 0 5px}.inp{height:42px;font-size:17px}.seg button{min-height:42px;font-size:15.5px}.sw{width:38px;height:38px}
+ .si{padding:5px 8px 5px 10px}.si b{font-size:13px}.si small{font-size:11.5px}.si .btn{min-height:36px;font-size:14.5px}
+ .promo{font-size:13.5px;padding:8px 10px}.promo b{font-size:19px}.chk{margin-top:10px;font-size:13px}
+}
 @media (prefers-reduced-motion:reduce){.toast,#wline.say,.phn,.stamp,.tbar.urg>i,#hud.p3 #pfill,#talk.dy,.spot.warn>i{animation:none}}
 </style>
 </head>
@@ -289,6 +344,7 @@ button{font:inherit;color:inherit}
   <div class="hi"><b>JOINT</b><span id="joint">1/5</span></div>
   <div class="hi"><b>TIME</b><span><span id="clock">6:30</span><span class="ap" id="ampm">AM</span></span></div>
   <div class="hi"><b>TEMP</b><span id="temp">−32°C</span></div>
+  <div class="hi hday" id="hday" hidden><b id="sname">WINTER</b><span id="day">1/14</span></div>
  </header>
  <div id="scene">
   <div id="flash"></div><div id="toasts"></div>
@@ -303,7 +359,7 @@ button{font:inherit;color:inherit}
    <div>
     <span data-logo="logo"></span>
     <h1 class="ttl">Welder's <em>Helper</em> Simulator</h1>
-    <p class="lede">You're the helper for Griff Gunn, the fastest, loudest bead welder on the spread. Poor boy crew, northern Alberta bush, middle of winter. Griff runs the root on every joint. Everything else is on you. Keep him dialed, keep ahead of the hot pass and don't give Dylan the foreman a reason to come over.</p>
+    <p class="lede">You're the helper for Griff Gunn, the fastest, loudest bead welder on the spread. Poor boy crew, northern Alberta bush, from forty below to bulldog season. Griff runs the root on every joint. Everything else is on you. Keep him dialed, keep ahead of the hot pass and don't give Dylan the foreman a reason to come over.</p>
     <div class="spec" id="jobcard"></div>
    </div>
    <div>
@@ -313,7 +369,8 @@ button{font:inherit;color:inherit}
      <li><span><b>Stay off Dylan's radar</b>Get caught by the hot pass or keep being slow and the foreman shows up. Three visits and you're fired.</span></li>
      <li><span><b>X-ray doesn't lie</b>Every joint gets shot tonight. Results and your paystub come in the morning at camp.</span></li>
     </ol>
-    <div class="gos"><button class="btn go" id="start" type="button">Full shift<small id="fullN">5 joints · about 10 min</small></button><button class="btn sec go" id="short" type="button">Short shift<small>2 joints · about 4 min</small></button></div>
+    <div class="gos" id="gos"></div>
+    <p class="note" id="saveNote"></p>
    </div>
   </div>
  </div>
@@ -411,7 +468,7 @@ const TOOLS=[
  {k:'lens',n:'Clear lens',c:["Lens! I'm fogged right out!","Clear lens. I can't see shit."]}
 ];
 const PROB=[
- {t:'Frost in the bevel',s:"Fog off the hoarding froze onto the bevel. There's a skin of ice right in the land.",o:[
+ {t:'Frost in the bevel',w:'winter',s:"Fog off the hoarding froze onto the bevel. There's a skin of ice right in the land.",o:[
   {t:"Torch it dry and wire brush it before preheat",ok:1,d:"Good. Wet bevel is porosity city."},
   {t:"Preheat will melt it, just keep going",d:"And where's the water go? In my root. Dry it."},
   {t:"Scrape it off with your glove",d:"With your glove. Are you hailed out?"}]},
@@ -419,15 +476,15 @@ const PROB=[
   {t:"Move the ground clamp to a buffed spot right by the joint",ok:1,d:"There she is. Dialed."},
   {t:"Turn the heat up so it pushes through",d:"That's not how electricity works, Kid."},
   {t:"Tell Griff it's probably his rods",d:"My rods are fine. Go move the fucking ground."}]},
- {t:'Damp rods',s:"You set the rod can down in the snow with the lid cracked. The top few rods are damp.",o:[
+ {t:'Damp rods',w:'winter',s:"You set the rod can down in the snow with the lid cracked. The top few rods are damp.",o:[
   {t:"Toss the damp ones and grab dry rods from a sealed can",ok:1,d:"Good. Damp rods spit like a cat."},
   {t:"Warm them up in your coverall pocket",d:"In your pocket. Fucking hell.",def:'wet'},
   {t:"Hand them over, 6010 doesn't care",d:"It cares. Wormholes. Get me dry ones.",def:'wet'}]},
- {t:'Welder died',s:"The blue welder coughs twice and dies. The diesel's gelling at this temperature.",o:[
+ {t:'Welder died',w:'winter',s:"The blue welder coughs twice and dies. The diesel's gelling at this temperature.",o:[
   {t:"Add anti-gel, swap in the spare fuel filter, bleed it and restart",ok:1,d:"Back up. That's why we carry a spare filter."},
   {t:"Pour a splash of gas in the tank to thin it out",d:"Gas in my diesel?! You're sprayed right out!"},
   {t:"Hold the tiger torch on the fuel tank to thaw it",run:1}]},
- {t:'Torch dying',s:"The propane bottle is frosted to the waterline and the tiger torch is fading.",o:[
+ {t:'Torch dying',w:'winter',s:"The propane bottle is frosted to the waterline and the tiger torch is fading.",o:[
   {t:"Swap to the full spare bottle and get the frosty one out of the wind",ok:1,d:"Good. Keep two going in this cold."},
   {t:"Lay the bottle on its side to get more gas out",d:"Liquid out the torch? You trying to light up the whole spread?"},
   {t:"Warm the bottle up with the torch",run:1}]},
@@ -440,7 +497,7 @@ const PROB=[
   {t:"Get a picture with it",d:"Put the phone away before it puts you away."},
   {t:"Bang on the pipe to scare it off",d:"Yeah, piss it off. Great idea."}]},
  {t:'Lead under the hoe',s:"Shayne walked the hoe over Griff's stinger lead. There's a flat spot and bare copper showing.",o:[
-  {t:"Call all stop, kill the welder, then wrap or swap the lead",ok:1,d:"Good catch. Bare lead in the snow will bite you."},
+  {t:"Call all stop, kill the welder, then wrap or swap the lead",ok:1,d:"Good catch. Bare lead on the ground will bite you."},
   {t:"Keep welding, tape it at lunch",d:"Tape it NOW. That bites."},
   {t:"Kick snow over it so nobody steps on it",d:"Hide it. Brilliant."}]},
  {t:'Dead battery',s:"Griff goes to fire the welder after lunch. Click. Battery's dead.",o:[
@@ -448,7 +505,7 @@ const PROB=[
   {t:"Smack the starter with a hammer",d:"It's not 1985, Kid."},
   {t:"Radio Dylan about it",d:"You want Dylan out here? For a battery?"}]},
  {t:'Hazard card',s:"The safety advisor is walking the line checking hazard assessment cards. Yours is blank.",o:[
-  {t:"Fill it out properly right now: cold, lifts, propane, fire",ok:1,d:"Good. Don't give 'em a reason."},
+  {t:"Fill it out properly right now: weather, lifts, propane, fire",ok:1,d:"Good. Don't give 'em a reason."},
   {t:"Copy Kurt's card word for word",d:"Same spelling mistakes and everything. Real sneaky."},
   {t:"Hide in the hoarding till they leave",d:"They can see your boots, Kid."}]},
  {t:'Borrowed grinder',s:"Tanner from the hot pass crew wants to borrow Griff's grinder. \"Just for a sec.\"",o:[
@@ -458,7 +515,58 @@ const PROB=[
  {t:'Smoking tarp',s:"Sparks have the hoarding tarp smoking in the corner.",o:[
   {t:"Grab the extinguisher off the truck and knock it down",ok:1,d:"Good. Fire watch is your job too."},
   {t:"Throw a glove on it",d:"Now your glove's on fire too."},
-  {t:"Let it burn out, it's just a tarp",d:"It's OUR tarp. In WINTER."}]}
+  {t:"Let it burn out, it's just a tarp",d:"It's OUR tarp, Kid."}]},
+ // spring breakup
+ {t:'Rig stuck in the mud',w:['breakup','fall'],s:"Griff tries to pull the one-ton up to the next joint and it drops to the axles in the ditch-line mud.",o:[
+  {t:"Get Shayne to pull it out with the hoe and a tow strap",ok:1,d:"Shayne lives for this. Thanks, bud."},
+  {t:"Floor it and rock it out",d:"Now it's buried to the frame. Great."},
+  {t:"Get behind it and push while Griff floors it",d:"You're wearing the whole right-of-way now, Kid."}]},
+ {t:'Skids sinking',w:['breakup','fall'],s:"The skids under the pipe are sinking into the thawed muskeg. The joint's rolling out of line.",o:[
+  {t:"Stop, get Kurt, add skids and re-check the fit",ok:1,d:"Good. Crooked pipe's a cut-out."},
+  {t:"Weld it as it sits, it's close enough",d:"Close enough is a repair.",def:'ip'},
+  {t:"Stand on the high end to level it",d:"You weigh a buck sixty, Kid. That's not a skid."}]},
+ {t:'Rain on the joint',w:['breakup','fall','summer'],s:"Rain's running off the hoarding roof and dripping right onto the joint.",o:[
+  {t:"Re-tarp the hoarding and torch the bevel dry",ok:1,d:"Dry joint, happy Griff."},
+  {t:"Tell Griff to weld faster before it gets wet",d:"Water in my root is porosity. Fix the roof.",def:'dirty'},
+  {t:"Hold your hard hat over the joint",d:"For the whole root? Your arms'll fall off."}]},
+ {t:'Wet rod can',w:['breakup','fall','summer'],s:"Somebody left the rod can open in the rain at lunch. The top layer of rods is wet.",o:[
+  {t:"Toss the wet ones and open a sealed can",ok:1,d:"Good. Wet rods spit like a cat."},
+  {t:"Dry them on the exhaust stack",d:"Half-dry rods are still wet rods.",def:'wet'},
+  {t:"Hand them over, 6010 doesn't care",d:"It cares. Wormholes. Get me dry ones.",def:'wet'}]},
+ // summer
+ {t:'Bugs in the hood',w:'summer',s:"Bulldogs and mosquitoes are swarming the hoarding. Griff's slapping at his neck between rods.",o:[
+  {t:"Set up the fan off the truck across the hoarding and hand him the bug spray between rods",ok:1,d:"Oh, thank Christ."},
+  {t:"Spray bug spray inside his hood while he's welding",d:"Aerosol at the ARC?! Are you hailed out?!"},
+  {t:"Tell him to tough it out",d:"You tough it out. You're getting eaten too."}]},
+ {t:'Fire hazard',w:'summer',s:"Fire hazard's extreme. Sparks from the grind are landing in the dry grass behind the hoarding.",o:[
+  {t:"Wet the grass down with the water pack and keep a fire watch on it",ok:1,d:"Good. Last thing we need is the whole bush going up."},
+  {t:"Burn a fire break with the tiger torch",run:1,rh:'Lit the bush during a fire ban',rd:"Open flame in dry grass during an extreme fire hazard. Dylan saw the smoke from the road. That's a run-off.",rq:"A FIRE?! DURING A FIRE BAN?! Truck. Now. ...Seatbelt, bud."},
+  {t:"It's green grass, it won't catch",d:"It's August, Kid. It's all hay."}]},
+ {t:'Heat in the hoarding',w:'summer',s:"It's thirty-one in the hoarding and Griff's been under the hood all morning. He's pale and slurring his words.",o:[
+  {t:"Get him in the truck with the A/C and water, and tell Dylan",ok:1,d:"...Yeah. Okay. Good call."},
+  {t:"Hand him one of Dylan's energy drinks",d:"That's Dylan's fuel, not mine. Get me water."},
+  {t:"Keep going, it's almost lunch",d:"Lunch is in two hours, Kid."}]},
+ {t:'Wasp nest',w:['summer','fall'],s:"There's a wasp nest the size of a football in the stack of skids. Kurt just found it with his hand.",o:[
+  {t:"Back everybody off and spray it from a distance",ok:1,d:"Good. Kurt's already got one eye swelled shut."},
+  {t:"Smack it with a shovel",d:"Now they're ALL mad."},
+  {t:"Ignore it, they're not hurting anybody",d:"Tell that to Kurt."}]},
+ {t:'Wildfire smoke',w:'summer',s:"Smoke from a fire up north rolls in. You can't see the next joint and everybody's coughing.",o:[
+  {t:"Radio Dylan for the smoke plan and get masks on",ok:1,d:"Good. Dylan's got a laminated sheet for this. Of course he does."},
+  {t:"Keep working, it'll blow over",d:"Your lungs won't blow over."},
+  {t:"Wet a rag and tie it on your face",d:"That's a rag. That's not a mask."}]},
+ // fall
+ {t:'Bear on the ROW',w:'fall',s:"A black bear walks out of the poplars and starts sniffing the lunch kits on the tailgate.",o:[
+  {t:"Everybody in the trucks, lean on the horn, bear spray ready",ok:1,d:"Good. Lunch is replaceable."},
+  {t:"Toss it a sandwich so it leaves",d:"Now it lives here."},
+  {t:"Run for the bush",d:"Never run, Kid. Ever."}]},
+ {t:'Hunters',w:'fall',s:"A rifle shot cracks somewhere close in the bush. There's an orange hat moving through the trees.",o:[
+  {t:"Hi-vis on, make some noise and radio it in",ok:1,d:"Good. Let 'em know we're here."},
+  {t:"Hide behind the pipe",d:"Behind the pipe. In the open. Great."},
+  {t:"Yell at them to get off the right-of-way",d:"Don't pick a fight with a guy holding a rifle, Kid."}]},
+ {t:'Slick ditch edge',w:['fall','breakup'],s:"Rain's turned the edge of the bell hole into grease. Griff slides halfway in on his kneeling board.",o:[
+  {t:"Lay down fresh plywood and a skid for footing",ok:1,d:"Better. I'm not falling in this hole today."},
+  {t:"Throw some dirt on it",d:"Dirt plus rain is mud, Kid."},
+  {t:"Hold his belt while he welds",d:"Let go of my belt."}]}
 ];
 const STANCE=[
  {t:"Stand off to the side with the tag line, where Shayne can see you",ok:1},
@@ -474,17 +582,22 @@ const DY={
  calm:["...Anyways! Good stuff, bud. Keep 'er going.","...Okay. Okay! Love you, buddy. Grab a coffee.","...Anyway, great work out here. Seriously. Love the hustle."],
  resp:[
   {t:"\"Yes boss. Picking it up right now.\"",dp:0,d:"THAT'S WHAT I LIKE TO HEAR!"},
-  {t:"\"We had frost in the bevel, it slowed us down—\"",dp:-3,d:"I DON'T CARE ABOUT FROST! FROST IS NOT ON THE SCHEDULE!"},
+  {t:"\"We had a problem with the bevel, it slowed us down—\"",dp:-3,d:"I DON'T CARE ABOUT THE BEVEL! THE BEVEL IS NOT ON THE SCHEDULE!"},
   {t:"\"Relax, man. It's one joint.\"",dp:-8,d:"RELAX?! RELAX?! DO I LOOK RELAXED TO YOU?!",g:"Don't argue with Dylan, Kid. Just nod."}],
  fired:"YOU KNOW WHAT? YOU'RE DONE! GO SIT IN MY TRUCK! ...Seatbelt on, bud. Safety first."
 };
 const FLAV=[
- {h:'Tied in',x:"Kurt's already walking the clamp to the next joint. Shayne's eating a frozen sandwich in the hoe cab with the heater cranked.",who:'griff',d:"Fucking dialed. Grab the leads, Kid."},
+ {h:'Tied in',w:'winter',x:"Kurt's already walking the clamp to the next joint. Shayne's eating a frozen sandwich in the hoe cab with the heater cranked.",who:'griff',d:"Fucking dialed. Grab the leads, Kid."},
  {h:'Drive-by',x:"The foreman truck rolls past slow, window down. Dylan's got a gas-station coffee in each hand and he's beaming.",who:'dylan',d:"BOYS! Looking good! Looking GOOD! ...Keep 'er moving though."},
  {h:'Rusty chirps',x:"Rusty yells from back down the line, hood flipped up.",who:'rusty',d:"Keep 'er moving up there, Gunn! I'm coming for ya!"},
- {h:'Warm-up',x:"Two minutes in the cab with the heater on full. Your toes come back. Griff eats a whole sleeve of crackers without talking.",who:'griff',d:"Alright. Break's over. Hurry up fuck."},
+ {h:'Warm-up',w:'winter',x:"Two minutes in the cab with the heater on full. Your toes come back. Griff eats a whole sleeve of crackers without talking.",who:'griff',d:"Alright. Break's over. Hurry up fuck."},
  {h:'Ravens',x:"Two ravens are going through the hot pass crew's lunch kit on the tailgate.",who:'griff',d:"Leave 'em. Not our lunch. Not our problem."},
- {h:'Paint stick',x:"You mark the joint number and Griff's welder ID on the pipe with the paint stick, big enough for the X-ray crew to read in the dark.",who:'griff',d:"Neat numbers, Kid. X-ray guys can't read your chicken scratch."}
+ {h:'Paint stick',x:"You mark the joint number and Griff's welder ID on the pipe with the paint stick, big enough for the X-ray crew to read in the dark.",who:'griff',d:"Neat numbers, Kid. X-ray guys can't read your chicken scratch."},
+ {h:'Bulldogs',w:'summer',x:"A horse fly the size of your thumb lands on Griff's hood. He doesn't even flinch.",who:'griff',d:"That's a baby. Wait till August."},
+ {h:'Water break',w:'summer',x:"Everybody drinks a whole bottle of water in the shade of the hoe. Shayne's got a cooler in the cab.",who:'shayne',d:"Hydrate, boys. Dylan's orders. He's got a sheet for it."},
+ {h:'Stuck again',w:['breakup','fall'],x:"The hot pass rig is buried to the axles behind you. Shayne walks the hoe over with a tow strap, grinning.",who:'shayne',d:"Every. Single. Day."},
+ {h:'Rain',w:['breakup','fall'],x:"Rain drums on the hoarding roof. Griff wipes his lens with a rag that's wetter than the lens.",who:'griff',d:"Fuck the rain. Keep 'er moving."},
+ {h:'Yellow leaves',w:'fall',x:"The poplars have gone yellow all down the right-of-way. For about two seconds it's actually nice out here.",who:'griff',d:"Don't get sentimental. Grab the leads."}
 ];
 const GRADE=[
  {max:0,q:"Zero repairs. ZERO. I'm fucking dialed. ...And you're not useless, Kid."},
@@ -493,21 +606,102 @@ const GRADE=[
  {max:1.01,q:"Half my joints are getting cut out. My repair rate's fucked. Are you hailed out?"}
 ];
 
+/* ======================= CAREER DATA ======================= */
+// A hitch is 14 on / 7 off; you play days 1, 4, 7, 10 and 13. Each hitch is the next season.
+const DAYS=[1,4,7,10,13];
+const SEASONS=[
+ {k:'winter',n:'Winter',t0:-32,t1:-22,rise:8.9,set:16.5,gear:'winter',land:'snow',part:'snow',snow:1,ground:0xf1f5fa,track:0xd3dae3,bank:0xf4f7fb,tree:0xe9eff5,
+  blurb:"Forty below at the truck. Frozen muskeg, short days, diesel gelling in the tanks.",lack:"No warm gear. Your hands are frozen, so every timer runs 10% short.",gq:"No mitts? Your hands are gonna be useless by coffee."},
+ {k:'breakup',n:'Spring breakup',t0:-3,t1:9,rise:6.7,set:20.4,gear:'rain',land:'mud',part:'rain',snow:0,ground:0x5e4f3d,track:0x463829,bank:0xa9a396,tree:0x203d27,
+  blurb:"Everything that froze all winter thaws at once. Mud to your knees, sideways rain, patches of rotten snow.",lack:"No rain gear. You're soaked through, so every timer runs 10% short.",gq:"No rain gear? You're gonna be a drowned rat by nine."},
+ {k:'summer',n:'Summer',t0:14,t1:29,rise:5.3,set:22,gear:'bugs',land:'dust',part:'bugs',snow:0,ground:0x56683a,track:0x8a7a5a,bank:0x6a5a40,tree:0x22422a,
+  blurb:"Long days, dust, fire bans and bulldogs the size of your thumb.",lack:"No bug jacket. You're getting eaten alive, so every timer runs 10% short.",gq:"No bug jacket? The bulldogs are gonna carry you off."},
+ {k:'fall',n:'Fall',t0:-2,t1:10,rise:7.6,set:19.2,gear:'rain',land:'mud',part:'rain',snow:0,ground:0x6e5e3c,track:0x4e4030,bank:0x5c4a36,tree:0x2a4426,
+  blurb:"Cold rain, short tempers, and everything with fur is out on the right-of-way.",lack:"No rain gear. You're soaked through, so every timer runs 10% short.",gq:"No rain gear? Hope you like being wet till Christmas."}
+];
+// what Griff calls you, and what you get paid for it
+let SE=SEASONS[0],C=null,CM=false;// current season; career save; career mode on
+const RANKS=[{rep:0,n:'Hey You',pay:30},{rep:20,n:'Kid',pay:32},{rep:65,n:'Grinder',pay:34},{rep:130,n:'',pay:36},{rep:220,n:'My Helper',pay:38}];
+const PROMO=[null,"Alright, Kid. You can stay.","Grinder! Get over here. ...That's you now. Don't let it go to your head.",
+ n=>`${n}. That's your name, right? Yeah. ${n}. Hurry up fuck.`,"Hands off him, Dylan. That's MY helper."];
+const GREET=["Hey you. Yeah, you. Grab the torch.","Kid! Truck's running. Let's go.","Grinder. Discs. Leads. Go.",n=>`Morning, ${n}. Let's get dialed.`,n=>`${n}. My helper. Let's go fuckin' make some money.`];
+const COV=[{k:'orange',n:'Orange',hex:0xff6a13,p:0},{k:'red',n:'Top Gunn red',hex:0xb3141b,p:0},{k:'khaki',n:'Khaki',hex:0x8a7a52,p:0},
+ {k:'navy',n:'Navy',hex:0x1f3f78,p:80},{k:'black',n:'Black',hex:0x232529,p:120},{k:'hivis',n:'Hi-vis yellow',hex:0xd2dd2e,p:150}];
+const HATS=[{k:'grey',n:'Grey',hex:0xc9ced3,p:0},{k:'white',n:'White',hex:0xf2f4f6,p:0},{k:'orange',n:'Orange',hex:0xff8a1f,p:0},
+ {k:'red',n:'Red',hex:0xc81e24,p:90},{k:'blue',n:'Blue',hex:0x2a6fd6,p:90},{k:'black',n:'Black',hex:0x1d1f22,p:120}];
+const STK=[{k:'tg',n:'Top Gunn',p:0},{k:'none',n:'None',p:0},{k:'maple',n:'Maple leaf',p:40},{k:'dialed',n:"I'M DIALED",p:60}];
+const hexCss=h=>'#'+h.toString(16).padStart(6,'0');
+const SHOP=[
+ {k:'winter',cat:'Gear for the season',n:'Heated insoles + gauntlet mitts',p:180,d:'Winter: no frozen-hands timer penalty.'},
+ {k:'rain',cat:'Gear for the season',n:'Rain gear',p:140,d:'Breakup and fall: no soaked-through timer penalty.'},
+ {k:'bugs',cat:'Gear for the season',n:'Bug jacket + head net',p:90,d:'Summer: no eaten-alive timer penalty.'},
+ {k:'strap',cat:'Better tools',n:'Rod can shoulder strap',p:90,d:'Tool calls give you 25% more time.'},
+ {k:'bell',cat:'Better tools',n:'Big-bell tiger torch',p:240,d:'Preheat goes 25% faster.'},
+ {k:'grinder',cat:'Better tools',n:'Big grinder + fresh flap discs',p:320,d:'Grind spots 20% faster.'},
+ {k:'remote',cat:'Better tools',n:'Clicky heat remote',p:380,d:'Amps drift 40% less on the root.'},
+ {k:'dd',cat:'Something for Griff',n:'Double-double',p:3,pat:8,d:'+8 starting patience tomorrow.'},
+ {k:'holes',cat:'Something for Griff',n:'Box of donut holes',p:9,pat:12,d:'+12. Kurt gets two. Griff counts.'},
+ {k:'jerky',cat:'Something for Griff',n:'Gas-station jerky',p:14,pat:16,d:'+16. Griff respects jerky.'}
+];
+// camp scenes: one choice each. fx: pat (Griff's patience at the start of the next shift), rep, cash, gw (Dylan lets one slide), chase (hot pass speed), fit (fit-up time)
+const CAMP=[
+ {k:'rods',h:'Lot numbers',x:"Griff's out in the camp parking lot at 9 PM under his truck's work light, sorting rods by lot number.",o:[
+  {t:"Grab a headlamp and help him",who:'griff',r:"\"Lot numbers matter, Kid. X-ray finds a problem, they ask what lot.\" You're in bed at eleven.",fx:{pat:8,rep:1}},
+  {t:"Ask him why it matters",who:'griff',r:"He explains. For forty-five minutes. You learn a lot. You're tired.",fx:{rep:3,pat:-4}},
+  {t:"Go to bed early",who:'griff',r:"\"Yeah, go. Rest up. You were dragging today.\"",fx:{pat:3}}]},
+ {k:'slides',h:'Safety slideshow',x:"Dylan corners you in the dining hall with a laptop under his arm. He needs somebody to run the slides at the 5 AM safety meeting.",o:[
+  {t:"\"I'll do it, boss.\"",who:'dylan',r:"\"MY GUY! Love it! I owe you one, bud. ONE.\" Griff calls you a brown-noser on the way out.",fx:{gw:1,pat:-3}},
+  {t:"Pretend you're asleep at the table",who:'dylan',r:"\"...Buddy? Buddy. Okay. Love you. Get some rest.\"",fx:{}},
+  {t:"Ask him to walk you through the schedule",who:'dylan',r:"He gets the laminated schedule out of his truck. You get to bed at 1 AM knowing every tie-in till March.",fx:{pat:-8,rep:2}}]},
+ {k:'crib',h:'Rec room',x:"Rusty and Tanner from the hot pass crew are playing crib in the rec room. Rusty waves you over.",o:[
+  {t:"Play a few hands and lose politely",who:'rusty',r:"\"Good kid. I'll take it easy on you tomorrow.\"",fx:{chase:.88}},
+  {t:"Skunk Rusty and chirp him about it",who:'rusty',r:"\"Oh, it's like that? I'm coming for you tomorrow, bud.\"",fx:{chase:1.12,rep:2}},
+  {t:"Go to bed",who:'griff',r:"Smart. Rusty plays till midnight.",fx:{pat:3}}]},
+ {k:'kurt',h:'Kurt needs a hand',x:"Kurt's in the parking lot. His block heater cord got chewed through and he's got no spare.",o:[
+  {t:"Give him your extension cord",who:'kurt',r:"\"You're a legend. I'll make your fit-ups easy tomorrow.\"",fx:{fit:1.2,rep:2}},
+  {t:"Tell him to ask Griff",who:'griff',r:"Griff gives Kurt a cord and gives you a look.",fx:{pat:-3}},
+  {t:"Help him tape it and plug it in",who:'kurt',r:"Electrical tape and hope. It holds. Probably.",fx:{rep:1,fit:1.1}}]},
+ {k:'steak',h:'Steak night',x:"It's steak night in the dining hall. The line's out the door and the cook's yelling about portions.",o:[
+  {t:"Bring Griff a plate so he doesn't have to line up",who:'griff',r:"He doesn't say thanks. He eats it in four bites. He's in a good mood tomorrow.",fx:{pat:8}},
+  {t:"Eat three steaks yourself",who:'griff',r:"You sleep like a log and wake up like one too.",fx:{pat:-3}},
+  {t:"Save room for dessert",who:'shayne',r:"Shayne gets the last piece of pie. You get the crumbs.",fx:{}}]},
+ {k:'discs',h:'Discs',x:"Griff tosses a box of flap discs onto your bunk. \"Change every disc on every grinder. Tonight.\"",o:[
+  {t:"Do it now",who:'griff',r:"Fresh discs on everything. He checks every one.",fx:{pat:10,rep:1}},
+  {t:"Do it in the morning at the truck",who:'griff',r:"\"I said TONIGHT.\" He notices. He always notices.",fx:{pat:-6}}]},
+ {k:'plug',h:'Plug in the rig',w:'winter',x:"It's going to be forty-one below tonight. Nobody remembers if the one-ton got plugged in.",o:[
+  {t:"Walk out and check it",who:'griff',r:"It wasn't plugged in. It is now. Your face hurts.",fx:{pat:5,rep:2}},
+  {t:"Kurt probably did it",who:'griff',r:"Kurt didn't. The truck took twenty minutes to start in the morning.",fx:{pat:-8}}]},
+ {k:'dry',h:'Drying room',w:['breakup','fall'],x:"Everything you own is soaked. The drying room is already full of somebody else's rain gear.",o:[
+  {t:"Hang your stuff in the boiler room",who:'kurt',r:"Warm, dry gear in the morning. Kurt's jealous.",fx:{pat:4}},
+  {t:"Leave it in a pile on the floor",who:'griff',r:"You smell like a wet dog all day. So does the truck.",fx:{pat:-5}}]},
+ {k:'screen',h:'Bunkhouse bugs',w:'summer',x:"There's a hole in your bunkhouse window screen and the mosquitoes found it.",o:[
+  {t:"Tape it up with duct tape",who:'griff',r:"You sleep. Mostly.",fx:{pat:4}},
+  {t:"Put your head under the pillow",who:'griff',r:"You wake up looking like a pepperoni pizza.",fx:{pat:-4}}]},
+ {k:'raise',h:'Raise',need:()=>C.rank>=2&&(C.raise||0)<3,x:"Griff's in the dining hall with a coffee, reading the X-ray sheet. He looks almost happy.",o:[
+  {t:"Ask him for a raise",who:'griff',raise:1,fx:{}},
+  {t:"Don't push your luck",who:'griff',r:"\"What are you staring at? Go to bed.\"",fx:{}}]}
+];
+
 /* ======================= UI HELPERS ======================= */
-const ui={hud:$('hud'),pat:$('pat'),pfill:$('pfill'),strk:$('strk'),joint:$('joint'),clock:$('clock'),ampm:$('ampm'),temp:$('temp'),av:$('av'),wname:$('wname'),wline:$('wline'),talk:$('talk'),pt:$('pt'),ps:$('ps'),pb:$('pb'),panel:$('panel'),toasts:$('toasts'),flash:$('flash')};
+const ui={hud:$('hud'),pat:$('pat'),pfill:$('pfill'),strk:$('strk'),joint:$('joint'),clock:$('clock'),ampm:$('ampm'),temp:$('temp'),hday:$('hday'),sname:$('sname'),day:$('day'),av:$('av'),wname:$('wname'),wline:$('wline'),talk:$('talk'),pt:$('pt'),ps:$('ps'),pb:$('pb'),panel:$('panel'),toasts:$('toasts'),flash:$('flash')};
 function say(who,t){const w=WHO[who]||WHO.griff;ui.av.textContent=w[0];ui.av.style.background=w[2];ui.av.style.color=w[3];ui.wname.textContent=w[1];ui.wname.style.color=who==='dylan'?'var(--dy)':'';ui.talk.style.borderLeftColor=w[2];
- ui.wline.classList.remove('say');ui.talk.classList.remove('dy');void ui.wline.offsetWidth;ui.wline.textContent=t;ui.wline.classList.add('say');if(who==='dylan'&&/[A-Z]{4}/.test(t))ui.talk.classList.add('dy')}
+ t=K(t);ui.wline.classList.remove('say');ui.talk.classList.remove('dy');void ui.wline.offsetWidth;ui.wline.textContent=t;ui.wline.classList.add('say');if(who==='dylan'&&/[A-Z]{4}/.test(t))ui.talk.classList.add('dy')}
 function head(t,s,hint){ui.pt.textContent=t;ui.ps.textContent=s;ui.ps.classList.toggle('hint',!!hint)}
 function toast(t,c){const d=document.createElement('div');d.className='toast '+(c||'n');d.textContent=t;ui.toasts.appendChild(d);setTimeout(()=>d.remove(),1650);while(ui.toasts.children.length>3)ui.toasts.firstChild.remove()}
 function body(html){if(G&&G.hintNow){html=`<p class="tip"><b>How:</b> ${esc(G.hintNow)}</p>`+html;G.hintNow=null}ui.pb.innerHTML=html;ui.panel.scrollTop=0}
 function flash(dy){ui.flash.classList.toggle('dy',!!dy);ui.flash.classList.add('on');setTimeout(()=>ui.flash.classList.remove('on'),130)}
 function timerUI(el,left,lim){if(!el)return;const f=clamp(left/lim,0,1);el.firstChild.style.width=f*100+'%';el.classList.toggle('urg',f<.3)}
 function taskHead(k,title,sub){if(!G.seen[k])G.hintNow=HINT[k];G.seen[k]=1;head(title,sub)}
-function easy(x){return G&&G.j===0?x*1.4:x}
+function easy(x){return G?x*G.tm*(G.j===0?1.4:1):x}
+// Griff calls you by your rank in career mode; quick shifts keep "Kid"
+function callName(){if(!CM||!C)return 'Kid';return C.rank===0?'new guy':C.rank===1?'Kid':C.rank===2?'Grinder':(C.name||'bud')}
+function K(t){return CM&&C?String(t).replace(/\bKid\b/g,callName()):t}
+function rankName(r){return r===3?(C&&C.name||'Bud'):RANKS[r].n}
+function addPat(d){G.pat=clamp(G.pat+d,G.floor,Math.max(100,G.pat))}
 function optsHTML(o){return o.map((x,i)=>`<button class="btn sec opt" type="button" data-i="${i}">${esc(x.t)}</button>`).join('')}
 function fmtClock(h){let H=Math.floor(h),m=Math.floor((h-H)*60);const ap=H>=12?'PM':'AM';H=H%12||12;return [H+':'+String(m).padStart(2,'0'),ap]}
-function lightAt(h){return h<7.8?'Dark':h<8.8?'First light':h<9.8?'Sunrise-ish':h<14.2?'Low sun':h<15.6?'Sun dropping':h<16.6?'Dusk':'Dark again'}
-function tempAt(h){return Math.round(-32+10*clamp((h-8.5)/5,0,1)-6*clamp((h-14)/4,0,1))}
+function lightAt(h){const r=SE.rise,s=SE.set;return h<r-1?'Dark':h<r?'First light':h<r+1?'Sunrise-ish':h<s-2.2?(SE.k==='winter'?'Low sun':'Daylight'):h<s-.9?'Sun dropping':h<s?'Dusk':'Dark again'}
+function tempAt(h){const a=SE.t0,d=SE.t1-SE.t0;return Math.round(a+d*clamp((h-8.5)/5,0,1)-d*.6*clamp((h-14)/4,0,1))}
 
 /* ======================= TOP GUNN WELDING LOGO ======================= */
 // Griff's sticker: navy wings, white and red stripes, TOP GUNN / WELDING, five stars. Drawn from shapes so it works on the page and on the 3D truck.
@@ -549,7 +743,7 @@ const chime=()=>{tone(784,.1,'triangle',.07);setTimeout(()=>tone(1175,.16,'trian
 const bang=()=>{tone(70,.35,'square',.14);tone(180,.2,'sawtooth',.06)};
 
 /* ======================= 3D SCENE ======================= */
-const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},resetView(){},resize(){},bead(){},clear(){}};
+const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
 if(!window.THREE)$('no3d').hidden=false;
 
 function build3D(){
@@ -579,16 +773,17 @@ function build3D(){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{const x=c.getContext('2d');x.clearRect(0,0,512,205);drawLogo(x,512,205);t.needsUpdate=true});return m})();
 
  // ground + windrows + tracks
+ let groundM,treeGeo;const treeSnow=[];
  {const g=new T.PlaneGeometry(460,460,TOUCH?60:110,TOUCH?60:110);g.rotateX(-Math.PI/2);const p=g.attributes.position;
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);const off=sst(9,19,Math.abs(z-1));p.setY(i,(Math.sin(x*.09)*Math.cos(z*.12)*.6+Math.sin(x*.027+z*.05)*1.3+Math.cos(z*.31+x*.07)*.25)*off*.9-.02)}
-  g.computeVertexNormals();sc.add(new T.Mesh(g,M(0xf1f5fa)));
+  g.computeVertexNormals();groundM=M(0xf1f5fa);sc.add(new T.Mesh(g,groundM));
   const tr=new T.PlaneGeometry(460,.7);tr.rotateX(-Math.PI/2);for(const z of[3.3,5.2,-6.6]){const m=new T.Mesh(tr,M(0xd3dae3));m.position.set(0,.004,z);sc.add(m)}
   const bg=new T.SphereGeometry(1,18,8);for(let x=-200;x<240;x+=26)for(const z of[-9.5,10.5]){const m=new T.Mesh(bg,M(0xf4f7fb));m.scale.set(rand(11,16),rand(.9,1.6),rand(1.8,2.6));m.position.set(x+rand(-4,4),0,z+rand(-.6,.6));sc.add(m)}}
  // spruce treeline
  {const parts=[];const tk=new T.CylinderGeometry(.12,.18,1.4,6);tk.translate(0,.7,0);parts.push([tk,0x3b2a1e]);
   for(const[r,h,y]of[[1.55,2.3,1.5],[1.25,2,2.7],[.95,1.7,3.75],[.62,1.4,4.7],[.32,1,5.5]]){const c=new T.ConeGeometry(r,h,8);c.translate(0,y,0);parts.push([c,0x17321f]);const s=new T.ConeGeometry(r*.74,h*.42,8);s.translate(0,y+h*.27,0);parts.push([s,0xe9eff5])}
-  const pos=[],nor=[],col=[],c=new T.Color();for(const[g0,hex]of parts){const g=g0.toNonIndexed();g.computeVertexNormals();const p=g.attributes.position.array,q=g.attributes.normal.array;c.setHex(hex);for(let i=0;i<p.length;i+=3){pos.push(p[i],p[i+1],p[i+2]);nor.push(q[i],q[i+1],q[i+2]);col.push(c.r,c.g,c.b)}}
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  const pos=[],nor=[],col=[],c=new T.Color();for(const[g0,hex]of parts){const g=g0.toNonIndexed();g.computeVertexNormals();const p=g.attributes.position.array,q=g.attributes.normal.array;c.setHex(hex);for(let i=0;i<p.length;i+=3){if(hex===0xe9eff5)treeSnow.push(col.length);pos.push(p[i],p[i+1],p[i+2]);nor.push(q[i],q[i+1],q[i+2]);col.push(c.r,c.g,c.b)}}
+  const geo=treeGeo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
   const N=TOUCH?240:420,im=new T.InstancedMesh(geo,new T.MeshLambertMaterial({vertexColors:true}),N),m4=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),v=new T.Vector3(),s=new T.Vector3();
   for(let i=0;i<N;i++){const side=i%2?1:-1,z=1+side*(15.5+Math.pow(Math.random(),1.6)*60),k=rand(.75,1.8);e.set(rand(-.05,.05),rand(0,6.3),rand(-.05,.05));q.setFromEuler(e);v.set(rand(-220,220),0,z);s.set(k*rand(.85,1.1),k,k*rand(.85,1.1));m4.compose(v,q,s);im.setMatrixAt(i,m4)}
   sc.add(im)}
@@ -672,19 +867,20 @@ function build3D(){
  const tip=new T.Vector3(6.1,3.4,2.4),elbow=new T.Vector3(),hook=new T.Vector3(),tipIdle=new T.Vector3(6.1,3.4,2.4);
  // people
  function person(o){
-  const g=new T.Group(),cov=M(o.cov),dark=M(0x26282b),skin=M(0xc9977a),refl=M(o.refl,{emissive:o.reflE});
+  const g=new T.Group(),cov=M(o.cov),topM=o.top?M(o.top):cov,dark=M(0x26282b),skin=M(0xc9977a),refl=M(o.refl,{emissive:o.reflE});
   for(const s of[-1,1]){box(g,.16,.8,.18,cov,s*.11,.46,0);box(g,.18,.11,.3,dark,s*.11,.05,.05);box(g,.17,.05,.19,refl,s*.11,.3,0);box(g,.17,.05,.19,refl,s*.11,.2,0)}
   const up=new T.Group();up.position.y=.86;g.add(up);up.rotation.x=o.lean||.2;
-  box(up,.46,.6,.3,M(o.top||o.cov),0,.3,0);box(up,.47,.05,.31,refl,0,.24,0);box(up,.47,.05,.31,refl,0,.42,0);if(o.vest)box(up,.05,.6,.31,refl,0,.3,0);
-  const arms=[];for(const s of[-1,1]){const a=new T.Group();a.position.set(s*.3,.55,0);up.add(a);box(a,.13,.56,.14,M(o.top||o.cov),0,-.25,0);box(a,.14,.04,.15,refl,0,-.18,0);box(a,.12,.12,.13,M(o.glove),0,-.56,0);arms.push(a)}
+  box(up,.46,.6,.3,topM,0,.3,0);box(up,.47,.05,.31,refl,0,.24,0);box(up,.47,.05,.31,refl,0,.42,0);if(o.vest)box(up,.05,.6,.31,refl,0,.3,0);
+  const arms=[];for(const s of[-1,1]){const a=new T.Group();a.position.set(s*.3,.55,0);up.add(a);box(a,.13,.56,.14,topM,0,-.25,0);box(a,.14,.04,.15,refl,0,-.18,0);box(a,.12,.12,.13,M(o.glove),0,-.56,0);arms.push(a)}
   const hd=new T.Group();hd.position.set(0,.74,0);up.add(hd);hd.add(new T.Mesh(new T.SphereGeometry(.125,14,12),skin));
   if(o.beard)box(hd,.2,.09,.08,M(o.beard),0,-.08,.085);
   const face=new T.Object3D();face.position.set(0,-.04,.15);hd.add(face);
-  if(o.hat){const hm=Ph(o.hat,70);const sh=new T.Mesh(new T.SphereGeometry(.145,16,10,0,6.3,0,1.55),hm);sh.position.y=.04;hd.add(sh);const br=new T.Mesh(new T.CylinderGeometry(.18,.18,.02,18),hm);br.position.set(0,.04,.02);hd.add(br);
-   if(o.sticker){const p=new T.Mesh(new T.PlaneGeometry(.13,.052),logoM);p.position.set(0,.112,.132);p.rotation.x=-.54;hd.add(p)}}
+  let hatM=null,stick=null;
+  if(o.hat){const hm=hatM=Ph(o.hat,70);const sh=new T.Mesh(new T.SphereGeometry(.145,16,10,0,6.3,0,1.55),hm);sh.position.y=.04;hd.add(sh);const br=new T.Mesh(new T.CylinderGeometry(.18,.18,.02,18),hm);br.position.set(0,.04,.02);hd.add(br);
+   if(o.sticker){const p=stick=new T.Mesh(new T.PlaneGeometry(.13,.052),logoM);p.position.set(0,.112,.132);p.rotation.x=-.54;hd.add(p)}}
   const lamp=box(hd,.07,.05,.04,new T.MeshBasicMaterial({color:0xfffbe8}),0,o.hat?.1:.08,.14);lamp.visible=!!o.lamp;
   let hl=null;if(o.light){hl=new T.SpotLight(0xfff4dd,0,8,.45,.7,1);hl.position.set(0,.08,.14);hd.add(hl);const ht=new T.Object3D();ht.position.set(0,-1.4,1.3);hd.add(ht);hl.target=ht}
-  sc.add(g);return {g,up,hd,arms,face,lamp,hl,o};
+  sc.add(g);return {g,up,hd,arms,face,lamp,hl,o,cov,topM,hatM,stick};
  }
  function hood(p,col,stick){const hp=new T.Group();hp.position.set(0,.13,-.02);p.hd.add(hp);const hm=Ph(col,90);
   box(hp,.22,.38,.05,hm,0,-.2,.17);box(hp,.22,.05,.22,hm,0,-.005,.07);box(hp,.05,.36,.2,hm,-.11,-.18,.07);box(hp,.05,.36,.2,hm,.11,-.18,.07);
@@ -728,6 +924,7 @@ function build3D(){
  // snow
  const SN=TOUCH?900:2400,snP=new Float32Array(SN*3);for(let i=0;i<SN;i++){snP[i*3]=rand(-22,22);snP[i*3+1]=rand(0,13);snP[i*3+2]=rand(-22,22)}
  const snG=new T.BufferGeometry();snG.setAttribute('position',new T.BufferAttribute(snP,3));const snM=new T.PointsMaterial({color:0xffffff,size:.07,map:tFlake,transparent:true,depthWrite:false,opacity:.9});sc.add(new T.Points(snG,snM));
+ let PK='snow';
  // exhaust + breath
  const mkPuffs=n=>{const a=[];for(let i=0;i<n;i++){const s=new T.Sprite(new T.SpriteMaterial({map:tSmoke,transparent:true,depthWrite:false,opacity:0}));s.userData.t=i/n*3;sc.add(s);a.push(s)}return a};
  const puffs=mkPuffs(14),hoePuffs=mkPuffs(10);const hoeStack=new T.Vector3(7.6,2.6,5.6);
@@ -748,7 +945,7 @@ function build3D(){
   c.addEventListener('wheel',e=>{e.preventDefault();CV.r=clamp(CV.r*(1+Math.sign(e.deltaY)*.1),1.5,14)},{passive:false})}
  function resize(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
  // light presets: sky, hemi, sun, sun elevation, night (work lights)
- const LP={'Dark':[0x070b15,.12,0,.05,1],'First light':[0x1b2442,.2,.04,.05,.9],'Sunrise-ish':[0xc98f7e,.4,.32,.12,.6],'Low sun':[0xa3bad0,.55,.68,.25,.2],'Sun dropping':[0xcf9a74,.46,.48,.14,.35],'Dusk':[0x2a2444,.22,.08,.03,.85],'Dark again':[0x070b15,.12,0,.05,1]};
+ const LP={'Dark':[0x070b15,.12,0,.05,1],'First light':[0x1b2442,.2,.04,.05,.9],'Sunrise-ish':[0xc98f7e,.4,.32,.12,.6],'Low sun':[0xa3bad0,.55,.68,.25,.2],'Daylight':[0x8fb2d2,.62,.95,.6,0],'Sun dropping':[0xcf9a74,.46,.48,.14,.35],'Dusk':[0x2a2444,.22,.08,.03,.85],'Dark again':[0x070b15,.12,0,.05,1]};
  const Lc={sky:new T.Color(0x070b15),hemi:.12,sun:0,el:.05,night:1};let Lt='Dark';const tcol=new T.Color(),gcol=new T.Color();
  let shakeA=0,time=0;const jw=new T.Vector3(),hang=new T.Vector3(),hp0=new T.Vector3();
  function walk(p,x,z,dt,spd){const g=p.g,dx=x-g.position.x,dz=z-g.position.z,d=Math.hypot(dx,dz);if(d>.03){const s=Math.min(d,(spd||2.2)*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;g.rotation.y=lerpAng(g.rotation.y,Math.atan2(dx,dz),Math.min(1,dt*8));g.position.y=Math.abs(Math.sin(time*9))*.04;return true}g.position.y=0;return false}
@@ -759,7 +956,7 @@ function build3D(){
   const p=LP[Lt],k=Math.min(1,dt*.8);Lc.sky.lerp(tcol.setHex(p[0]),k);Lc.hemi=lerp(Lc.hemi,p[1],k);Lc.sun=lerp(Lc.sun,p[2],k);Lc.el=lerp(Lc.el,p[3],k);Lc.night=lerp(Lc.night,p[4],k);
   sc.background.copy(Lc.sky);sc.fog.color.copy(Lc.sky);sc.fog.density=lerp(.012,.03,Lc.night);hemi.intensity=Lc.hemi+.06;hemi.groundColor.copy(Lc.sky).multiplyScalar(.5).add(gcol.setRGB(.25,.27,.3));
   sun.intensity=Lc.sun;sun.position.set(-55,Lc.el*60+2,-40);sun.color.setHex(Lc.el<.15?0xffa66a:0xffe6cc);
-  const n=Lc.night;rigSpot.intensity=1.1*n;hoardLamp.intensity=.55*n+.08;me.hl.intensity=.9*n;snM.color.setScalar(lerp(1,.75,n));
+  const n=Lc.night;rigSpot.intensity=1.1*n;hoardLamp.intensity=.55*n+.08;me.hl.intensity=.9*n;if(PK==='snow')snM.color.setScalar(lerp(1,.75,n));
   // pipe string slides so the current joint sits at x=0; sections ahead are strung out beside the line
   pipe.position.x=lerp(pipe.position.x,-s.j*SEC,Math.min(1,dt*2.2));
   for(const i in secs){const g=secs[i],ii=+i;let tx=ii*SEC+SEC/2,ty=PY,tz=0,hanging=false;
@@ -774,7 +971,12 @@ function build3D(){
   if(hooked){hook.copy(tip);hook.y-=.9;setRod(cab1,tip,hook);setRod(sl1,hook,hp0.set(hang.x-2.4,hang.y+PR,hang.z));setRod(sl2,hook,hp0.set(hang.x+2.4,hang.y+PR,hang.z))}
   // snow
   const wind=Math.sin(time*.4)*.9+.6;
-  for(let i=0;i<SN;i++){const q=i*3;snP[q+1]-=(.7+(i%9)*.06)*dt;snP[q]+=wind*dt*(.6+(i%5)*.1);if(snP[q+1]<0){snP[q+1]=13;snP[q]=rand(-22,22);snP[q+2]=rand(-22,22)}if(snP[q]>22)snP[q]-=44}
+  if(PK==='snow')for(let i=0;i<SN;i++){const q=i*3;snP[q+1]-=(.7+(i%9)*.06)*dt;snP[q]+=wind*dt*(.6+(i%5)*.1);if(snP[q+1]<0){snP[q+1]=13;snP[q]=rand(-22,22);snP[q+2]=rand(-22,22)}if(snP[q]>22)snP[q]-=44}
+  else if(PK==='rain')for(let i=0;i<SN;i++){const q=i*3;snP[q+1]-=(8.5+(i%7)*.5)*dt;snP[q]+=wind*dt*1.4;if(snP[q+1]<0){snP[q+1]=13;snP[q]=rand(-22,22);snP[q+2]=rand(-22,22)}if(snP[q]>22)snP[q]-=44}
+  else{// bugs: little clouds buzzing around the crew
+   const nb=Math.min(SN,TOUCH?150:260),cs=[[.3,1.5,-.1],[-.4,1.6,-.6],[me.g.position.x,1.5,me.g.position.z],[1.2,1.2,.9],[kurt.g.position.x,1.6,kurt.g.position.z]];
+   for(let i=0;i<SN;i++){const q=i*3;if(i>=nb){snP[q+1]=-50;continue}const c=cs[i%cs.length],a=time*(1.4+(i%7)*.31)+i*2.39,r=.25+(i%6)*.13;
+    snP[q]=c[0]+Math.sin(a)*r+Math.sin(a*2.7)*.08;snP[q+1]=c[1]+Math.sin(time*2.3+i)*.35;snP[q+2]=c[2]+Math.cos(a*1.3)*r}}
   snG.attributes.position.needsUpdate=true;
   // joint heat glow
   const J=joints[s.j];
@@ -829,7 +1031,7 @@ function build3D(){
   else{relax(dylan.arms[0],dt,dv===1?-1.2:-.2,-.1);relax(dylan.arms[1],dt,dv===1?-2.7+Math.sin(time*6)*.3:-.2,.2);dylan.hd.rotation.y=Math.sin(time*1.3)*.2;dylan.up.rotation.x=.08}
   // breath
   breathT[0]-=dt;breathT[1]-=dt;breathT[2]-=dt;breathT[3]-=dt*(dv===2?3:1);
-  if(breathT[0]<=0){breathT[0]=rand(1.6,2.6);if(!welding)puff(griff)}if(breathT[1]<=0){breathT[1]=rand(2.2,3.2);puff(me)}if(breathT[2]<=0){breathT[2]=rand(2,3);puff(kurt)}if(breathT[3]<=0){breathT[3]=rand(1.4,2.2);if(dylan.g.visible)puff(dylan)}
+  const cold=s.amb<5;if(breathT[0]<=0){breathT[0]=rand(1.6,2.6);if(cold&&!welding)puff(griff)}if(breathT[1]<=0){breathT[1]=rand(2.2,3.2);if(cold)puff(me)}if(breathT[2]<=0){breathT[2]=rand(2,3);if(cold)puff(kurt)}if(breathT[3]<=0){breathT[3]=rand(1.4,2.2);if(cold&&dylan.g.visible)puff(dylan)}
   for(const b of breath){const u=b.userData;if(u.life>0){u.life-=dt;const t=1-u.life/u.max;b.position.x+=(u.vx+wind*.12)*dt;b.position.z+=u.vz*dt;b.position.y+=.12*dt;const z=.06+t*.34;b.scale.set(z,z,1);b.material.opacity=(1-t)*.55*lerp(.75,1,n)}else b.material.opacity=0}
   for(const[arr,st,rate]of[[puffs,stackTop,1],[hoePuffs,hoeStack,s.hang?1.6:1]])for(const q of arr){q.userData.t+=dt*rate;const t=(q.userData.t%3)/3;q.position.set(st.x+t*wind*1.2,st.y+t*2.2,st.z+Math.sin(t*5+q.id)*.12);const z=.15+t*1.1;q.scale.set(z,z,1);q.material.opacity=(1-t)*.5*(t>.04?1:t/.04)}
   // camera
@@ -843,9 +1045,24 @@ function build3D(){
  const wp=new T.Vector3(),pq=new T.Quaternion(),down=new T.Vector3(0,-1,0);
  function aimArm(arm,target){arm.getWorldPosition(wp);const d=target.clone().sub(wp).normalize();arm.parent.getWorldQuaternion(pq);d.applyQuaternion(pq.invert());arm.quaternion.slerp(tq.setFromUnitVectors(down,d),.35)}
  function relax(arm,dt,x,z){const e=new T.Euler(x,0,z);arm.quaternion.slerp(tq.setFromEuler(e),Math.min(1,dt*5))}
+ // seasons: snow on or off, ground colour, rain or bugs instead of snow
+ const snowy=[],banks=[],tracks=[];sc.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;const h=o.material.color.getHex();if(h===0xf6f9fc||h===0xf3f6fa)snowy.push(o);else if(h===0xf4f7fb)banks.push(o);else if(h===0xd3dae3)tracks.push(o)});
+ function season(se){
+  groundM.color.setHex(se.ground);for(const o of tracks)o.material.color.setHex(se.track);for(const o of banks)o.material.color.setHex(se.bank);for(const o of snowy)o.visible=!!se.snow;
+  const ca=treeGeo.attributes.color,c=new T.Color(se.tree);for(const i of treeSnow){ca.array[i]=c.r;ca.array[i+1]=c.g;ca.array[i+2]=c.b}ca.needsUpdate=true;
+  PK=se.part;if(PK==='rain'){snM.color.setHex(0xa9c3dc);snM.size=.045;snM.opacity=.5}else if(PK==='bugs'){snM.color.setHex(0x141414);snM.size=.032;snM.opacity=.95}else{snM.size=.07;snM.opacity=.9}
+  for(let i=0;i<SN;i++){snP[i*3]=rand(-22,22);snP[i*3+1]=rand(0,13);snP[i*3+2]=rand(-22,22)}snG.attributes.position.needsUpdate=true}
+ // helper looks: coverall colour, hard hat colour, sticker
+ const stickM={tg:logoM};
+ function stickerM(k){if(stickM[k])return stickM[k];const c=document.createElement('canvas');c.width=256;c.height=102;const x=c.getContext('2d');
+  if(k==='maple'){x.fillStyle='#d52b1e';x.fillRect(0,0,256,102);x.fillStyle='#fff';x.fillRect(64,0,128,102);x.fillStyle='#d52b1e';x.beginPath();
+   [[0,-1],[.12,-.72],[.32,-.8],[.26,-.4],[.55,-.58],[.5,-.42],[.78,-.32],[.6,-.18],[.7,.05],[.36,-.02],[.4,.25],[.06,.12],[.06,.5],[-.06,.5],[-.06,.12],[-.4,.25],[-.36,-.02],[-.7,.05],[-.6,-.18],[-.78,-.32],[-.5,-.42],[-.55,-.58],[-.26,-.4],[-.32,-.8],[-.12,-.72]].forEach((p,i)=>x[i?'lineTo':'moveTo'](128+p[0]*52,56+p[1]*46));x.fill()}
+  else{x.fillStyle='#111';x.beginPath();x.roundRect?x.roundRect(4,4,248,94,18):x.rect(4,4,248,94);x.fill();x.lineWidth=6;x.strokeStyle='#ff8a1f';x.stroke();x.fillStyle='#ff8a1f';x.font='800 50px Impact,"Arial Narrow",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText("I'M DIALED",128,54)}
+  const t=new T.CanvasTexture(c);return stickM[k]=M(0xffffff,{map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})}
+ function setHelper(h){me.cov.color.setHex(h.cov);me.hatM.color.setHex(h.hat);me.stick.visible=h.stk!=='none';if(h.stk!=='none')me.stick.material=stickerM(h.stk)}
  new ResizeObserver(()=>{resize()}).observe(host);resize();view('rig');
  return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,resetView(){view(vName)},
-  setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,
+  setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
 }
 
@@ -854,10 +1071,14 @@ let G=null;
 const IN={torch:false};
 const BASE=['signal','buff','fit','preheat','root','grind','pack'];
 
-function startShift(N){
- audio();
- G={N,j:0,ti:0,tasks:[],pat:100,strikes:0,slow:0,score:0,jr:[],amps:irand(84,100),over:false,mode:'idle',t:null,vd:null,seen:{},docks:0,
-  probs:shuffle(PROB),tools:[],flav:shuffle(FLAV),stats:{perfect:0,tasks:0,caught:0},time:0,clock:6.5,placed:false,dyl:0,burst:0};
+const inSeason=x=>!x.w||(Array.isArray(x.w)?x.w.includes(SE.k):x.w===SE.k);
+// o (career only): tm timer multiplier, loss patience-loss multiplier, drift/heatK/grindK/toolK/chaseK/fitK tool and camp effects, gw Dylan goodwill, pat starting patience, orient
+function startShift(N,o){
+ o=o||{};audio();CM=!!o.career;
+ if(!CM&&SE!==SEASONS[0]){SE=SEASONS[0];S3.season(SE)}// quick shifts are always winter
+ G={N,j:0,ti:0,tasks:[],pat:o.pat||100,strikes:0,slow:0,score:0,jr:[],amps:irand(84,100),over:false,mode:'idle',t:null,vd:null,seen:{},docks:0,
+  probs:shuffle(PROB.filter(inSeason)),tools:[],flav:shuffle(FLAV.filter(inSeason)),stats:{perfect:0,tasks:0,caught:0},time:0,clock:6.5,placed:false,dyl:0,burst:0,
+  career:CM,orient:!!o.orient,day:CM?DAYS[C.shift]:0,tm:o.tm||1,loss:o.loss||1,drift:o.drift||1,heatK:o.heatK||1,grindK:o.grindK||1,toolK:o.toolK||1,chaseK:o.chaseK||1,fitK:o.fitK||1,gw:o.gw||0,floor:o.orient?15:0,reps:null,banked:null};
  S3.clear();
  $('intro').hidden=true;$('end').hidden=true;
  startJoint(0);
@@ -874,7 +1095,7 @@ function runTask(){
  ({signal:enterSignal,buff:enterBuff,fit:enterFit,preheat:enterPreheat,root:enterRoot,grind:enterGrind,pack:enterPack,tool:enterTool,prob:enterProb})[G.tasks[G.ti]]();
 }
 function next(){G.ti++;if(G.ti<G.tasks.length)return runTask();jointDone()}
-function amb(){return tempAt(G.clock)}
+function amb(){return tempAt(G?G.clock:6.5)}
 
 /* ---- 1: signal the pipe in ---- */
 function enterSignal(){
@@ -893,7 +1114,7 @@ function stance(i){
  const o=i<0?null:t.opts[i];
  if(o&&o.run){t.done=true;return finish({stamp:'Under a suspended load',tone:'bad',runoff:1,who:'dylan',head:'Run off the job',
   detail:"Never put yourself under a suspended load. Shayne froze the swing, Dylan saw the whole thing, and on a pipeline that's a run-off.",quote:"WHOA WHOA WHOA! UNDER THE LOAD?! ...Nope. Go get your lunch kit, bud. You're done."})}
- if(!o||o.bad){t.pen=o?4:6;G.pat=clamp(G.pat-t.pen,0,100);toast('Patience −'+t.pen,'b');lowTone();say('shayne',o?"Where'd he go? I'm not swinging blind, bud.":"Hello? Somebody gonna signal me or what?");updHUD()}
+ if(!o||o.bad){t.pen=Math.round((o?4:6)*G.loss);addPat(-t.pen);toast('Patience −'+t.pen,'b');lowTone();say('shayne',o?"Where'd he go? I'm not swinging blind, bud.":"Hello? Somebody gonna signal me or what?");updHUD()}
  else{chime();say('shayne',"Good spot. I got ya.")}
  sigStart();
 }
@@ -964,6 +1185,7 @@ function updBuff(dt){
  if(t.ph==='buff'){t.act=-1;
   t.segs.forEach((s,i)=>{if(s.go&&s.d){t.act=i;s.p+=dt/.4;if(s.p>=1){s.d=null;const b=$('bv'+i);if(b){b.className='btn sec bv done';b.querySelector('span').textContent='Bright'}tone(1300,.05,'triangle',.05)}}});
   if(t.segs.every(s=>!s.d)){t.ph='land';t.lim=Math.max(t.lim,t.t+easy(7));t.act=-1;
+   $('bv').style.display='none';
    $('bS').innerHTML=`Clean. Gauge on the land: <b>${t.land.toFixed(1)} mm</b>. WPS says 0.8–1.6 mm.`;
    $('land').innerHTML=`<div class="opts" id="so"><button class="btn sec opt" data-i="0" type="button">Land's good. Call Kurt.</button><button class="btn sec opt" data-i="1" type="button">File the land down first</button></div>`;
    $('so').addEventListener('click',e=>{const b=e.target.closest('button');if(b)landAns(b.dataset.i==='1')});chime()}
@@ -985,7 +1207,7 @@ function landAns(file,late){
 /* ---- 3: fit-up with Kurt ---- */
 function enterFit(){
  G.mode='fit';S3.view('joint');
- const t=G.t={gap:+(2.0+pick([-1,1])*.4*irand(2,4)).toFixed(1),hl:+(pick([-1,1])*.4*irand(3,6)).toFixed(1),t:0,lim:easy(16),done:false,taps:0};
+ const t=G.t={gap:+(2.0+pick([-1,1])*.4*irand(2,4)).toFixed(1),hl:+(pick([-1,1])*.4*irand(3,6)).toFixed(1),t:0,lim:easy(16)*G.fitK,done:false,taps:0};
  taskHead('fit','Fit-up with Kurt','Get both needles in the green, then tack it.');
  const gp=v=>clamp(v/4.4,0,1)*100,hp=v=>clamp((v+3)/6,0,1)*100;
  body(`<div class="tbar" id="tb"><i></i></div>
@@ -1046,7 +1268,7 @@ function updPreheatUI(){
 }
 function updPreheat(dt){
  const t=G.t;if(t.done)return;t.t+=dt;
- if(IN.torch)t.T+=(44+Math.sin(G.time*2.3)*6)*dt;else t.T-=.12*(t.T-amb())*dt;
+ if(IN.torch)t.T+=(44+Math.sin(G.time*2.3)*6)*G.heatK*dt;else t.T-=.12*(t.T-amb())*dt;
  if(t.T>=200){IN.torch=false;$('bT')&&$('bT').classList.remove('on');t.done=true;
   return finish({stamp:'Cooked the preheat',tone:'bad',pts:20,dp:-7,detail:`The bevel hit ${Math.round(t.T)}°C and glowed. Griff has to stand there and wait for it to come back down.`,quote:"It's PREHEAT, not a barbecue! Watch the fucking temp stick!"})}
  if(t.t>=t.lim){IN.torch=false;t.done=true;
@@ -1090,7 +1312,7 @@ function updRootUI(){
 }
 function updRoot(dt){
  const t=G.t;if(t.done)return;
- t.dT-=dt;if(t.dT<=0){t.dT=rand(.7,1.3);t.drift=rand(-1,1)*(1.1+G.j*.15)}
+ t.dT-=dt;if(t.dT<=0){t.dT=rand(.7,1.3);t.drift=rand(-1,1)*(1.1+G.j*.15)*G.drift}
  t.amps=clamp(t.amps+t.drift*dt,60,120);
  if(t.grace>0){t.grace-=dt;updRootUI();return}
  t.prog+=dt/t.dur;t.wT+=dt;
@@ -1102,7 +1324,7 @@ function updRoot(dt){
  else{if(t.amps>t.target)t.hotT+=dt;else t.coldT+=dt;t.risk=Math.min(1,t.risk+(.18+Math.min(dist-t.band,15)/15*.5)*dt);
   t.yell-=dt;if(t.yell<=0&&t.risk>.12){t.yell=2.1;say('griff',pick(t.amps>t.target?Q.less:Q.more))}}
  if(t.risk>=1){const hot=t.amps>t.target;t.flares++;t.risk=.25;G.burst=hot?1:0;const k=hot?'bt':'lof';if(!t.def.some(d=>d.k===k))t.def.push({k,at:clk(t.prog*100)});
-  G.pat=clamp(G.pat-8,0,100);toast('Patience −8','b');lowTone();flash();S3.shake(.6);say('griff',hot?"FUCK! You're sprayed right out! I blew a hole!":"It's cold lapping! Turn me UP, fuck!");updHUD();
+  const fl=Math.round(8*G.loss);addPat(-fl);toast('Patience −'+fl,'b');lowTone();flash();S3.shake(.6);say('griff',hot?"FUCK! You're sprayed right out! I blew a hole!":"It's cold lapping! Turn me UP, fuck!");updHUD();
   if(G.pat<=0){t.done=true;return finish({stamp:hot?'Blew a hole':'Cold lap',tone:'bad',pts:0,dp:0,def:t.def,detail:'Griff ripped his hood off.',quote:"That's it. I'm done with you."})}}
  S3.bead(G.j,t.prog);
  if(t.prog>=1){t.done=true;S3.bead(G.j,1);G.amps=t.amps;
@@ -1120,7 +1342,7 @@ function enterGrind(){
  const n=irand(4,6),pos=[];let guard=0;while(pos.length<n&&guard++<300){const p=rand(6,94);if(pos.every(q=>Math.abs(q-p)>13))pos.push(p)}pos.sort((a,b)=>a-b);
  const types=shuffle(['tie','ss',...Array.from({length:pos.length-2},()=>pick(['hi','slag','ss','hi','slag']))]);
  const dur=easy(Math.max(15,22-G.j*1.4)+(G.N<=2?2:0));
- const t=G.t={spots:pos.map((p,i)=>({p,k:types[i],g:0,st:'bad',faint:Math.random()<.4})),act:-1,t:0,chase:0,cs:1/dur,done:false,miss:0,thru:0,yell:0};
+ const t=G.t={spots:pos.map((p,i)=>({p,k:types[i],g:0,st:'bad',faint:Math.random()<.4})),act:-1,t:0,chase:0,cs:G.chaseK/dur,done:false,miss:0,thru:0,yell:0};
  G.mode='grind';S3.view('grind');
  taskHead('grind','Grind the root','Find every bad spot. Hold to grind it flush. Don\'t grind through.');
  body(`<div class="mrow"><span>HOT PASS</span><div class="meter chs"><i id="cH"></i></div></div><p class="want" id="gS"></p>
@@ -1143,7 +1365,7 @@ function updGrindUI(){const t=G.t;if(!$('cH'))return;$('cH').style.width=Math.mi
  if(t.act>=0){const s=t.spots[t.act],u=document.querySelector('#sp'+t.act+' .gp u');if(u){u.style.width=Math.min(100,s.g/1.6*100)+'%';u.style.background=s.g<1?'var(--yl)':s.g<1.35?'var(--ok)':'var(--bad)'}}}
 function updGrind(dt){
  const t=G.t;if(t.done)return;t.t+=dt;t.chase+=t.cs*dt;
- if(t.act>=0){const s=t.spots[t.act],el=$('sp'+t.act);s.g+=dt/SPOT[s.k].need;
+ if(t.act>=0){const s=t.spots[t.act],el=$('sp'+t.act);s.g+=dt*G.grindK/SPOT[s.k].need;
   if(s.g>=1&&s.st==='bad'){s.st='flush';el&&el.classList.add('flush')}
   if(s.g>=1.35&&el)el.classList.add('warn');
   if(s.g>=1.6){s.st='thru';t.thru++;el&&(el.className='spot thru');t.act=-1;bang();S3.shake(.4);flash();toast('Ground through!','b');say('griff',"You ground through my fucking root!")}}
@@ -1191,7 +1413,7 @@ function updPack(dt){const t=G.t;if(t.done)return;t.t+=dt;timerUI($('tb'),t.lim-
 /* ---- tool call ---- */
 function enterTool(){
  if(!G.tools.length)G.tools=shuffle(TOOLS);const tool=G.tools.pop();const call=pick(tool.c);
- G.mode='tool';G.t={tool,call,t:0,lim:easy(6.2-Math.min(1.2,G.j*.25)),wrong:0,done:false};S3.view('joint');
+ G.mode='tool';G.t={tool,call,t:0,lim:easy(6.2-Math.min(1.2,G.j*.25))*G.toolK,wrong:0,done:false};S3.view('joint');
  taskHead('tool','Tool call','Put it in his hand. Fast. Wrong tools cost you.');
  body(`<p class="call">“${esc(call)}”</p><div class="tbar" id="tb"><i></i></div>
  <div class="tools pin" id="tg">${TOOLS.map(x=>`<button class="btn sec" type="button" data-k="${x.k}">${ICON[x.k]}<span>${esc(x.n)}</span></button>`).join('')}</div>`);
@@ -1224,7 +1446,7 @@ function choose(i){
  const right=t.s.o.find(o=>o.ok);
  if(i<0)return finish({stamp:'You froze',tone:'bad',pts:0,dp:-8,slow:1,detail:`The clock ran out while you stood there. The right call: ${right.t.toLowerCase()}.`,quote:pick(Q.slow)});
  const o=t.opts[i];
- if(o.run)return finish({stamp:'Open flame on fuel',tone:'bad',runoff:1,who:'dylan',head:'Run off the job',detail:"Open flame on a fuel tank or a propane bottle is how people get hurt. Dylan saw it from the road. That's a run-off.",quote:"NOPE. NOPE NOPE NOPE. Get in my truck, bud. You're done. ...Love ya, but you're done."});
+ if(o.run)return finish({stamp:o.rh||'Open flame on fuel',tone:'bad',runoff:1,who:'dylan',head:'Run off the job',detail:o.rd||"Open flame on a fuel tank or a propane bottle is how people get hurt. Dylan saw it from the road. That's a run-off.",quote:o.rq||"NOPE. NOPE NOPE NOPE. Get in my truck, bud. You're done. ...Love ya, but you're done."});
  if(o.ok)return finish({stamp:'Good call',tone:'good',pts:150,dp:2,detail:'Right call: fix the real problem and protect the weld before Griff has to ask.',quote:o.d});
  return finish({stamp:'Bad call',tone:'bad',pts:0,dp:-8,def:o.def?[{k:o.def,at:clk(rand(0,100))}]:[],detail:`The right call was: ${right.t.toLowerCase()}.`,quote:o.d});
 }
@@ -1235,7 +1457,7 @@ function dylan(reason){
  G.strikes++;G.mode='dylan';G.dyl=1;S3.view('dylan');
  const t=G.t={reason,ph:0,t:0,lim:9,done:false,opts:shuffle(DY.resp)};
  head('Dylan\'s here','The foreman · visit '+G.strikes+' of 3');
- body(`<p class="setup">The foreman truck slides to a stop in the snow. Dylan hops out with an energy drink in one hand and a gas-station coffee in the other, grinning ear to ear.</p><div id="dyo" class="pin"></div>`);
+ body(`<p class="setup">The foreman truck slides to a stop in the ${SE.land}. Dylan hops out with an energy drink in one hand and a gas-station coffee in the other, grinning ear to ear.</p><div id="dyo" class="pin"></div>`);
  say('dylan',pick(DY.hi));tone(880,.08,'triangle',.06);updHUD();
 }
 function updDylan(dt){
@@ -1258,9 +1480,11 @@ function dyAns(i){
 /* ---- verdict ---- */
 function finish(v){
  IN.torch=false;
+ if((v.dp||0)<0)v.dp=Math.round(v.dp*G.loss);
+ if(G.orient&&v.runoff){v.runoff=0;v.head='Safety warning';v.detail+=" Today it's a warning because it's your orientation. Any other day, you're gone.";v.quote="That's a run-off any other day, bud. Today's a freebie. Don't make me say it twice.";v.who='dylan'}
  const jr=G.jr[G.j];(v.def||[]).forEach(d=>jr.def.push(d));
  G.score+=Math.max(0,v.pts||0);if(!v.dyl){G.stats.tasks++;if(v.tone==='good')G.stats.perfect++}
- G.pat=clamp(G.pat+(v.dp||0),0,100);if(v.slow)G.slow++;
+ addPat(v.dp||0);if(v.slow)G.slow++;
  if((v.dp||0)<0||v.tone==='bad'||v.tone==='dy'){lowTone();S3.shake(.35+(v.tone==='bad'?.3:0));flash(v.tone==='dy')}else chime();
  if(v.dp>0)toast('Patience +'+v.dp,'g');
  const out=v.runoff||v.fired||G.pat<=0;
@@ -1271,7 +1495,7 @@ function finish(v){
  const who=WHO[v.who||'griff'][1].split(' · ')[0];const nd=(v.def||[]).length;
  body(`<div class="vd"><div class="stamp ${v.tone}">${esc(v.stamp)}</div>
  <div class="chg">${v.pts?`<span class="pt">+${v.pts} pts</span>`:''}${v.dp?`<span class="${v.dp>0?'pp':'pm'}">Patience ${v.dp>0?'+':'−'}${Math.abs(v.dp)}</span>`:''}${nd?`<span class="pm">X-ray risk +${nd}</span>`:''}${v.strike?'<span class="pd">Dylan incoming</span>':''}</div>
- <p class="det">${esc(v.detail)}</p><p class="qt"><b>${esc(who.charAt(0)+who.slice(1).toLowerCase())}:</b> ${esc(v.quote)}</p>
+ <p class="det">${esc(v.detail)}</p><p class="qt"><b>${esc(who.charAt(0)+who.slice(1).toLowerCase())}:</b> ${esc(K(v.quote))}</p>
  <div class="pin"><div class="auto"><i id="vA"></i></div><button class="btn" id="bV" type="button" style="width:100%;margin-top:7px">${out?'Face the music':'Keep helping'}</button></div></div>`);
  $('bV').addEventListener('click',afterVerdict);
  updHUD();
@@ -1283,6 +1507,10 @@ function afterVerdict(){
  if(v.fired)return endShift('fired');
  if(G.pat<=0)return endShift('patience');
  if(v.dyl){G.dyl=0;G.slow=0;return next()}
+ if(v.strike||G.slow>=2){
+  if(G.orient){G.slow=0;toast('Real shift: Dylan strike','d');return next()}// orientation: no strikes
+  if(G.gw>0){G.gw--;G.slow=0;toast('Dylan let it slide','d');return next()}// the slideshow favour
+ }
  if(v.strike){G.slow=0;return dylan(v.strike)}
  if(G.slow>=2){G.slow=0;return dylan('slow')}
  next();
@@ -1296,7 +1524,7 @@ function jointDone(){
  const c=fmtClock(G.clock),T=amb(),nd=G.jr[G.j].def.length;
  head(`Joint ${G.j+1} tied in`,`+100 pts · next up: joint ${G.j+2} of ${G.N}`);
  body(`<div class="story"><h3>${esc(f.h)}</h3><p>${esc(f.x)}</p></div>
- <dl class="facts"><dt>Clock</dt><dd>${c[0]} ${c[1]}</dd><dt>Out there</dt><dd>${sgn(T)}°C · windchill ${sgn(T-9)} · ${lightAt(G.clock).toLowerCase()}</dd><dt>Joint ${G.j+1}</dt><dd>${nd?nd+' thing'+(nd>1?'s':'')+' the X-ray might find':'Clean as far as you know'}</dd><dt>Dylan</dt><dd>${G.strikes?G.strikes+' of 3 strikes':'Hasn\'t noticed you. Good.'}</dd></dl>
+ <dl class="facts"><dt>Clock</dt><dd>${c[0]} ${c[1]}</dd><dt>Out there</dt><dd>${sgn(T)}°C${T<0?' · windchill '+sgn(T-9):''} · ${lightAt(G.clock).toLowerCase()}</dd><dt>Joint ${G.j+1}</dt><dd>${nd?nd+' thing'+(nd>1?'s':'')+' the X-ray might find':'Clean as far as you know'}</dd><dt>Dylan</dt><dd>${G.strikes?G.strikes+' of 3 strikes':'Hasn\'t noticed you. Good.'}</dd></dl>
  <button class="btn pin" id="bS" type="button" style="width:100%">Walk to the next joint</button>`);
  say(f.who,f.d);
  $('bS').addEventListener('click',()=>{if(G.mode==='inter')startJoint(G.j+1)});
@@ -1317,7 +1545,7 @@ function endShift(kind){
   say('griff',"That's the day. Leads in the truck. X-ray's shooting tonight.");
   const res=xray(),reps=res.filter(r=>r.rej).length,rate=reps/G.N;
   const gq=reps===0?GRADE[0].q:reps===1?GRADE[1].q:rate<.5?GRADE[2].q:GRADE[3].q;
-  const tip=reps===0?(G.pat>=60?60:30):0;
+  const tip=reps===0?(G.pat>=60?60:30):0;G.reps=reps;
   e.innerHTML=`<div class="card"><div>
    <p class="endk">NEXT MORNING · CAMP DINING HALL · 5:10 AM</p>
    <h1 class="endt">${reps===0?'Zero repairs':reps+' repair'+(reps>1?'s':'')}</h1>
@@ -1336,35 +1564,207 @@ function endShift(kind){
  updHUD();
 }
 function showStub(kind,tip,best,T){
- const e=$('end'),full=kind==='done',hrs=full?12:clamp(Math.round((G.clock-6)*2)/2,1,12),p=paystub(hrs,full),dock=G.docks;
+ const e=$('end'),full=kind==='done',hrs=G.orient?8:full?12:clamp(Math.round((G.clock-6)*2)/2,1,12),p=paystub(hrs,full),dock=G.docks;
  const gross=p.base+p.otp+p.loa+tip-dock;const c=fmtClock(G.clock);
+ const cr=G.career?careerBank(kind,gross):null,up=cr&&cr.up;
+ const title=full?(G.orient?'Orientation done':G.stats.perfect/Math.max(1,G.stats.tasks)>.6&&G.strikes===0?'Griff wants you back':'You made it'):T[0];
+ const lede=full?(G.orient?'Griff says you\'re "not totally useless". Real shifts start on Day 4.':(G.strikes?`Dylan came by ${G.strikes} time${G.strikes>1?'s':''}, but you finished the day. `:'Not one visit from Dylan. ')+'Griff didn\'t say thanks. He did say "same time tomorrow", which is the same thing.'):T[1];
+ const pq=up&&PROMO[up];
+ const back=cr&&(kind==='fired'||kind==='runoff')?' Griff talks Dylan into one more chance for you. Don\'t make him do it twice.':'';
  e.innerHTML=`<div class="card"><div>
   ${logoSVG('logo')}
-  <p class="endk" style="margin-top:12px">${full?'SHIFT DONE · '+G.N+' OF '+G.N+' JOINTS':'JOINT '+(G.j+1)+' OF '+G.N+' · '+c[0]+' '+c[1]}</p>
-  <h1 class="endt${T?' '+T[3]:''}">${full?(G.stats.perfect/Math.max(1,G.stats.tasks)>.6&&G.strikes===0?'Griff wants you back':'You made it'):esc(T[0])}</h1>
-  <p class="lede">${full?(G.strikes?`Dylan came by ${G.strikes} time${G.strikes>1?'s':''}, but you finished the day. `:'Not one visit from Dylan. ')+'Griff didn\'t say thanks. He did say "same time tomorrow", which is the same thing.':esc(T[1])}</p>
-  ${T&&T[2]?`<p class="gq">${esc(T[2])}</p>`:''}</div>
+  <p class="endk" style="margin-top:12px">${G.career?esc(SE.n.toUpperCase())+' · DAY '+G.day+' · ':''}${full?'SHIFT DONE · '+G.N+' OF '+G.N+' JOINT'+(G.N>1?'S':''):'JOINT '+(G.j+1)+' OF '+G.N+' · '+c[0]+' '+c[1]}</p>
+  <h1 class="endt${T?' '+T[3]:''}">${esc(title)}</h1>
+  <p class="lede">${esc(lede+back)}</p>
+  ${T&&T[2]?`<p class="gq">${esc(K(T[2]))}</p>`:''}
+  ${up?`<p class="promo">Griff calls you <b>${esc(rankName(up))}</b> now · $${RANKS[up].pay+(C.raise||0)}/hr</p><p class="gq">${esc(typeof pq==='function'?pq(rankName(3)):pq)}</p>`:''}
+  ${cr&&!cr.ok?'<p class="warn">This phone isn\'t saving right now (private browsing?). Your career will be lost when you close the page.</p>':''}</div>
   <div><dl class="stats">
-   <dt>Regular · ${fx(p.reg)} h × $${p.rate}</dt><dd>${money(p.base)}</dd>
-   <dt>Overtime · ${fx(p.ot)} h × $${(p.rate*1.5).toFixed(0)}</dt><dd>${money(p.otp)}</dd>
+   <dt>${G.orient?'Orientation':'Regular'} · ${fx(p.reg)} h × $${p.rate}</dt><dd>${money(p.base)}</dd>
+   ${p.ot?`<dt>Overtime · ${fx(p.ot)} h × $${(p.rate*1.5).toFixed(0)}</dt><dd>${money(p.otp)}</dd>`:''}
    <dt>LOA${full?'':' (not for get-sent-home days)'}</dt><dd>${money(p.loa)}</dd>
    ${tip?`<dt>Griff's tip</dt><dd class="pos">+${money(tip)}</dd>`:''}${dock?`<dt>Left gear on the ROW</dt><dd class="neg">−${money(dock)}</dd>`:''}
    <dt class="tot">Day's pay</dt><dd class="tot s1">${money(gross)}</dd>
-   <dt>Score${G.score>best&&best?' · new best':''}</dt><dd>${G.score.toLocaleString()}</dd>
+   ${cr?`<dt>Rep with Griff</dt><dd class="${cr.d>=0?'pos':'neg'}">${cr.d>=0?'+':'−'}${Math.abs(cr.d)}</dd><dt>Banked</dt><dd>${money(C.bank)}</dd>`
+    :`<dt>Score${G.score>best&&best?' · new best':''}</dt><dd>${G.score.toLocaleString()}</dd>`}
    <dt>Dylan strikes</dt><dd>${G.strikes} of 3</dd><dt>Griff's patience</dt><dd>${G.pat}</dd></dl>
-  <div class="gos"><button class="btn go" id="again" type="button">Another shift</button><button class="btn sec go" id="menu" type="button">Main menu</button></div>
-  ${best&&G.score<=best?`<p style="margin:8px 0 0;text-align:center;color:var(--mu);font:600 12.5px/1.2 var(--fb)">Best score: ${best.toLocaleString()}</p>`:''}</div></div>`;
- $('again').addEventListener('click',()=>startShift(G.N));$('menu').addEventListener('click',()=>{$('end').hidden=true;$('intro').hidden=false;G=null;S3.view('rig');idle()});$('again').focus();
+  ${cr?rankHTML():''}
+  <div class="gos">${cr?`<button class="btn go" id="again" type="button">${C.shift>=5?'Days off':'Back to camp'}</button><button class="btn sec go" id="menu" type="button">Save &amp; quit</button>`
+   :`<button class="btn go" id="again" type="button">Another shift</button><button class="btn sec go" id="menu" type="button">Main menu</button>`}</div>
+  ${!cr&&best&&G.score<=best?`<p style="margin:8px 0 0;text-align:center;color:var(--mu);font:600 12.5px/1.2 var(--fb)">Best score: ${best.toLocaleString()}</p>`:''}</div></div>`;
+ e.scrollTop=0;
+ $('again').addEventListener('click',()=>{if(!cr)return startShift(G.N);C.shift>=5?daysOff():camp()});$('menu').addEventListener('click',toMenu);$('again').focus();
+}
+function toMenu(){$('end').hidden=true;$('intro').hidden=false;G=null;CM=false;S3.view('rig');menu();idle()}
+
+/* ======================= CAREER ======================= */
+const SAVE='tgw.career';let SAVEOK=true;
+const BOTN=location.search.indexOf('bot')>=0?(+new URLSearchParams(location.search).get('n')||0):0;
+function loadC(){try{const s=JSON.parse(localStorage.getItem(SAVE)||'null');if(s&&s.v===1)return s}catch(e){}return null}
+function saveC(){try{localStorage.setItem(SAVE,JSON.stringify(C));SAVEOK=true}catch(e){SAVEOK=false}return SAVEOK}
+function looks(){const c=C||{};return{cov:(COV.find(x=>x.k===c.cov)||COV[0]).hex,hat:(HATS.find(x=>x.k===c.hat)||HATS[0]).hex,stk:c.stk||'tg'}}
+function applyLooks(){S3.setHelper(looks())}
+function owns(k){return !!(C&&C.owned&&C.owned[k])}
+function bumpRep(d){const r0=C.rank;C.rep=Math.max(RANKS[C.rank].rep,C.rep+d);while(C.rank<RANKS.length-1&&C.rep>=RANKS[C.rank+1].rep)C.rank++;return C.rank>r0?C.rank:0}
+function rankHTML(){const r=C.rank,nx=RANKS[r+1],f=nx?clamp((C.rep-RANKS[r].rep)/(nx.rep-RANKS[r].rep),0,1):1;
+ return `<div class="rk"><div class="rkt"><span>Griff calls you <b>${esc(rankName(r))}</b> · $${RANKS[r].pay+(C.raise||0)}/hr</span><span>${nx?`${C.rep}/${nx.rep} to <b>${esc(rankName(r+1))}</b>`:'Top of the ladder'}</span></div><div class="meter"><i style="width:${f*100}%"></i></div></div>`}
+function hitchLabel(){return `Hitch ${C.hitch+1} · Day ${DAYS[Math.min(C.shift,4)]} of 14 · ${SEASONS[C.hitch%4].n}`}
+function ov(html,keep){const e=$('end'),q='.hubc>div:last-child',c=e.querySelector(q),y=keep?e.scrollTop:0,y2=keep&&c?c.scrollTop:0;e.innerHTML=html;e.hidden=false;$('intro').hidden=true;e.scrollTop=y;const c2=e.querySelector(q);if(c2)c2.scrollTop=y2;return e}
+
+// pay goes in the bank, Griff's opinion of you goes up or down, the save is written
+function careerBank(kind,gross){
+ if(G.banked)return G.banked;
+ let d;if(G.orient)d=5;
+ else if(kind==='done'){const r=G.reps||0;d=10+(r===0?6:r===1?2:-3*(r-1))+(G.pat>=70?4:G.pat>=40?2:0)+(G.strikes?-4*G.strikes:3)}
+ else d={patience:-8,fired:-12,runoff:-15}[kind];
+ const up=bumpRep(d),st=C.stats,h=C.h,jn=kind==='done'?G.N:G.j;
+ C.bank+=gross;st.shifts++;st.earned+=gross;st.joints+=jn;st.reps+=G.reps||0;if(kind==='fired')st.fired++;if(kind==='runoff')st.runoff++;
+ h.shifts++;h.earned+=gross;h.joints+=jn;h.reps+=G.reps||0;
+ C.last={kind,reps:G.reps};if(G.orient)C.orientDone=1;C.shift++;
+ return G.banked={d,up,ok:saveC()};
+}
+
+function menu(){
+ C=loadC();CM=false;applyLooks();let armed=false;
+ $('gos').innerHTML=(C?`<button class="btn go" id="contB" type="button">Continue career<small>${esc(hitchLabel())}</small></button><button class="btn sec go" id="newB" type="button">New career<small id="newS">Start over</small></button>`
+  :`<button class="btn go wide" id="newB" type="button">Start a career<small>From "Hey You" to "My Helper" · four seasons</small></button>`)+
+  `<button class="btn sec go" id="start" type="button">Quick shift<small>${JOB.N} joints · winter</small></button><button class="btn sec go" id="short" type="button">Short shift<small>2 joints · 4 min</small></button>`;
+ $('saveNote').innerHTML=C?`Saved on this phone: <b>${esc(C.name||'Helper')}</b>, ${money(C.bank)} banked. Clearing browser data, or private browsing, wipes it.`:'Careers save on this phone only. Clearing browser data, or private browsing, wipes them.';
+ if(C)$('contB').addEventListener('click',()=>{audio();hub()});
+ $('newB').addEventListener('click',()=>{audio();if(C&&!armed){armed=true;$('newS').textContent=`Tap again: erases ${C.name||'your'} career`;$('newB').classList.add('bad');return}newCareer()});
+ $('start').addEventListener('click',()=>startShift(JOB.N));
+ $('short').addEventListener('click',()=>startShift(2));
+}
+
+function newCareer(){
+ const tmp={diff:'pipe',cov:'orange',hat:'grey',stk:'tg'};
+ const sw=(key,x)=>`<button class="sw${tmp[key]===x.k?' on':''}" type="button" data-k="${x.k}" style="background:${hexCss(x.hex)}" aria-label="${esc(x.n)}"></button>`;
+ ov(`<div class="card"><div>
+  <p class="endk">NEW HIRE PAPERWORK · TOP GUNN WELDING</p><h1 class="ttl" style="margin-top:6px">Who's the <em>new helper?</em></h1>
+  <label class="fl" for="nmI">Your name · Griff uses it once you earn it</label><input class="inp" id="nmI" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Your name">
+  <p class="fl">Difficulty</p><div class="seg" id="difS"><button type="button" data-v="green">Green<small>More time, softer hits</small></button><button type="button" data-v="pipe" class="on">Pipeliner<small>The real thing</small></button></div>
+  <label class="chk"><input type="checkbox" id="orI" checked>Day 1 orientation: one joint, can't fail</label>
+ </div><div>
+  <p class="fl">Coveralls</p><div class="sws" id="covS">${COV.filter(x=>!x.p).map(x=>sw('cov',x)).join('')}</div>
+  <p class="fl">Hard hat</p><div class="sws" id="hatS">${HATS.filter(x=>!x.p).map(x=>sw('hat',x)).join('')}</div>
+  <p class="fl">Hard hat sticker</p><div class="seg" id="stkS">${STK.filter(x=>!x.p).map(x=>`<button type="button" data-v="${x.k}"${x.k==='tg'?' class="on"':''}>${esc(x.n)}</button>`).join('')}</div>
+  <p class="note">More colours and stickers are in the truck shop once you've got a paycheque.</p>
+  <div class="gos"><button class="btn go" id="hireB" type="button">Sign on</button><button class="btn sec go" id="backB" type="button">Back</button></div>
+ </div></div>`);
+ const preview=()=>S3.setHelper({cov:COV.find(x=>x.k===tmp.cov).hex,hat:HATS.find(x=>x.k===tmp.hat).hex,stk:tmp.stk});
+ const segs=(id,key,attr)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;click();tmp[key]=b.dataset[attr];$(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));preview()});
+ segs('difS','diff','v');segs('stkS','stk','v');segs('covS','cov','k');segs('hatS','hat','k');
+ $('backB').addEventListener('click',toMenu);
+ $('hireB').addEventListener('click',()=>{audio();
+  C=Object.assign({v:1,name:$('nmI').value.replace(/\s+/g,' ').trim().slice(0,14),orient:$('orI').checked?1:0,orientDone:0,hitch:0,shift:0,rep:0,rank:0,bank:0,raise:0,owned:{},bribe:null,next:{},
+   stats:{shifts:0,joints:0,earned:0,reps:0,fired:0,runoff:0},h:{earned:0,joints:0,reps:0,shifts:0},last:null,lastCamp:null},tmp);
+  saveC();hub()});
+}
+
+// the truck at 5:45 AM: next shift, Griff's mood, and the shop
+function hub(keep){
+ CM=true;if(!C)return menu();if(C.shift>=5)return daysOff();
+ if(SE!==SEASONS[C.hitch%4]||!keep){SE=SEASONS[C.hitch%4];S3.season(SE)}applyLooks();S3.light(lightAt(6.5));S3.view('rig');
+ const orient=C.hitch===0&&C.shift===0&&!C.orientDone&&C.orient,gearOk=owns(SE.gear),bribe=C.bribe&&SHOP.find(x=>x.k===C.bribe),N0=C.next||{};
+ const start=clamp(100+(N0.pat||0)+(bribe?bribe.pat:0),60,120),g=GREET[C.rank],gq=typeof g==='function'?g(rankName(3)):g;
+ ov(`<div class="card hubc"><div>
+  <p class="endk">${esc(hitchLabel().toUpperCase())}</p>
+  <h1 class="endt hubt">${orient?'Day 1: orientation':'Crew truck, 5:45 AM'}</h1>
+  <div class="gos">${orient?`<button class="btn go" id="goB" type="button">Start orientation<small>1 joint · can't fail</small></button><button class="btn sec go" id="skipB" type="button">Skip it<small>Straight to a real shift</small></button>`
+   :`<button class="btn go" id="goB" type="button">Start Day ${DAYS[C.shift]}<small>${esc(SE.n)} · $${RANKS[C.rank].pay+(C.raise||0)}/hr</small></button><button class="btn sec go" id="quitB" type="button">Save &amp; quit</button>`}</div>
+  <p class="lede">${orient?"Safety orientation in the morning, then one joint with Griff. You can't fail today, and every step shows you how.":esc(SE.blurb)}</p>
+  <dl class="facts" style="margin-top:10px"><dt>Out there</dt><dd>${sgn(SE.t0)}°C at the truck, ${sgn(SE.t1)}°C by noon</dd><dt>Griff's mood</dt><dd>${start>100?'Better than usual':start<100?'Already grumpy':'Normal (loud)'} · patience ${start}</dd>${N0.gw?'<dt>Dylan</dt><dd>Owes you one</dd>':''}${bribe?`<dt>For Griff</dt><dd>${esc(bribe.n)}</dd>`:''}<dt>Difficulty</dt><dd>${C.diff==='green'?'Green':'Pipeliner'}</dd></dl>
+  ${rankHTML()}
+  ${!gearOk&&!orient?`<p class="warn">${esc(SE.lack)}</p>`:''}${SAVEOK?'':'<p class="warn">This phone isn\'t saving right now (private browsing?). Your career will be lost when you close the page.</p>'}
+  <p class="gq">${esc(!gearOk&&!orient?SE.gq:gq)}</p>
+ </div><div>${shopHTML()}</div></div>`,keep);
+ $('goB').addEventListener('click',()=>careerShift(orient));
+ if(orient)$('skipB').addEventListener('click',()=>{C.orient=0;saveC();hub(true)});else $('quitB').addEventListener('click',()=>{saveC();toMenu()});
+ $('shop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.buy)buy(b.dataset.buy);else if(b.dataset.look)look(b.dataset.look)});
+}
+function shopHTML(){
+ let h=`<div class="shop" id="shop"><div class="bank"><span>BANKED</span><b>${money(C.bank)}</b></div>`,cat='';
+ for(const it of SHOP){if(it.cat!==cat){cat=it.cat;h+=`<h4>${esc(cat)}</h4>`}
+  const own=owns(it.k),need=it.k===SE.gear&&!own;let act;
+  if(it.pat)act=C.bribe===it.k?'<span class="own">FOR TOMORROW</span>':`<button class="btn sec" type="button" data-buy="${it.k}"${C.bank<it.p||C.bribe?' disabled':''}>${money(it.p)}</button>`;
+  else act=own?'<span class="own">OWNED</span>':`<button class="btn${need?'':' sec'}" type="button" data-buy="${it.k}"${C.bank<it.p?' disabled':''}>${money(it.p)}</button>`;
+  h+=`<div class="si${need?' need':''}"><b>${esc(it.n)}</b><small>${esc(it.d)}${it.pat&&C.bribe&&C.bribe!==it.k?' One treat a day.':''}</small>${act}</div>`}
+ h+='<h4>Looks</h4>';
+ const row=(arr,key,lab)=>`<div class="si" style="grid-template-columns:minmax(0,1fr)"><b>${lab}</b><div class="sws" style="margin-top:4px">${arr.map(x=>{const id=key+':'+x.k,own=!x.p||owns(id),on=C[key]===x.k;
+   return x.hex!=null?`<button class="sw${on?' on':''}${own?'':' lock'}" type="button" data-look="${id}" style="background:${hexCss(x.hex)}" aria-label="${esc(x.n)}${own?'':', '+money(x.p)}"${own?'':` data-p="${money(x.p)}"`}></button>`
+    :`<button class="btn sec${on?' good':''}" type="button" data-look="${id}" style="min-height:38px;padding:4px 10px;font-size:14.5px">${esc(x.n)}${own?'':' · '+money(x.p)}</button>`}).join('')}</div></div>`;
+ h+=row(COV,'cov','Coveralls')+row(HATS,'hat','Hard hat')+row(STK,'stk','Hard hat sticker')+'<div id="lkBuy"></div>';
+ return h+'</div>'}
+function buy(id){
+ const [key,k]=id.indexOf(':')>0?id.split(':'):[null,id];
+ if(key){const x={cov:COV,hat:HATS,stk:STK}[key].find(y=>y.k===k);if(!x||C.bank<x.p||owns(id))return;C.bank-=x.p;C.owned[id]=1;C[key]=k}
+ else{const it=SHOP.find(y=>y.k===k);if(!it||C.bank<it.p)return;if(it.pat){if(C.bribe)return;C.bribe=k}else{if(owns(k))return;C.owned[k]=1}C.bank-=it.p}
+ audio();chime();saveC();hub(true)}
+function look(id){
+ const [key,k]=id.split(':'),x={cov:COV,hat:HATS,stk:STK}[key].find(y=>y.k===k);if(!x)return;audio();click();
+ if(!x.p||owns(id)){C[key]=k;saveC();return hub(true)}
+ const lab={cov:'coveralls',hat:'hard hat',stk:'sticker'}[key];
+ $('lkBuy').innerHTML=`<div class="si need"><b>${esc(x.n)} ${lab}</b><small>${C.bank<x.p?'Not enough in the bank yet.':'Buy it and wear it.'}</small><button class="btn" type="button" data-buy="${id}"${C.bank<x.p?' disabled':''}>${money(x.p)}</button></div>`;
+ $('lkBuy').scrollIntoView({block:'nearest'})}
+
+function careerShift(orient){
+ const bribe=C.bribe&&SHOP.find(x=>x.k===C.bribe),N0=C.next||{};
+ const dif=C.diff==='green'?{tm:1.25,loss:.7}:{tm:1,loss:1},ramp=orient?1:Math.max(.88,1-.03*C.hitch),gear=orient||owns(SE.gear)?1:.9;
+ const N=BOTN||(orient?1:clamp(4+Math.floor(C.hitch/2)+irand(0,1),4,6));
+ JOB.rate=orient?30:RANKS[C.rank].pay+(C.raise||0);
+ const o={career:1,orient,tm:dif.tm*ramp*gear,loss:dif.loss,drift:(owns('remote')?.6:1)*(1+Math.min(.3,C.hitch*.05)),heatK:owns('bell')?1.25:1,grindK:owns('grinder')?1.25:1,
+  toolK:owns('strap')?1.25:1,chaseK:N0.chase||1,fitK:N0.fit||1,gw:N0.gw||0,pat:clamp(100+(N0.pat||0)+(bribe?bribe.pat:0),60,120)};
+ C.next={};C.bribe=null;saveC();
+ startShift(N,o);
+ if(bribe)toast(bribe.n+' for Griff','g');else if(gear<1)toast('No '+SHOP.find(x=>x.k===SE.gear).n.toLowerCase().split(' +')[0]+': timers −10%','b');
+}
+
+function camp(){
+ CM=true;S3.view('wide');
+ const pool=CAMP.filter(c=>inSeason(c)&&(!c.need||c.need())),sc=pick(pool.filter(c=>c.k!==C.lastCamp))||pick(pool);C.lastCamp=sc.k;saveC();
+ ov(`<div class="card"><div><p class="endk">CAMP · NIGHT OF DAY ${DAYS[C.shift-1]} · ${esc(SE.n.toUpperCase())}</p><h1 class="endt">${esc(sc.h)}</h1><p class="lede">${esc(K(sc.x))}</p></div>
+  <div><div class="copts" id="co">${sc.o.map((o,i)=>`<button class="btn sec opt" type="button" data-i="${i}">${esc(o.t)}</button>`).join('')}</div><div id="cr"></div></div></div>`);
+ $('co').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||$('co').dataset.done)return;$('co').dataset.done=1;campPick(sc,+b.dataset.i)});
+}
+function campPick(sc,i){
+ audio();click();const o=sc.o[i],N=C.next=C.next||{},fx=Object.assign({},o.fx),chips=[];let r=o.r;
+ if(o.raise){if(C.last&&C.last.kind==='done'&&C.last.reps===0){C.raise=(C.raise||0)+1;r="\"Zero repairs today. ...Fine. Another buck an hour. Don't tell Kurt.\"";chips.push(['p','+$1/hr raise'])}
+  else{r="\"A raise? With my repair rate this week? Get outta here.\"";fx.pat=-5}}
+ if(fx.pat){N.pat=(N.pat||0)+fx.pat;chips.push([fx.pat>0?'p':'m',`Griff's patience ${fx.pat>0?'+':'−'}${Math.abs(fx.pat)} tomorrow`])}
+ if(fx.rep){const up=bumpRep(fx.rep);chips.push(['p','Rep +'+fx.rep]);if(up)chips.push(['n','Griff calls you '+rankName(up)+' now'])}
+ if(fx.gw){N.gw=1;chips.push(['n','Dylan owes you one'])}
+ if(fx.chase){N.chase=fx.chase;chips.push([fx.chase<1?'p':'m',fx.chase<1?'Hot pass takes it easy tomorrow':'Hot pass is coming for you tomorrow'])}
+ if(fx.fit){N.fit=fx.fit;chips.push(['p','Easier fit-ups tomorrow'])}
+ if(!chips.length)chips.push(['n','Nothing changes'])
+ saveC();
+ $('co').querySelectorAll('button').forEach((b,j)=>{b.disabled=j!==i;if(j===i)b.classList.add('good')});
+ $('cr').innerHTML=`<p class="lede cres">${esc(K(r))}</p><div class="fx">${chips.map(c=>`<span class="${c[0]}">${esc(c[1])}</span>`).join('')}</div>
+  <div class="gos" style="grid-template-columns:1fr"><button class="btn go" id="toTruck" type="button">Morning. Head to the truck</button></div>`;
+ $('toTruck').addEventListener('click',()=>{audio();hub()});$('cr').scrollIntoView({block:'nearest'});
+}
+
+function daysOff(){
+ CM=true;S3.view('wide');const h=C.h,ns=SEASONS[(C.hitch+1)%4],yr=(C.hitch+1)%4===0,rate=h.joints?Math.round(h.reps/h.joints*100):0;
+ const q=h.joints&&!h.reps?"Zero repairs the whole hitch. I'm telling everybody that was all me.":rate<12?"Good hitch, Kid. See you in seven. Don't be late.":"Rough hitch. Rest up. Come back dialed.";
+ const gn=SHOP.find(x=>x.k===ns.gear);
+ ov(`<div class="card"><div><p class="endk">HITCH ${C.hitch+1} DONE · 7 DAYS OFF</p><h1 class="endt">${yr?'A full year':'Days off'}</h1>
+  <p class="lede">${yr?"Four hitches, four seasons, one bead welder who still yells at you. Dylan says you're \"a lifer, bud\". He means it as a compliment.":"Fourteen days on the right-of-way. You sleep through most of the first two days off."}</p>
+  ${rankHTML()}<p class="gq">${esc(K(q))}</p></div>
+  <div><dl class="stats"><dt>Shifts worked</dt><dd>${h.shifts}</dd><dt>Joints</dt><dd>${h.joints}</dd><dt>Repairs</dt><dd class="${h.reps?'neg':'pos'}">${h.reps} · ${rate}%</dd><dt class="tot">Earned this hitch</dt><dd class="tot s1">${money(h.earned)}</dd><dt>Banked</dt><dd>${money(C.bank)}</dd></dl>
+  <p class="setup" style="margin-top:12px"><b>Next hitch: ${esc(ns.n)}.</b> ${esc(ns.blurb)}</p>${owns(ns.gear)?'':`<p class="warn">${esc(gn.n)} would help. It's in the truck shop.</p>`}
+  <div class="gos" style="grid-template-columns:1fr"><button class="btn go" id="backB" type="button">Head back up</button></div></div></div>`);
+ $('backB').addEventListener('click',()=>{audio();C.hitch++;C.shift=0;C.h={earned:0,joints:0,reps:0,shifts:0};C.next={};saveC();hub()});
 }
 
 /* ---- HUD ---- */
 const hc={};function hs(k,v){if(hc[k]!==v){hc[k]=v;ui[k].textContent=v}}
 function updHUD(){
  if(!G)return;
- hs('pat',String(G.pat));ui.pfill.style.width=G.pat+'%';
+ hs('pat',String(G.pat));ui.pfill.style.width=Math.min(100,G.pat)+'%';
  ui.hud.classList.toggle('p2',G.pat<=50&&G.pat>25);ui.hud.classList.toggle('p3',G.pat<=25);
  hs('strk','✕'.repeat(G.strikes)+'○'.repeat(Math.max(0,3-G.strikes)));
  hs('joint',Math.min(G.j+1,G.N)+'/'+G.N);const c=fmtClock(G.clock);hs('clock',c[0]);hs('ampm',c[1]);hs('temp',sgn(amb())+'°C');
+ ui.hday.hidden=!G.career;if(G.career){hs('sname',SE.n.split(' ').pop().toUpperCase());hs('day',G.day+'/14')}
 }
 
 /* ======================= LOOP ======================= */
@@ -1389,16 +1789,13 @@ function frame(now){
 /* ======================= INPUT ======================= */
 function idle(){say('griff',"You the new helper? Grab the torch. Hurry up fuck.");head("Welder's helper",'The blue welder is idling on the back of the red one-ton.');body('<p class="setup">Crew truck pulls up at 6:10 AM. The blue welder is idling on the deck of the red one-ton, Shayne\'s warming up the hoe and Griff is already standing at the first joint with his hood flipped up.</p>')}
 $('jobcard').innerHTML=['JOB CARD',`PIPE ${JOB.pipe.nps}″`,'ROOT 6010 DOWNHILL','PREHEAT ≥100°C','−32°C AT START',`${JOB.N} JOINTS TODAY`].map(s=>`<span>${s}</span>`).join('');
-$('fullN').textContent=`${JOB.N} joints · about ${JOB.N*2} min`;
-$('start').addEventListener('click',()=>startShift(JOB.N));
-$('short').addEventListener('click',()=>startShift(2));
 $('reset').addEventListener('click',()=>S3.resetView());
 $('mute').addEventListener('click',()=>{AU.on=!AU.on;$('mute').textContent=AU.on?'Sound on':'Sound off';audio();if(AU.m)AU.m.gain.value=AU.on?.8:0});
 $('rotOk').addEventListener('click',()=>document.body.classList.add('np'));
 let orient=matchMedia('(orientation:portrait)').matches;
 addEventListener('resize',()=>{const o=matchMedia('(orientation:portrait)').matches;if(o!==orient){orient=o;ui.panel.scrollTop=0;S3.resize();S3.resetView()}});
 document.addEventListener('keydown',e=>{
- if(!G||G.over){if(e.key==='Enter'){const b=!$('intro').hidden?$('start'):($('again')||$('stubB'));if(b&&b.offsetParent){e.preventDefault();b.click()}}return}
+ if(!G||G.over){if(e.key==='Enter'){const o=[...document.querySelectorAll('.ov')].find(x=>!x.hidden),b=o&&o.querySelector('.btn.go:not([disabled])');if(b&&b.offsetParent){e.preventDefault();b.click()}}return}
  const k=e.key,m=G.mode,t=G.t;
  if(m==='preheat'&&e.code==='Space'){e.preventDefault();if(!IN.torch&&!t.done){IN.torch=true;$('bT')&&$('bT').classList.add('on')}}
  else if(m==='signal'&&t.ph==='sig'){const c={ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D'}[k];if(c){e.preventDefault();if(!e.repeat)signal(c)}}
@@ -1416,8 +1813,8 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{if(G&&G.mode==='signal'&&G.t.held&&{ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D'}[e.key]===G.t.held)signal(null);if(e.code==='Space'&&G&&G.mode==='preheat'&&IN.torch){IN.torch=false;$('bT')&&$('bT').classList.remove('on');release()}});
 addEventListener('blur',()=>{if(IN.torch){IN.torch=false;release()}});
-if(location.search.indexOf('bot')>=0){window.__S3=S3;window.__G=()=>G;window.__F={buffTap,fitAct,stance,signal,landAns,tack,release,step,grindDone,packPick,pickTool,choose,dyAns,afterVerdict,startJoint}}
-idle();
+if(location.search.indexOf('bot')>=0){window.__S3=S3;window.__G=()=>G;window.__C=()=>C;window.__F={buffTap,fitAct,stance,signal,landAns,tack,release,step,grindDone,packPick,pickTool,choose,dyAns,afterVerdict,startJoint,hub,camp,campPick,daysOff,buy,look,careerShift,newCareer,menu}}
+menu();idle();
 requestAnimationFrame(frame);
 }
 </script>
