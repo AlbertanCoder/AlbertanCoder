@@ -400,6 +400,7 @@ button{font:inherit;color:inherit}
 'use strict';
 const $=id=>document.getElementById(id);
 const rand=(a,b)=>a+Math.random()*(b-a);
+const SWING=2.6;// seconds the hoe takes to lift the next joint off its skids and swing it over the line (camera cut 'hoe')
 const irand=(a,b)=>Math.floor(rand(a,b+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -1241,7 +1242,7 @@ function build3D(){
  function puff(who){const s=breath[bi=(bi+1)%breath.length];who.face.getWorldPosition(s.position);who.g.getWorldDirection(tv);s.userData={life:1.6,max:1.6,vx:tv.x*.35,vz:tv.z*.35};s.scale.set(.06,.06,1)}
  const breathT=[1.2,2.1,1.7,2.4];
  // camera: per-task views, drag to orbit, pinch/wheel to zoom
- const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8}};
+ const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3}};
  let vName='wide';const camT=new T.Vector3(0,1.2,0),camTT=new T.Vector3(0,1.2,0);const CV={az:-.7,el:.3,r:7},cv={az:-.7,el:.3,r:7};
  function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1.1?1.18:a<1.5?1.06:1}
  function view(n){vName=n;const v=VIEWS[n];camTT.set(v.t[0],v.t[1],v.t[2]);CV.az=v.az;CV.el=v.el;CV.r=v.r*aspK()}
@@ -1258,7 +1259,7 @@ function build3D(){
  // light presets: sky, hemi, sun, sun elevation, night (work lights)
  const LP={'Dark':[0x070b15,.12,0,.05,1],'First light':[0x1b2442,.2,.04,.05,.9],'Sunrise-ish':[0xc98f7e,.4,.32,.12,.6],'Low sun':[0xa3bad0,.55,.68,.25,.2],'Daylight':[0x8fb2d2,.62,.95,.6,0],'Sun dropping':[0xcf9a74,.46,.48,.14,.35],'Dusk':[0x2a2444,.22,.08,.03,.85],'Dark again':[0x070b15,.12,0,.05,1]};
  const Lc={sky:new T.Color(0x070b15),hemi:.12,sun:0,el:.05,night:1};let Lt='Dark';const tcol=new T.Color(),gcol=new T.Color();
- let shakeA=0,time=0;const jw=new T.Vector3(),hang=new T.Vector3(),hp0=new T.Vector3();
+ let shakeA=0,time=0,swT=9,swOn=false;const jw=new T.Vector3(),hang=new T.Vector3(),hp0=new T.Vector3();
  function walk(p,x,z,dt,spd){const g=p.g,dx=x-g.position.x,dz=z-g.position.z,d=Math.hypot(dx,dz);if(d>.03){const s=Math.min(d,(spd||2.2)*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;g.rotation.y=lerpAng(g.rotation.y,Math.atan2(dx,dz),Math.min(1,dt*8));g.position.y=Math.abs(Math.sin(time*9))*.04;if(p.legs){const w=Math.sin(time*9)*.45;p.legs[0].rotation.x=w;p.legs[1].rotation.x=-w}return true}g.position.y=0;if(p.legs)for(const l of p.legs)l.rotation.x*=.8;return false}
  function face(p,x,z,dt){p.g.rotation.y=lerpAng(p.g.rotation.y,Math.atan2(x-p.g.position.x,z-p.g.position.z),Math.min(1,dt*5))}
  function lerpAng(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t}
@@ -1270,10 +1271,15 @@ function build3D(){
   const n=Lc.night;rigSpot.intensity=1.1*n;towerGlowM.opacity=.15+.85*n;dyHeadM.opacity=.1+.9*n;hoardLamp.intensity=.55*n+.08;me.hl.intensity=.9*n;if(PK==='snow')snM.color.setScalar(lerp(1,.75,n));
   // pipe string slides so the current joint sits at x=0; sections ahead are strung out beside the line
   pipe.position.x=lerp(pipe.position.x,-s.j*SEC,Math.min(1,dt*2.2));
-  for(const i in secs){const g=secs[i],ii=+i;let tx=ii*SEC+SEC/2,ty=PY,tz=0,hanging=false;
+  // the hoe's swing: lift off the skids, swing over the line, come down to where the helper takes over the signals
+  if(s.hang&&!swOn)swT=0;swOn=!!s.hang;if(swOn)swT+=dt;
+  for(const i in secs){const g=secs[i],ii=+i;let tx=ii*SEC+SEC/2,ty=PY,tz=0,hanging=false,kk=0;
    if(ii>s.j||(ii===s.j&&!s.placed)){tz=2.7}
-   if(ii===s.j&&s.hang){hanging=true;tx+=.04;ty=PY+.02+s.hang.y*1.1;tz=s.hang.x*1.5}
-   const kk=Math.min(1,dt*(hanging?9:3));g.position.x=lerp(g.position.x,tx,kk);g.position.y=lerp(g.position.y,ty,kk);g.position.z=lerp(g.position.z,tz,kk);g.userData.sk.visible=!hanging&&Math.abs(g.position.y-PY)<.05}
+   if(ii===s.j&&s.hang){hanging=true;tx+=.04;ty=PY+.02+s.hang.y*1.1;tz=s.hang.x*1.5;
+    if(swT<SWING){const ez=u=>{u=clamp(u,0,1);return u*u*(3-2*u)},a=ez(swT/.8),b=ez((swT-.8)/1.2),c=ez((swT-2)/.6);ty=lerp(lerp(PY,PY+1.7,a),ty,c);tz=lerp(2.7,tz,b);kk=1}}
+   kk=kk||Math.min(1,dt*(hanging?9:3));g.position.x=lerp(g.position.x,tx,kk);g.position.y=lerp(g.position.y,ty,kk);g.position.z=lerp(g.position.z,tz,kk);
+   // skids stay on the ground where the joint lay while it's in the slings
+   const sk=g.userData.sk;if(hanging){sk.visible=true;sk.position.set(ii*SEC+SEC/2-g.position.x,PY-g.position.y,2.7-g.position.z)}else{sk.position.set(0,0,0);sk.visible=Math.abs(g.position.y-PY)<.05}}
   // hoe boom + slings
   const hs=secs[s.j];let hooked=false;
   if(s.hang&&hs){hs.getWorldPosition(hang);hooked=true;tip.lerp(tv.set(hang.x,hang.y+1.9,hang.z),Math.min(1,dt*8))}else tip.lerp(tipIdle,Math.min(1,dt*2));
@@ -1440,7 +1446,7 @@ function amb(){return tempAt(G?G.clock:6.5)}
 
 /* ---- 1: signal the pipe in ---- */
 function enterSignal(){
- G.mode='signal';G.placed=false;S3.view('signal');
+ G.mode='signal';G.placed=false;G.swing=SWING;S3.cut('hoe');
  const t=G.t={ph:'stance',t:0,lim:easy(10),x:pick([-1,1])*rand(.55,.9),y:rand(.5,.85),vx:0,vy:0,cmd:'S',pend:null,hold:0,bumps:0,bevel:0,bcd:0,done:false,pen:0};
  if(G.j===0||Math.random()<.35){
   t.opts=shuffle(STANCE);
@@ -1484,7 +1490,9 @@ function updSignalUI(){
  timerUI($('tb'),t.lim-t.t,t.lim);
 }
 function updSignal(dt){
- const t=G.t;if(t.done)return;t.t+=dt;
+ const t=G.t;if(t.done)return;
+ if(G.swing>0){G.swing-=dt;if(G.swing<=0)S3.cut('signal');if(t.ph==='sig'){updSignalUI();return}} // hoe still swinging it over: signals wait
+ t.t+=dt;
  if(t.ph==='stance'){timerUI($('tb'),t.lim-t.t,t.lim);if(t.t>=t.lim)stance(-1);return}
  const sp=.32;const tvx=t.cmd==='L'?-sp:t.cmd==='R'?sp:0,tvy=t.cmd==='U'?sp*.8:t.cmd==='D'?-sp*.8:0;
  const k=Math.min(1,dt*(tvx||tvy?4:6.5));t.vx=lerp(t.vx,tvx,k);t.vy=lerp(t.vy,tvy,k);t.x+=t.vx*dt;t.y+=t.vy*dt;t.bcd-=dt;
