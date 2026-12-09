@@ -401,6 +401,9 @@ body.coach .tbar{visibility:hidden}/* Day 1 guided joint: no clock */
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="crew-model.js"></script>
 <script>
 {
 'use strict';
@@ -1198,8 +1201,9 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   if(!o.bala){mesh(hd,new T.SphereGeometry(.1,14,10),skin,0,-.055,.03,1,.8,1);// jaw and chin
    for(const s of[-1,1])box(hd,.04,.011,.012,M(o.brow||0x3a2a1e),s*.044,.04,.117).rotation.z=-s*.12;// eyebrows
    box(hd,.04,.006,.006,M(0x6e3f34),0,-.06,.118)}// mouth
+  hd.children.forEach(c=>c.userData.body=1);// the simple face; hidden when the real crew model loads
   if(o.glasses){const gm=Ph(0x2a3a48,110,{specular:0x99aabb});box(hd,.2,.034,.008,gm,0,.016,EZ+.016);for(const s of[-1,1])box(hd,.006,.01,.13,gm,s*.112,.02,EZ-.05)}// safety glasses
-  if(o.beard)mesh(hd,new T.SphereGeometry(.12,14,8),M(o.beard),0,-.07,.025,1,.62,.9);
+  if(o.beard)mesh(hd,new T.SphereGeometry(.12,14,8),M(o.beard),0,-.07,.025,1,.62,.9).userData.body=1;
   const face=new T.Object3D();face.position.set(0,-.04,.15);hd.add(face);
   // hard hat: dome, front peak, centre ridge, lamp strap; the helper's sticker goes on the side so the lamp has the front
   let hatM=null,stick=null;
@@ -1220,6 +1224,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
    mesh(shield,new T.CylinderGeometry(.21,.215,.22,18,1,true,-1.05,2.1),Ph(0xd8ecf5,120,{transparent:true,opacity:.28,depthWrite:false,side:T.DoubleSide,specular:0xffffff}),0,-.11,0);
    mesh(shield,new T.CylinderGeometry(.212,.212,.026,18,1,true,-1.1,2.2),M(0x1b1d20,{side:T.DoubleSide}),0,-.012,0);shield.rotation.x=-1.9}
   let hl=null;if(o.light){hl=new T.SpotLight(0xfff4dd,0,8,.45,.7,1);hl.position.set(0,.08,.14);hd.add(hl);const ht=new T.Object3D();ht.position.set(0,-1.4,1.3);hd.add(ht);hl.target=ht}
+  {const mk=q=>{for(const c of q.children){if(c===hd)continue;if(c.isMesh)c.userData.body=1;mk(c)}};mk(g)}// body parts the real model replaces
   sc.add(g);return {g,up,hd,arms,legs,face,lamp,hl,o,cov,topM,hatM,stick,shield};
  }
  // pipeliner hood: a curved fibreglass shell around the face with a flat-ish top, a small lens, the Top Gunn sticker and a few small ones
@@ -1478,6 +1483,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   cv.az=lerpAng(cv.az,CV.az,Math.min(1,dt*4));cv.el=lerp(cv.el,CV.el,Math.min(1,dt*4));cv.r=lerp(cv.r,CV.r,Math.min(1,dt*4));
   cam.position.set(camT.x+cv.r*Math.sin(cv.az)*Math.cos(cv.el),camT.y+cv.r*Math.sin(cv.el),camT.z+cv.r*Math.cos(cv.az)*Math.cos(cv.el));cam.lookAt(camT);
   if(shakeA>0){shakeA=Math.max(0,shakeA-dt*1.6);const q=shakeA*shakeA*.06;cam.position.x+=rand(-q,q);cam.position.y+=rand(-q,q);cam.rotation.z+=rand(-q,q)*.5}
+  for(const f of CREW)f();
   R.render(sc,cam);
   perf.t+=dt;perf.n++;if(perf.t>=2){const fps=perf.n/perf.t;perf.t=0;perf.n=0;if(perf.settle>0)perf.settle--;else if(fps<38&&PRt>.75){PRt=Math.max(.75,PRt-.25);R.setPixelRatio(PRt);resize()}}
  }
@@ -1513,6 +1519,104 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  function setHelper(h){me.cov.color.setHex(h.cov);me.hatM.color.setHex(h.hat);me.stick.visible=h.stk!=='none';if(h.stk!=='none')me.stick.material=stickerM(h.stk)}
  new ResizeObserver(()=>{resize()}).observe(host);resize();view('rig');
  for(const p of[griff,me,dylan,kurt,rusty,tanner])p.g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
+ // ---- real crew: CC0 3D body (crew-model.js) laid over each simple figure. The simple rig stays as the invisible driver,
+ // so every walk, swing and tool still works: spine and head copy its turns, arms and legs reach its hands and feet (two-bone reach).
+ const CREW=[];
+ (function realCrew(){
+  if(!window.CREW_GLB||!T.GLTFLoader||!T.SkeletonUtils)return;
+  let bin;try{bin=Uint8Array.from(atob(CREW_GLB),c=>c.charCodeAt(0)).buffer}catch(e){return}
+  // wait until the scene has drawn once, so the first frame isn't held up by the model
+  setTimeout(()=>new T.GLTFLoader().parse(bin,'',gl=>{try{dressCrew(gl.scene)}catch(e){console.error('crew model',e)}},e=>console.error('crew model',e)),400);
+ })();
+ function dressCrew(src){
+  const SCL=.95;src.scale.setScalar(SCL);src.updateMatrixWorld(true);
+  let body=null,eyes=null,brows=null;src.traverse(o=>{if(o.isSkinnedMesh){const n=o.geometry.attributes.position.count;if(n>3000)body=o;else if(/eye/i.test(o.name)&&/brow/i.test(o.name))brows=o;else if(/eye/i.test(o.name))eyes=o}});
+  if(!body)return;
+  const geo=body.geometry,P=geo.attributes.position,SI=geo.attributes.skinIndex,SW=geo.attributes.skinWeight,BN=body.skeleton.bones;
+  const bb=new T.Box3().setFromObject(body),H=bb.max.y-bb.min.y,v=new T.Vector3(),aK=new Float32Array(P.count*4),aP=new Float32Array(P.count*3),hb=new T.Box3();
+  for(let i=0;i<P.count;i++){let bi=0,bw=-1;for(let k=0;k<4;k++){const w=SW['get'+'XYZW'[k]](i);if(w>bw){bw=w;bi=SI['get'+'XYZW'[k]](i)}}
+   const n=BN[bi].name;v.fromBufferAttribute(P,i).applyMatrix4(body.matrixWorld);const h=(v.y-bb.min.y)/H;
+   let k=/Head|neck/.test(n)?0:/hand|index|middle|ring|pinky|thumb/.test(n)?2:/foot|ball/.test(n)?3:1;if(k===1&&h<.085)k=3;
+   aK[i*4+k]=1;aP[i*3]=h;aP[i*3+1]=Math.abs(v.x)/SCL;aP[i*3+2]=v.z/SCL;if(k===0&&h>.9)hb.expandByPoint(v)}
+  geo.setAttribute('aK',new T.BufferAttribute(aK,4));geo.setAttribute('aP',new T.BufferAttribute(aP,3));
+  const eb=eyes?new T.Box3().setFromObject(eyes):null,EY=eb?((eb.min.y+eb.max.y)/2-bb.min.y)/H:.93,EZ=eb?eb.min.z/SCL-.03:0;
+  const bm=body.material;if(bm.map)bm.map.encoding=T.LinearEncoding;// the game draws in plain (linear) colour like the rest of the scene
+  // head size and centre, to seat the existing hats, hoods and glasses on the real head
+  const hk=Math.min(1.15,Math.max(.9,(hb.max.x-hb.min.x)/2/.125)),hC=new T.Vector3((hb.min.x+hb.max.x)/2,hb.max.y-.125*hk,(hb.min.z+hb.max.z)/2);
+  // rest pose (T-pose) of the bones, in the figure's own space
+  const bone=n=>BN.find(b=>b.name===n),W=n=>{const b=bone(n),p=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();b.matrixWorld.decompose(p,q,s);return{p,q}};
+  const off={},Z=new T.Vector3(0,0,1),rz=a=>new T.Quaternion().setFromAxisAngle(Z,a);
+  for(const n of['pelvis','spine_01','spine_02','spine_03','neck_01','Head','foot_l','foot_r'])off[n]=W(n).q;
+  off.hand_l=rz(-Math.PI/2).multiply(W('hand_l').q);off.hand_r=rz(Math.PI/2).multiply(W('hand_r').q);
+  const ax={},hinge=(n,c,pole)=>{const a=W(n),b=W(c),d=b.p.clone().sub(a.p).normalize(),h=d.clone().cross(pole).normalize();ax[n]={a:bone(c).position.clone().normalize(),h:h.applyQuaternion(a.q.clone().invert())}};
+  for(const s of['l','r']){hinge('upperarm_'+s,'lowerarm_'+s,new T.Vector3(0,0,-1));hinge('lowerarm_'+s,'hand_'+s,new T.Vector3(0,0,-1));hinge('thigh_'+s,'calf_'+s,Z);hinge('calf_'+s,'foot_'+s,Z)}
+  {const h=W('Head');hC.sub(h.p).applyQuaternion(h.q.clone().invert())}// head centre in the head bone's frame
+  src.scale.setScalar(1);
+  const mb=new T.Matrix4(),mw=new T.Matrix4(),v3=new T.Vector3();
+  const bq=(dir,hin,b,out)=>{const A=ax[b];mb.makeBasis(A.a,A.h,v3.copy(A.a).cross(A.h));mw.makeBasis(dir,hin,new T.Vector3().copy(dir).cross(hin));return out.setFromRotationMatrix(mw.multiply(mb.transpose()))};
+  const col=h=>new T.Color(h);
+  for(const p of[griff,me,kurt,dylan,rusty,shayne,tanner]){
+   const m=T.SkeletonUtils.clone(src);m.scale.setScalar(SCL);p.g.add(m);
+   const o=p.o,U={cCov:{value:p.cov.color},cTop:{value:p.topM.color},cGlv:{value:col(o.glove)},cBoot:{value:col(0x26282b)},cLth:{value:col(o.sleeves||0)},cRef:{value:col(o.refl)},cRefE:{value:col(o.reflE||0)},
+    fl:{value:new T.Vector3(o.sleeves?1:0,o.vest?1:0,o.bala?1:0)}};
+   const mat=new T.MeshPhongMaterial({map:bm.map,normalMap:bm.normalMap,shininess:6,specular:0x161616});
+   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+    sh.vertexShader='attribute vec4 aK;attribute vec3 aP;varying vec4 vK;varying vec3 vP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvK=aK;vP=aP;');
+    sh.fragmentShader='uniform vec3 cCov,cTop,cGlv,cBoot,cLth,cRef,cRefE,fl;varying vec4 vK;varying vec3 vP;\nfloat bnd(float v,float a,float b){return smoothstep(a-.002,a+.002,v)*(1.-smoothstep(b-.002,b+.002,v));}\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+     float mx=max(max(vK.x,vK.y),max(vK.z,vK.w));
+     if(vK.y>=mx){vec3 cl=vP.x>.52?cTop:cCov;
+      float st=bnd(vP.x,.17,.192)+bnd(vP.x,.235,.257)+bnd(vP.x,.575,.597)+bnd(vP.x,.69,.712)*(1.-step(.24,vP.y))+bnd(vP.y,.36,.4)*step(.7,vP.x);
+      st+=fl.y*bnd(vP.y,-1.,.026)*step(.56,vP.x)*(1.-step(.79,vP.x));
+      if(fl.x>.5&&vP.y>.2&&vP.x>.6){cl=cLth;st=0.;}
+      st=clamp(st,0.,1.);diffuseColor.rgb*=mix(cl,cRef,st);totalEmissiveRadiance+=cRefE*st;}
+     else if(vK.z>=mx)diffuseColor.rgb*=cGlv;
+     else if(vK.w>=mx)diffuseColor.rgb*=cBoot;
+     else if(fl.z>.5&&vP.x>.8&&!(abs(vP.x-${EY.toFixed(4)})<.017&&vP.z>${EZ.toFixed(4)}))diffuseColor.rgb=vec3(.11,.115,.125);`)};
+   const B={};m.traverse(c=>{if(c.isBone)B[c.name]=c;
+    if(c.isSkinnedMesh){c.frustumCulled=false;c.castShadow=true;
+     if(c.geometry===geo)c.material=mat;else if(c.material===(brows&&brows.material)){c.material=c.material.clone();c.material.color.setHex(o.brow||0x3a2a1e);if(o.bala)c.visible=false}}});
+   const bd=m.getObjectByName('Beard');
+   if(bd){if(o.beard&&!o.bala){bd.traverse(c=>{if(c.isMesh){c.material=c.material.clone();c.material.color.setHex(o.beard);c.castShadow=true}});m.updateMatrixWorld(true);B.Head.attach(bd)}else bd.parent.remove(bd)}
+   // hide the simple body; move hats, hoods, glasses, lamp and shield onto a holder that sits on the real head
+   p.g.traverse(c=>{if(c.userData.body)c.visible=false});
+   const acc=new T.Group();acc.scale.setScalar(hk);for(const c of p.hd.children.slice())if(!c.userData.body)acc.add(c);p.hd.add(acc);
+   const st={p:new T.Vector3(),q:new T.Quaternion()},gq=new T.Quaternion(),uq=new T.Quaternion(),hq=new T.Quaternion(),lq=new T.Quaternion(),tq=new T.Quaternion(),
+    tgt=new T.Vector3(),dir=new T.Vector3(),pol=new T.Vector3(),E=new T.Vector3(),hin=new T.Vector3(),sv=new T.Vector3();
+   const chain=[];// world position/turn of each bone as it is set, parent first
+   const put=(n,par,q)=>{const b=B[n],w=chain[n]||(chain[n]={p:new T.Vector3(),q:new T.Quaternion()});w.p.copy(b.position).multiplyScalar(SW0).applyQuaternion(par.q).add(par.p);
+    if(q){w.q.copy(q);b.quaternion.copy(par.q).invert().multiply(q)}else w.q.copy(par.q).multiply(b.quaternion);return w};
+   let SW0=SCL;
+   const reach=(s,upN,loN,enN,par,limb,locY,poleL)=>{// two-bone reach from the shoulder or hip to the simple figure's hand or foot
+    const S=put(upN,par,null).p.clone();tgt.set(0,locY,0);limb.localToWorld(tgt);
+    const a=B[loN].position.length()*SW0,b=B[enN].position.length()*SW0;dir.copy(tgt).sub(S);let d=dir.length();dir.divideScalar(d||1);d=Math.min(Math.max(d,.05),(a+b)*.999);
+    lq.setFromRotationMatrix(limb.matrixWorld);pol.copy(poleL).applyQuaternion(lq);pol.addScaledVector(dir,-dir.dot(pol)).normalize();
+    const ca=(a*a+d*d-b*b)/(2*a*d),sa=Math.sqrt(Math.max(0,1-ca*ca));E.copy(S).addScaledVector(dir,a*ca).addScaledVector(pol,a*sa);
+    hin.copy(dir).cross(pol).normalize();
+    const u=E.clone().sub(S).normalize(),w=S.clone().addScaledVector(dir,d).sub(E).normalize();
+    const U1=put(upN,par,bq(u,hin,upN,tq.clone()));return put(loN,U1,bq(w,hin,loN,tq.clone()))};
+   const BACK=[new T.Vector3(-.4,0,-1),new T.Vector3(.4,0,-1)],FWD=new T.Vector3(0,0,1);
+   CREW.push(()=>{
+    if(!p.g.visible)return;p.g.updateMatrixWorld(true);
+    const r=B.root;r.matrixWorld.decompose(st.p,st.q,sv);SW0=sv.x;
+    gq.setFromRotationMatrix(p.g.matrixWorld);uq.setFromRotationMatrix(p.up.matrixWorld);hq.setFromRotationMatrix(p.hd.matrixWorld);
+    const q=()=>new T.Quaternion();
+    const pel=put('pelvis',st,q().slerpQuaternions(gq,uq,.15).multiply(off.pelvis));
+    const s1=put('spine_01',pel,q().slerpQuaternions(gq,uq,.45).multiply(off.spine_01));
+    const s2=put('spine_02',s1,q().slerpQuaternions(gq,uq,.75).multiply(off.spine_02));
+    const s3=put('spine_03',s2,q().copy(uq).multiply(off.spine_03));
+    const nk=put('neck_01',s3,q().slerpQuaternions(uq,hq,.5).multiply(off.neck_01));
+    const hd=put('Head',nk,q().copy(hq).multiply(off.Head));
+    [['r',0],['l',1]].forEach(([s,i])=>{
+     const cl=put('clavicle_'+s,s3,null),arm=p.arms[i],leg=p.legs[i];
+     const lo=reach(s,'upperarm_'+s,'lowerarm_'+s,'hand_'+s,cl,arm,-.5,BACK[i]);
+     put('hand_'+s,lo,q().setFromRotationMatrix(arm.matrixWorld).multiply(off['hand_'+s]));
+     const ca=reach(s,'thigh_'+s,'calf_'+s,'foot_'+s,pel,leg,-.778,FWD);
+     put('foot_'+s,ca,q().slerpQuaternions(gq,lq.setFromRotationMatrix(leg.matrixWorld),.5).multiply(off['foot_'+s]))});
+    // hats and hoods follow the real head
+    acc.position.copy(hC).multiplyScalar(SW0).applyQuaternion(hd.q).add(hd.p);p.hd.worldToLocal(acc.position);
+   });
+  }
+ }
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
  return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},hands:handsOn,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length}},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,

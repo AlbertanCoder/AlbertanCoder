@@ -1,11 +1,13 @@
 """Plays one whole quick-shift joint. Answers choices correctly, lets every hands-on step run out its
 timer, and prints the order the steps came in. Fails on any script error.
-Usage: python bot_joint.py <path-to-index.html> [seconds-limit]"""
+Usage: python bot_joint.py <path-to-index.html> [seconds-limit] [--shots]  (--shots saves bm_NN_<step>.png at each new step)"""
 import sys, time, pathlib
 from playwright.sync_api import sync_playwright
 
 url = pathlib.Path(sys.argv[1]).resolve().as_uri() + "?bot&n=1"
-limit = float(sys.argv[2]) if len(sys.argv) > 2 else 420
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+SHOTS = "--shots" in sys.argv
+limit = float(args[1]) if len(args) > 1 else 420
 
 TICK = """() => {
   const G = __G(); if (!G) return {m: 'none'};
@@ -35,6 +37,7 @@ with sync_playwright() as p:
         tasks = r.get("tasks") or tasks
         if r["m"] != last:
             seen.append(r["m"]); last = r["m"]
+            if SHOTS: pg.wait_for_timeout(1800); pg.screenshot(path=str(pathlib.Path(__file__).with_name(f"bm_{len(seen):02d}_{r['m']}.png")))
         if r.get("stamp") and (not stamps or stamps[-1] != r["stamp"]):
             stamps.append(r["stamp"])
         if r.get("over") or r["m"] in ("end", "none"):
