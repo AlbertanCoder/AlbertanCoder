@@ -280,3 +280,19 @@ Shad: "it doesn't feel like a real welder helper simulation... no multiple choic
 - First playable: walk and work one joint with the new controls. Then make it look real.
 - First joint: NPS 12, 12 m single joints.
 - Page stays public; OK to publish each finished piece.
+
+## Pipeline spread research (2026-12-09, web research; Shad's answers above win where they differ)
+- Crew order: line-up (sideboom holds the joint in nylon slings until the root is in), root welders, hot pass within ~5 min of the root (1-3 joints back), fill/cap spread further back. Welder numbers paint-sticked beside each weld.
+- Skids: crossed 4x6 in timbers about 1.2 m long, 2 per layer, 3-6 layers; 1-2 stacks per 12 m joint about 1-2 m back from each weld; sand bags/pipe pillows/carpet on top; pipe bottom 40-75 cm off the ground so you can lie under 6 o'clock.
+- Pipe: green FBE, 5-15 cm dull grey cutback each end, white mill stencil, painted joint/welder numbers, plastic end caps until line-up.
+- Root: 5/32 6010 ~125 A, 12 down to 6; narrow convex bead 6-8 mm, wagon tracks, start/stop lumps. Helper grinds it to a U with a 9 x 1/8 in pipeline wheel on edge, pipe still hot. Hot pass 8010, later passes wire-wheeled (not ground). Cap 1-3 mm proud, chevron ripples, heat tint 2-4 cm each side. A rod lasts ~45-60 s.
+- Preheat: propane tiger torch 75-100 mm back from the bevel, temp stick.
+- 6010/8010 rod is NOT kept in a rod oven (needs moisture): sealed tins and a hip can. Oven is for 7018.
+- Mainline usually uses an internal clamp; Shad's crew uses an external cage clamp, so keep that.
+- Rig: one-ton dually, diesel engine-drive welder (red one about 1.7 x 0.6 x 1.2 m, upright exhaust, panel on one end, louvred doors), 2 lead reels (30-50 m), grinders on hooks, headache rack with lights and amber strobe, buggy whip with flag, mud flaps, block-heater cord from the grille. Leads lie on the snow to the joint; ground clamp on the pipe near the joint.
+- 2016 one-ton crew cab dually: ~6.7 m long, 4.37 m wheelbase, 2.44 m over rear fenders, ~2.0 m tall; tall flat square hood ~1.3 m at the nose, huge chrome mesh grille, chrome tow mirrors, running boards, 5 amber roof lights, flared rear fenders, polished ~17 in wheels (dished fronts, flat rears with chrome caps), vertical tail lamps. No logos in the game.
+- Sideboom (mid-size): ~3 m over tracks, 6-7 m lattice A-frame boom hinged low on one side, slab counterweight on arms on the other, low cab mid-rear, winch drums, load block on wire rope; yellow; signalled with crane hand signals.
+- Winter shack: open-bottom plywood/tin on a steel frame, ~2.4-3 m square, ~2.4 m tall, half-moon pipe notches in the end walls, heater and lights, set over the joint by a sideboom.
+- Gear: small fibreglass pipeliner hood on the hard hat or a skull cap, flips down with a nod, stickers; welders in tan/brown leather sleeves with bib and gauntlets; FR coveralls (often insulated) with silver tape bands; balaclavas, hard hat liners.
+- Helper per joint: buff bevels 30-60 s/end, preheat 1-3 min, ground clamp, hand rods, grind root 2-4 min, then leapfrog (pull ground, coil lead, move the rig 12 m).
+- Photos: Wikimedia Commons "Poorboy crew Conklin Alberta OJ (16319601379).jpg", "Pipeline construction in Canada.jpg", Category:Side-boom_cranes.
