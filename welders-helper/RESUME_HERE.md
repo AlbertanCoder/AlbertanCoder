@@ -49,7 +49,9 @@ One step at a time; Shad tries each before the next.
 - [ ] Shad tries hands-on buffing, then ask which step goes hands-on next.
 
 ## Round 5: realistic look (Shad, 2026-12-09: "make it very realistic looking", stick welding). Findings in NOTES "Realism reference".
-- [ ] R0. **CURRENT: ask Shad which to do first:** lighting and materials across the whole scene, the welding close-up (arc, smoke, rod, weld, pipe ends), or the people and machines.
+- [x] R0. Shad picked the welding close-up first.
+- [x] R1. Welding close-up (done 2026-12-09, published): small white arc core with a blue haze, sparks drawn as orange streaks that spray out and fall, rod smoke rising off the arc, a glowing tail just behind the arc, rippled silver-grey bead, open V-groove before the root, dull mill-scale steel at the pipe ends, sling scuffs on the coating near the ends, bare steel inside the pipe, copper stinger jaw and pinkish flux on the rod, no orange glow on the bevel at preheat. Checks: `tests/check_strike.py`, `tests/check_weld.py index.html <prefix>` (arc and close bead shots).
+- [ ] R2. **CURRENT: show Shad and ask** what's next: lighting and materials, or the people and machines.
 - [ ] H2 and on: the other steps the same way (preheat torch, grind the root, signal the hoe, fit-up, packing up). Order to be asked.
 - Later ideas still open: sound pass; audio folder for Griff's real voice clips.
 

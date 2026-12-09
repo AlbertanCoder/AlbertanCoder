@@ -835,29 +835,43 @@ function build3D(){
   const gE=new T.RingGeometry(PR*.93,PR,30);gE.rotateY(Math.PI/2);
   // pipe coating as one texture shared by every length: green coating with handling scuffs, two mill colour bands near one end,
   // and the mill stencil running along the pipe (spec, size, wall, coating, heat number). Letters stand up toward the top of the pipe.
+  // mill scale: the dull, blotchy blue-black skin on bare pipe steel
+  const millT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#55595e';x.fillRect(0,0,128,128);
+   for(let i=0;i<900;i++){const v=66+Math.random()*34|0;x.fillStyle=`rgba(${v},${v+3},${v+8},.3)`;x.beginPath();x.arc(Math.random()*128,Math.random()*128,.5+Math.random()*2.2,0,7);x.fill()}
+   const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3,1);return t})();
   const fbeT=(()=>{const c=document.createElement('canvas');c.width=256;c.height=2048;const x=c.getContext('2d');x.fillStyle='#3a8268';x.fillRect(0,0,256,2048);
    for(let i=0;i<260;i++){x.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.08)';x.fillRect(Math.random()*256,Math.random()*2048,1+Math.random()*3,6+Math.random()*40)}
+   // scuffed, chipped coating near both ends: dark steel showing through where the clamp, skids and slings rubbed
+   for(const y0 of[0,2048])for(let i=0;i<22;i++){const yy=Math.abs(y0-Math.pow(Math.random(),2)*40),w=3+Math.random()*14,h=.6+Math.random()*1.6;x.fillStyle=Math.random()<.3?'rgba(60,62,64,.7)':'rgba(140,144,140,.55)';x.beginPath();x.ellipse(Math.random()*256,yy,w,h,Math.random()*3,0,7);x.fill()}
    x.fillStyle='#f2c230';x.fillRect(0,60,256,10);x.fillStyle='#c8322a';x.fillRect(0,78,256,10);
    const od={8:'8.625',10:'10.750',12:'12.750',16:'16.000'}[JOB.pipe.nps]||'12.750';
    x.save();x.fillStyle='rgba(240,244,240,.85)';x.font='bold 12px monospace';x.translate(30,320);x.rotate(Math.PI/2);for(const k of[0,820])x.fillText(`API 5L X52 PSL2   ${od}" OD x 0.250" WT   FBE   HEAT 4471`,k,0);x.restore();
    const t=new T.CanvasTexture(c);t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return t})();
-  const mF=Ph(0xffffff,35,{map:fbeT,side:T.DoubleSide}),mB=Ph(0x8e959c,90,{specular:0x666666,side:T.DoubleSide}),mS=M(0xf6f9fc),gK=new T.BoxGeometry(.2,.16,1.15),mK=M(0x7a5634);
-  for(let i=-6;i<=15;i++){const g=new T.Group();g.position.set(i*SEC+SEC/2,PY,i>0?2.7:0);g.add(new T.Mesh(gF,mF));
+  const mF=Ph(0xffffff,35,{map:fbeT}),mIn=Ph(0x6b6f74,8,{map:millT,specular:0x111111,side:T.BackSide}),mB=Ph(0xffffff,14,{map:millT,specular:0x2a2a2a,side:T.DoubleSide}),mS=M(0xf6f9fc),gK=new T.BoxGeometry(.2,.16,1.15),mK=M(0x7a5634);
+  for(let i=-6;i<=15;i++){const g=new T.Group();g.position.set(i*SEC+SEC/2,PY,i>0?2.7:0);g.add(new T.Mesh(gF,mF),new T.Mesh(gF,mIn));// coated outside, bare steel inside
    for(const sx of[-1,1]){const b=new T.Mesh(gB,mB);b.position.x=sx*(SEC/2-.085);g.add(b);const e=new T.Mesh(gE,mB);e.position.x=sx*SEC/2;g.add(e)}g.add(new T.Mesh(gS,mS));
    const sk=new T.Group();g.add(sk);for(const sx of[-3.6,3.6])for(let k=0;k<4;k++){const s=new T.Mesh(gK,mK);s.position.set(sx+(k%2?.04:0),-PY+.08+k*.16,0);s.rotation.y=k%2?.06:-.04;sk.add(s)}
    g.userData.sk=sk;pipe.add(g);secs[i]=g}}
  // joints: bevel band + gap + bead ring
  const joints=[];const RR=PR+.004,RT=.008;
+ // weld ripples: the chevron "stacked dimes" a stick bead leaves, silver-grey with darker slag in the valleys
+ const beadT=(()=>{const c=document.createElement('canvas');c.width=64;c.height=32;const x=c.getContext('2d');
+  for(let i=0;i<64;i++){const k=.5+.5*Math.cos(i/64*Math.PI*2),v=Math.round(92+k*70);x.fillStyle=`rgb(${v},${v+4},${v+9})`;x.fillRect(i,0,1,32)}
+  x.fillStyle='rgba(40,36,32,.45)';x.fillRect(0,0,64,4);x.fillRect(0,28,64,4);
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1,1);return t})();
+ const RIP=PR*2*Math.PI/.006;// one ripple every 6 mm around the pipe
+
  function mkJoint(j){const g=new T.Group();g.position.set(j*SEC,PY,0);pipe.add(g);
-  const bm=M(0x8e959c,{emissive:0x000000});const bev=new T.Mesh(new T.CylinderGeometry(PR+.003,PR+.003,.07,32,1,true),bm);bev.rotation.z=Math.PI/2;g.add(bev);
-  const gap=new T.Mesh(new T.TorusGeometry(PR+.002,.0045,6,48),M(0x111111));gap.rotation.y=Math.PI/2;g.add(gap);
-  const hold=new T.Group();g.add(hold);const mat=Ph(0x9aa1a8,70,{emissive:0xff5a10,emissiveIntensity:0});const ring=new T.Mesh(new T.BufferGeometry(),mat);ring.rotation.set(0,Math.PI/2,Math.PI/2);hold.add(ring);const ring2=new T.Mesh(new T.BufferGeometry(),mat);ring2.rotation.copy(ring.rotation);hold.add(ring2);
+  const bm=Ph(0x858b91,22,{specular:0x3a3a3a,emissive:0x000000});const bev=new T.Mesh(new T.CylinderGeometry(PR+.003,PR+.003,.07,32,1,true),bm);bev.rotation.z=Math.PI/2;g.add(bev);
+  // the open V-groove between the two bevels (30° each side, 1.6 mm gap at the bottom), dark until the root fills it
+  const gap=new T.Mesh(new T.LatheGeometry([new T.Vector2(PR+.0004,-.0058),new T.Vector2(PR-.0064,-.0011),new T.Vector2(PR-.0064,.0011),new T.Vector2(PR+.0004,.0058)],48).rotateZ(-Math.PI/2),Ph(0x2c3034,30,{specular:0x333333,side:T.DoubleSide}));g.add(gap);
+  const hold=new T.Group();g.add(hold);const mat=Ph(0xffffff,55,{map:beadT,bumpMap:beadT,bumpScale:.004,emissive:0xff5a10,emissiveIntensity:0});const ring=new T.Mesh(new T.BufferGeometry(),mat);ring.rotation.set(0,Math.PI/2,Math.PI/2);hold.add(ring);const ring2=new T.Mesh(new T.BufferGeometry(),mat);ring2.rotation.copy(ring.rotation);hold.add(ring2);
   const o={g,bm,gap,ring,ring2,mat,hold,arc:-1,heat:0,T:-30};joints[j]=o;return o}
   // the root goes in as two downhill halves: 12 down to 6 on Griff's side (negative angles), then 12 down to 6 on the far side
  const arcOf=p=>p<.5?-p*Math.PI*2:(p-.5)*Math.PI*2;
  function bead(j,prog){const J=joints[j];if(!J)return;prog=clamp(prog,0,1);const a=prog*Math.PI*2;if(Math.abs(a-J.arc)<.04&&prog<1)return;J.arc=a;
   const a1=Math.min(prog,.5)*Math.PI*2,a2=Math.max(0,prog-.5)*Math.PI*2;
-  const half=(m,len,start)=>{m.geometry.dispose();if(len<.02){m.geometry=new T.BufferGeometry();return}const g=new T.TorusGeometry(RR,RT,6,Math.max(4,Math.round(64*len/6.283)),len);g.rotateZ(start);m.geometry=g};
+  const half=(m,len,start)=>{m.geometry.dispose();if(len<.02){m.geometry=new T.BufferGeometry();return}const g=new T.TorusGeometry(RR,RT,6,Math.max(4,Math.round(64*len/6.283)),len);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*len/6.283*RIP);g.rotateZ(start);m.geometry=g};
   half(J.ring,a1,-a1);half(J.ring2,a2,0);if(prog>=1)J.gap.visible=false}
  function cap(j){const J=joints[j];if(!J)return;bead(j,1);J.hold.scale.set(2.4,1.6,1.6);J.mat.color.setHex(0xb4bac0)}
  // line-up clamp: an external cage clamp, like the real ones. Two hinged rings of flat bar either side of the joint, short bridge bars
@@ -1214,7 +1228,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  {const tq=new T.Mesh(new T.SphereGeometry(.133,14,10,0,6.3,0,1.6),M(0x1d1f22));tq.position.y=.015;griff.hd.add(tq)}
  const GH=hood(griff,0xbfc2c3,true);// light grey, like the real hood in the owner's photo
  let rodMesh=null;const stinger=new T.Group();griff.arms[1].add(stinger);stinger.position.set(0,-.62,0);
- {const s=new T.Mesh(new T.CylinderGeometry(.02,.02,.2,6),M(0x111111));s.position.y=-.06;stinger.add(s);const r=rodMesh=new T.Mesh(new T.CylinderGeometry(.004,.004,.3,4),M(0xc9b48a));r.position.set(0,-.29,0);stinger.add(r)}
+ {const s=new T.Mesh(new T.CylinderGeometry(.02,.017,.2,8),M(0x1a1714));s.position.y=-.06;stinger.add(s);const jaw=new T.Mesh(new T.BoxGeometry(.03,.05,.04),Ph(0x8a5230,40,{specular:0x553322}));jaw.position.y=-.17;stinger.add(jaw);const r=rodMesh=new T.Mesh(new T.CylinderGeometry(.0045,.0045,.3,6),M(0xc2a596));r.position.set(0,-.29,0);stinger.add(r)}
  griff.g.position.set(-.28,0,-.68);griff.g.rotation.y=.25;let cutNext=false;
  function intro(k){const wasTg=introK==='tg';introK=k;introT=0;if(!k){if(wasTg)griffSide(0);rig.position.copy(rigHome.p);rig.rotation.y=rigHome.r;for(const g of rigGlow)g.visible=false;dylan.g.visible=false;dyS.st=0;dyT.visible=false;shayne.g.visible=false}}
  function griffSide(k){griff.g.position.set(-.28,0,k?.68:-.68);griff.g.rotation.y=k?Math.PI-.25:.25;if(!k)cutNext=true} // far side for the second half of the root
@@ -1243,10 +1257,18 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  const arcSh=new T.SpotLight(0xd6e8ff,0,7,1.25,.6,1.3),arcOff=new T.Vector3(0,.05,.12);arcSh.castShadow=true;{const m=TOUCH?512:1024;arcSh.shadow.mapSize.set(m,m)}
  arcSh.shadow.bias=-.0015;arcSh.shadow.normalBias=.02;arcSh.shadow.radius=2;arcSh.shadow.camera.near=.05;arcSh.shadow.camera.far=7;arcSh.target.position.set(-.5,.9,-1.6);sc.add(arcSh,arcSh.target);
  const arcS=new T.Sprite(new T.SpriteMaterial({map:tArc,blending:T.AdditiveBlending,depthWrite:false,transparent:true}));arcS.visible=false;sc.add(arcS);
+ // the blue haze round the arc, and the cellulose rod smoke that pours off it
+ const arcH=new T.Sprite(new T.SpriteMaterial({map:tArc,color:0x5f8cff,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:.5}));arcH.visible=false;sc.add(arcH);
+ const wsm=[];for(let i=0;i<22;i++){const q=new T.Sprite(new T.SpriteMaterial({map:tSmoke,color:0xd9dcdf,transparent:true,depthWrite:false,opacity:0}));q.userData={l:0,v:new T.Vector3()};q.visible=false;sc.add(q);wsm.push(q)}
+ const tail=new T.Sprite(new T.SpriteMaterial({map:tFire,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:.85}));tail.visible=false;sc.add(tail);// the last few inches of bead still glowing behind the arc
+ let wsI=0,wsAcc=0;const ARCSP={x:0,z:.3,dn:1};// arc sparks spray out and fall, they don't fountain up
  const arc2S=new T.Sprite(new T.SpriteMaterial({map:tArc,blending:T.AdditiveBlending,depthWrite:false,transparent:true}));sc.add(arc2S);
  const SPK=260,sp={p:new Float32Array(SPK*3),v:new Float32Array(SPK*3),l:new Float32Array(SPK),i:0};for(let i=0;i<SPK;i++)sp.p[i*3+1]=-10;
- const spG=new T.BufferGeometry();spG.setAttribute('position',new T.BufferAttribute(sp.p,3));sc.add(new T.Points(spG,new T.PointsMaterial({color:0xffc26a,size:.03,map:tFlake,transparent:true,blending:T.AdditiveBlending,depthWrite:false})));
- const emit=(p,n,s,dir)=>{for(let k=0;k<n;k++){const i=sp.i=(sp.i+1)%SPK;sp.p[i*3]=p.x;sp.p[i*3+1]=p.y;sp.p[i*3+2]=p.z;sp.v[i*3]=rand(-1,1)*s+(dir?dir.x:0);sp.v[i*3+1]=rand(.2,1.4)*s;sp.v[i*3+2]=rand(-.3,1.3)*s+(dir?dir.z:0);sp.l[i]=rand(.25,.7)}};
+ // sparks draw as short streaks (head and a tail behind it along the velocity), like they do in a photo
+ const spL=new Float32Array(SPK*6),spC=new Float32Array(SPK*6);for(let i=0;i<SPK;i++){spL[i*6+1]=spL[i*6+4]=-10;spC.set([1,.85,.5,.9,.35,.05],i*6)}
+ const spG=new T.BufferGeometry();spG.setAttribute('position',new T.BufferAttribute(spL,3));spG.setAttribute('color',new T.BufferAttribute(spC,3));
+ {const ls=new T.LineSegments(spG,new T.LineBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));ls.frustumCulled=false;sc.add(ls)}
+ const emit=(p,n,s,dir)=>{for(let k=0;k<n;k++){const i=sp.i=(sp.i+1)%SPK;sp.p[i*3]=p.x;sp.p[i*3+1]=p.y;sp.p[i*3+2]=p.z;sp.v[i*3]=rand(-1,1)*s+(dir?dir.x:0);sp.v[i*3+1]=dir&&dir.dn?rand(-.9,.5)*s:rand(.2,1.4)*s;sp.v[i*3+2]=rand(-.3,1.3)*s+(dir?dir.z:0);sp.l[i]=rand(.25,.7)}};
  // snow
  const SN=TOUCH?900:2400,snP=new Float32Array(SN*3);for(let i=0;i<SN;i++){snP[i*3]=rand(-22,22);snP[i*3+1]=rand(0,13);snP[i*3+2]=rand(-22,22)}
  const snG=new T.BufferGeometry();snG.setAttribute('position',new T.BufferAttribute(snP,3));const snM=new T.PointsMaterial({color:0xffffff,size:.07,map:tFlake,transparent:true,depthWrite:false,opacity:.9});sc.add(new T.Points(snG,snM));
@@ -1263,7 +1285,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  const HB={on:false,segs:null,pat:[],c:null,dn:false,grp:new T.Group(),jx:0};
  {const g=HB.grp;sc.add(g);g.visible=false;
   // bright metal under the patches: the bevel face and a band behind it
-  const BR=M(0xc3c9cf);const face=new T.Mesh(new T.RingGeometry(PR-.016,PR+.002,48).rotateY(Math.PI/2),BR);face.position.x=.001;g.add(face);
+  const BR=Ph(0x9aa0a6,30,{specular:0x444444});const face=new T.Mesh(new T.RingGeometry(PR-.016,PR+.002,48).rotateY(Math.PI/2),BR);face.position.x=.001;g.add(face);
   const band=new T.Mesh(new T.CylinderGeometry(PR+.0035,PR+.0035,.06,48,1,true).rotateZ(Math.PI/2).translate(-.03,0,0),BR);g.add(band);
   HB.mats={rust:0x7e3812,ice:0xe2f0fa};
   // the grinder you hold: spindle along local y (into the metal), body along local x
@@ -1292,7 +1314,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   const o=hbRay.ray.origin,d=hbRay.ray.direction;if(Math.abs(d.x)<1e-4)return;const k=(HB.jx-o.x)/d.x;if(k<=0)return;const y=o.y+d.y*k-PY,z=o.z+d.z*k,rr=Math.hypot(y,z);
   if(rr<PR*.35||rr>PR*2.6)return;let a=Math.atan2(-z,y);if(a<0)a+=Math.PI*2;HB.c=a}
  // camera: per-task views, drag to orbit, pinch/wheel to zoom
- const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85},idrive:{t:[-10,1.2,4.9],az:2.3,el:.08,r:8.5},igriff:{t:[-.28,1.45,-.68],az:.25,el:.06,r:2},ikurt:{t:[2.75,1.45,-1.2],az:-1.16,el:.06,r:2.2},ishayne:{t:[3.9,1.5,3.4],az:-2.18,el:.05,r:2.1},ihot:{t:[-12.1,1.4,1.25],az:2.72,el:.06,r:2.7},idylan:{t:[-9.1,1.5,3.5],az:2.16,el:.02,r:2.55},hbuff:{t:[-.03,.8,0],az:2.0,el:.3,r:.9},itg:{t:[-13.9,1.3,5.1],az:-1.571,el:.17,r:4.9},itg2:{t:[-13.6,1.55,5.1],az:-1.38,el:.03,r:1.33},itgG:{t:[-15.55,1.45,5.53],az:1.13,el:.04,r:1.85}};
+ const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85},idrive:{t:[-10,1.2,4.9],az:2.3,el:.08,r:8.5},igriff:{t:[-.28,1.45,-.68],az:.25,el:.06,r:2},ikurt:{t:[2.75,1.45,-1.2],az:-1.16,el:.06,r:2.2},ishayne:{t:[3.9,1.5,3.4],az:-2.18,el:.05,r:2.1},ihot:{t:[-12.1,1.4,1.25],az:2.72,el:.06,r:2.7},idylan:{t:[-9.1,1.5,3.5],az:2.16,el:.02,r:2.55},hbuff:{t:[-.03,.8,0],az:2.0,el:.3,r:.9},bead:{t:[0,.9,-.06],az:.9,el:.55,r:.62},itg:{t:[-13.9,1.3,5.1],az:-1.571,el:.17,r:4.9},itg2:{t:[-13.6,1.55,5.1],az:-1.38,el:.03,r:1.33},itgG:{t:[-15.55,1.45,5.53],az:1.13,el:.04,r:1.85}};
  VIEWS.hbuff.r=PR*5.2;// close enough that the pipe end fills the view whatever the pipe size
  let vName='wide';const camT=new T.Vector3(0,1.2,0),camTT=new T.Vector3(0,1.2,0);const CV={az:-.7,el:.3,r:7},cv={az:-.7,el:.3,r:7};
  function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1.1?1.18:a<1.5?1.06:1}
@@ -1349,8 +1371,8 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   // joint heat glow
   const J=joints[s.j];
   if(J){const tgt=s.mode==='preheat'?s.T:s.weld?160:J.T>s.amb?J.T-dt*6:s.amb;J.T=s.mode==='preheat'?s.T:lerp(J.T,tgt,Math.min(1,dt*.5));
-   const h=clamp((J.T-60)/190,0,1);J.bm.emissive.setRGB(h,h*.33,h*.05)}
-  for(const J2 of joints){if(!J2)continue;J2.heat=Math.max(0,J2.heat-dt*.1);J2.mat.emissiveIntensity=J2.heat*.9}
+   const h=clamp((J.T-190)/160,0,1)*.5;J.bm.emissive.setRGB(h,h*.3,h*.04)}// steel doesn't glow at preheat (about 100°C); only a cooked bevel shows a dull red
+  for(const J2 of joints){if(!J2)continue;J2.heat=Math.max(0,J2.heat-dt*.1);J2.mat.emissiveIntensity=J2.heat*.22}
   jw.set(pipe.position.x+s.j*SEC,PY,0);
   // torch
   const pre=s.mode==='preheat';torch.visible=pre;fl.visible=pre&&s.torch;fGlow.visible=fl.visible;
@@ -1366,9 +1388,10 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   if(welding&&J){const a=arcOf(s.prog),r=RR+.012,ap=tv.set(jw.x,PY+r*Math.cos(a),r*Math.sin(a)).clone();
    const amp=clamp((s.amps-90)/60,0,1);arcL.color.setHex(0xcfe4ff);arcL.distance=9;arcL.position.copy(ap).add(new T.Vector3(0,.06,.1));const ai=(.8+amp*3)*(.6+Math.random()*.7)*(first?1.6:1);arcL.intensity=ai*.25;
    arcSh.position.copy(ap).add(arcOff);arcSh.target.position.set(jw.x-.5,.9,-1.6);arcSh.intensity=ai*1.25;setShadows(true);R.shadowMap.needsUpdate=true;hoardFx.tarp.emissiveIntensity=Math.min(3,.6+ai*.5);
-   arcS.visible=true;arcS.position.copy(ap);const z=(.16+amp*.3)*(.7+Math.random()*.6)*(first?2:1);arcS.scale.set(z,z,1);if(first&&stT<=dt*1.5)emit(ap,26,2.2);
-   if(Math.random()<.4+amp*.5)emit(ap,1+Math.round(amp*3),.9+amp*1.4);J.heat=Math.min(1,J.heat+dt*2);GH.lens.color.setHex(0x3dff8a);stick(ap,a)}
-  else{arcSh.intensity=0;setShadows(false);hoardFx.tarp.emissiveIntensity=.6;arcS.visible=false;GH.lens.color.setHex(0x0d2b1a);if(s.strike>0&&J)stick(tv.set(jw.x,PY+RR+.03,0),0);else{unstick();relax(griff.arms[1],dt,-.5,-.15)}}
+   arcS.visible=true;arcS.position.copy(ap);const z=(.07+amp*.06)*(.75+Math.random()*.5)*(first?2:1);arcS.scale.set(z,z,1);{const a2=arcOf(Math.max(0,s.prog-.012)),r2=RR+.006;tail.visible=true;tail.position.set(jw.x,PY+r2*Math.cos(a2),r2*Math.sin(a2));tail.scale.set(.06,.06,1)}arcH.visible=true;arcH.position.copy(ap);const zh=(.3+amp*.2)*(.85+Math.random()*.3)*(first?1.6:1);arcH.scale.set(zh,zh,1);
+   wsAcc+=dt*9;while(wsAcc>1){wsAcc--;const q=wsm[wsI=(wsI+1)%wsm.length];q.userData.l=2.6;q.position.copy(ap).add(tv.set(rand(-.02,.02),.03,rand(-.02,.02)));q.userData.v.set(rand(-.04,.04)+wind*.12,rand(.3,.45),rand(-.04,.04));q.visible=true}if(first&&stT<=dt*1.5)emit(ap,26,2.2,ARCSP);
+   if(Math.random()<.4+amp*.5)emit(ap,1+Math.round(amp*3),.9+amp*1.4,ARCSP);J.heat=Math.min(1,J.heat+dt*2);GH.lens.color.setHex(0x3dff8a);stick(ap,a)}
+  else{arcSh.intensity=0;setShadows(false);hoardFx.tarp.emissiveIntensity=.6;arcS.visible=false;arcH.visible=false;tail.visible=false;GH.lens.color.setHex(0x0d2b1a);if(s.strike>0&&J)stick(tv.set(jw.x,PY+RR+.03,0),0);else{unstick();relax(griff.arms[1],dt,-.5,-.15)}}
   // hands-on buffing: patches fade as you clean them, the grinder rides the rim where your finger is
   if(HB.on&&s.mode!=='buff')handsOn(null);
   HB.grp.visible=HB.on;me.g.visible=!HB.on;
@@ -1380,10 +1403,13 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
     tl.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(tg,n,z));tl.position.set(.005+n.x*(HB.dn?.004:.03),(PR-.004)*ry+n.y*(HB.dn?.004:.03),(PR-.004)*rz+n.z*(HB.dn?.004:.03));
     if(HB.dn){HB.disc.rotation.y+=dt*80;tl.position.x+=Math.sin(time*90)*.0015;
      if(s.buffing){const gp=new T.Vector3(.01,PR*ry,PR*rz).add(jw);emit(gp,s.buffing==='ice'?1:3,1.3,{x:1.2,z:rz*1.5})}}}}
+  // weld smoke: rises, spreads and thins out
+  for(const q of wsm){const u=q.userData;if(!q.visible)continue;u.l-=dt;if(u.l<=0){q.visible=false;continue}const a=1-u.l/2.6;q.position.addScaledVector(u.v,dt);u.v.y*=1-dt*.25;const z=.05+a*.55;q.scale.set(z,z,1);q.material.opacity=Math.min(1,a*8)*(1-a)*.42}
   // grinder sparks
   if(s.grind!=null&&J){const a=s.grind*Math.PI*2,gp=tv.set(jw.x,PY+(PR+.01)*Math.cos(a),(PR+.01)*Math.sin(a)).clone();emit(gp,3,1.6,{x:.8,z:.6});aimArm(me.arms[1],gp)}
   if(s.burst&&J){emit(tv.set(jw.x,PY+.2,.06).clone(),50,2.6)}
-  for(let i=0;i<SPK;i++){if(sp.l[i]>0){sp.l[i]-=dt;const q=i*3;sp.v[q+1]-=6*dt;sp.p[q]+=sp.v[q]*dt;sp.p[q+1]+=sp.v[q+1]*dt;sp.p[q+2]+=sp.v[q+2]*dt;if(sp.p[q+1]<.02){sp.v[q+1]*=-.3;sp.p[q+1]=.02}if(sp.l[i]<=0)sp.p[q+1]=-10}}
+  for(let i=0;i<SPK;i++){const q=i*3,o=i*6;if(sp.l[i]>0){sp.l[i]-=dt;sp.v[q+1]-=6*dt;sp.p[q]+=sp.v[q]*dt;sp.p[q+1]+=sp.v[q+1]*dt;sp.p[q+2]+=sp.v[q+2]*dt;if(sp.p[q+1]<.02){sp.v[q+1]*=-.3;sp.p[q+1]=.02}if(sp.l[i]<=0)sp.p[q+1]=-10}
+   const k=.018;spL[o]=sp.p[q];spL[o+1]=sp.p[q+1];spL[o+2]=sp.p[q+2];spL[o+3]=sp.p[q]-sp.v[q]*k;spL[o+4]=sp.p[q+1]-sp.v[q+1]*k;spL[o+5]=sp.p[q+2]-sp.v[q+2]*k}
   spG.attributes.position.needsUpdate=true;
   // Griff
   GH.hp.rotation.x=lerp(GH.hp.rotation.x,welding||nod?0:-1.9,Math.min(1,dt*(nod?14:9)));griff.hd.rotation.x=lerp(griff.hd.rotation.x,s.strike>.35&&s.strike<.6?.3:0,Math.min(1,dt*12));
