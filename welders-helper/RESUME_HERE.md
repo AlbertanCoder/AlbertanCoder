@@ -41,7 +41,7 @@ Today it's a normal joint with easy timers, no strikes and "How:" boxes. Rebuild
 - Shad said O1 is the right direction (2026-12-09): keep going.
 - [x] O2. Dylan's safety talk (done 2026-12-09, published). After the crew intros, the Day 1 tailgate plays in 3D: the whole crew in a half circle at the back of Dylan's truck, Dylan's cold-stress topic, "New guy! Any questions?" with four picks and gag answers (bathroom, moose, lunch, no questions), Griff cutting in, everybody signs the FLHA, Griff sends you to the truck, then the first joint. Shots 7 to 14 of `tests/check_intro.py`.
 - [x] O3. Griff's guided first joint (done 2026-12-09, published). On the orientation joint, before each step Griff shows it: camera on the thing, his explanation, the how-to text, then Let me try (or Skip the demos). While you try there's no clock (timer bar hidden, the hot pass never catches you) and Griff drops a coaching tip every 10 s. Check: `tests/check_guide.py index.html <prefix> [--size=844x390]`, pictures `tests/gd_*.png`.
-- [ ] **CURRENT: show Shad O1 to O3 and ask** what's next (ideas: Griff actually doing each step in the demos, the sound pass, voice clips).
+- [ ] **CURRENT: Shad is playing Day 1 (2026-12-09).** Wait for what feels off and fix that first. Ideas after: Griff actually doing each step in the demos, the sound pass, voice clips.
 - Later ideas still open: sound pass; audio folder for Griff's real voice clips.
 
 ## How Shad wants to work
