@@ -296,3 +296,12 @@ Shad: "it doesn't feel like a real welder helper simulation... no multiple choic
 - Gear: small fibreglass pipeliner hood on the hard hat or a skull cap, flips down with a nod, stickers; welders in tan/brown leather sleeves with bib and gauntlets; FR coveralls (often insulated) with silver tape bands; balaclavas, hard hat liners.
 - Helper per joint: buff bevels 30-60 s/end, preheat 1-3 min, ground clamp, hand rods, grind root 2-4 min, then leapfrog (pull ground, coil lead, move the rig 12 m).
 - Photos: Wikimedia Commons "Poorboy crew Conklin Alberta OJ (16319601379).jpg", "Pipeline construction in Canada.jpg", Category:Side-boom_cranes.
+
+## Free roam ("Work a joint", S1.1 to S1.3)
+- `G.mode='roam'`, `G.t=roamNew()`. The 3D world shows `t.wm` (idle/buff/signal/fit) through the old modes, so the same hoe swing, clamp and close-ups are reused. Your helper is driven by `roamMe()` in build3D, not the old helper script.
+- Action button: `roamActs()` lists everything doable with a spot; the nearest within 1.1 m wins ("Put back" loses ties). E/Space on PC.
+- Tools live on the rig: grinder and amp remote on the deck's back corners, rod can and tiger torch on the snow by the back wheels. You carry one at a time.
+- Order chosen: buff the open pipe end *before* the next joint comes in (you can't buff a clamped bevel), then signal, then Kurt clamps.
+- Signal pad: only shows when you're within 7 m of the pipe end and not under the load. Left/right are flipped to match the screen (camera angle). Standing under the load for 1.6 s ends the joint.
+- Test hooks on `__S3`: mePos, mePut, walkTo, itemPos, whoPos, rimPt, camInfo, rigBox.
+- Known: in the buff close-up a crew member's hands can poke in at the right edge.

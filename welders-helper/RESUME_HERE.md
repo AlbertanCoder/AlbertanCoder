@@ -61,7 +61,7 @@ Shad's answers and the research are in NOTES.md ("Shad's answers for the realism
 - [x] H2 hands-on grinding published; hard hat ridge fixed (no line through faces).
 - [x] S1.1 (done, not published yet; `tests/check_freeroam.py`) Free-roam controls: "Work a joint" mode, thumb stick + action button + drag to look (WASD/E/mouse on PC), third-person follow camera, simple bumping.
 - [x] S1.2 (done, not published) Things you can use: grinder + amp remote on the deck's back corners, rod can + tiger torch on the snow by the back wheels; action button = nearest thing within 1.1 m; E/Space on PC. Things you can use: nearest-thing action button, carry one tool.
-- [ ] S1.3 **CURRENT** One joint in real time: sideboom + signal, Kurt clamps, buff, preheat + temp stick, ground clamp, Griff's root (rod calls, amp calls, grind behind him), clamp off at half, wagon tracks, pull ground, leapfrog.
+- [ ] S1.3 **CURRENT** (part 1 done: buff the pipe end in the close-up, signal Shayne in from the pad (arrows/Space on PC), standing under the load = run off, Kurt clamps; `tests/check_roamjoint.py`. Next: preheat + temp stick, ground clamp, Griff's root with rod/amp calls, grind behind, clamp off, wagon tracks, pull ground, leapfrog) One joint in real time: sideboom + signal, Kurt clamps, buff, preheat + temp stick, ground clamp, Griff's root (rod calls, amp calls, grind behind him), clamp off at half, wagon tracks, pull ground, leapfrog.
 - [ ] S1.4 Scoring in the world (patience, Dylan, X-ray). S1.5 tests/check_freeroam.py, publish, Shad tries.
 - [ ] S2 Look real: line + crib stacks, red 2016 dually + welder in the box, sideboom, shack, crews behind (ask fill crew names), welds by pass, gear.
 - [ ] S3 People move like people (clips, kneel/crouch, collar specks).
