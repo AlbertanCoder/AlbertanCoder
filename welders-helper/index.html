@@ -799,6 +799,9 @@ function build3D(){
  const UP=new T.Vector3(0,1,0),tv2=new T.Vector3();
  const rodM=(r,m,seg)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r,1,seg||8),m);sc.add(o);return o};
  const setRod=(o,a,b)=>{tv2.subVectors(b,a);const l=tv2.length()||1e-4;o.position.copy(a).addScaledVector(tv2,.5);o.scale.set(1,l,1);o.quaternion.setFromUnitVectors(UP,tv2.divideScalar(l))};
+ // many small parts -> one geometry with vertex colours (one draw call). parts: [[geometry already placed, hex], ...]
+ const mergeParts=list=>{const pos=[],nor=[],col=[],c=new T.Color();for(const[g0,hex]of list){const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position.array,n=g.attributes.normal.array;c.setHex(hex);for(let i=0;i<p.length;i+=3){pos.push(p[i],p[i+1],p[i+2]);nor.push(n[i],n[i+1],n[i+2]);col.push(c.r,c.g,c.b)}}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));return geo};
  const logoM=(()=>{const c=document.createElement('canvas');c.width=512;c.height=205;drawLogo(c.getContext('2d'),512,205);const t=new T.CanvasTexture(c);t.anisotropy=4;
   const m=M(0xffffff,{map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{const x=c.getContext('2d');x.clearRect(0,0,512,205);drawLogo(x,512,205);t.needsUpdate=true});return m})();
@@ -866,11 +869,7 @@ function build3D(){
    const qq=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize()),ee=new T.Euler().setFromQuaternion(qq);
    add(new T.CylinderGeometry(.011,.011,l,10),mid.x,mid.y,mid.z,ee.x,ee.y,ee.z,BLK);
    const gm=p0.clone().addScaledVector(d,.88);add(new T.CylinderGeometry(.016,.016,l*.22,10),gm.x,gm.y,gm.z,ee.x,ee.y,ee.z,0x2a2c2e)}
-  // one mesh
-  const pos=[],nor=[],col=[],c=new T.Color();
-  for(const[g0,hex]of parts){const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position.array,n=g.attributes.normal.array;c.setHex(hex);for(let i=0;i<p.length;i+=3){pos.push(p[i],p[i+1],p[i+2]);nor.push(n[i],n[i+1],n[i+2]);col.push(c.r,c.g,c.b)}}
-  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
-  cl.add(new T.Mesh(geo,Ph(0xffffff,45,{vertexColors:true,specular:0x2a2a2a})))}
+  cl.add(new T.Mesh(mergeParts(parts),Ph(0xffffff,45,{vertexColors:true,specular:0x2a2a2a})))}
  // hoarding: white pop-up canopy, orange tarp walls behind the pipe (front and right side rolled up so the crew can get in), heater ducted in through the back
  const hoardLamp=new T.PointLight(0xffe6b8,0,6,1.6);hoardLamp.position.set(-.8,2.2,-1.25);sc.add(hoardLamp);
  const hoardFx={};
@@ -912,39 +911,97 @@ function build3D(){
   const dT=tex(x=>{x.fillStyle='#1b1c1e';x.fillRect(0,0,128,128);for(let i=0;i<128;i+=16){x.fillStyle='#3a3c40';x.fillRect(i,0,5,128)}},28,1);
   const curve=new T.CatmullRomCurve3([new T.Vector3(hx-.62,.62,hz),new T.Vector3(-.35,.5,-2.55),new T.Vector3(-.5,.32,-1.95),new T.Vector3(-.5,.3,-1.45),new T.Vector3(-.45,.3,-1.25)]);
   h.add(new T.Mesh(new T.TubeGeometry(curve,40,.16,12,false),M(0xffffff,{map:dT,side:T.DoubleSide})))}
- // Top Gunn rig: red one-ton, flat deck, blue engine-drive welder (no brand)
+ // Top Gunn rig: red one-ton crew cab dually, flat deck, ranch bumper, headache rack, tow mirrors, underbody toolboxes,
+ // blue engine-drive welder (no brand), two lead reels side by side at the back, rod oven, bottles in a rack, vise on the back.
+ // Built as a few merged meshes (paint and metal, matte black, glass, lights, snow) to keep draw calls low on phones.
  const rig=new T.Group();
- {const red=Ph(0xb3141b,80,{specular:0x553333}),blk=M(0x1b1d20),gl=Ph(0x10161d,120,{specular:0x8899aa}),snow=M(0xf3f6fa),chrome=Ph(0xcfd4da,110,{specular:0xffffff}),blue=Ph(0x1f5fbf,70,{specular:0x334455});
-  box(rig,5.6,.32,1.7,blk,-.1,.62,0);box(rig,1.15,.62,1.78,red,-2.55,1.05,0);box(rig,1.7,1,1.86,red,-1.15,1.42,0);box(rig,1.55,.5,1.88,gl,-1.15,1.68,0);box(rig,.06,.48,1.6,gl,-2.01,1.66,0);
-  box(rig,.08,.36,1.5,chrome,-3.13,1.05,0);box(rig,.22,.22,1.95,chrome,-3.2,.78,0);
-  const hl=new T.MeshBasicMaterial({color:0xfff6d8});box(rig,.04,.14,.3,hl,-3.14,1.12,.62);box(rig,.04,.14,.3,hl,-3.14,1.12,-.62);
-  const wg=new T.CylinderGeometry(.42,.42,.32,16);wg.rotateX(Math.PI/2);for(const[x,z]of[[-2.3,.86],[-2.3,-.86],[1.55,.86],[1.55,-.86]]){const w=new T.Mesh(wg,blk);w.position.set(x,.42,z);rig.add(w)}
-  box(rig,3,.14,1.95,M(0x3a3f45),.95,.86,0);box(rig,.06,.7,1.9,M(0x51575e),-.3,1.25,0);box(rig,1.68,.06,1.84,snow,-1.15,1.95,0);box(rig,1.1,.04,1.7,snow,-2.55,1.38,0);
-  const tl=new T.MeshBasicMaterial({color:0xff2a1a});box(rig,.05,.12,.25,tl,2.45,.95,.75);box(rig,.05,.12,.25,tl,2.45,.95,-.75);
-  // blue welder
-  box(rig,1.35,.92,.78,blue,.72,1.39,-.47);box(rig,1.37,.06,.8,snow,.72,1.88,-.47);
-  for(let k=0;k<4;k++)box(rig,.9,.035,.01,M(0x0f2f66),.62,1.18+k*.1,-.075);
-  box(rig,.02,.5,.5,M(0x2b3036),1.405,1.45,-.47);
-  for(const[y,z]of[[1.58,-.6],[1.58,-.35]]){const d=new T.Mesh(new T.CylinderGeometry(.05,.05,.02,14),M(0xe9ecef));d.rotation.z=Math.PI/2;d.position.set(1.42,y,z);rig.add(d)}
-  box(rig,.02,.06,.06,new T.MeshBasicMaterial({color:0x3ddc84}),1.42,1.34,-.62);
-  const st=new T.Mesh(new T.CylinderGeometry(.045,.045,.5,8),M(0x2a2a2a));st.position.set(.25,2.1,-.62);rig.add(st);
-  const rg=new T.TorusGeometry(.32,.1,8,20);for(const x of[1.75,2.25]){const r=new T.Mesh(rg,blk);r.position.set(x,1.32,.45);rig.add(r)}
-  const pb=new T.Mesh(new T.CylinderGeometry(.17,.17,.8,16),Ph(0xe4e7ea,60));pb.position.set(2.3,1.33,-.55);rig.add(pb);
-  box(rig,.12,.14,.4,new T.MeshBasicMaterial({color:0xfff3d6}),-.25,1.68,0);
-  // TOP GUNN WELDING on the doors, hood and headache rack
-  for(const s of[1,-1]){const p=new T.Mesh(new T.PlaneGeometry(1.1,.44),logoM);p.position.set(-1.12,1.13,s*.935);if(s<0)p.rotation.y=Math.PI;rig.add(p)}
-  {const p=new T.Mesh(new T.PlaneGeometry(.9,.36),logoM);p.rotation.set(-Math.PI/2,0,-Math.PI/2);p.position.set(-2.55,1.365,0);rig.add(p)}
-  {const p=new T.Mesh(new T.PlaneGeometry(1.4,.56),logoM);p.rotation.y=Math.PI/2;p.position.set(-.26,1.38,0);rig.add(p)}}
+ {const S=[],K=[],G=[],LT=[],SN=[];const e=new T.Euler(),q=new T.Quaternion(),m4=new T.Matrix4(),one=new T.Vector3(1,1,1);
+  const put=(list,g,x,y,z,hex,rx,ry,rz)=>{e.set(rx||0,ry||0,rz||0);q.setFromEuler(e);m4.compose(new T.Vector3(x,y,z),q,one);list.push([g.applyMatrix4(m4),hex])};
+  const bx=(list,x0,x1,y0,y1,z0,z1,hex)=>put(list,new T.BoxGeometry(x1-x0,y1-y0,z1-z0),(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,hex);
+  const cz=(list,r,len,x,y,z,hex,seg)=>put(list,new T.CylinderGeometry(r,r,len,seg||16),x,y,z,hex,Math.PI/2);   // cylinder across the truck
+  const cy=(list,r,len,x,y,z,hex,seg)=>put(list,new T.CylinderGeometry(r,r,len,seg||14),x,y,z,hex);              // standing cylinder
+  const RED=0xb3141b,BLK=0x1b1d20,CHR=0xcfd4da,DK=0x2a2d31,DECK=0x3a3f45,DIA=0xb9bec4,BLU=0x1f5fbf,GLS=0x10161d;
+  // frame, hood, grille
+  bx(K,-3.45,2.5,.5,.72,-.45,.45,BLK);
+  bx(S,-3.55,-2.45,.78,1.42,-.93,.93,RED);bx(S,-3.5,-2.45,1.42,1.47,-.88,.88,RED);
+  bx(S,-3.585,-3.54,.86,1.38,-.64,.64,CHR);bx(K,-3.6,-3.57,.93,1.31,-.54,.54,DK);for(let k=0;k<4;k++)bx(S,-3.605,-3.59,.98+k*.09,1.0+k*.09,-.54,.54,CHR);
+  // crew cab: lower body, windshield, glass, pillars, roof
+  bx(S,-2.45,-.35,.78,1.5,-.99,.99,RED);
+  put(G,new T.BoxGeometry(.03,.66,1.84),-2.22,1.735,0,GLS,0,0,-.763);
+  for(const z of[-.95,.95])put(S,new T.BoxGeometry(.06,.68,.06),-2.22,1.735,z,RED,0,0,-.763);
+  bx(G,-2.0,-.37,1.5,1.96,-.93,.93,GLS);
+  for(const x of[-1.42,-.4])bx(S,x-.05,x+.05,1.5,1.98,-.96,.96,RED);
+  bx(S,-2.02,-.35,1.95,2.03,-.96,.96,RED);
+  // doors: seams, handles, rocker, running boards, tow mirrors (both sides)
+  for(const sd of[-1,1]){const zo=sd*.993,z1=sd*1.0;
+   for(const x of[-2.4,-1.42,-.42])bx(K,x-.008,x+.008,.82,1.5,Math.min(zo,z1),Math.max(zo,z1),BLK);
+   for(const x of[-1.62,-.62])bx(S,x-.07,x+.07,1.36,1.4,Math.min(zo,sd*1.01),Math.max(zo,sd*1.01),CHR);
+   bx(K,-2.45,-.35,.78,.86,Math.min(zo,sd*1.0),Math.max(zo,sd*1.0),DK);
+   bx(K,-2.35,-.5,.6,.66,Math.min(sd*.95,sd*1.13),Math.max(sd*.95,sd*1.13),BLK);
+   bx(K,-2.26,-2.18,1.56,1.6,Math.min(sd*.99,sd*1.2),Math.max(sd*.99,sd*1.2),BLK);bx(K,-2.27,-2.17,1.38,1.78,Math.min(sd*1.18,sd*1.31),Math.max(sd*1.18,sd*1.31),BLK);
+   // front fender flare, rear dually fender
+   bx(K,-3.28,-2.45,.78,.9,Math.min(sd*.9,sd*1.0),Math.max(sd*.9,sd*1.0),BLK);bx(K,1.05,2.05,.84,.92,Math.min(sd*1.03,sd*1.15),Math.max(sd*1.03,sd*1.15),BLK)}
+  // ranch bumper: heavy black bar with uprights
+  bx(K,-3.8,-3.55,.48,.86,-1.03,1.03,BLK);
+  for(const z of[-.95,-.35,.35,.95])bx(K,-3.76,-3.7,.86,1.44,z-.03,z+.03,BLK);
+  bx(K,-3.76,-3.7,1.39,1.45,-.98,.98,BLK);bx(K,-3.76,-3.7,1.08,1.13,-.98,.98,BLK);
+  // wheels: single fronts, dual rears, chrome rims on the outside
+  for(const z of[-.83,.83]){cz(K,.42,.27,-2.85,.42,z,0x141414,18);cz(S,.25,.02,-2.85,.42,z+Math.sign(z)*.14,CHR,14)}
+  for(const z of[-.7,-.98,.7,.98])cz(K,.42,.26,1.55,.42,z,0x141414,18);
+  for(const z of[-1.12,1.12])cz(S,.25,.02,1.55,.42,z,CHR,14);
+  // flat deck, underbody diamond-plate toolboxes, hitch, vise on the back
+  bx(K,-.3,2.55,.86,1.0,-1.05,1.05,DECK);bx(S,-.3,2.55,.95,1.0,-1.07,-1.04,DK);bx(S,-.3,2.55,.95,1.0,1.04,1.07,DK);
+  for(const sd of[-1,1]){const z0=Math.min(sd*.78,sd*1.04),z1=Math.max(sd*.78,sd*1.04);bx(S,-.2,.95,.48,.86,z0,z1,DIA);bx(S,2.05,2.5,.5,.86,z0,z1,DIA)}
+  bx(K,2.5,2.72,.5,.62,-.07,.07,BLK);
+  cy(K,.03,.16,2.62,1.08,-.85,DK,8);bx(S,2.54,2.7,1.16,1.27,-.93,-.77,0x5d646b);bx(S,2.56,2.68,1.27,1.31,-.95,-.75,0x5d646b);
+  // headache rack: black posts and bars, grey mesh, two work lights on top
+  for(const z of[-1.0,1.0])bx(K,-.33,-.27,1.0,2.12,z-.03,z+.03,BLK);
+  bx(K,-.33,-.27,2.06,2.12,-1.03,1.03,BLK);bx(S,-.31,-.29,1.0,2.06,-.97,.97,0x51575e);
+  for(const z of[-.35,.35]){bx(K,-.3,-.2,2.12,2.28,z-.08,z+.08,BLK);bx(LT,-.195,-.19,2.14,2.26,z-.06,z+.06,0xfff3d6)}
+  // blue engine-drive welder (no brand): body, louvres, rear control panel, dials, exhaust stack
+  bx(S,.045,1.395,.93,1.85,-.86,-.08,BLU);
+  for(let k=0;k<4;k++)bx(S,.17,1.07,1.165+k*.1,1.2+k*.1,-.08,-.07,0x0f2f66);
+  bx(S,1.395,1.415,1.2,1.7,-.72,-.22,0x2b3036);
+  for(const z of[-.6,-.35])put(S,new T.CylinderGeometry(.05,.05,.02,14),1.42,1.58,z,0xe9ecef,0,0,Math.PI/2);
+  bx(LT,1.415,1.43,1.31,1.37,-.65,-.59,0x3ddc84);
+  cy(K,.045,.5,.25,2.1,-.62,0x2a2a2a,8);
+  // two lead reels side by side at the back: red flanges, wound black leads, A-frame stands
+  for(const c of[-.5,.5]){const x=2.05,y=1.38;
+   for(const d of[-.15,.15])cz(S,.36,.02,x,y,c+d,0x9b1c1c,24);
+   cz(K,.27,.28,x,y,c,0x111111,20);cz(K,.03,.5,x,y,c,DK,8);
+   for(const d of[-.2,.2])for(const sx of[-1,1])put(K,new T.BoxGeometry(.04,.46,.04),x+sx*.13,1.18,c+d,DK,0,0,sx*.35)}
+  // rod oven and a rod can, passenger side in front of the reels
+  cy(S,.13,.48,1.2,1.24,.55,0x9aa0a6,16);cy(K,.14,.05,1.2,1.5,.55,BLK,16);bx(K,1.18,1.22,1.53,1.56,.5,.6,BLK);
+  cy(S,.05,.55,1.0,1.28,.3,0xc9cdd1,10);
+  // bottles in a rack against the headache rack, passenger side: oxygen and propane, caps on
+  bx(K,-.22,-.18,1.0,1.75,.62,1.02,BLK);bx(K,-.22,.62,1.5,1.54,.98,1.02,BLK);
+  cy(S,.1,1.15,.0,1.58,.83,0x3f6b4a,14);cy(S,.07,.12,.0,2.2,.83,DK,10);
+  cy(S,.17,.8,.36,1.42,.8,0xe4e7ea,16);cy(S,.09,.1,.36,1.87,.8,DK,10);
+  // lights: headlights, amber markers and cab lights, tail lights
+  for(const sd of[-1,1]){const z0=Math.min(sd*.6,sd*.9),z1=Math.max(sd*.6,sd*.9);bx(LT,-3.57,-3.55,1.18,1.36,z0,z1,0xfff6d8);bx(LT,-3.57,-3.55,1.06,1.14,z0,z1,0xffa020);
+   bx(LT,2.55,2.57,.88,.98,Math.min(sd*.7,sd*.95),Math.max(sd*.7,sd*.95),0xff2a1a)}
+  for(let k=-2;k<=2;k++)bx(LT,-2.0,-1.96,2.03,2.07,k*.16-.035,k*.16+.035,0xffa020);
+  // snow on the roof, hood and welder (hidden in summer by colour)
+  bx(SN,-2.0,-.37,2.03,2.09,-.94,.94,0xffffff);bx(SN,-3.48,-2.48,1.47,1.51,-.86,.86,0xffffff);bx(SN,.03,1.41,1.85,1.91,-.87,-.07,0xffffff);
+  rig.add(new T.Mesh(mergeParts(S),Ph(0xffffff,70,{vertexColors:true,specular:0x444444})));
+  rig.add(new T.Mesh(mergeParts(K),M(0xffffff,{vertexColors:true})));
+  rig.add(new T.Mesh(mergeParts(G),Ph(0xffffff,120,{vertexColors:true,specular:0x8899aa})));
+  rig.add(new T.Mesh(mergeParts(LT),new T.MeshBasicMaterial({vertexColors:true})));
+  {const g=mergeParts(SN);g.deleteAttribute('color');rig.add(new T.Mesh(g,M(0xf3f6fa)))}
+  // TOP GUNN WELDING on the front doors, hood and headache rack
+  for(const sd of[1,-1]){const p=new T.Mesh(new T.PlaneGeometry(.86,.34),logoM);p.position.set(-1.92,1.14,sd*1.002);if(sd<0)p.rotation.y=Math.PI;rig.add(p)}
+  {const p=new T.Mesh(new T.PlaneGeometry(.8,.32),logoM);p.rotation.set(-Math.PI/2,0,-Math.PI/2);p.position.set(-3.0,1.515,0);rig.add(p)}
+  {const p=new T.Mesh(new T.PlaneGeometry(1.4,.56),logoM);p.rotation.y=Math.PI/2;p.position.set(-.283,1.55,0);rig.add(p)}}
  rig.position.set(-4.6,0,-3.3);rig.rotation.y=-.25;sc.add(rig);rig.updateMatrixWorld();
  const atWelder=rig.localToWorld(new T.Vector3(.72,0,1.15)),welderPt=rig.localToWorld(new T.Vector3(.72,1.39,-.47)); // helper runs Griff's heat at the machine
  const W=(x,y,z)=>new T.Vector3(x,y,z).applyMatrix4(rig.matrixWorld);
- const rigSpot=new T.SpotLight(0xfff1d6,0,22,.55,.6,1);rigSpot.position.copy(W(-.25,1.75,0));rigSpot.target.position.set(0,.8,0);sc.add(rigSpot,rigSpot.target);
+ const rigSpot=new T.SpotLight(0xfff1d6,0,22,.55,.6,1);rigSpot.position.copy(W(-.2,2.2,0));rigSpot.target.position.set(0,.8,0);sc.add(rigSpot,rigSpot.target);
  const stackTop=W(.25,2.37,-.62);
  // leads + propane
- {const cab=M(0x151515);const a=W(1.1,1.2,-.1);
-  sc.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([a,new T.Vector3(a.x+.5,.1,a.z+.9),new T.Vector3(-2.2,.04,-1.6),new T.Vector3(-1.0,.04,-1.1),new T.Vector3(-.55,.3,-.8)]),60,.022,6),cab));
-  const b=W(1.1,1.0,.05),gc=new T.Vector3(-.9,PY+PR+.02,0);
-  sc.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([b,new T.Vector3(b.x+.6,.08,b.z+1.2),new T.Vector3(-2.4,.04,.9),new T.Vector3(-1.3,.04,.5),new T.Vector3(-.95,.5,.18),gc]),60,.02,6),cab));
+ {const cab=M(0x151515);const a=W(2.3,1.22,-.5);
+  sc.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([a,new T.Vector3(a.x+.1,.06,a.z+.5),new T.Vector3(-2.2,.04,-1.65),new T.Vector3(-1.0,.04,-1.1),new T.Vector3(-.55,.3,-.8)]),60,.022,6),cab));
+  const b=W(2.3,1.17,.5),gc=new T.Vector3(-.9,PY+PR+.02,0);
+  sc.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([b,new T.Vector3(b.x-.05,.06,b.z+.6),new T.Vector3(-2.6,.04,-.6),new T.Vector3(-2.4,.04,.9),new T.Vector3(-1.3,.04,.5),new T.Vector3(-.95,.5,.18),gc]),60,.02,6),cab));
   box(sc,.12,.07,.09,Ph(0xb08a2a,80),-.9,PY+PR+.03,0)}
  {const g=new T.Group();g.position.set(1.45,0,-.95);sc.add(g);const m=Ph(0xe4e7ea,60);
   const c=new T.Mesh(new T.CylinderGeometry(.19,.19,.95,18),m);c.position.y=.5;g.add(c);const d=new T.Mesh(new T.SphereGeometry(.19,18,8,0,6.3,0,1.57),m);d.position.y=.97;g.add(d);
