@@ -24,6 +24,17 @@ with sync_playwright() as p:
     c = pg.locator("#scene canvas").bounding_box(); x0, y0 = c["x"] + c["width"] * .7, c["y"] + c["height"] * .4
     pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x0 - 200, y0, steps=8); pg.mouse.up(); pg.wait_for_timeout(800)
     pg.screenshot(path=str(here / "roam_3.png"))
+    act = lambda: pg.evaluate("(()=>{const b=document.getElementById('act');return b.hidden?'(no button)':b.textContent})()")
+    print("truck box (its own frame):", pg.evaluate("__S3.rigBox()"))
+    for k in ["grinder", "rod", "torch", "remote"]:
+        ip = pg.evaluate(f"__S3.itemPos('{k}')")
+        pg.evaluate(f"__S3.mePut({ip[0]}-0.6,{ip[1]}-0.15)")  # just behind the truck; pg.wait_for_timeout(500)
+        print(f"next to the {k} (me at {pos()}): button says '{act()}'", end="")
+        pg.keyboard.press("KeyE"); pg.wait_for_timeout(300); print(" | carrying:", pg.evaluate("__G().t.carry"))
+    pg.wait_for_timeout(600); pg.screenshot(path=str(here / "roam_4.png"))
+    gp = pg.evaluate("__S3.whoPos('griff')"); pg.evaluate(f"__S3.mePut({gp[0]}+0.9,{gp[1]}+0.5)"); pg.wait_for_timeout(500)
+    print("next to Griff: button says", repr(act()))
+    pg.click("#act"); pg.wait_for_timeout(400); print("Griff says:", pg.evaluate("document.getElementById('wline').textContent"))
     pg.click("#rquit"); pg.wait_for_timeout(500)
     print("after Menu: menu shown:", pg.evaluate("!document.getElementById('intro').hidden"), "| errors:", errs or "none")
     b.close(); sys.exit(1 if errs else 0)

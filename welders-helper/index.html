@@ -794,7 +794,7 @@ const chime=()=>{tone(784,.1,'triangle',.07);setTimeout(()=>tone(1175,.16,'trian
 const bang=()=>{tone(70,.35,'square',.14);tone(180,.2,'sawtooth',.06)};
 
 /* ======================= 3D SCENE ======================= */
-const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},grindHands(){},beadPt(){return{x:0,y:0}},handPtr(){return{dn:false,c:null}},resetView(){},roam(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
+const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},grindHands(){},beadPt(){return{x:0,y:0}},handPtr(){return{dn:false,c:null}},resetView(){},roam(){},carry(){},itemPos(){return[0,0]},whoPos(){return null},mePos(){return[0,0,0]},resize(){},bead(){},clear(){},season(){},setHelper(){}};
 if(!window.THREE)$('no3d').hidden=false;
 
 function build3D(){
@@ -1389,9 +1389,26 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  const LP={'Dark':[0x070b15,.12,0,.05,1],'First light':[0x1b2442,.2,.04,.05,.9],'Sunrise-ish':[0xc98f7e,.4,.32,.12,.6],'Low sun':[0xa3bad0,.55,.68,.25,.2],'Daylight':[0x8fb2d2,.62,.95,.6,0],'Sun dropping':[0xcf9a74,.46,.48,.14,.35],'Dusk':[0x2a2444,.22,.08,.03,.85],'Dark again':[0x070b15,.12,0,.05,1]};
  const Lc={sky:new T.Color(0x070b15),hemi:.12,sun:0,el:.05,night:1};let Lt='Dark';const tcol=new T.Color(),gcol=new T.Color();
  let shakeA=0,time=0,swT=9,swOn=false,stT=9,wasWeld=false;const jw=new T.Vector3(),hang=new T.Vector3(),hp0=new T.Vector3();
+ // ---- things you can pick up in free roam: each has a home spot at the back of Griff's rig and a copy that shows in your hand
+ const ITM={};
+ {const mk={
+   grinder(){const g=new T.Group();box(g,.07,.07,.24,Ph(0x2f80c8,50),0,0,0);const d=new T.Mesh(new T.CylinderGeometry(.06,.06,.01,16),M(0x555a60));d.position.set(0,-.04,.1);g.add(d);return g},
+   rod(){const g=new T.Group();const c=new T.Mesh(new T.CylinderGeometry(.045,.045,.46,12),Ph(0xb5874a,30));g.add(c);const cap=new T.Mesh(new T.CylinderGeometry(.05,.05,.05,12),M(0xb3261e));cap.position.y=.25;g.add(cap);return g},
+   torch(){const g=new T.Group();const w=new T.Mesh(new T.CylinderGeometry(.012,.012,.8,8).rotateX(Math.PI/2),M(0x1d1e20));w.position.z=.3;g.add(w);
+    const bell=new T.Mesh(new T.CylinderGeometry(.045,.03,.14,12).rotateX(Math.PI/2),Ph(0x8a8f95,60));bell.position.z=.74;g.add(bell);box(g,.05,.08,.12,M(0x3a3d42),0,-.02,-.08);return g},
+   remote(){const g=new T.Group();box(g,.09,.16,.05,Ph(0xf2c230,40),0,0,0);const k=new T.Mesh(new T.CylinderGeometry(.022,.022,.03,12).rotateX(Math.PI/2),M(0x1b1c1e));k.position.set(0,.03,.035);g.add(k);return g}};
+  const HOME={grinder:[-3.62,1.06,-.8],remote:[-3.62,1.06,.8],rod:[-2.9,.23,-1.85],torch:[-2.9,.03,1.85]};// grinder and remote on the back corners of the deck, rod can and torch on the snow beside the back wheels
+  const hold=new T.Group();hold.position.set(0,-.62,.04);me.arms[1].add(hold);
+  for(const k in mk){const w=mk[k](),h=mk[k]();w.position.fromArray(HOME[k]);if(k==='torch')w.rotation.y=Math.PI/2+.4;rig.add(w);
+   if(k==='rod'){h.position.set(0,.05,0)}else if(k==='torch'){h.rotation.x=.5}
+   h.visible=false;hold.add(h);ITM[k]={w,h}}}
+ let carrying=null;
+ function carry(k){carrying=k||null;for(const q in ITM){ITM[q].w.visible=q!==carrying;ITM[q].h.visible=q===carrying}}
  // ---- free roam: the stick (or WASD) drives your helper relative to where the camera looks; drag the screen to look around
  const RM={on:false,box:null,b:new T.Box3()};
- function roam(on){RM.on=!!on;if(!on)return;rig.updateMatrixWorld(true);RM.box=new T.Box3().setFromObject(rig).expandByScalar(.15);
+ function roam(on){RM.on=!!on;if(!on)return;
+  // the rig's box in its own frame (so the bump follows the truck's angle); tools lying on the snow behind it don't count
+  {const P=rig.position.clone(),r=rig.rotation.y;rig.position.set(0,0,0);rig.rotation.y=0;rig.updateMatrixWorld(true);const B=new T.Box3();for(const c of rig.children)if(!Object.values(ITM).some(q=>q.w===c))B.expandByObject(c);RM.box=B.expandByScalar(.12);rig.position.copy(P);rig.rotation.y=r;rig.updateMatrixWorld(true)}
   me.g.position.set(1.4,0,1.7);me.g.rotation.y=Math.PI+.6;vName='roam';
   camTT.set(1.4,1.25,1.7);camT.copy(camTT);CV.az=cv.az=me.g.rotation.y+Math.PI;CV.el=cv.el=.3;CV.r=cv.r=3.1}
  function roamMe(dt,s){const mv=s.mv||{x:0,y:0},g=me.g,az=cv.az;
@@ -1400,7 +1417,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   if(m>.06){const d=Math.hypot(vx,vz);walk(me,g.position.x+vx/d,g.position.z+vz/d,dt,(m>.93?2.8:1.7)*m*(under?.45:1))}else walk(me,g.position.x,g.position.z,dt);
   // bump into the crew and Griff's rig instead of walking through them
   for(const p of[griff,kurt,dylan,rusty,tanner,shayne]){if(!p.g.visible)continue;const q=p.g.position,dx=g.position.x-q.x,dz=g.position.z-q.z,d=Math.hypot(dx,dz);if(d<.5&&d>1e-4){g.position.x=q.x+dx/d*.5;g.position.z=q.z+dz/d*.5}}
-  const B=RM.box;if(B){const x=g.position.x,z=g.position.z;if(x>B.min.x&&x<B.max.x&&z>B.min.z&&z<B.max.z){const o=[x-B.min.x,B.max.x-x,z-B.min.z,B.max.z-z],i=o.indexOf(Math.min(...o));if(i===0)g.position.x=B.min.x;else if(i===1)g.position.x=B.max.x;else if(i===2)g.position.z=B.min.z;else g.position.z=B.max.z}}
+  const B=RM.box;if(B){const L=rig.worldToLocal(tv.set(g.position.x,.5,g.position.z)),x=L.x,z=L.z;if(x>B.min.x&&x<B.max.x&&z>B.min.z&&z<B.max.z){const o=[x-B.min.x,B.max.x-x,z-B.min.z,B.max.z-z],i=o.indexOf(Math.min(...o));if(i===0)L.x=B.min.x;else if(i===1)L.x=B.max.x;else if(i===2)L.z=B.min.z;else L.z=B.max.z;rig.localToWorld(L);g.position.x=L.x;g.position.z=L.z}}
   g.position.x=clamp(g.position.x,-30,30);g.position.z=clamp(g.position.z,-12,12);
   me.up.rotation.x=lerp(me.up.rotation.x,under?.95:.12,dt*6);relax(me.arms[0],dt,-.25,.2);relax(me.arms[1],dt,-.25,-.2);
   // the camera rides behind and above; walking forward slowly swings it in behind you
@@ -1453,7 +1470,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
    wand.position.copy(tFrom).addScaledVector(d,l/2);wand.scale.y=l;wand.quaternion.copy(tq);bell.position.copy(tTo);bell.quaternion.copy(tq);
    fl.position.copy(tTo).addScaledVector(d,.08);fl.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),d);
    if(s.torch){const f=1+Math.sin(time*40)*.08+Math.random()*.08;fl.scale.set(f,f,f);torchL.color.setHex(0xff8a3a);torchL.distance=4;torchL.position.set(.1,.9,.35);torchL.intensity=1.6*(.85+Math.random()*.3)}else torchL.intensity=0}else torchL.intensity=0;
-  grinder.visible=s.mode==='grind'||s.mode==='buff';
+  grinder.visible=s.mode==='grind'||s.mode==='buff';if(s.mode==='roam'&&carrying)relax(me.arms[1],dt,-.55,-.1);
   if(me.shield)me.shield.rotation.x=lerp(me.shield.rotation.x,grinder.visible?0:-1.9,Math.min(1,dt*6));
   // Griff's arc on the root
   const welding=s.weld;if(welding&&!wasWeld)stT=0;wasWeld=welding;stT+=dt;const first=welding&&stT<.2; // the strike: a bright first flash
@@ -1692,7 +1709,8 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   }
  }
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){if(RM.on){CV.az=me.g.rotation.y+Math.PI;CV.el=.3;CV.r=3.1}else view(vName)},roam,mePos(){return me.g.position.toArray()},hands:handsOn,grindHands:handsGrind,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length,gx:HB.gx}},
+ return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){if(RM.on){CV.az=me.g.rotation.y+Math.PI;CV.el=.3;CV.r=3.1}else view(vName)},roam,rigBox(){return RM.box&&[RM.box.min.x,RM.box.max.x,RM.box.min.z,RM.box.max.z].map(v=>+v.toFixed(2))},mePos(){return me.g.position.toArray()},mePut(x,z){me.g.position.set(x,0,z)},walkTo(x,z){/* test helper: stand as close to (x,z) as the truck allows */me.g.position.set(x,0,z);for(let i=0;i<3;i++)roamMe(.016,{mv:{x:0,y:0}})},carry,
+  itemPos(k){const v=new T.Vector3();ITM[k].w.getWorldPosition(v);return[v.x,v.z]},whoPos(n){const p={griff,kurt,dylan,rusty,tanner,shayne}[n];return p&&p.g.visible?[p.g.position.x,p.g.position.z]:null},hands:handsOn,grindHands:handsGrind,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length,gx:HB.gx}},
   beadPt(c){const R1=RR+RT,v=new T.Vector3(0,R1*Math.cos(c),-R1*Math.sin(c)).add(jw).project(cam),r=R.domElement.getBoundingClientRect();return{x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height,vc:HB.vc}},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
@@ -1711,8 +1729,18 @@ function startRoam(){audio();CM=false;if(SE!==SEASONS[0]){SE=SEASONS[0];S3.seaso
  G=mkG(1,{});G.mode='roam';G.t={};S3.clear();$('intro').hidden=true;$('end').hidden=true;
  document.body.classList.add('roam');$('roamUI').hidden=false;$('rquit').hidden=false;S3.roam(true);requestAnimationFrame(()=>S3.resize());
  say('griff',pick(["Walk around, get a feel for it. Then get over here. Hurry up fuck.","Quit standing there, Kid. Come here."]))}
-function quitRoam(){document.body.classList.remove('roam');$('roamUI').hidden=true;$('rquit').hidden=true;IN.sx=IN.sy=0;IN.K={};S3.roam(false);G=null;menu();$('intro').hidden=false;requestAnimationFrame(()=>S3.resize())}
-function updRoam(dt){}
+function quitRoam(){document.body.classList.remove('roam');$('roamUI').hidden=true;S3.carry(null);$('rquit').hidden=true;IN.sx=IN.sy=0;IN.K={};S3.roam(false);G=null;menu();$('intro').hidden=false;requestAnimationFrame(()=>S3.resize())}
+const RITM={grinder:'grinder',rod:'rod can',torch:'tiger torch',remote:'amp remote'};
+// everything you could do right now, each with where you have to stand; the nearest one within reach goes on the action button
+function roamActs(){const t=G.t,a=[];
+ for(const k in RITM)if(t.carry!==k)a.push({l:(t.carry?'Swap for ':'Grab ')+RITM[k],p:S3.itemPos(k),f(){t.carry=k;S3.carry(k);click()}});
+ if(t.carry)a.push({l:'Put back '+RITM[t.carry],p:S3.itemPos(t.carry),w:1.7,f(){t.carry=null;S3.carry(null);click()}});
+ const gp=S3.whoPos('griff');if(gp)a.push({l:'Talk to Griff',p:gp,r:1.3,f(){say('griff',pick(["What? Go grab my grinder.","Quit standing there.","You need something? No? Then move.","Hurry up fuck."]))}});
+ return a}
+function updRoam(dt){const t=G.t,me=S3.mePos();let best=null,bd=1e9;
+ for(const a of roamActs()){const d=Math.hypot(a.p[0]-me[0],a.p[1]-me[2]);if(d<(a.r||1.1)&&d*(a.w||1)<bd){bd=d*(a.w||1);best=a}}// 'put back' loses ties
+ t.near=best;const b=$('act');if(best){if(b.hidden)b.hidden=false;if(b.textContent!==best.l)b.textContent=best.l}else if(!b.hidden)b.hidden=true}
+function roamDo(){if(!G||G.mode!=='roam'||!G.t.near)return;audio();G.t.near.f()}
 function startShift(N,o){
  o=o||{};audio();CM=!!o.career;
  if(!CM&&SE!==SEASONS[0]){SE=SEASONS[0];S3.season(SE)}// quick shifts are always winter
@@ -2558,6 +2586,7 @@ function updHUD(){
 let last=performance.now(),now0=0;
 document.addEventListener('keyup',e=>{delete IN.K[e.code]});window.addEventListener('blur',()=>{IN.K={}});
 $('rquit').addEventListener('click',()=>{audio();quitRoam()});
+$('act').addEventListener('pointerdown',e=>{e.preventDefault();roamDo()});
 (()=>{const st=$('stick'),kn=st.firstElementChild,R=50;let id=null,cx=0,cy=0;
  const mv=e=>{if(e.pointerId!==id)return;let dx=e.clientX-cx,dy=e.clientY-cy;const d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d}IN.sx=dx/R;IN.sy=-dy/R;kn.style.transform=`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`};
  st.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;try{st.setPointerCapture(id)}catch(_){}const r=st.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;mv(e)});
@@ -2595,7 +2624,7 @@ $('rotOk').addEventListener('click',()=>document.body.classList.add('np'));
 let orient=matchMedia('(orientation:portrait)').matches;
 addEventListener('resize',()=>{const o=matchMedia('(orientation:portrait)').matches;if(o!==orient){orient=o;ui.panel.scrollTop=0;S3.resize();S3.resetView()}});
 document.addEventListener('keydown',e=>{
- if(G&&G.mode==='roam'){if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();IN.K[e.code]=1}return}
+ if(G&&G.mode==='roam'){if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();IN.K[e.code]=1}else if((e.code==='KeyE'||e.code==='Space')&&!e.repeat){e.preventDefault();roamDo()}return}
  if(!G||G.over){if(e.key==='Enter'){const o=[...document.querySelectorAll('.ov')].find(x=>!x.hidden),b=o&&o.querySelector('.btn.go:not([disabled])');if(b&&b.offsetParent){e.preventDefault();b.click()}}return}
  const k=e.key,m=G.mode,t=G.t;
  if(m==='preheat'&&e.code==='Space'){e.preventDefault();if(!IN.torch&&!t.done){IN.torch=true;$('bT')&&$('bT').classList.add('on')}}
