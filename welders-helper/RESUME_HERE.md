@@ -3,7 +3,7 @@
 Read this first, then `NOTES.md` (the full build notes; the "Look and realism (owner decisions)" section is the current plan).
 The Desktop button "Welder's Helper - Pick Up Where I Left Off.bat" opens a fresh Claude window that reads this file.
 
-**Last saved:** 2026-12-08, late evening (Shad went to bed; the session kept working and updates this file after every step).
+**Last saved:** 2026-12-08, about 10 pm. Clamp done and published; starting step 3 (the rig). The session updates this file after every step.
 
 ## Before touching anything
 
@@ -19,8 +19,8 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 
 - [x] 1. Shelter: white pop-up canopy, orange tarps, heater and duct (done 2026-12-08, published).
 - [x] 2a. Arc shadow only: Griff's shadow on the tarps while he welds; tarps glow (done 2026-12-08, published).
-- [ ] **2b. Line-up clamp (CURRENT).** Shad: "Pipe clamps do not look anything like what you have in there, so you're gonna have to look for what pipe clamps actually look like." Research real external line-up clamps for 6 to 12 inch pipe (YouTube frames and pictures), show Shad what was found, then rebuild `lineClamp` in `build3D` (search `// line-up clamp`). The clamp comes off at half the root (`s.clampOn`); keep that working (`tests/check_clamp.py`).
-- [ ] 3. Griff's rig stays **red** with the blue welder (Shad confirmed). Add the lead reels, rod oven, bottles, headache rack, ranch bumper and a Top Gunn decal on the door. No brand names.
+- [x] 2b. Line-up clamp: rebuilt as a real external cage clamp after Shad said the old one looked nothing like a real clamp (done 2026-12-08 night, published). Research: YouTube maker and field videos (ids nUqAbJvQgVA, wP-iL_8TxL0, LQIzm5N7Czg, B_6iGc6TS_s, nQK776sWEPA). Picture: `tests/clamp_compare.png` (not in git). **Ask Shad in the morning:** which colour and style his crew's clamps are (kept red for now).
+- [ ] **3. Griff's rig (CURRENT).** It stays **red** with the blue welder (Shad confirmed). Add the lead reels, rod oven, bottles, headache rack, ranch bumper and a Top Gunn decal on the door. No brand names.
 - [ ] 4. People's gear. Griff: brown insulated coveralls with tape, leather welding sleeves, long tan gloves, toque under the grey hood. Helper: orange coveralls, hard hat covered in stickers with a lamp, frosted balaclava, safety glasses, long tan gloves, clear face shield that flips down for grinding.
 - [ ] 5. Pipe markings (paint stripes, marker numbers, bare ends) and the right-of-way (spoil pile, snow fence, sideboom, light tower).
 

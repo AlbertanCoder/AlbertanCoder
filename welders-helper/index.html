@@ -838,12 +838,39 @@ function build3D(){
  function bead(j,prog){const J=joints[j];if(!J)return;const a=clamp(prog,0,1)*Math.PI*2;if(Math.abs(a-J.arc)<.04)return;J.arc=a;J.ring.geometry.dispose();
   J.ring.geometry=a<.02?new T.BufferGeometry():new T.TorusGeometry(RR,RT,6,Math.max(4,Math.round(64*a/6.283)),a);if(prog>=1)J.gap.visible=false}
  function cap(j){const J=joints[j];if(!J)return;bead(j,1);J.hold.scale.set(2.4,1.6,1.6);J.mat.color.setHex(0xb4bac0)}
- // line-up clamp: on from spacing until the spacer pulls it at half the root (s.clampOn)
+ // line-up clamp: an external cage clamp, like the real ones. Two hinged rings of flat bar either side of the joint, short bridge bars
+ // across the joint with jack bolts and pads on the pipe, a toggle latch at the top and a long lever. The root goes in between the bars.
+ // On from spacing until the spacer pulls it at half the root (s.clampOn). One mesh with vertex colours, so it's one draw call.
  const lineClamp=new T.Group();
- {const cl=lineClamp;sc.add(cl);const cm=Ph(0xc9361e,50);
-  for(const x of[-.33,.33]){const r=new T.Mesh(new T.TorusGeometry(PR+.035,.026,8,30),cm);r.rotation.y=Math.PI/2;r.position.set(x,PY,0);cl.add(r)}
-  for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;along(cl,new T.Vector3(-.33,PY+Math.cos(a)*(PR+.035),Math.sin(a)*(PR+.035)),new T.Vector3(.33,PY+Math.cos(a)*(PR+.035),Math.sin(a)*(PR+.035)),.016,cm)}
-  box(cl,.1,.12,.1,Ph(0x2a2a2a),-.33,PY+PR+.09,0);along(cl,new T.Vector3(-.33,PY+PR+.15,0),new T.Vector3(-.33,PY+PR+.45,-.12),.014,Ph(0x2a2a2a))}
+ {const cl=lineClamp;sc.add(cl);const parts=[],m4=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),one=new T.Vector3(1,1,1),RED=0xb8321c,STL=0x3b3e42,BLK=0x141618,PAD=0x8e9399;
+  const add=(g,x,y,z,rx,ry,rz,hex)=>{e.set(rx||0,ry||0,rz||0);q.setFromEuler(e);m4.compose(new T.Vector3(x,y,z),q,one);parts.push([g.applyMatrix4(m4),hex])};
+  // a part sitting at angle a around the pipe (0 = top, toward the front is +), r out from the pipe's centre, x along the pipe; its local y points outward
+  const at=(g,x,r,a,hex)=>add(g,x,PY+r*Math.cos(a),r*Math.sin(a),a,0,0,hex);
+  const Ri=PR+.026,Ro=PR+.074,RX=.08,gap=.016/Ro,N=8;
+  // rings: flat bar on edge, split at the top for the latch
+  const ring=()=>{const sh=new T.Shape(),a0=Math.PI/2+gap,a1=Math.PI*2.5-gap;sh.absarc(0,0,Ro,a0,a1,false);sh.absarc(0,0,Ri,a1,a0,true);
+   const g=new T.ExtrudeGeometry(sh,{depth:.024,bevelEnabled:false,curveSegments:36});g.translate(0,0,-.012);g.rotateY(Math.PI/2);return g};
+  for(const x of[-RX,RX]){add(ring(),x,PY,0,0,0,0,RED);
+   // hinge knuckles where the ring opens like jaws
+   for(const a of[2.1,-2.1])at(new T.CylinderGeometry(.012,.012,.034,10).rotateZ(Math.PI/2),x,Ro+.004,a,STL);
+   // latch lugs either side of the split
+   for(const sd of[-1,1])at(new T.BoxGeometry(.03,.046,.02),x,Ro+.01,sd*(gap+.012/Ro),RED);
+   // latch screw across the split
+   add(new T.CylinderGeometry(.007,.007,.075,8).rotateX(Math.PI/2),x,PY+Ro+.022,0,0,0,0,STL)}
+  // bridge bars across the joint, each with two jack bolts down to pads on the pipe (one each side of the joint)
+  for(let k=0;k<N;k++){const a=(k+.5)*Math.PI*2/N;at(new T.BoxGeometry(.25,.026,.034),0,Ri+.014,a,RED);
+   for(const x of[-.05,.05]){at(new T.CylinderGeometry(.0065,.0065,Ri+.028-PR,8),x,(PR+Ri+.028)/2,a,STL);at(new T.BoxGeometry(.022,.014,.022),x,Ri+.034,a,STL);at(new T.CylinderGeometry(.013,.013,.007,10),x,PR+.004,a,PAD)}}
+  // toggle block joining the rings at the top, and the lever (a black bar with a grip) sticking out toward the front
+  at(new T.BoxGeometry(.2,.026,.032),0,Ro+.03,gap+.03/Ro,RED);at(new T.BoxGeometry(.2,.026,.032),0,Ro+.03,-(gap+.03/Ro),RED);
+  {const p0=new T.Vector3(0,PY+Ro+.05,.02),p1=new T.Vector3(0,PY+Ro+.1,.42),d=p1.clone().sub(p0),l=d.length(),mid=p0.clone().addScaledVector(d,.5);
+   const qq=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize()),ee=new T.Euler().setFromQuaternion(qq);
+   add(new T.CylinderGeometry(.011,.011,l,10),mid.x,mid.y,mid.z,ee.x,ee.y,ee.z,BLK);
+   const gm=p0.clone().addScaledVector(d,.88);add(new T.CylinderGeometry(.016,.016,l*.22,10),gm.x,gm.y,gm.z,ee.x,ee.y,ee.z,0x2a2c2e)}
+  // one mesh
+  const pos=[],nor=[],col=[],c=new T.Color();
+  for(const[g0,hex]of parts){const g=g0.index?g0.toNonIndexed():g0;const p=g.attributes.position.array,n=g.attributes.normal.array;c.setHex(hex);for(let i=0;i<p.length;i+=3){pos.push(p[i],p[i+1],p[i+2]);nor.push(n[i],n[i+1],n[i+2]);col.push(c.r,c.g,c.b)}}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  cl.add(new T.Mesh(geo,Ph(0xffffff,45,{vertexColors:true,specular:0x2a2a2a})))}
  // hoarding: white pop-up canopy, orange tarp walls behind the pipe (front and right side rolled up so the crew can get in), heater ducted in through the back
  const hoardLamp=new T.PointLight(0xffe6b8,0,6,1.6);hoardLamp.position.set(-.8,2.2,-1.25);sc.add(hoardLamp);
  const hoardFx={};
