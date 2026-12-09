@@ -1035,15 +1035,25 @@ function build3D(){
   mesh(up,new T.SphereGeometry(.19,14,6,0,Math.PI*2,Math.PI/2,Math.PI/2),topM,0,.05,0,1.15,.4,.7);
   band(up,.203,.24,1.15,.7);band(up,.212,.42,1.15,.7);
   if(o.vest){box(up,.05,.44,.012,refl,0,.3,.147);box(up,.05,.44,.012,refl,0,.3,-.147)}
+  const lthM=o.sleeves?M(o.sleeves):null;if(lthM)mesh(up,new T.CylinderGeometry(.222,.216,.13,16,1,true),lthM,0,.49,0,1.15,1,.7)// leather welding sleeves are joined by a yoke across the chest and back
   mesh(up,new T.CylinderGeometry(.052,.058,.1,10),skin,0,.66,0);// neck
   // arms: shoulder pivot (unchanged), shoulder ball, arm, stripe, glove
   const arms=[];for(const s of[-1,1]){const a=new T.Group();a.position.set(s*.3,.55,0);up.add(a);
    mesh(a,new T.SphereGeometry(.078,10,8),topM,0,0,0);mesh(a,new T.CapsuleGeometry(.064,.42,4,10),topM,0,-.25,0);band(a,.068,-.18);
-   mesh(a,new T.SphereGeometry(.068,10,8),glv,0,-.56,.005,1,1.25,.85);mesh(a,new T.CylinderGeometry(.07,.066,.06,10),glv,0,-.49,0);arms.push(a)}
+   if(lthM){mesh(a,new T.SphereGeometry(.084,10,8),lthM,0,0,0);mesh(a,new T.CapsuleGeometry(.071,.34,4,10),lthM,0,-.23,0)}
+   mesh(a,new T.SphereGeometry(.068,10,8),glv,0,-.56,.005,1,1.25,.85);mesh(a,new T.CylinderGeometry(.07,.066,.06,10),glv,0,-.49,0);
+   if(o.gaunt)mesh(a,new T.CylinderGeometry(.086,.07,.17,10),glv,0,-.43,0);// long leather gauntlet cuff
+   arms.push(a)}
   // head: face, ears, nose, eyes
   const hd=new T.Group();hd.position.set(0,.74,0);up.add(hd);hd.add(new T.Mesh(new T.SphereGeometry(.125,16,12),skin));
-  for(const s of[-1,1]){mesh(hd,new T.SphereGeometry(.03,8,6),skin,s*.122,-.01,0,.5,1,.8);mesh(hd,new T.SphereGeometry(.012,6,4),M(0x1a1a1a),s*.042,.012,.114)}
-  mesh(hd,new T.SphereGeometry(.024,8,6),skin,0,-.025,.123,.8,1,1.1);
+  const EZ=o.bala?.142:.114;
+  if(o.bala){const bm=M(0x1c1d20);mesh(hd,new T.SphereGeometry(.133,16,12),bm,0,-.004,0,1,1.04,1);mesh(hd,new T.CylinderGeometry(.07,.08,.1,12),bm,0,-.12,0);// black balaclava over head and neck
+   mesh(hd,new T.SphereGeometry(.05,12,8),skin,0,.015,.122,1.8,.55,.45);// eye opening
+   mesh(hd,new T.SphereGeometry(.024,8,6),bm,0,-.025,.131,.8,1,1.1);// nose under the knit
+   mesh(hd,new T.SphereGeometry(.045,10,8),M(0xe3edf3),0,-.068,.118,1.35,.75,.5)}// frost where the breath freezes on it
+  else{for(const s of[-1,1])mesh(hd,new T.SphereGeometry(.03,8,6),skin,s*.122,-.01,0,.5,1,.8);mesh(hd,new T.SphereGeometry(.024,8,6),skin,0,-.025,.123,.8,1,1.1)}
+  for(const s of[-1,1])mesh(hd,new T.SphereGeometry(.012,6,4),M(0x1a1a1a),s*.042,o.bala?.016:.012,EZ);
+  if(o.glasses){const gm=Ph(0x2a3a48,110,{specular:0x99aabb});box(hd,.2,.034,.008,gm,0,.016,EZ+.016);for(const s of[-1,1])box(hd,.006,.01,.13,gm,s*.112,.02,EZ-.05)}// safety glasses
   if(o.beard)mesh(hd,new T.SphereGeometry(.12,14,8),M(o.beard),0,-.07,.025,1,.62,.9);
   const face=new T.Object3D();face.position.set(0,-.04,.15);hd.add(face);
   // hard hat: dome, front peak, centre ridge, lamp strap; the helper's sticker goes on the side so the lamp has the front
@@ -1054,10 +1064,18 @@ function build3D(){
    mesh(hd,new T.CylinderGeometry(.19,.19,.016,18,1,false,-.9,1.8),hm,0,.03,.012);
    mesh(hd,new T.SphereGeometry(.15,12,8),hm,0,.032,0,.12,.84,1.1);
    if(o.lamp)mesh(hd,new T.CylinderGeometry(.142,.142,.018,18,1,true),dark,0,.075,0,1,1,1.08);
+   if(o.stickers){const SC=[0xd21f26,0xffd23f,0x2a9d4a,0x2f6fd0,0xffffff,0xff8a1f,0x111111,0x8e44ad],SP=[[1.25,.32],[1.8,.62],[2.35,.28],[2.95,.5],[-2.55,.3],[-2.1,.72],[.75,.92],[3.1,1.05],[2.2,1.0],[-2.95,.82],[1.0,.55]],parts=[],qq=new T.Quaternion(),mm=new T.Matrix4(),Z=new T.Vector3(0,0,1),one=new T.Vector3(1,1,1);
+    for(let i=0;i<Math.min(o.stickers,SP.length);i++){const[ph,th]=SP[i],n=new T.Vector3(Math.sin(ph)*Math.cos(th),Math.sin(th),Math.cos(ph)*Math.cos(th));
+     const nn=new T.Vector3(n.x,n.y/.82,n.z/1.08).normalize(),p=new T.Vector3(n.x*.148,n.y*.148*.82+.03,n.z*.148*1.08).addScaledVector(nn,.003);
+     qq.setFromUnitVectors(Z,nn);mm.compose(p,qq,one);parts.push([new T.BoxGeometry(.045+(i%3)*.012,.032+(i%2)*.01,.004).applyMatrix4(mm),SC[(i+(o.sc||0))%SC.length]])}
+    hd.add(new T.Mesh(mergeParts(parts),Ph(0xffffff,60,{vertexColors:true})))}// hard hat covered in stickers
    if(o.sticker){const p=stick=new T.Mesh(new T.PlaneGeometry(.11,.044),logoM);p.position.set(-.143,.075,0);p.rotation.set(-.35,-Math.PI/2,0,'YXZ');hd.add(p)}}
   const lamp=box(hd,.07,.05,.04,new T.MeshBasicMaterial({color:0xfffbe8}),0,o.hat?.1:.08,.14);lamp.visible=!!o.lamp;
+  let shield=null;if(o.shield){shield=new T.Group();shield.position.set(0,.04,0);hd.add(shield);// clear face shield: hinged at the hat, down only while grinding
+   mesh(shield,new T.CylinderGeometry(.21,.215,.22,18,1,true,-1.05,2.1),Ph(0xd8ecf5,120,{transparent:true,opacity:.28,depthWrite:false,side:T.DoubleSide,specular:0xffffff}),0,-.11,0);
+   mesh(shield,new T.CylinderGeometry(.212,.212,.026,18,1,true,-1.1,2.2),M(0x1b1d20,{side:T.DoubleSide}),0,-.012,0);shield.rotation.x=-1.9}
   let hl=null;if(o.light){hl=new T.SpotLight(0xfff4dd,0,8,.45,.7,1);hl.position.set(0,.08,.14);hd.add(hl);const ht=new T.Object3D();ht.position.set(0,-1.4,1.3);hd.add(ht);hl.target=ht}
-  sc.add(g);return {g,up,hd,arms,legs,face,lamp,hl,o,cov,topM,hatM,stick};
+  sc.add(g);return {g,up,hd,arms,legs,face,lamp,hl,o,cov,topM,hatM,stick,shield};
  }
  // pipeliner hood: a curved fibreglass shell around the face with a flat-ish top, a small lens, the Top Gunn sticker and a few small ones
  function hood(p,col,stick){const hp=new T.Group();hp.position.set(0,.02,-.02);p.hd.add(hp);const hi=new T.Group();hi.position.y=.11;hp.add(hi);/* hinge at the temples, so it sits on the head when flipped up */const hm=Ph(col,90,{side:T.DoubleSide});
@@ -1071,23 +1089,23 @@ function build3D(){
    at(M(cs[0]),.05,.035,-.5,-.345);at(M(cs[1]),.05,.035,.45,-.35);
    for(const s of[-1,1])[[-.06,1.2],[-.2,1.45],[-.28,1.15]].forEach((q,i)=>at(M(cs[(i+(s>0?3:0))%cs.length]),.06,.05,s*q[1],q[0]))}
   return {hp,lens}}
- const griff=person({cov:0x5a4630,top:0x5a4630,refl:0xdfe36a,reflE:0x2a2c08,glove:0x8a6a3e,beard:0x3b2b1e,lean:.3});
+ const griff=person({cov:0x5a4630,top:0x5a4630,refl:0xdfe36a,reflE:0x2a2c08,glove:0xb08850,gaunt:1,sleeves:0x9a6232,beard:0x3b2b1e,lean:.3});
  {const tq=new T.Mesh(new T.SphereGeometry(.133,14,10,0,6.3,0,1.6),M(0x1d1f22));tq.position.y=.015;griff.hd.add(tq)}
  const GH=hood(griff,0xbfc2c3,true);// light grey, like the real hood in the owner's photo
  const stinger=new T.Group();griff.arms[1].add(stinger);stinger.position.set(0,-.62,0);
  {const s=new T.Mesh(new T.CylinderGeometry(.02,.02,.2,6),M(0x111111));s.position.y=-.06;stinger.add(s);const r=new T.Mesh(new T.CylinderGeometry(.004,.004,.3,4),M(0xc9b48a));r.position.set(0,-.29,0);stinger.add(r)}
  griff.g.position.set(-.28,0,-.68);griff.g.rotation.y=.25;
- const me=person({cov:0xff6a13,refl:0xdfe4ea,reflE:0x3a3d40,glove:0x222222,lean:.18,vest:1,hat:0xc9ced3,sticker:1,lamp:1,light:1});
+ const me=person({cov:0xff6a13,refl:0xdfe4ea,reflE:0x3a3d40,glove:0xa8834f,gaunt:1,bala:1,glasses:1,shield:1,lean:.18,vest:1,hat:0xc9ced3,sticker:1,stickers:10,lamp:1,light:1});
 
  const grinder=new T.Group();me.arms[1].add(grinder);grinder.position.set(0,-.66,.05);box(grinder,.07,.07,.24,Ph(0x2f80c8,50),0,0,0);{const d=new T.Mesh(new T.CylinderGeometry(.06,.06,.01,16),M(0x555a60));d.position.set(0,-.04,.1);grinder.add(d)}
  me.g.position.set(.95,0,.42);me.g.rotation.y=-2.0;
- const kurt=person({cov:0x1f3f78,refl:0xdfe36a,reflE:0x2a2c08,glove:0x8a6a3e,lean:.25,hat:0xffd23f,lamp:1});kurt.g.position.set(.9,0,-.75);kurt.g.rotation.y=-.5;
+ const kurt=person({cov:0x1f3f78,refl:0xdfe36a,reflE:0x2a2c08,glove:0x8a6a3e,lean:.25,hat:0xffd23f,lamp:1,stickers:6,sc:3,glasses:1});kurt.g.position.set(.9,0,-.75);kurt.g.rotation.y=-.5;
  let dyLeave=[-3,5];
  const dylan=person({cov:0x2f3a48,top:0xb6e33a,refl:0xeef7c8,reflE:0x30380c,glove:0x3a3f46,lean:.08,vest:1,hat:0xffffff,beard:0x6b4a2e});
  {const can=new T.Mesh(new T.CylinderGeometry(.033,.033,.12,10),Ph(0x1fc63a,90));can.position.set(0,-.66,.04);dylan.arms[0].add(can)}
  dylan.g.position.set(-3,0,5);dylan.g.visible=false;
  const rusty=person({cov:0x3d3f43,refl:0xdfe36a,reflE:0x2a2c08,glove:0x8a6a3e,beard:0x8a5a2a,lean:.3});hood(rusty,0x6b7078,false);
- const tanner=person({cov:0x2c5f3a,refl:0xdfe4ea,reflE:0x3a3d40,glove:0x222222,lean:.18,vest:1,hat:0xff8a1f,lamp:1});
+ const tanner=person({cov:0x2c5f3a,refl:0xdfe4ea,reflE:0x3a3d40,glove:0x222222,lean:.18,vest:1,hat:0xff8a1f,lamp:1,stickers:5,sc:5,glasses:1});
  // tiger torch
  const torch=new T.Group();sc.add(torch);const fl=new T.Group();
  const tTo=new T.Vector3(.16,PY+.01,PR+.1);let tFrom=new T.Vector3(.62,.98,.52);
@@ -1175,6 +1193,7 @@ function build3D(){
    fl.position.copy(tTo).addScaledVector(d,.08);fl.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),d);
    if(s.torch){const f=1+Math.sin(time*40)*.08+Math.random()*.08;fl.scale.set(f,f,f);torchL.color.setHex(0xff8a3a);torchL.distance=4;torchL.position.set(.1,.9,.35);torchL.intensity=1.6*(.85+Math.random()*.3)}else torchL.intensity=0}else torchL.intensity=0;
   grinder.visible=s.mode==='grind'||s.mode==='buff';
+  if(me.shield)me.shield.rotation.x=lerp(me.shield.rotation.x,grinder.visible?0:-1.9,Math.min(1,dt*6));
   // Griff's arc on the root
   const welding=s.weld;
   if(welding&&J){const a=s.prog*Math.PI*2,r=RR+.012,ap=tv.set(jw.x,PY+r*Math.cos(a),r*Math.sin(a)).clone();

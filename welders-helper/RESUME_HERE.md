@@ -3,7 +3,7 @@
 Read this first, then `NOTES.md` (the full build notes; the "Look and realism (owner decisions)" section is the current plan).
 The Desktop button "Welder's Helper - Pick Up Where I Left Off.bat" opens a fresh Claude window that reads this file.
 
-**Last saved:** 2026-12-08, about 10 pm. Clamp and rig done and published; starting step 4 (people's gear). The session updates this file after every step.
+**Last saved:** 2026-12-08, about 10 pm. Clamp, rig and crew gear done and published; starting step 5 (pipe markings, then the right-of-way). The session updates this file after every step.
 
 ## Before touching anything
 
@@ -21,8 +21,8 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 - [x] 2a. Arc shadow only: Griff's shadow on the tarps while he welds; tarps glow (done 2026-12-08, published).
 - [x] 2b. Line-up clamp: rebuilt as a real external cage clamp after Shad said the old one looked nothing like a real clamp (done 2026-12-08 night, published). Research: YouTube maker and field videos (ids nUqAbJvQgVA, wP-iL_8TxL0, LQIzm5N7Czg, B_6iGc6TS_s, nQK776sWEPA). Picture: `tests/clamp_compare.png` (not in git). **Ask Shad in the morning:** which colour and style his crew's clamps are (kept red for now).
 - [x] 3. Griff's rig: red crew-cab dually with a flat deck, ranch bumper, tow mirrors, headache rack with work lights, underbody toolboxes, the blue welder (same spot), two lead reels side by side at the back with the leads coming off them, rod oven, oxygen and propane bottles in a rack by the cab, vise, Top Gunn on the doors, hood and rack (done 2026-12-08 night, published). Picture: `tests/rig_sheet.png`.
-- [ ] **4. People's gear (CURRENT).** Griff: brown insulated coveralls with tape, leather welding sleeves, long tan gloves, toque under the grey hood. Helper: orange coveralls, hard hat covered in stickers with a lamp, frosted balaclava, safety glasses, long tan gloves, clear face shield that flips down for grinding.
-- [ ] 5. Pipe markings (paint stripes, marker numbers, bare ends) and the right-of-way (spoil pile, snow fence, sideboom, light tower).
+- [x] 4. People's gear (done 2026-12-08 night, published). Griff: leather welding sleeves with a yoke round the shoulders, long tan gauntlets (toque and brown taped coveralls were already there). Helper: frosted black balaclava, safety glasses, hard hat covered in stickers (plus the Top Gunn one), long tan gauntlets, clear face shield that is down while buffing or grinding and flipped up the rest of the time. Kurt and Tanner got stickers and glasses too. Pictures: `tests/crew_sheet.png`, `tests/crew_griff.png`.
+- [ ] **5. Pipe markings (CURRENT).** Pipe markings (paint stripes, marker numbers, bare ends) and the right-of-way (spoil pile, snow fence, sideboom, light tower).
 
 ## How Shad wants to work
 
