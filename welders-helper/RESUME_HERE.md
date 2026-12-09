@@ -56,7 +56,18 @@ One step at a time; Shad tries each before the next.
 - [x] R2c. Prototype (`tests/proto_crew.html?who=kurt|griff|dylan&clip=...`, needs `python -m http.server 8765` in welders-helper): coveralls painted into the body texture by each vertex's main bone, muscles smoothed out and the suit puffed out, stripes drawn in the shader, beard and eyebrows on the head bone, hard hat seated on the head. Picture: `tests/proto_compare.png` (old figure vs new Kurt and Griff).
 - [x] R2d. Shad OK'd the models (2026-12-09). Whole crew now uses them in the game (`crew-model.js`, built by `tools/build_crew.py`); the old figures drive them, so every move and tool still works. Details in NOTES.md "Real crew models".
 - [ ] R2e. **CURRENT: Shad looks at the crew in the game** (and checks a phone stays smooth). Then R3.
-- [ ] H2 and on: the other steps the same way (preheat torch, grind the root, signal the hoe, fit-up, packing up). Order to be asked.
+## Round 6: the plan Shad approved 2026-12-09 (full plan: ~/.claude/plans/concurrent-squishing-papert-*.md)
+One step at a time; Shad tries each before the next. Artifact is PUBLIC now: publish with shared_live "public" + title.
+- [ ] H2. **CURRENT** Grind the root hands-on: drag the grinder along the bead, bad spots painted on the bead, camera follows round the pipe, hot pass still chasing.
+- [ ] H3. Preheat hands-on: drag the torch round, heat colour per sector, temp stick check at the end.
+- [ ] H4. Signal the hoe with swipes (boom up/down, swing, fist to stop), land the joint at the clamp.
+- [ ] H5. Fit-up and tool calls: tap the real tool in 3D to hand it over.
+- [ ] H6. Pack the leads: tap Griff's gear in the scene.
+- [ ] H7. Root amps: twist a 3D knob on the remote.
+- [ ] P2. People move like people: real walk/crouch/kneel clips, fix collar specks.
+- [ ] P3. Machines (R3): real sideboom, excavator, trucks (ask before downloading).
+- [ ] P4. Variety: more lines, random events per joint, harder through the day.
+- Job-site problems stay as choices.
 - Later ideas still open: sound pass; audio folder for Griff's real voice clips.
 
 ## How Shad wants to work
