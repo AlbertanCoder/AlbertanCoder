@@ -28,7 +28,8 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 ## Round 3: camera cuts (Shad said "good, move on" to the look, 2026-12-09)
 
 - [x] 1. Dylan's pickup (done 2026-12-09, published). Shad picked a **white half-ton crew cab**: amber light bar that flashes, orange whip flag, road salt up the sides, snow on the roof and hood in winter. When Dylan visits, the camera cuts to the truck sliding to a stop down the travel lane (snow spray, dirt in summer), Dylan hops out at the driver door, then it cuts to him striding into the hoarding and yelling. When he leaves he walks back and the truck backs out down the ROW (the hoe blocks the lane ahead). Check: `tests/check_dytruck.py index.html <prefix>`. Pictures: `tests/dyt_*.png` (night), `tests/dyd_*.png` (day), `tests/dys_*.png` (summer).
-- [ ] 2. **Next: ask Shad** which camera cut to do next (one question, recommended first). Ideas: a cut to the hoe swinging the pipe in while signalling, a close-up when Griff strikes the arc, a drive-in shot of Griff's rig at the start of the day.
+- [ ] 2. **CURRENT.** Hoe swing cut (Shad picked it 2026-12-09): while the helper signals, cut to the hoe lifting the next joint in the slings and swinging it over, then back to the helper.
+- [ ] 3. After that, ask Shad again. Other ideas offered: close-up when Griff strikes the arc, Griff's rig driving in at dawn.
 
 ## How Shad wants to work
 
