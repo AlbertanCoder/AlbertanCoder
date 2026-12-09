@@ -1,0 +1,274 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Welder's Helper concept</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}
+#lab{position:fixed;left:16px;bottom:14px;padding:6px 12px;border-radius:8px;background:#000a;font:700 22px/1.2 system-ui,sans-serif;color:#fff}</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script></head><body><div id="lab"></div>
+<script>
+/*LOGO*/
+{
+// Concept renders for the Welder's Helper look. ?look=night | day | eyes | cartoon
+const T=THREE,LOOK=new URLSearchParams(location.search).get('look')||'night',W=innerWidth,H=innerHeight;
+const TOON=LOOK==='cartoon',DAY=LOOK==='day',EYES=LOOK==='eyes';
+const LAB={night:'1 · Night tie-in in the hoarding',day:'2 · Daylight on the right-of-way',eyes:"3 · Helper's eyes",cartoon:'4 · Cartoon crew (inside-joke look)'};
+document.getElementById('lab').textContent=LAB[LOOK];
+const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(W,H);R.setPixelRatio(1);
+R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=DAY?1.0:TOON?.75:.85;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;document.body.appendChild(R.domElement);
+const sc=new T.Scene();
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,rr=(a,b)=>a+(b-a)*rnd();
+
+// ---------- materials and helpers ----------
+const grad=(()=>{const d=new Uint8Array([60,60,60,255,140,140,140,255,225,225,225,255]);const t=new T.DataTexture(d,3,1);t.needsUpdate=true;t.minFilter=t.magFilter=T.NearestFilter;return t})();
+const M=(c,o={})=>TOON?new T.MeshToonMaterial(Object.assign({color:c,gradientMap:grad},o.emissive?{emissive:o.emissive}:{},o.map?{map:o.map}:{},o.side?{side:o.side}:{},o.transparent?{transparent:true,opacity:o.opacity}:{}))
+ :new T.MeshStandardMaterial(Object.assign({color:c,roughness:.85,metalness:0},o));
+const Bm=(c,o={})=>new T.MeshBasicMaterial(Object.assign({color:c},o));
+const add=(p,e)=>{e.castShadow=e.receiveShadow=true;p.add(e);return e};
+const mesh=(p,g,m,x=0,y=0,z=0)=>{const e=add(p,new T.Mesh(g,m));e.position.set(x,y,z);return e};
+const box=(p,w,h,d,m,x,y,z)=>mesh(p,new T.BoxGeometry(w,h,d),m,x,y,z);
+const cyl=(p,rt,rb,h,m,x,y,z,s=18)=>mesh(p,new T.CylinderGeometry(rt,rb,h,s),m,x,y,z);
+const sph=(p,r,m,x,y,z)=>mesh(p,new T.SphereGeometry(r,18,14),m,x,y,z);
+const V=(a)=>new T.Vector3(a[0],a[1],a[2]),UP=new T.Vector3(0,1,0);
+// a capsule from joint a to joint b (arms, legs)
+const limb=(p,a,b,r,m)=>{const A=V(a),B=V(b),d=B.clone().sub(A),L=d.length();const e=mesh(p,new T.CapsuleGeometry(r,Math.max(.001,L),4,12),m);e.position.copy(A).add(B).multiplyScalar(.5);e.quaternion.setFromUnitVectors(UP,d.normalize());e.userData.L=L;return e};
+const ring=(p,r,y,m,h=.045)=>{const e=mesh(p,new T.CylinderGeometry(r,r,h,16,1,true),m,0,y,0);return e};
+const canvasTex=(w,h,draw,rep)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep[0],rep[1])}return t};
+const grit=(amt,blot,rep)=>canvasTex(256,256,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);for(let i=0;i<5000;i++){const v=255-rr(0,amt)|0;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(rr(0,w),rr(0,h),rr(1,2.5),rr(1,2.5))}for(let i=0;i<blot;i++){x.fillStyle=`rgba(70,55,40,${rr(.05,.18)})`;x.beginPath();x.arc(rr(0,w),rr(0,h),rr(4,22),0,7);x.fill()}},rep||[2,2]);
+const FAB=grit(60,25),WOOD=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);for(let i=0;i<40;i++){x.strokeStyle=`rgba(60,40,20,${rr(.08,.3)})`;x.lineWidth=rr(1,3);x.beginPath();const y=rr(0,h);x.moveTo(0,y);x.bezierCurveTo(w*.3,y+rr(-6,6),w*.6,y+rr(-6,6),w,y+rr(-4,4));x.stroke()}}),COAT=grit(40,40,[6,1]);
+const logoTex=canvasTex(512,205,(x,w,h)=>drawLogo(x,w,h));
+const puff=canvasTex(64,64,(x)=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64)});
+const logoM=new T.MeshStandardMaterial({map:logoTex,transparent:true,roughness:.5,polygonOffset:true,polygonOffsetFactor:-2});
+
+// ---------- sky, fog, light ----------
+if(DAY){
+ sc.background=canvasTex(4,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2f6fc4');g.addColorStop(.55,'#8fb8e6');g.addColorStop(1,'#e9eef4');x.fillStyle=g;x.fillRect(0,0,w,h)});
+ sc.fog=new T.Fog(0xdfe8f2,35,150);
+ sc.add(new T.HemisphereLight(0xcfe2ff,0xf4f7fb,.85));
+ const sun=new T.DirectionalLight(0xfff0d8,2.4);sun.position.set(-40,18,-25);sun.castShadow=true;
+ Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:120});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sc.add(sun);
+}else{
+ sc.background=new T.Color(0x060a14);sc.fog=new T.FogExp2(0x0a1222,TOON?.02:.034);
+ sc.add(new T.HemisphereLight(0x2a3a5c,0x0c0e14,TOON?.5:.3));
+ const moon=new T.DirectionalLight(0x9fb7ff,.22);moon.shadow.bias=-.001;moon.shadow.normalBias=.03;moon.position.set(20,30,10);moon.castShadow=true;
+ Object.assign(moon.shadow.camera,{left:-15,right:15,top:15,bottom:-15});moon.shadow.mapSize.set(1024,1024);sc.add(moon);
+ // stars
+ const sg=new T.BufferGeometry(),sp=[];for(let i=0;i<900;i++){const a=rr(0,6.28),e=rr(.08,1.4),R0=180;sp.push(Math.cos(a)*Math.cos(e)*R0,Math.sin(e)*R0,Math.sin(a)*Math.cos(e)*R0)}
+ sg.setAttribute('position',new T.Float32BufferAttribute(sp,3));sc.add(new T.Points(sg,new T.PointsMaterial({color:0xcfd8ff,size:.6,fog:false})));
+}
+
+// ---------- ground: snow with truck ruts ----------
+const snowTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#eef3f8';x.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const v=rr(205,250)|0;x.fillStyle=`rgba(${v-12},${v-4},${v},${rr(.05,.25)})`;x.beginPath();x.arc(rr(0,w),rr(0,h),rr(1,7),0,7);x.fill()}},[40,40]);
+const snowM=M(0xffffff,{map:snowTex,roughness:.95});
+const gnd=mesh(sc,new T.PlaneGeometry(400,400),snowM,0,0,0);gnd.rotation.x=-Math.PI/2;
+const rutM=M(0xaab4bf,{roughness:1});
+for(const z of[5.2,6.9,-11.5,-13.2]){const r=mesh(sc,new T.PlaneGeometry(300,.55),rutM,0,.01,z);r.rotation.x=-Math.PI/2}
+// spoil pile (dug dirt under snow) behind the pipe
+{const sp=mesh(sc,new T.CylinderGeometry(2.2,2.2,300,24,1,false,0,Math.PI),M(0xe6ecf2,{map:snowTex,roughness:.95}),0,0,-8);sp.rotation.z=Math.PI/2;sp.rotation.y=0;sp.scale.set(1,1,.6);
+ const dirt=mesh(sc,new T.CylinderGeometry(2.25,2.25,300,24,1,true,Math.PI*.82,Math.PI*.18),M(0x4a3a2c),0,0,-8);dirt.rotation.z=Math.PI/2;dirt.scale.set(1,1,.6)}
+// spruce tree lines
+{const N=260,lay=[[2.2,3.2,1.2],[1.7,2.8,2.6],[1.15,2.3,3.9],[.6,1.6,5.0]],dm=M(0x1b2e22,{roughness:.9}),wm=M(0xf2f6fa,{roughness:.9});
+ const ims=lay.map(l=>[new T.InstancedMesh(new T.ConeGeometry(l[0],l[1],9),dm,N),new T.InstancedMesh(new T.ConeGeometry(l[0]*.82,l[1]*.55,9),wm,N)]);
+ const mm=new T.Matrix4(),q=new T.Quaternion(),s=new T.Vector3(),pp=new T.Vector3();
+ for(let i=0;i<N;i++){const side=i%2?1:-1,x=rr(-120,120),z=side>0?rr(24,60):rr(-24,-60),k=rr(.7,1.6);
+  lay.forEach((l,j)=>{s.set(k,k,k);pp.set(x,l[2]*k,z);mm.compose(pp,q,s);ims[j][0].setMatrixAt(i,mm);pp.set(x,l[2]*k+l[1]*k*.12,z);mm.compose(pp,q,s);ims[j][1].setMatrixAt(i,mm)})}
+ ims.flat().forEach(m=>{m.castShadow=true;sc.add(m)})}
+// orange snow fence along the edge of the right-of-way
+{const ft=canvasTex(128,64,(x,w,h)=>{x.clearRect(0,0,w,h);x.strokeStyle='#ff6a1a';x.lineWidth=7;for(let i=-64;i<w+64;i+=22){x.beginPath();x.moveTo(i,0);x.lineTo(i+32,h);x.stroke();x.beginPath();x.moveTo(i+32,0);x.lineTo(i,h);x.stroke()}},[60,1]);
+ const f=mesh(sc,new T.PlaneGeometry(240,1.2),new T.MeshStandardMaterial({map:ft,transparent:true,alphaTest:.3,side:T.DoubleSide,roughness:.8}),0,.6,14);
+ for(let x=-120;x<120;x+=3)cyl(sc,.03,.03,1.4,M(0x5b4a35),x,.7,14.02,6)}
+
+// ---------- the pipe on skids, external line-up clamp ----------
+const PY=.78,PR=.162,joint=new T.Group();sc.add(joint);
+const fbe=M(0x3f7d62,{roughness:.5,map:COAT}),bare=M(0x9aa1a8,{roughness:.38,metalness:.75});
+for(const s of[-1,1]){const p=mesh(joint,new T.CylinderGeometry(PR,PR,60,32),fbe,s*30.18,PY,0);p.rotation.z=Math.PI/2;
+ const b=mesh(joint,new T.CylinderGeometry(PR+.001,PR+.001,.17,32),bare,s*.088,PY,0);b.rotation.z=Math.PI/2;
+ // paint stripes and marker numbers on the coating
+ for(const[o,c] of[[.55,0xff7a1a],[.66,0xd8262c],[.77,0xff7a1a]]){const r=mesh(joint,new T.CylinderGeometry(PR+.002,PR+.002,.05,32,1,true),M(c,{roughness:.7}),s*o,PY,0);r.rotation.z=Math.PI/2}}
+{const nt=canvasTex(256,96,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#f4f4ee';x.font='700 70px "Comic Sans MS",cursive';x.fillText('J-114',8,72)});
+ const n=mesh(joint,new T.PlaneGeometry(.5,.19),new T.MeshStandardMaterial({map:nt,transparent:true,roughness:.8}),1.3,PY+.02,PR+.004);n.rotation.x=-.12}
+// the root bead, glowing where it was just run
+{const rb=mesh(joint,new T.TorusGeometry(PR+.004,.009,8,48),M(0x6c6f73,{roughness:.6,metalness:.5}),0,PY,0);rb.rotation.y=Math.PI/2}
+// skids: stacked timbers with snow on top
+for(const x of[-2.6,2.6,-9,9,-15.5,15.5,-22,22]){for(let i=0;i<3;i++){box(sc,.16,.16,1.3,M(0x7a5a3c,{roughness:.95,map:WOOD}),x,.08+i*.16,0)}box(sc,.17,.03,1.32,snowM,x,.5,0);box(sc,.5,.12,.5,M(0x6e4f33),x,.53,0)}
+// external line-up clamp (red cage)
+{const cm=M(0xc4261d,{roughness:.45,metalness:.4});for(const s of[-1,1]){const t=mesh(joint,new T.TorusGeometry(PR+.045,.022,10,40),cm,s*.24,PY,0);t.rotation.y=Math.PI/2}
+ for(let i=0;i<6;i++){const a=i/6*6.283,b=mesh(joint,new T.CylinderGeometry(.014,.014,.52,8),cm,0,PY+Math.sin(a)*(PR+.05),Math.cos(a)*(PR+.05));b.rotation.z=Math.PI/2}
+ cyl(joint,.012,.012,.32,M(0x222222),0,PY+PR+.2,0)}
+
+// ---------- hoarding: pop-up canopy, orange tarp walls, heater duct ----------
+const hoard=new T.Group();sc.add(hoard);
+{const S=1.7,HT=2.35,frame=M(0x9aa0a6,{metalness:.6,roughness:.4});
+ for(const x of[-S,S])for(const z of[-S,S])cyl(hoard,.025,.025,HT,frame,x,HT/2,z,8);
+ for(const z of[-S,S])box(hoard,2*S,.04,.04,frame,0,HT,z);for(const x of[-S,S])box(hoard,.04,.04,2*S,frame,x,HT,0);
+ const roofM=M(0xf3f5f6,{roughness:.8,side:T.DoubleSide,emissive:DAY?0x000000:0x120c06});
+ const roof=mesh(hoard,new T.ConeGeometry(S*1.415,.75,4,1,true),roofM,0,HT+.375,0);roof.rotation.y=Math.PI/4;
+ // tarp walls with sag and wrinkles; front stays open for the camera
+ const tarpM=M(0xe8601c,{roughness:.9,map:canvasTex(128,128,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=2){x.fillStyle=`rgba(0,0,0,${rr(0,.07)})`;x.fillRect(i,0,1,h)}for(let i=0;i<h;i+=2){x.fillStyle=`rgba(0,0,0,${rr(0,.05)})`;x.fillRect(0,i,w,1)}},[8,8]),side:T.DoubleSide,emissive:DAY?0x000000:0x1a0703});
+ const tarp=(w,h)=>{const g=new T.PlaneGeometry(w,h,24,12),p=g.attributes.position;for(let i=0;i<p.count;i++){const X=p.getX(i),Y=p.getY(i);p.setZ(i,Math.sin(X*7.3)*.025+Math.sin(X*2.1+Y*3)*.03+(Y<-h*.4?.04:0))}g.computeVertexNormals();return g};
+ const back=mesh(hoard,tarp(2*S,HT-.1),tarpM,0,(HT-.1)/2+.05,-S);
+ for(const s of[-1,1]){const w=mesh(hoard,tarp(2*S,HT-.1),tarpM,s*S,(HT-.1)/2+.05,0);w.rotation.y=Math.PI/2}
+ {const ft=grit(70,0,[3,3]);const fl=mesh(hoard,new T.CircleGeometry(2.3,40),M(0xb9b2a8,{map:ft,roughness:1}),0,.012,0);fl.rotation.x=-Math.PI/2;fl.scale.set(1,.85,1)}
+ {const bk=cyl(hoard,.15,.13,.36,M(0xf2f2ee,{roughness:.6}),1.15,.18,-1.15,16);for(let i=0;i<14;i++){const r=cyl(hoard,.003,.003,.38,M(0x8d8f92,{metalness:.6}),1.15+rr(-.07,.07),.4,-1.15+rr(-.07,.07),5);r.rotation.set(rr(-.15,.15),0,rr(-.15,.15))}
+  box(hoard,.3,.12,.3,M(0x2457c5,{roughness:.6}),-1.2,.06,-1.25);for(let i=0;i<9;i++){const r=cyl(hoard,.003,.003,.05,M(0x6a6c6f),rr(-1,1),.006,rr(-.2,.6),4);r.rotation.z=Math.PI/2;r.rotation.y=rr(0,3)}}
+ // heater on its own skid, black ribbed duct into the back wall
+ const hx=-3.4,hz=-3.1;box(sc,1.3,.85,.8,M(0xeef0f1,{roughness:.5}),hx,.62,hz);box(sc,1.4,.15,.9,M(0x3b3f44),hx,.12,hz);cyl(sc,.07,.07,.5,M(0x2c2f33),hx+.4,1.25,hz,10);
+ const dt=canvasTex(64,64,(x,w,h)=>{x.fillStyle='#1b1c1e';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=8){x.fillStyle='#3a3c40';x.fillRect(i,0,3,h)}},[30,1]);
+ const curve=new T.CatmullRomCurve3([V([hx+.7,.6,hz]),V([-1.9,.45,-2.6]),V([-1.0,.35,-1.95]),V([-.6,.4,-S+.05])]);
+ mesh(sc,new T.TubeGeometry(curve,48,.17,14,false),M(0xffffff,{map:dt,roughness:.7}));
+ if(!DAY){const wl=new T.PointLight(0xffc98a,.55,7,1.8);wl.position.set(0,HT-.25,0);sc.add(wl);sph(hoard,.07,Bm(0xfff2d0),0,HT-.2,0)}}
+
+// ---------- the welding rig: white crew-cab one-ton with a welding deck ----------
+const truck=(x,z,ry,lights,decal)=>{const g=new T.Group();g.position.set(x,0,z);g.rotation.y=ry;sc.add(g);
+ const paint=M(0xf4f6f7,{roughness:.32,metalness:.25}),glass=M(0x0f151c,{roughness:.08,metalness:.6}),blk=M(0x18191b,{roughness:.9}),chrome=M(0xcfd3d7,{roughness:.2,metalness:.95}),grey=M(0x8c9197,{roughness:.5,metalness:.5});
+ box(g,6.1,.12,1.6,blk,0,.62,0);
+ box(g,1.45,.55,2.0,paint,2.35,1.08,0);box(g,1.25,.14,1.9,paint,2.25,1.4,0);// hood
+ box(g,2.15,.6,2.0,paint,.6,1.08,0);const cab=box(g,1.95,.72,1.92,paint,.55,1.74,0);
+ box(g,1.7,.5,1.94,glass,.55,1.8,0);const ws=box(g,.06,.62,1.78,glass,1.56,1.72,0);ws.rotation.z=.38;
+ box(g,.25,.55,2.1,grey,3.15,1.0,0);for(let i=0;i<4;i++)box(g,.04,.42,1.5,M(0x2a2c2f),3.28,.92+i*.0,0-.6+i*.4);// ranch bumper and grille
+ for(const s of[-1,1]){const hl=box(g,.06,.16,.32,Bm(lights?0xfff6dc:0xd9dde2),3.07,1.2,s*.72);
+  if(lights){const L=new T.SpotLight(0xfff2d6,1.1,30,.42,.6,1.4);L.position.set(3.1,1.2,s*.72);g.add(L);const t=new T.Object3D();t.position.set(12,0,s*1.5);g.add(t);L.target=t}
+  box(g,.08,.22,.12,Bm(lights?0xff2a1a:0x7a1f1a),-3.0,1.05,s*.95);// tail lights
+  if(decal){const d=mesh(g,new T.PlaneGeometry(.9,.36),logoM,.55,1.12,s*1.006);d.rotation.y=s>0?0:Math.PI}}
+ for(const[wx,dual] of[[2.15,0],[-1.95,1]])for(const s of[-1,1])for(let k=0;k<(dual?2:1);k++){const zz=s*(.86+k*.3);const tr=mesh(g,new T.CylinderGeometry(.42,.42,.28,22),blk,wx,.42,zz);tr.rotation.x=Math.PI/2;const rm=mesh(g,new T.CylinderGeometry(.23,.23,.29,16),chrome,wx,.42,zz+s*.002);rm.rotation.x=Math.PI/2}
+ // deck, headache rack, welder, lead reels, rod oven, bottles
+ box(g,2.75,.12,2.15,grey,-1.75,1.05,0);for(let i=0;i<5;i++)box(g,.05,.95,.05,grey,-.43,1.55,-.9+i*.45);box(g,.06,.06,2.0,grey,-.43,2.02,0);
+ box(g,.9,.5,2.1,M(0xb7bcc2,{metalness:.7,roughness:.35}),-1.75,.72,0);// toolboxes under the deck
+ const wm=M(0x565b61,{roughness:.55,metalness:.3});box(g,1.15,.82,.68,wm,-2.3,1.53,-.55);box(g,.02,.34,.5,M(0x111214),-2.3+.585,1.62,-.55);
+ for(let i=0;i<3;i++)cyl(g,.04,.04,.03,M(0xd9dde2),-2.3+.6,1.7,-.7+i*.12,12).rotation.z=Math.PI/2;
+ cyl(g,.05,.05,.55,M(0x2a2c30),-2.6,2.2,-.7,10);
+ for(const zz of[.25,.72]){const r=mesh(g,new T.CylinderGeometry(.34,.34,.07,24),M(0xc0241c,{roughness:.5}),-1.2,1.5,zz);r.rotation.x=Math.PI/2;const c=mesh(g,new T.CylinderGeometry(.24,.24,.3,20),blk,-1.2,1.5,zz+.18);c.rotation.x=Math.PI/2}
+ cyl(g,.13,.13,.5,M(0x9ea4aa,{metalness:.6,roughness:.35}),-2.9,1.36,.6,14);// rod oven
+ cyl(g,.15,.15,.85,M(0xf0f2f4,{roughness:.4}),-2.85,1.53,.1,14);// propane bottle
+ if(!TOON&&!DAY||LOOK==='night'){// exhaust steam in the cold
+  for(let i=0;i<16;i++){const e=new T.Sprite(new T.SpriteMaterial({map:puff,transparent:true,opacity:.22-i*.011,depthWrite:false,color:0xdde4ec}));e.position.set(-3.1-i*.06,.4+i*.2,1.05+i*.09);e.scale.setScalar(.35+i*.12);g.add(e)}}
+ return g};
+
+// ---------- people ----------
+const HEAD=TOON?1.6:1,HAND=TOON?1.45:1,FOOT=TOON?1.3:1;
+const tape=M(0xd9dde2,{roughness:.3,metalness:.4,emissive:DAY?0x000000:0x222222});
+function person(o){const g=new T.Group();g.position.set(o.x,0,o.z);g.rotation.y=o.ry||0;sc.add(g);const J=o.pose;
+ const cov=M(o.cov,{roughness:.85,map:FAB}),top=o.top?M(o.top,{roughness:.8,map:FAB}):cov,skin=M(0xc99474,{roughness:.6}),glv=M(o.glove||0xc8a77a,{roughness:.8}),boot=M(0x2a2420,{roughness:.8});
+ // legs, knees, boots
+ for(const s of[0,1]){const h=J.hip[s],k=J.knee[s],a=J.ankle[s];
+  const up=limb(g,h,k,.085,cov),lo=limb(g,k,a,.075,cov);
+  if(o.tape){for(const y of[-.06,.06])ring(lo,.08,y,tape)}
+  const bt=mesh(g,new T.CapsuleGeometry(.075*FOOT,.16*FOOT,4,10),boot,a[0],a[1]-.02,a[2]+.06);bt.rotation.x=Math.PI/2;bt.rotation.y=J.footYaw?J.footYaw[s]:0;
+  box(g,.17*FOOT,.035,.32*FOOT,M(0x111111),a[0],a[1]-.09,a[2]+.06)}
+ // torso: tapered, flattened front to back, with chest and waist stripes
+ const pel=V(J.pelvis),nk=V(J.neck),d=nk.clone().sub(pel),L=d.length();
+ const tor=mesh(g,new T.CylinderGeometry(.21,.17,L,18),top);tor.position.copy(pel).add(nk).multiplyScalar(.5);tor.quaternion.setFromUnitVectors(UP,d.clone().normalize());tor.scale.set(1.12,1,.75);
+ sph(g,.18,cov,...J.pelvis).scale.set(1.1,.7,.85);
+ if(o.tape){ring(tor,.215,L*.05,tape);ring(tor,.205,-L*.22,tape)}
+ if(o.vest){const v=M(o.vest,{roughness:.6});const vv=mesh(tor,new T.CylinderGeometry(.218,.178,L*.8,18,1,true),v,0,L*.05,0);
+  for(const s of[-1,1]){const x=mesh(tor,new T.BoxGeometry(.035,L*.9,.01),tape,s*.06,0,.165);x.rotation.z=s*.45}}
+ // shoulders and arms
+ for(const s of[0,1]){const sh=J.sh[s],el=J.el[s],wr=J.wr[s];sph(g,.1,top,...sh);
+  const ua=limb(g,sh,el,.07,o.sleeve?M(o.sleeve,{roughness:.6,map:FAB}):top),fa=limb(g,el,wr,.063,o.sleeve?M(o.sleeve,{roughness:.6,map:FAB}):top);
+  if(o.tape)ring(fa,.068,0,tape);
+  // gauntlet glove
+  const hd=V(wr).add(V(wr).sub(V(el)).normalize().multiplyScalar(.07));
+  const gl=sph(g,.065*HAND,glv,hd.x,hd.y,hd.z);gl.scale.set(1,1.25,.85);
+  const cf=mesh(g,new T.CylinderGeometry(.082*HAND,.066,.12,12),glv);cf.position.copy(V(wr).lerp(V(el),.12));cf.quaternion.setFromUnitVectors(UP,V(wr).sub(V(el)).normalize())}
+ // neck and head
+ const hc=V(J.head);limb(g,J.neck,[hc.x,hc.y-.08,hc.z],.055,skin);
+ const hd=new T.Group();hd.position.copy(hc);hd.rotation.set(J.headTilt||0,0,0);g.add(hd);hd.scale.setScalar(HEAD);
+ sph(hd,.115,skin,0,0,0).scale.set(1,1.12,1.05);
+ for(const s of[-1,1]){sph(hd,.025,skin,s*.113,-.005,0).scale.set(.5,1,.8);sph(hd,.014,M(0x111111),s*.042,.02,.104)}
+ sph(hd,.022,skin,0,-.012,.118).scale.set(.85,1,1.1);
+ if(o.beard){const b=sph(hd,.112,M(o.beard,{roughness:1}),0,-.06,.02);b.scale.set(1,.7,.95)}
+ if(o.balaclava){const b=mesh(hd,new T.SphereGeometry(.121,18,12,0,Math.PI*2,Math.PI*.52,Math.PI*.48),M(0x1c1d20,{roughness:1}));b.scale.set(1,1.12,1.06);
+  // frost on the face cover
+  for(let i=0;i<40;i++){const a=rr(-.9,.9),y=rr(-.11,-.02);const f=sph(hd,.006,Bm(0xffffff),Math.sin(a)*.122,y,Math.cos(a)*.122)}}
+ if(o.glasses){const gl=box(hd,.2,.045,.03,M(0x2a3440,{roughness:.05,metalness:.9}),0,.025,.112)}
+ if(o.toque){const t=mesh(hd,new T.SphereGeometry(.124,18,10,0,Math.PI*2,0,Math.PI*.55),M(o.toque,{roughness:1}),0,.01,0);t.scale.y=1.1}
+ if(o.hat){const hm=M(o.hat,{roughness:.35});
+  mesh(hd,new T.SphereGeometry(.145,20,10,0,Math.PI*2,0,Math.PI/2),hm,0,.035,0).scale.set(1,.85,1.1);
+  mesh(hd,new T.CylinderGeometry(.19,.19,.016,20,1,false,-.95,1.9),hm,0,.035,.015);
+  mesh(hd,new T.CylinderGeometry(.152,.152,.02,20),hm,0,.04,0).scale.z=1.1;
+  // stickers all over the hard hat, like the real ones
+  const cs=[0xd8262c,0x2457c5,0xffd23f,0x2bb673,0xffffff,0xff7a1a,0x111111];
+  for(let i=0;i<9;i++){const a=rr(-2.6,2.6),e=rr(.25,1.05),r=.149;const p=new T.Vector3(Math.sin(a)*Math.cos(e)*r,.035+Math.sin(e)*r*.85,Math.cos(a)*Math.cos(e)*r*1.1);
+   const st=new T.Mesh(new T.PlaneGeometry(rr(.035,.06),rr(.025,.045)),M(cs[i%cs.length],{roughness:.5}));st.position.copy(p);st.lookAt(p.clone().multiplyScalar(3).add(new T.Vector3(0,.035,0)));hd.add(st)}
+  if(o.lamp)box(hd,.06,.045,.035,Bm(0xfffbe8),0,.1,.15)}
+ if(o.hood){// pipeliner hood: curved shell, flat-ish top, small lens, Top Gunn sticker; down for welding
+  const hp=new T.Group();hp.position.set(0,.02,-.01);hd.add(hp);hp.rotation.x=o.hood.up?-1.9:0;const hi=new T.Group();hi.position.y=.11;hp.add(hi);
+  const hm=M(o.hood.col,{roughness:.45,side:T.DoubleSide}),Rh=.155,cz=.03;
+  const shell=mesh(hi,new T.SphereGeometry(Rh,28,18,Math.PI*.5-1.95,3.9,0,2.25),hm,0,-.17,cz);shell.scale.set(1,1.55,1.08);
+  const lensM=Bm(o.hood.glow?0x7dffbf:0x0d2b1a);const ln=box(hi,.12,.055,.014,lensM,0,-.16,cz+Rh*1.08+.002);box(hi,.15,.08,.01,M(0x1a1a1a),0,-.16,cz+Rh*1.08-.004);
+  const lg=mesh(hi,new T.PlaneGeometry(.16,.064),logoM,0,-.29,cz+Rh*1.04+.004);lg.rotation.x=.18;
+  const Rh2=Rh*1.06;const cs=[0xff3b30,0xffd23f,0x3ddc84,0x5aa0ff,0xffffff];for(let i=0;i<6;i++){const a=rr(-1.7,1.7),y=rr(-.38,-.03);if(Math.abs(a)<.7&&y<-.08)continue;const st=new T.Mesh(new T.PlaneGeometry(.045,.035),M(cs[i%5]));st.position.set(Math.sin(a)*(Rh2+.004),y-.1,cz+Math.cos(a)*(Rh2*1.02+.004));st.rotation.y=a;hi.add(st)}}
+ if(o.breath&&!DAY){for(let i=0;i<5;i++){const e=new T.Sprite(new T.SpriteMaterial({map:puff,transparent:true,opacity:.28-i*.04,depthWrite:false}));e.position.set(0,-.05+i*.02,.17+i*.07);e.scale.setScalar(.07+i*.05);hd.add(e)}}
+ return g}
+
+// poses (joint positions, metres, facing +z)
+const STAND={pelvis:[0,.98,0],neck:[0,1.5,.01],head:[0,1.66,.02],hip:[[-.1,.95,0],[.1,.95,0]],knee:[[-.11,.52,.03],[.11,.52,.02]],ankle:[[-.12,.12,0],[.12,.12,0]],
+ sh:[[-.24,1.43,0],[.24,1.43,0]],el:[[-.29,1.14,.03],[.29,1.14,.03]],wr:[[-.27,.9,.1],[.27,.9,.1]]};
+const KNEEL={pelvis:[0,.58,-.12],neck:[0,1.08,.14],head:[0,1.21,.22],headTilt:.25,hip:[[-.11,.56,-.1],[.11,.56,-.12]],knee:[[-.12,.5,.3],[.13,.1,.02]],ankle:[[-.12,.11,.24],[.13,.12,-.4]],footYaw:[0,0],
+ sh:[[-.23,1.0,.08],[.23,1.0,.08]],el:[[-.28,.8,.3],[.3,.84,.32]],wr:[[-.1,.78,.5],[.12,.74,.5]]};
+const GRIND={pelvis:[0,.96,-.02],neck:[0,1.44,.12],head:[0,1.58,.18],headTilt:.35,hip:[[-.11,.93,-.02],[.11,.93,-.02]],knee:[[-.13,.52,.08],[.12,.53,.02]],ankle:[[-.14,.12,.02],[.13,.12,-.08]],
+ sh:[[-.24,1.37,.08],[.24,1.37,.08]],el:[[-.26,1.12,.28],[.27,1.1,.26]],wr:[[-.09,1.0,.45],[.1,.98,.44]]};
+const SIP={pelvis:[0,.98,0],neck:[0,1.5,.0],head:[0,1.66,.01],hip:STAND.hip,knee:STAND.knee,ankle:STAND.ankle,
+ sh:STAND.sh,el:[[-.29,1.14,.03],[.3,1.17,.12]],wr:[[-.27,.9,.1],[.18,1.42,.2]]};
+
+// grinder (yellow body, dark head, guard, thin wheel)
+const grinder=(p,x,y,z,ry,rz)=>{const g=new T.Group();g.position.set(x,y,z);g.rotation.set(0,ry||0,rz||0);p.add(g);
+ const b=mesh(g,new T.CylinderGeometry(.042,.038,.3,16),M(0xf0b414,{roughness:.45}));b.rotation.z=Math.PI/2;
+ box(g,.08,.07,.07,M(0x2b2d30,{roughness:.5}),.18,0,0);const d=mesh(g,new T.CylinderGeometry(.09,.09,.006,28),M(0x3a3a3a,{roughness:.6}),.2,-.05,0);
+ mesh(g,new T.CylinderGeometry(.095,.095,.03,24,1,true,0,Math.PI),M(0x7c8288,{metalness:.6,roughness:.4}),.2,-.03,0).rotation.y=Math.PI/2;
+ const h=mesh(g,new T.CylinderGeometry(.018,.018,.13,10),M(0x111111),.17,0,.09);h.rotation.x=Math.PI/2;return g};
+
+// ---------- the crew ----------
+const griff=person({x:-.12,z:-.66,ry:0,pose:KNEEL,cov:0x5a4630,sleeve:0x7a5434,top:0x5a4630,glove:0xc8a77a,beard:0x3b2b1e,toque:0x222428,hood:{col:0x868a8d,glow:true},tape:true});
+let helper=null;
+if(!EYES){helper=person({x:.95,z:.78,ry:Math.PI+.35,pose:GRIND,cov:0xff6a13,glove:0xd8b36a,hat:0xe8eaec,lamp:true,balaclava:true,glasses:true,vest:0xff6a13,tape:true,breath:true});
+ grinder(helper,.0,1.0,.52,Math.PI/2,-.5)}
+const dylan=person({x:DAY?-5.2:-4.6,z:DAY?2.4:1.9,ry:DAY?.9:.6,pose:SIP,cov:0x2f3a48,top:0xb6e33a,glove:0x3a3f46,hat:0xffffff,beard:0x6b4a2e,tape:true,vest:0xb6e33a,breath:true});
+cyl(dylan,.033,.033,.12,M(0x1a1a1a,{emissive:0x0a3a0a}),.19,1.5,.24,12);// energy drink can
+if(DAY){person({x:3.6,z:2.2,ry:-2.3,pose:STAND,cov:0x1f3f78,glove:0xc8a77a,hat:0xffd23f,tape:true,balaclava:true})}
+
+// rigs, sideboom, light tower
+truck(-5.4,-3.9,.32,!DAY,true);
+truck(-19,-4.4,.05,!DAY,false);truck(17,-4.6,-.08,!DAY,false);
+if(DAY||TOON||LOOK==='night'){// sideboom holding the pipe down the line
+ const sb=new T.Group();sb.position.set(-12,0,3.2);sb.rotation.y=.1;sc.add(sb);const y=M(0xe8b21a,{roughness:.55}),k=M(0x1e1f21,{roughness:.9});
+ for(const s of[-1,1])box(sb,3.2,.55,.5,k,0,.3,s*.95);box(sb,2.4,.9,1.6,y,0,1.05,0);box(sb,1.1,1.1,1.3,y,-.6,1.95,0);box(sb,.9,.7,1.25,M(0x18232c,{roughness:.1,metalness:.6}),-.6,2.0,.02);
+ box(sb,2.6,.5,.6,y,.2,1.0,1.25);for(let i=0;i<3;i++)box(sb,.5,.45,1.5,y,1.25-i*.55,1.0,1.55);// counterweight
+ const bm=box(sb,.22,.22,7.2,y,.3,1.2,-3.5);bm.rotation.x=.5;bm.position.set(.3,3.0,-2.6);
+ cyl(sb,.008,.008,4.6,M(0x111111),.3,3.0,-5.6,6);box(sb,.12,.18,.08,M(0x222222),.3,.98,-5.6);
+ const sl=mesh(sb,new T.TorusGeometry(.19,.03,8,24),M(0x2b6fd8),.3,PY,-3.4);sl.rotation.y=Math.PI/2}
+if(!DAY){const lt=new T.Group();lt.position.set(6.2,0,-3.6);sc.add(lt);box(lt,1.6,.9,1.1,M(0xd9a21b),0,.75,0);cyl(lt,.06,.06,5.5,M(0x9aa0a6,{metalness:.6}),0,3.5,0,10);
+ box(lt,1.3,.12,.12,M(0x333333),0,6.2,0);for(const x of[-.45,-.15,.15,.45])box(lt,.26,.26,.1,Bm(0xfdfcf5),x,6.2,.1);
+ const s=new T.SpotLight(0xf2f6ff,TOON?1.2:.9,40,.6,.7,1.2);s.position.set(6.2,6.2,-3.4);s.castShadow=true;s.shadow.mapSize.set(2048,2048);s.shadow.bias=-.0015;s.shadow.normalBias=.04;sc.add(s);s.target=joint}
+
+// ---------- the arc: light, glow, sparks ----------
+const ARC=V([-.02,PY-.115,.1]);
+{const al=new T.PointLight(0xbfe1ff,TOON?1.8:1.9,5.5,1.9);al.position.copy(ARC).add(V([0,0,.05]));al.castShadow=!DAY;al.shadow.bias=-.004;al.shadow.normalBias=.05;sc.add(al);
+ const gt=canvasTex(128,128,(x,w,h)=>{const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.15,'rgba(190,225,255,.9)');g.addColorStop(.45,'rgba(120,170,255,.25)');g.addColorStop(1,'rgba(80,120,255,0)');x.fillStyle=g;x.fillRect(0,0,w,h)});
+ const sp=new T.Sprite(new T.SpriteMaterial({map:gt,blending:T.AdditiveBlending,depthWrite:false,transparent:true}));sp.position.copy(ARC);sp.scale.setScalar(DAY?.45:.8);sc.add(sp);
+ const pos=[],col=[];for(let i=0;i<160;i++){const a=rr(0,6.283),e=rr(-.2,1.1),v=rr(.08,.55),s=V([Math.cos(a)*Math.cos(e),Math.sin(e)*.6-rr(0,.5),Math.sin(a)*Math.cos(e)]).normalize();
+  const p0=ARC.clone().add(s.clone().multiplyScalar(rr(0,.3))),p1=p0.clone().add(s.clone().multiplyScalar(v*.25)).add(V([0,-v*.12,0]));pos.push(p0.x,p0.y,p0.z,p1.x,p1.y,p1.z);
+  const c=new T.Color().setHSL(rr(.08,.14),1,rr(.55,.75));col.push(1,1,.9,c.r,c.g,c.b)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
+ sc.add(new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true,blending:T.AdditiveBlending,transparent:true,depthWrite:false})))}
+// stinger in Griff's hand and the lead running away
+{const st=new T.Group();sc.add(st);const a=V([.05,PY-.2,-.18]),b=ARC;const d=b.clone().sub(a);const e=mesh(st,new T.CylinderGeometry(.018,.018,d.length(),8),M(0x1a1a1a));e.position.copy(a).add(b).multiplyScalar(.5);e.quaternion.setFromUnitVectors(UP,d.normalize());
+ const lead=new T.CatmullRomCurve3([V([.0,PY-.13,-.34]),V([-.3,.3,-.8]),V([-1.4,.05,-1.4]),V([-3.2,.05,-2.6]),V([-4.4,.9,-3.6])]);mesh(sc,new T.TubeGeometry(lead,60,.016,6),M(0x16171a,{roughness:.7}))}
+// falling snow
+{const sg=new T.BufferGeometry(),p=[];for(let i=0;i<(DAY?500:1400);i++)p.push(rr(-14,14),rr(0,9),rr(-10,12));sg.setAttribute('position',new T.Float32BufferAttribute(p,3));
+ const ft=canvasTex(32,32,(x)=>{const g=x.createRadialGradient(16,16,0,16,16,16);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,32,32)});
+ sc.add(new T.Points(sg,new T.PointsMaterial({size:DAY?.05:.06,map:ft,transparent:true,depthWrite:false,color:0xffffff,opacity:DAY?.7:.9})))}
+
+// ---------- cameras ----------
+const cam=new T.PerspectiveCamera(EYES?62:DAY?40:44,W/H,.03,400);
+if(LOOK==='night'){cam.position.set(-1.7,1.45,3.3);cam.lookAt(.25,.92,-.35)}
+else if(TOON){cam.position.set(-1.45,1.35,2.8);cam.lookAt(.25,1.0,-.35)}
+else if(DAY){cam.position.set(5.2,2.3,8.6);cam.lookAt(-2.2,1.0,-1.4)}
+else{// helper's eyes: standing at the pipe with the grinder in your hands, Griff across from you
+ cam.position.set(.42,1.58,.82);cam.lookAt(-.05,.72,-.2);sc.add(cam);
+ const hands=new T.Group();cam.add(hands);const sl=M(0xff6a13,{roughness:.85}),gl=M(0xd8b36a,{roughness:.8});
+ for(const s of[-1,1]){const fa=mesh(hands,new T.CapsuleGeometry(.055,.42,4,10),sl,s*.2,-.32,-.38);fa.rotation.set(-1.05,0,s*.55);ring(fa,.059,.05,tape);
+  const g=sph(hands,.06,gl,s*.09,-.22,-.62);g.scale.set(1.1,.9,1.3);const c=mesh(hands,new T.CylinderGeometry(.072,.06,.12,12),gl,s*.13,-.25,-.55);c.rotation.set(-1.05,0,s*.55)}
+ const gr=grinder(hands,-.07,-.2,-.66,-.25,0);gr.rotation.set(-.35,-.45,-.15);gr.scale.setScalar(1.1);
+ const fl=new T.PointLight(0xffb070,.5,2.5);fl.position.set(0,-.2,-.5);hands.add(fl)}
+cam.updateProjectionMatrix();
+R.render(sc,cam);R.render(sc,cam);window.done=true;
+}
+</script></body></html>

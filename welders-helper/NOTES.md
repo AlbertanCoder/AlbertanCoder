@@ -6,6 +6,7 @@ Everything about the game lives in `index.html` (one file; Three.js r149 loads f
 
 - **Round 1 (done):** one full playable winter shift.
 - **Round 2 (done):** career mode. See "Round 2: what's built" below.
+- **Accuracy pass (done 2026-12-08):** all 13 owner answers are built and tested (see "Accuracy pass" below). Not built: a 3D pickup for Dylan, which waits for the Round 3 camera work.
 - **Round 3 (next):** polish.
 - Not yet tested on a real phone outside the Claude app preview. The owner plays on an **iPhone, held sideways**.
 
@@ -19,13 +20,13 @@ You are the helper (you never weld) for **Griff "Griff" Gunn of Top Gunn Welding
   - Tough love, fast and loud. Full swearing is allowed.
   - **Work gags only: no drugs, no divorce, no personal-life jokes.**
   - Real catchphrases: "I'm dialed", "fucking dialed", "hurry up fuck", "you're sprayed right out". Local slang: "hailed out", "right out of it".
-  - Wears a pipeliner hood with stickers.
+  - Wears a light grey pipeliner hood with the Top Gunn sticker (from the owner's photo, 2026-12-08), plus a few small coloured stickers.
 - **Dylan, the foreman,** is real and keeps his real name.
   - Split-second mood swings, from super friendly to screaming lunatic.
-  - Shows up when the helper is slow or the hot pass catches Griff. Each visit is a strike; 3 strikes and you're fired.
+  - Shows up when the helper is slow or the hot pass catches Griff. Each visit is a strike; 3 strikes and you're fired. He also spaces about 3 joints in 10 himself (never the first joint, never in orientation); that is not a strike.
   - **No drug references.** His fuel is energy drinks, gas-station coffee and schedule panic.
 - **Everyone else is fictional:**
-  - Kurt, the fitter.
+  - Kurt, the spacer.
   - Shayne, the hoe operator.
   - Rusty, the hot pass welder, and Tanner, his helper.
 
@@ -36,12 +37,12 @@ You are the helper (you never weld) for **Griff "Griff" Gunn of Top Gunn Welding
 
 ### Joint flow (real order, every joint)
 
-1. Signal the pipe in with the hoe. Hold to move, let go to stop. Standing under the load is an instant run-off.
-2. Buff the bevels, then check the land.
-3. Fit-up with Kurt: gap 1.6–2.4 mm, hi-lo 1.6 mm or less.
+1. Buff the bevels, then check the land (1/32" to 1/16").
+2. Signal the pipe in with the hoe. Hold to move, let go to stop. Standing under the load is an instant run-off.
+3. Space it with Kurt (or Dylan): hand him the rod stub, bar or wedges he calls for, then signal Shayne's hoe to nudge the pipe ("Nudge in", "Back off", "Hoe up/down") until the gap is 1/16" to 3/32" and the hi-lo is 1/16" or less, then "Clamp it".
 4. Preheat to at least 100°C (temp stick).
-5. Run Griff's heat on the remote during the 6010 root. He calls amp changes at the top, sides and bottom.
-6. Grind the root ("find then fix"). The hot pass chases you; getting caught costs patience, adds X-ray risk and brings a Dylan strike.
+5. Run Griff's heat at the welder on the truck during the 6010 root (5/32", 110–140 A). He calls amp changes at the top, sides and bottom.
+6. Grind the root. The whole root is ground into a U to take out the **wagon tracks** (the slag lines along both edges of the root bead): drag back and forth along 8 sections until each turns clean, and stop on the bad spots (tie-ins, starts, high spots, slag) to feather them. Dwelling too long grinds through. Sections left with tracks go to the X-ray as "Wagon tracks left in the root". The hot pass chases you; getting caught costs patience, adds X-ray risk and brings a Dylan strike.
 7. Pack Griff's six things.
 
 Each joint also gets one tool call and one winter job-site problem.
@@ -80,12 +81,12 @@ The title screen offers **Continue career / New career** (or **Start a career** 
 Each step leads to the next:
 1. Sign-on (`newCareer`): name, difficulty, Day 1 orientation, and free looks.
 2. Truck screen (`hub`): the next shift and the shop.
-3. The shift.
-4. X-ray results and paystub (`showStub`, which calls `careerBank`).
-5. Camp scene (`camp`).
+3. The shift. It opens with the 6:30 tailgate (`tailgate`). If the last shift's X-ray sheet is waiting (`C.pendingX`), it shows first (`revealX`).
+4. The day's paystub (`showStub`, which calls `careerBank`). The X-ray result is worked out here but saved as `C.pendingX`, not shown.
+5. Motel night scene (`camp`).
 6. Back to the truck screen.
 
-After the 5th shift of a hitch, a days-off summary (`daysOff`) replaces camp, then the next season starts.
+After the 5th shift of a hitch, that shift's X-ray sheet shows ("DAY 14 · 6:30 TAILGATE"), then the days-off summary (`daysOff`) replaces the motel night, then the next season starts. Quick shifts show the sheet straight after the shift, labelled as the next morning's tailgate, then the paystub with Griff's tip.
 
 ### How it works
 
@@ -104,7 +105,7 @@ After the 5th shift of a hitch, a days-off summary (`daysOff`) replaces camp, th
   - Rank 3 is the player's name. With no name it falls back to "Bud".
   - In career mode `K()` swaps "Kid" in Griff's lines for: "new guy" (rank 0), "Kid", "Grinder", or the player's name.
   - You can't drop below your current rank.
-- **Rep per shift (`careerBank`):** a finished shift is worth +10, plus or minus these:
+- **Rep per shift:** a finished shift is worth +10, plus or minus these. `careerBank` scores patience and Dylan at the end of the shift; the repair lines and Griff's tip ($60, or $30 if patience was under 60, for zero repairs) come when the sheet is shown (`revealX`):
 
   | Factor | Effect on rep |
   |---|---|
@@ -132,43 +133,86 @@ After the 5th shift of a hitch, a days-off summary (`daysOff`) replaces camp, th
     - Rod can strap: tool call timers +25%.
     - Big-bell torch: preheat ×1.25.
     - Big grinder: grind ×1.25.
-    - Clicky remote: amp drift ×0.6.
+    - Paint-pen marks (shop key `remote`, kept so old saves still own it): amp drift ×0.6.
   - One treat for Griff per shift, which raises starting patience: double-double +8, donut holes +12, jerky +16. Starting patience can go up to 120.
   - Looks: `COV`, `HATS`, `STK`. Three of each are free. The rest are bought, then worn.
   - The helper's 3D look comes from `S3.setHelper`.
-- **Camp (`CAMP`):** one choice per night.
+- **Motel nights (`CAMP`, code still says camp):** one choice per night.
   - Effects carry into the next shift through `C.next`:
     - starting patience;
     - rep;
     - Dylan owing you one, which lets one strike slide;
     - hot pass speed;
     - easier fit-ups.
-  - The raise scene only appears at rank 2 and up. It only works if your last shift had zero repairs.
+  - The raise scene only appears at rank 2 and up. It only works if the most recent X-ray sheet you saw (`C.lastX`) had zero repairs.
 - **HUD:** shows the season and day (e.g. WINTER 7/14) when the HUD is wide enough.
 
 ## Accuracy pass (next, before Round 3)
 
-The owner says the simulation isn't accurate yet. Get the real details from the owner (and Griff) before changing anything. Claude can't watch videos. Open questions:
+The owner answered every question on 2026-12-08. These answers are final; build to them. Make one change at a time and test each before starting the next.
 
-1. **Who does what.** Does the helper really run Griff's heat on the remote during the root, grind the root, preheat and pack the leads? Or do some of those belong to someone else (a preheat hand, or Griff grinding his own root)?
-2. **Order of each joint.** Currently: signal the pipe in → buff the bevels → fit-up → preheat → root → grind → pack up. What's the real order, and what's missing (spacers, clamp release, cleaning between passes)?
-3. **Fit-up.** Who sets the gap and hi-lo on a poor boy crew, and how (line-up clamp and bar, the welder, the fitter)?
-4. **The hot pass.** How soon must it follow the root, and what really happens if the helper is too slow?
-5. **The numbers.** 6010 root amps, preheat temperature, gap, land, hi-lo limits. Current values are typical procedure values, not Griff's.
-6. **The talk and the day.** Start time, breaks, how the foreman acts, lingo that's wrong.
+### What changes
+
+1. **Root heat:** the helper turns the knob **on the welder on the truck** when Griff yells "up" or "down". There is no remote.
+   - Replace "Heat remote" in `PACK` with **"Wire wheel grinder"**. **(done)**
+   - Griff's strike line now says "Set me at 120" instead of "on the remote", and the yellow remote is gone from the 3D helper's hand. **(done)**
+   - The shop's "Clicky remote" becomes **"Paint-pen marks"**: you mark Griff's usual heats on the welder's dial. It keeps the same effect (amp drift ×0.6). **(done)**
+   - The 3D helper walks to the near side of the truck bed beside the welder for the root (`atWelder`), faces it, then walks back for the grind. **(done)**
+2. **Root amps:** **5/32" 6010, about 110–140 A** **(done)**: targets 110–140, gauge 100–140, the whole amp scale moved up 30. Griff still calls changes at the top, sides and bottom.
+3. **Lingo:** "six-o" becomes **"sixty-ten"**. Every other word is fine as it is ("hoarding", "buff", "tiger torch"). **(done)**
+4. **Units:** show gap, land and hi-lo **in inches** (1/16", 3/32"), not mm. **(done)**: shown to the nearest 1/64", reduced (one fit-up tap = 1/64"); zero hi-lo shows "Flush".
+5. **Joint order:** **buff the bevels → signal the pipe in → space it → preheat → root → grind → pack up.** **(done)**: `BASE` order changed; the intro and title-screen text match.
+6. **Spacing (was fit-up):** **(done)**: `FETCH` (the call), `fitSpace` (the hoe signals), `DYSP` (Dylan's lines), `G.sp` (who spaces this joint, picked in `startJoint`). In 3D, Dylan walks to the clamp from the far side so he never walks through the pipe.
+   - **Kurt is the spacer**, not the fitter, and spaces most joints. **Dylan spaces some joints himself.** Dylan spacing a joint is not a strike.
+   - The spacer uses an **external line-up clamp** and checks the gap by sliding a **bare rod stub** into it.
+   - Meanwhile the helper **signals the hoe to nudge the pipe** and hands the spacer what he needs (rod stub, bar, wedges).
+7. **New step, clamp release:** once Griff has about **half the root** in, the **spacer** pulls the clamp and carries it to the next joint. **(done)**: `G.clampOff` is set at half the root; the 3D `lineClamp` shows from signalling until then, and the spacer stands at the clamp the whole time it's on. The clamp just disappears; nobody is shown carrying it.
+8. **Hot pass:** it must start within **about 5 minutes** of the root. Getting caught keeps all three penalties: Griff's patience, X-ray risk and a Dylan strike. **(done)**: the grind's hot pass meter counts down from 5:00 (the meter's 0 to 1 is 5 minutes).
+9. **The day:** **(done)**: `tailgate()` opens every shift with a season-based safety topic and Dylan's talk. `jClock` runs joints from 7:00; lunch (`LUNCH`) replaces the story at the first break at or after about 11:15 and adds 30 minutes. The day ends around 6:15–6:30 PM. The camp story now says 6:30.
+   - A **6:30 tailgate safety meeting**, then drive out on the ROW. The first joint goes in around 7.
+   - **Lunch only:** about 30 minutes in the warm truck around noon, with no coffee breaks.
+   - One camp story mentions a "5 AM safety meeting". Change it to 6:30.
+10. **Dylan, when he isn't spacing:** he drives the ROW in his **pickup**, pulls up when the crew is slow, yells, then leaves. **(done in text)**: the visit opens with his truck sliding to a stop and ends with it halfway down the ROW. A 3D pickup is not built: Dylan's camera (`VIEWS.dylan`) looks away from anywhere a truck could park, so it waits for the Round 3 camera work.
+11. **Nights:** the crew stays in a **motel in town and is paid LOA**, not in a work camp. **(done)**: the camp scenes, the end-screen button ("Back to the motel") and the night header ("MOTEL · NIGHT OF DAY") are reworded.
+    - Camp scenes become motel and town scenes. Code names such as `CAMP` and `camp` can stay; only the text changes.
+12. **X-ray:** the X-ray crew shoots at night, and **repairs are handed out at the morning tailgate**, not "at camp". **(done)**: see "The career loop" above. The end of a shift shows only the day's pay, and the sheet comes out at the next tailgate.
+13. **Joints per day:** still play **4–6 joints**, but the day's tally shows the real count (**about 20–30 roots**) and the clock skips ahead between the joints you play. **(done)**: `G.roots` (20–30; equal to the joint count for orientation and one-joint tests) shows on the tailgate, the between-joint screens ("Roots in"), the paystub header and the X-ray sheet. Career stats and the repair rate still count only the joints you play.
+
+### What stays the same (owner confirmed)
+
+- The helper preheats with the tiger torch and checks it with a temp stick. Preheat is **100°C minimum**.
+- The helper grinds the root.
+- Gap is **1/16" to 3/32"**, land is **1/32" to 1/16"**, and hi-lo is **1/16" maximum**.
+- Pay is $30–38/hr, 12-hour days, overtime after 8 hours and $160/day LOA.
 
 ## Round 3: polish
 
-- Camera cuts.
-- Better-looking characters (real 3D models, if hosted next to the page).
+- Camera cuts, including one that shows Dylan's pickup pulling up (accuracy item 10).
+- Better-looking characters. **Step 1 done (2026-12-08):** `person()` builds rounded people in code: capsule legs that swing when walking (`p.legs`, in `walk()`), a tapered torso with round shoulders, arm capsules, gloves, boots with soles, ears, nose, eyes, beards, and cap-style hard hats with a peak, ridge and lamp strap. The helper's hard hat sticker is on the side. `hood()` is a curved pipeliner shell hinged at the temples, so it sits on the head when flipped up. The parts (`g`, `up`, `hd`, `arms`) are unchanged, so all animation still works. Other realism options offered to the owner, not chosen yet: lighting and materials, wear and textures, real 3D models hosted next to the page.
 - Full soundscape: 6010 and 7018 arcs sound different, plus grinder, torch, diesel idle, wind.
 - An audio folder with slots for Griff's real voice clips. No text-to-speech.
+- **Pipeline video research (2026-12-08):** frames and captions from four YouTube pipeline videos (helper day in the life, tie-in crew, how to grind the bead, helper first day). Owner picked **wagon tracks** first (done, see joint flow step 6; this also dropped the old "That's good weld, leave it" penalty, since the whole root gets ground). Not chosen yet: a clear face shield and tan leather gauntlet gloves on the helper while grinding; a morning supply run (grinding discs, clear hood lenses, earplugs, ice and water). The videos are US summer work, so check anything new against Alberta winter tie-ins with the owner.
+
+## Look and realism (owner decisions)
+
+- **2026-12-08: owner picked concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_night.png`). Camera just outside the hoarding; Griff under the hood, the arc lighting the tarps and throwing his shadow; the helper beside him. Daylight (concept 2) is for driving and walking between joints.
+- **Owner answers for the look (2026-12-08):**
+  - Shelter: **white pop-up canopy, orange tarp walls on three sides, heater outside blowing in through a black duct** (replaces the plywood booth).
+  - Griff's rig: **stays a red crew-cab one-ton with the blue welder** (owner confirmed; an earlier "white" answer came from a wrong description). Add the real-rig details: lead reels, rod oven, bottles, headache rack, ranch bumper, **Top Gunn decal on the door**. No brand names.
+  - Griff: **brown insulated coveralls with reflective tape, leather welding sleeves, long tan gloves, toque under the grey hood.**
+  - Helper: **full winter kit: orange coveralls with tape, hard hat covered in stickers with a lamp, frosted balaclava, safety glasses, long tan gloves, clear face shield that flips down for grinding.**
+  - Build order: shelter, then lighting and materials, then the rig, then people's gear, then pipe markings and the right-of-way. One at a time, checked on screen.
+  - **Done 2026-12-08, step 1 (shelter):** the plywood booth is gone. `build3D` now has a 4.35 x 3.6 m white pop-up canopy (x -1.95 to 2.4, z -1.6 to 2.0, eaves 2.35 m, peaked roof with a snow cap that hides in summer by colour). Orange tarps hang on the back wall and the left wall behind the pipe. The left front and the whole right side are rolled up and tied at the eave, so Rusty, Tanner, Dylan and Kurt can walk in. Also: trampled dirty floor patch, a work light on the back rail, and a heater on a skid behind the back wall with a black ribbed duct poking in under the tarp. The grind camera now sits under the roof. Kurt's standby spot moved from (2.3,-1.4) to (2.75,-1.2) so he isn't standing in a canopy leg.
+  - **Done 2026-12-08, step 2a (arc shadow, owner picked "arc shadow only"):** a spotlight `arcSh` sits at Griff's arc and aims at the back and left tarps, so his shadow stands huge on the tarp and the pipe and bottle shadow the floor. Shadows are on in the renderer, but the shadow map is only redrawn while he welds (`R.shadowMap.autoUpdate=false`, `needsUpdate` each welding frame). The ground, tarps, roof and floor patch only check for shadows while the arc is lit (`setShadows`). People, pipe and clamp cast; transparent stickers don't. Each tarp is two faces: the inside takes the shadow, the outside (`hoardFx.tarp`) glows orange with the arc's flicker. The arc's plain point light is now the same light as the tiger torch (`arcL=torchL`: they never burn together), so the scene still has the same number of lights. Speed (software-rendered test, `fps.py`): plywood booth 22 fps, canopy 19 fps, canopy with arc shadow 18 fps idle, about 8% lower while welding.
+  - Test note: `check_grind.py` can report "Ground through" on a slow run because the bot overshoots between polls; rerun before trusting it.
+- Concept scene: `concepts/concept_src.html` (Three.js r149, same as the game). Build and render with `python concepts/render.py index.html [night day eyes cartoon]`; it copies the Top Gunn logo code in from `index.html`. Its parts (hoarding, white crew-cab welding rig, sideboom, light tower, people with stickered hard hats, balaclavas, frost, gauntlets, crouched welder, pipeliner hood with flat lens and front sticker) are meant to move into the game.
+- Real-world reference (frames from 14 YouTube pipeline videos, mostly Canadian winter tie-ins): pop-up canopy with orange tarp walls and a heater duct; white one-ton crew-cab rigs with welder, lead reels, rod oven and bottles on the deck; hard hats covered in stickers; frosted balaclavas; leather welding jackets and long tan gloves; lighter green coated pipe with paint stripes, marker numbers and bare ends; blinding arc, sparks, headlights and exhaust steam at −34.
 
 ## Testing
 
 Open `index.html?bot` to get the test hooks: `window.__G` (game state), `window.__C` (career save), `window.__F` (actions, including `hub`, `camp`, `campPick`, `daysOff`, `buy`, `look`, `careerShift`, `menu`) and `window.__S3` (3D scene). Add `&n=1` to make every career shift a single joint, for fast tests.
 
-The Playwright bots play good, bad and slow quick shifts. They also run the career loop: sign-on, orientation, camp, shop, a full hitch, days off, every season's look, and a fired-in-career shift. It checks for panel overflow at these sizes:
+The original Playwright bots (not in this repo, and not found on this PC on 2026-12-08) played good, bad and slow quick shifts. They also run the career loop: sign-on, orientation, camp, shop, a full hitch, days off, every season's look, and a fired-in-career shift. It checks for panel overflow at these sizes:
 - 844×390 (phone sideways)
 - 740×300 (Claude app preview)
 - 390×844 (portrait)
