@@ -267,3 +267,16 @@ Looked at real photos (Wikimedia Commons: "Gas pipeline welding, Azna 2017", "Ga
 - Spot reach is now the disc size: 7.2/od/pi % of the way round (2.2 to 5.5 %), not a flat 5.5 %.
 - With a mouse, hovering aims the grinder (pointermove updates `HB.c` for mouse pointers); touch needs a press.
 - Headlamp 0.55 in grind mode (1.5 washed the close-up out).
+
+## Shad's answers for the realism rebuild (2026-12-09)
+Shad: "it doesn't feel like a real welder helper simulation... no multiple choice... like what it's like out at work".
+- Control: walk your helper around third-person. Phone sideways: left thumb stick moves, one big action button on the right that changes with what you're next to, drag the right side to look.
+- While Griff runs the root the helper does all of: grind starts/stops/tie-ins behind him as he goes, run the amperage, hand rod and take stubs, move leads and the ground clamp.
+- Crew order: Griff in front running beads (root), hot pass welder + helper 1-3 joints behind, fill welder + helper 1-3 joints behind them.
+- Line-up: a sideboom holds the next joint; Shayne runs it (moves off the hoe; hoe stays in the background). External cage clamp, Kurt runs it, off once enough root is in.
+- Winter: plywood/tin welding shack set over each joint by sideboom or skid, lights inside.
+- Griff's rig: red 2016 one-ton crew-cab dually, top trim (no logos). Drives along the ROW and parks a few metres off each joint. Regular pickup box with a red diesel engine-drive welder in it; leads off a reel to the joint.
+- Scoring stays but shown in the world: Griff's patience, Dylan's three strikes, X-ray results next morning; no pop-up menus.
+- First playable: walk and work one joint with the new controls. Then make it look real.
+- First joint: NPS 12, 12 m single joints.
+- Page stays public; OK to publish each finished piece.
