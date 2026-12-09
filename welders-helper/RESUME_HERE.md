@@ -3,7 +3,7 @@
 Read this first, then `NOTES.md` (the full build notes; the "Look and realism (owner decisions)" section is the current plan).
 The Desktop button "Welder's Helper - Pick Up Where I Left Off.bat" opens a fresh Claude window that reads this file.
 
-**Last saved:** 2026-12-09. All five look steps done and published. Shad answered on 2026-12-09: the clamp **stays red**, and the new look is **good, move on**. Now on Round 3, camera cuts (see the list at the bottom). Dylan's pickup and the hoe swing cut are done and published. The session updates this file after every step.
+**Last saved:** 2026-12-09. All five look steps done and published. Shad answered on 2026-12-09: the clamp **stays red**, and the new look is **good, move on**. Now on Round 3, camera cuts (see the list at the bottom). Dylan's pickup, the hoe swing cut and the arc strike cut are done and published. The session updates this file after every step.
 
 ## Before touching anything
 
@@ -29,8 +29,8 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 
 - [x] 1. Dylan's pickup (done 2026-12-09, published). Shad picked a **white half-ton crew cab**: amber light bar that flashes, orange whip flag, road salt up the sides, snow on the roof and hood in winter. When Dylan visits, the camera cuts to the truck sliding to a stop down the travel lane (snow spray, dirt in summer), Dylan hops out at the driver door, then it cuts to him striding into the hoarding and yelling. When he leaves he walks back and the truck backs out down the ROW (the hoe blocks the lane ahead). Check: `tests/check_dytruck.py index.html <prefix>`. Pictures: `tests/dyt_*.png` (night), `tests/dyd_*.png` (day), `tests/dys_*.png` (summer).
 - [x] 2. Hoe swing cut (done 2026-12-09, published). When signalling starts, the camera cuts to a shot from up the travel lane: the hoe in front, boom and slings, the next joint lifting off its skids (the skids now stay on the ground), swinging over and coming down to where the helper takes over, the crew waiting in the hoarding behind. Then it cuts back to the helper. It takes 2.6 s every joint; the arrow buttons wait for it, but the "where do you stand" question can be answered while it plays. Check: `tests/check_swing.py index.html <prefix>`. Pictures: `tests/sw_*.png`.
-- [ ] 3. **CURRENT.** Arc strike cut (Shad picked it 2026-12-09; he also said keep the 2.6 s hoe swing on every joint): when the root starts, a close-up on Griff's hood and stinger as he strikes, flash and sparks, his shadow jumping up on the tarp, then back to the joint view.
-- [ ] 4. After that, ask Shad again. Idea left over: Griff's rig driving in at dawn.
+- [x] 3. Arc strike cut (done 2026-12-09, published; Shad also said keep the 2.6 s hoe swing on every joint). When the root starts, the camera cuts to a close-up from in front of the pipe: Griff behind the joint and clamp with his hood up, stinger moving to 12 o'clock, he nods the hood down, strikes (a brighter first flash and a burst of sparks), the tarps light up orange, then about a second into the weld it cuts back to the joint view. Check: `tests/check_strike.py index.html <prefix>`. Pictures: `tests/st_*.png`.
+- [ ] 4. **CURRENT: ask Shad** what's next (one question, recommended first). Idea left over: Griff's rig driving in at dawn. Other Round 3 items in `NOTES.md`: full soundscape, audio folder for Griff's real voice clips.
 
 ## How Shad wants to work
 

@@ -1242,7 +1242,7 @@ function build3D(){
  function puff(who){const s=breath[bi=(bi+1)%breath.length];who.face.getWorldPosition(s.position);who.g.getWorldDirection(tv);s.userData={life:1.6,max:1.6,vx:tv.x*.35,vz:tv.z*.35};s.scale.set(.06,.06,1)}
  const breathT=[1.2,2.1,1.7,2.4];
  // camera: per-task views, drag to orbit, pinch/wheel to zoom
- const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3}};
+ const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85}};
  let vName='wide';const camT=new T.Vector3(0,1.2,0),camTT=new T.Vector3(0,1.2,0);const CV={az:-.7,el:.3,r:7},cv={az:-.7,el:.3,r:7};
  function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1.1?1.18:a<1.5?1.06:1}
  function view(n){vName=n;const v=VIEWS[n];camTT.set(v.t[0],v.t[1],v.t[2]);CV.az=v.az;CV.el=v.el;CV.r=v.r*aspK()}
@@ -1259,7 +1259,7 @@ function build3D(){
  // light presets: sky, hemi, sun, sun elevation, night (work lights)
  const LP={'Dark':[0x070b15,.12,0,.05,1],'First light':[0x1b2442,.2,.04,.05,.9],'Sunrise-ish':[0xc98f7e,.4,.32,.12,.6],'Low sun':[0xa3bad0,.55,.68,.25,.2],'Daylight':[0x8fb2d2,.62,.95,.6,0],'Sun dropping':[0xcf9a74,.46,.48,.14,.35],'Dusk':[0x2a2444,.22,.08,.03,.85],'Dark again':[0x070b15,.12,0,.05,1]};
  const Lc={sky:new T.Color(0x070b15),hemi:.12,sun:0,el:.05,night:1};let Lt='Dark';const tcol=new T.Color(),gcol=new T.Color();
- let shakeA=0,time=0,swT=9,swOn=false;const jw=new T.Vector3(),hang=new T.Vector3(),hp0=new T.Vector3();
+ let shakeA=0,time=0,swT=9,swOn=false,stT=9,wasWeld=false;const jw=new T.Vector3(),hang=new T.Vector3(),hp0=new T.Vector3();
  function walk(p,x,z,dt,spd){const g=p.g,dx=x-g.position.x,dz=z-g.position.z,d=Math.hypot(dx,dz);if(d>.03){const s=Math.min(d,(spd||2.2)*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;g.rotation.y=lerpAng(g.rotation.y,Math.atan2(dx,dz),Math.min(1,dt*8));g.position.y=Math.abs(Math.sin(time*9))*.04;if(p.legs){const w=Math.sin(time*9)*.45;p.legs[0].rotation.x=w;p.legs[1].rotation.x=-w}return true}g.position.y=0;if(p.legs)for(const l of p.legs)l.rotation.x*=.8;return false}
  function face(p,x,z,dt){p.g.rotation.y=lerpAng(p.g.rotation.y,Math.atan2(x-p.g.position.x,z-p.g.position.z),Math.min(1,dt*5))}
  function lerpAng(a,b,t){let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t}
@@ -1310,20 +1310,21 @@ function build3D(){
   grinder.visible=s.mode==='grind'||s.mode==='buff';
   if(me.shield)me.shield.rotation.x=lerp(me.shield.rotation.x,grinder.visible?0:-1.9,Math.min(1,dt*6));
   // Griff's arc on the root
-  const welding=s.weld;
+  const welding=s.weld;if(welding&&!wasWeld)stT=0;wasWeld=welding;stT+=dt;const first=welding&&stT<.2; // the strike: a bright first flash
+  const nod=!welding&&s.strike>0&&s.strike<.5; // Griff nods his hood down just before he strikes
   if(welding&&J){const a=s.prog*Math.PI*2,r=RR+.012,ap=tv.set(jw.x,PY+r*Math.cos(a),r*Math.sin(a)).clone();
-   const amp=clamp((s.amps-90)/60,0,1);arcL.color.setHex(0xcfe4ff);arcL.distance=9;arcL.position.copy(ap).add(new T.Vector3(0,.06,.1));const ai=(.8+amp*3)*(.6+Math.random()*.7);arcL.intensity=ai*.25;
+   const amp=clamp((s.amps-90)/60,0,1);arcL.color.setHex(0xcfe4ff);arcL.distance=9;arcL.position.copy(ap).add(new T.Vector3(0,.06,.1));const ai=(.8+amp*3)*(.6+Math.random()*.7)*(first?1.6:1);arcL.intensity=ai*.25;
    arcSh.position.copy(ap).add(arcOff);arcSh.target.position.set(jw.x-.5,.9,-1.6);arcSh.intensity=ai*1.25;setShadows(true);R.shadowMap.needsUpdate=true;hoardFx.tarp.emissiveIntensity=Math.min(3,.6+ai*.5);
-   arcS.visible=true;arcS.position.copy(ap);const z=(.16+amp*.3)*(.7+Math.random()*.6);arcS.scale.set(z,z,1);
+   arcS.visible=true;arcS.position.copy(ap);const z=(.16+amp*.3)*(.7+Math.random()*.6)*(first?2:1);arcS.scale.set(z,z,1);if(first&&stT<=dt*1.5)emit(ap,26,2.2);
    if(Math.random()<.4+amp*.5)emit(ap,1+Math.round(amp*3),.9+amp*1.4);J.heat=Math.min(1,J.heat+dt*2);GH.lens.color.setHex(0x3dff8a);aimArm(griff.arms[1],ap)}
-  else{arcSh.intensity=0;setShadows(false);hoardFx.tarp.emissiveIntensity=.6;arcS.visible=false;GH.lens.color.setHex(0x0d2b1a);relax(griff.arms[1],dt,-.5,-.15)}
+  else{arcSh.intensity=0;setShadows(false);hoardFx.tarp.emissiveIntensity=.6;arcS.visible=false;GH.lens.color.setHex(0x0d2b1a);if(s.strike>0&&J)aimArm(griff.arms[1],tv.set(jw.x,PY+RR+.06,.02));else relax(griff.arms[1],dt,-.5,-.15)}
   // grinder sparks
   if(s.grind!=null&&J){const a=s.grind*Math.PI*2,gp=tv.set(jw.x,PY+(PR+.01)*Math.cos(a),(PR+.01)*Math.sin(a)).clone();emit(gp,3,1.6,{x:.8,z:.6});aimArm(me.arms[1],gp)}
   if(s.burst&&J){emit(tv.set(jw.x,PY+.2,.06).clone(),50,2.6)}
   for(let i=0;i<SPK;i++){if(sp.l[i]>0){sp.l[i]-=dt;const q=i*3;sp.v[q+1]-=6*dt;sp.p[q]+=sp.v[q]*dt;sp.p[q+1]+=sp.v[q+1]*dt;sp.p[q+2]+=sp.v[q+2]*dt;if(sp.p[q+1]<.02){sp.v[q+1]*=-.3;sp.p[q+1]=.02}if(sp.l[i]<=0)sp.p[q+1]=-10}}
   spG.attributes.position.needsUpdate=true;
   // Griff
-  GH.hp.rotation.x=lerp(GH.hp.rotation.x,welding?0:-1.9,Math.min(1,dt*9));
+  GH.hp.rotation.x=lerp(GH.hp.rotation.x,welding||nod?0:-1.9,Math.min(1,dt*(nod?14:9)));griff.hd.rotation.x=lerp(griff.hd.rotation.x,s.strike>.35&&s.strike<.6?.3:0,Math.min(1,dt*12));
   griff.hd.rotation.y=Math.sin(time*31)*shakeA*.25+(welding?0:Math.sin(time*.5)*.25);
   griff.up.rotation.x=.3+(welding?.12:0)+Math.sin(time*1.6)*.015;
   griff.arms[0].rotation.x=lerp(griff.arms[0].rotation.x,welding?-1.0:-.3,dt*4);
@@ -1650,7 +1651,7 @@ function release(){
 /* ---- 5: run Griff's heat on the root ---- */
 function enterRoot(){
  const base=irand(116,126),tg=[base];tg[1]=clamp(base+pick([-7,-5,5,7]),110,140);tg[2]=clamp(tg[1]+pick([-8,-6,5,6]),110,140);
- G.mode='root';S3.view('joint');
+ G.mode='root';S3.cut('strike');
  const t=G.t={tg,seg:0,target:tg[0],amps:G.amps,band:4,prog:0,dur:rand(11.5,13)-Math.min(2,G.j*.35)+(G.j===0?2:0),grace:1.1,inT:0,wT:0,hotT:0,coldT:0,risk:0,flares:0,drift:0,dT:0,yell:1.2,done:false,def:[]};
  const ap=x=>clamp((x-90)/60,0,1)*100;
  taskHead('root',"Griff's root · 6010 downhill",'Keep the amps in the green. He calls changes on the way around.');
@@ -1674,6 +1675,7 @@ function updRootUI(){
 }
 function updRoot(dt){
  const t=G.t;if(t.done)return;
+ t.ct=(t.ct||0)+dt;if(!t.back&&t.ct>=2){t.back=1;S3.cut('joint')} // close-up on the strike, then back to the joint view
  t.dT-=dt;if(t.dT<=0){t.dT=rand(.7,1.3);t.drift=rand(-1,1)*(1.1+G.j*.15)*G.drift}
  t.amps=clamp(t.amps+t.drift*dt,90,150);
  if(t.grace>0){t.grace-=dt;updRootUI();return}
@@ -2181,7 +2183,7 @@ function frame(now){
  const sig=G&&tk==='signal'&&(m==='signal'||m==='verdict');
  const grindA=m==='grind'&&t&&t.act>=0?t.spots[t.act].p/100:m==='grind'&&t&&t.sa>=0?t.sp/100:m==='buff'&&t&&t.act>=0&&t.segs[t.act]&&t.segs[t.act].d?t.act/8:null;
  const CL=!!G&&!!G.tasks&&!G.clampOff&&G.ti>=G.tasks.indexOf('signal')&&G.ti<=G.tasks.indexOf('root');
- S3.update(dt,{j:G?G.j:0,mode:vis,torch:IN.torch,T:m==='preheat'&&t?t.T:0,amps:m==='root'&&t?t.amps:0,weld:m==='root'&&t&&!t.done&&t.grace<=0,prog:m==='root'&&t?t.prog:0,
+ S3.update(dt,{j:G?G.j:0,mode:vis,torch:IN.torch,T:m==='preheat'&&t?t.T:0,amps:m==='root'&&t?t.amps:0,weld:m==='root'&&t&&!t.done&&t.grace<=0,strike:m==='root'&&t&&!t.done?Math.max(0,t.grace):0,prog:m==='root'&&t?t.prog:0,
   amb:G?amb():-30,burst:G&&G.burst,placed:G?G.placed:true,hang:sig&&!G.placed&&m==='signal'?{x:t.x+Math.sin(now0*1.7)*.02,y:t.y}:null,cmd:m==='signal'&&t?t.cmd:'S',
   grind:grindA,chase:m==='grind'&&t?t.chase:(m==='verdict'&&tk==='grind'&&G.vd&&G.vd.v.strike?1:0),dylan:G?G.dyl:0,clampOn:CL,dySpace:CL&&G.sp==='dylan'});
  if(G)G.burst=0;
