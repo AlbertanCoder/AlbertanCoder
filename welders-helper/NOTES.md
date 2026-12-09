@@ -146,6 +146,17 @@ After the 5th shift of a hitch, a days-off summary (`daysOff`) replaces camp, th
   - The raise scene only appears at rank 2 and up. It only works if your last shift had zero repairs.
 - **HUD:** shows the season and day (e.g. WINTER 7/14) when the HUD is wide enough.
 
+## Accuracy pass (next, before Round 3)
+
+The owner says the simulation isn't accurate yet. Get the real details from the owner (and Griff) before changing anything. Claude can't watch videos. Open questions:
+
+1. **Who does what.** Does the helper really run Griff's heat on the remote during the root, grind the root, preheat and pack the leads? Or do some of those belong to someone else (a preheat hand, or Griff grinding his own root)?
+2. **Order of each joint.** Currently: signal the pipe in → buff the bevels → fit-up → preheat → root → grind → pack up. What's the real order, and what's missing (spacers, clamp release, cleaning between passes)?
+3. **Fit-up.** Who sets the gap and hi-lo on a poor boy crew, and how (line-up clamp and bar, the welder, the fitter)?
+4. **The hot pass.** How soon must it follow the root, and what really happens if the helper is too slow?
+5. **The numbers.** 6010 root amps, preheat temperature, gap, land, hi-lo limits. Current values are typical procedure values, not Griff's.
+6. **The talk and the day.** Start time, breaks, how the foreman acts, lingo that's wrong.
+
 ## Round 3: polish
 
 - Camera cuts.
