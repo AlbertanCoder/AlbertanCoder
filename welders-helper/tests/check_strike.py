@@ -20,8 +20,15 @@ with sync_playwright() as p:
     pg.wait_for_timeout(2500)
     pg.evaluate("__G().placed=true;__G().ti=__G().tasks.indexOf('root');enterRoot()")
     n = 0
-    for at, what in [(.3, "hood up, stinger in"), (.8, "nodding the hood down"), (1.18, "strike"), (1.7, "welding, still close"), (2.4, "back to the joint view")]:
+    for at, what in [(.3, "hood up, stinger in"), (.8, "nodding the hood down"), (1.18, "strike"), (1.7, "welding, still close"), (2.4, "cut to the open-side view")]:
         pg.wait_for_function(f"((__G().t.ct||0)>={at})&&(freeze(),true)", polling=10, timeout=15000); n += 1
+        state = pg.evaluate(STATE); pg.wait_for_timeout(300)
+        pg.screenshot(path=str(here / f"{prefix}_{n}.png")); pg.evaluate("thaw()")
+        print(n, what, "|", state)
+    pg.evaluate("__G().t.prog=.49")
+    for what, cond in [("swap: arc out", "__G().t.sw>0&&__G().t.sw<1.2"), ("far side close-up, nodding", "__G().t.side&&__G().t.sw>0&&__G().t.sw<.35"),
+                       ("far side welding", "__G().t.b2>.4"), ("back to the open-side view", "__G().t.back2")]:
+        pg.wait_for_function(f"({cond})&&(freeze(),true)", polling=10, timeout=15000); n += 1
         state = pg.evaluate(STATE); pg.wait_for_timeout(300)
         pg.screenshot(path=str(here / f"{prefix}_{n}.png")); pg.evaluate("thaw()")
         print(n, what, "|", state)

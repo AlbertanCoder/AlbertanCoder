@@ -14,9 +14,9 @@ with sync_playwright() as p:
     worst_gap, worst_clear = 0, 9
     while True:
         pg.wait_for_timeout(500)
-        r = pg.evaluate("(()=>{const t=__G().t;if(!t||__G().mode!=='root'||t.done)return null;const c=__S3.rodCheck();return {prog:t.prog,grace:t.grace,...c}})()")
+        r = pg.evaluate("(()=>{const t=__G().t;if(!t||__G().mode!=='root'||t.done)return null;const c=__S3.rodCheck();return {prog:t.prog,grace:t.grace,pause:t.sw>0,...c}})()")
         if r is None: break
-        if r["grace"] > .3: continue
+        if r["grace"] > 0 or r["pause"]: continue  # no arc while he gets ready or swaps sides
         worst_gap = max(worst_gap, r["gap"]); worst_clear = min(worst_clear, r["clear"])
         print(f"weld {r['prog']*100:3.0f}%: tip {r['gap']*100:4.1f} cm from the arc, rod {r['clear']*100:5.1f} cm clear of the pipe, rod {r['len']*100:4.1f} cm long")
     ok = worst_gap < .03 and worst_clear > -.005

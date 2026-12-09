@@ -773,7 +773,7 @@ const chime=()=>{tone(784,.1,'triangle',.07);setTimeout(()=>tone(1175,.16,'trian
 const bang=()=>{tone(70,.35,'square',.14);tone(180,.2,'sawtooth',.06)};
 
 /* ======================= 3D SCENE ======================= */
-const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
+const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
 if(!window.THREE)$('no3d').hidden=false;
 
 function build3D(){
@@ -845,10 +845,14 @@ function build3D(){
  function mkJoint(j){const g=new T.Group();g.position.set(j*SEC,PY,0);pipe.add(g);
   const bm=M(0x8e959c,{emissive:0x000000});const bev=new T.Mesh(new T.CylinderGeometry(PR+.003,PR+.003,.07,32,1,true),bm);bev.rotation.z=Math.PI/2;g.add(bev);
   const gap=new T.Mesh(new T.TorusGeometry(PR+.002,.0045,6,48),M(0x111111));gap.rotation.y=Math.PI/2;g.add(gap);
-  const hold=new T.Group();g.add(hold);const mat=Ph(0x9aa1a8,70,{emissive:0xff5a10,emissiveIntensity:0});const ring=new T.Mesh(new T.BufferGeometry(),mat);ring.rotation.set(0,Math.PI/2,Math.PI/2);hold.add(ring);
-  const o={g,bm,gap,ring,mat,hold,arc:-1,heat:0,T:-30};joints[j]=o;return o}
- function bead(j,prog){const J=joints[j];if(!J)return;const a=clamp(prog,0,1)*Math.PI*2;if(Math.abs(a-J.arc)<.04)return;J.arc=a;J.ring.geometry.dispose();
-  J.ring.geometry=a<.02?new T.BufferGeometry():new T.TorusGeometry(RR,RT,6,Math.max(4,Math.round(64*a/6.283)),a);if(prog>=1)J.gap.visible=false}
+  const hold=new T.Group();g.add(hold);const mat=Ph(0x9aa1a8,70,{emissive:0xff5a10,emissiveIntensity:0});const ring=new T.Mesh(new T.BufferGeometry(),mat);ring.rotation.set(0,Math.PI/2,Math.PI/2);hold.add(ring);const ring2=new T.Mesh(new T.BufferGeometry(),mat);ring2.rotation.copy(ring.rotation);hold.add(ring2);
+  const o={g,bm,gap,ring,ring2,mat,hold,arc:-1,heat:0,T:-30};joints[j]=o;return o}
+  // the root goes in as two downhill halves: 12 down to 6 on Griff's side (negative angles), then 12 down to 6 on the far side
+ const arcOf=p=>p<.5?-p*Math.PI*2:(p-.5)*Math.PI*2;
+ function bead(j,prog){const J=joints[j];if(!J)return;prog=clamp(prog,0,1);const a=prog*Math.PI*2;if(Math.abs(a-J.arc)<.04&&prog<1)return;J.arc=a;
+  const a1=Math.min(prog,.5)*Math.PI*2,a2=Math.max(0,prog-.5)*Math.PI*2;
+  const half=(m,len,start)=>{m.geometry.dispose();if(len<.02){m.geometry=new T.BufferGeometry();return}const g=new T.TorusGeometry(RR,RT,6,Math.max(4,Math.round(64*len/6.283)),len);g.rotateZ(start);m.geometry=g};
+  half(J.ring,a1,-a1);half(J.ring2,a2,0);if(prog>=1)J.gap.visible=false}
  function cap(j){const J=joints[j];if(!J)return;bead(j,1);J.hold.scale.set(2.4,1.6,1.6);J.mat.color.setHex(0xb4bac0)}
  // line-up clamp: an external cage clamp, like the real ones. Two hinged rings of flat bar either side of the joint, short bridge bars
  // across the joint with jack bolts and pads on the pipe, a toggle latch at the top and a long lever. The root goes in between the bars.
@@ -1201,7 +1205,8 @@ function build3D(){
  const GH=hood(griff,0xbfc2c3,true);// light grey, like the real hood in the owner's photo
  let rodMesh=null;const stinger=new T.Group();griff.arms[1].add(stinger);stinger.position.set(0,-.62,0);
  {const s=new T.Mesh(new T.CylinderGeometry(.02,.02,.2,6),M(0x111111));s.position.y=-.06;stinger.add(s);const r=rodMesh=new T.Mesh(new T.CylinderGeometry(.004,.004,.3,4),M(0xc9b48a));r.position.set(0,-.29,0);stinger.add(r)}
- griff.g.position.set(-.28,0,-.68);griff.g.rotation.y=.25;
+ griff.g.position.set(-.28,0,-.68);griff.g.rotation.y=.25;let cutNext=false;
+ function griffSide(k){griff.g.position.set(-.28,0,k?.68:-.68);griff.g.rotation.y=k?Math.PI-.25:.25;if(!k)cutNext=true} // far side for the second half of the root
  const me=person({cov:0xff6a13,refl:0xdfe4ea,reflE:0x3a3d40,glove:0xa8834f,gaunt:1,bala:1,glasses:1,shield:1,lean:.18,vest:1,hat:0xc9ced3,sticker:1,stickers:10,lamp:1,light:1});
 
  const grinder=new T.Group();me.arms[1].add(grinder);grinder.position.set(0,-.66,.05);box(grinder,.07,.07,.24,Ph(0x2f80c8,50),0,0,0);{const d=new T.Mesh(new T.CylinderGeometry(.06,.06,.01,16),M(0x555a60));d.position.set(0,-.04,.1);grinder.add(d)}
@@ -1242,12 +1247,12 @@ function build3D(){
  function puff(who){const s=breath[bi=(bi+1)%breath.length];who.face.getWorldPosition(s.position);who.g.getWorldDirection(tv);s.userData={life:1.6,max:1.6,vx:tv.x*.35,vz:tv.z*.35};s.scale.set(.06,.06,1)}
  const breathT=[1.2,2.1,1.7,2.4];
  // camera: per-task views, drag to orbit, pinch/wheel to zoom
- const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85}};
+ const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85}};
  let vName='wide';const camT=new T.Vector3(0,1.2,0),camTT=new T.Vector3(0,1.2,0);const CV={az:-.7,el:.3,r:7},cv={az:-.7,el:.3,r:7};
  function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1.1?1.18:a<1.5?1.06:1}
- function view(n){vName=n;const v=VIEWS[n];camTT.set(v.t[0],v.t[1],v.t[2]);CV.az=v.az;CV.el=v.el;CV.r=v.r*aspK()}
+ function view(n){if(cutNext){cutNext=false;return cut(n)}vName=n;const v=VIEWS[n];camTT.set(v.t[0],v.t[1],v.t[2]);CV.az=v.az;CV.el=v.el;CV.r=v.r*aspK()}
  // a hard cut instead of a glide; cutting to Dylan's view skips him ahead so he's a couple of steps from his spot
- function cut(n){view(n);camT.copy(camTT);cv.az=CV.az;cv.el=CV.el;cv.r=CV.r;
+ function cut(n){cutNext=false;view(n);camT.copy(camTT);cv.az=CV.az;cv.el=CV.el;cv.r=CV.r;
   if(n==='dylan'&&dylan.g.visible){const p=dylan.g.position,dx=1.95-p.x,dz=1.55-p.z,d=Math.hypot(dx,dz);if(d>1.8){p.x=1.95-dx/d*1.8;p.z=1.55-dz/d*1.8;dylan.g.rotation.y=Math.atan2(dx,dz)}}}
  {const ptrs=new Map();let pd=0;const c=R.domElement;
   c.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});c.setPointerCapture(e.pointerId);if(ptrs.size===2){const[a,b]=[...ptrs.values()];pd=Math.hypot(a.x-b.x,a.y-b.y)}});
@@ -1312,7 +1317,7 @@ function build3D(){
   // Griff's arc on the root
   const welding=s.weld;if(welding&&!wasWeld)stT=0;wasWeld=welding;stT+=dt;const first=welding&&stT<.2; // the strike: a bright first flash
   const nod=!welding&&s.strike>0&&s.strike<.5; // Griff nods his hood down just before he strikes
-  if(welding&&J){const a=s.prog*Math.PI*2,r=RR+.012,ap=tv.set(jw.x,PY+r*Math.cos(a),r*Math.sin(a)).clone();
+  if(welding&&J){const a=arcOf(s.prog),r=RR+.012,ap=tv.set(jw.x,PY+r*Math.cos(a),r*Math.sin(a)).clone();
    const amp=clamp((s.amps-90)/60,0,1);arcL.color.setHex(0xcfe4ff);arcL.distance=9;arcL.position.copy(ap).add(new T.Vector3(0,.06,.1));const ai=(.8+amp*3)*(.6+Math.random()*.7)*(first?1.6:1);arcL.intensity=ai*.25;
    arcSh.position.copy(ap).add(arcOff);arcSh.target.position.set(jw.x-.5,.9,-1.6);arcSh.intensity=ai*1.25;setShadows(true);R.shadowMap.needsUpdate=true;hoardFx.tarp.emissiveIntensity=Math.min(3,.6+ai*.5);
    arcS.visible=true;arcS.position.copy(ap);const z=(.16+amp*.3)*(.7+Math.random()*.6)*(first?2:1);arcS.scale.set(z,z,1);if(first&&stT<=dt*1.5)emit(ap,26,2.2);
@@ -1326,7 +1331,7 @@ function build3D(){
   // Griff
   GH.hp.rotation.x=lerp(GH.hp.rotation.x,welding||nod?0:-1.9,Math.min(1,dt*(nod?14:9)));griff.hd.rotation.x=lerp(griff.hd.rotation.x,s.strike>.35&&s.strike<.6?.3:0,Math.min(1,dt*12));
   griff.hd.rotation.y=Math.sin(time*31)*shakeA*.25+(welding?0:Math.sin(time*.5)*.25);
-  griff.up.rotation.x=.3+(welding?.12:0)+Math.sin(time*1.6)*.015;
+  griff.up.rotation.x=.3+(welding||s.strike>0?.12:0)+Math.sin(time*1.6)*.015;
   griff.arms[0].rotation.x=lerp(griff.arms[0].rotation.x,welding?-1.0:-.3,dt*4);
   // helper: walks to where the task is
   const mt=s.mode==='signal'?[1.3,3.5]:s.mode==='root'?[atWelder.x,atWelder.z]:s.mode==='pack'?[-1.7,.9]:s.mode==='grind'||s.mode==='buff'?[.78,-.74]:s.mode==='fit'?[.75,.6]:[.95,.42];
@@ -1409,7 +1414,7 @@ function build3D(){
  new ResizeObserver(()=>{resize()}).observe(host);resize();view('rig');
  for(const p of[griff,me,dylan,kurt,rusty,tanner])p.g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},
+ return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
 }
@@ -1452,6 +1457,7 @@ function startJoint(j){
 function runTask(){
  G.clock=jClock(G.j+G.ti/G.tasks.length);
  S3.light(lightAt(G.clock));updHUD();
+ if(G.gside){G.gside=0;S3.griffSide(0)} // Griff back on his own side; the next view cuts so the jump isn't seen
  ({signal:enterSignal,buff:enterBuff,fit:enterFit,preheat:enterPreheat,root:enterRoot,grind:enterGrind,pack:enterPack,tool:enterTool,prob:enterProb})[G.tasks[G.ti]]();
 }
 function next(){G.ti++;if(G.ti<G.tasks.length)return runTask();jointDone()}
@@ -1683,17 +1689,20 @@ function updRootUI(){
  const z=$('rZ');z.style.left=ap(t.target-t.band)+'%';z.style.width=(ap(t.target+t.band)-ap(t.target-t.band))+'%';
  const s=$('aS');if(Math.abs(d)<=t.band){s.textContent='In the green';s.className='st g'}else{s.textContent=(d>0?'Too hot · −':'Too cold · +')+Math.abs(d)+' A';s.className='st w'}
  $('aN').style.left=ap(t.amps)+'%';$('mR').style.width=t.risk*100+'%';$('rP').style.width=t.prog*100+'%';
- $('rSeg').textContent=t.grace>0?'STRIKING':t.prog<.34?'TOP':t.prog<.67?'SIDES':'BOTTOM';
+ const hp=t.prog<.5?t.prog*2:(t.prog-.5)*2;$('rSeg').textContent=t.grace>0?'STRIKING':t.sw>0?'OTHER SIDE':hp<.34?'TOP':hp<.67?'SIDE':'BOTTOM';
 }
 function updRoot(dt){
  const t=G.t;if(t.done)return;
- t.ct=(t.ct||0)+dt;if(!t.back&&t.ct>=2){t.back=1;S3.cut('joint')} // close-up on the strike, then back to the joint view
+ t.ct=(t.ct||0)+dt;if(!t.back&&t.ct>=2){t.back=1;S3.cut('joint2')} // close-up on the strike, then a view from the open side that shows both halves of the root
+ if(t.side&&!t.back2&&!(t.sw>0)){t.b2=(t.b2||0)+dt;if(t.b2>=.9){t.back2=1;S3.cut('joint2')}}
  t.dT-=dt;if(t.dT<=0){t.dT=rand(.7,1.3);t.drift=rand(-1,1)*(1.1+G.j*.15)*G.drift}
  t.amps=clamp(t.amps+t.drift*dt,90,150);
  if(t.grace>0){t.grace-=dt;updRootUI();return}
+ // half way: Griff's side is in (12 down to 6). Arc out, clamp off, he goes round to the far side and starts again at 12
+ if(t.sw>0){t.sw-=dt;if(!t.side&&t.sw<=.9){t.side=1;G.gside=1;S3.griffSide(1);S3.cut('strike2');say('griff',pick([`Other side. Set me back at ${t.target}.`,`Top again. ${t.target}, bud.`,`Back to ${t.target} for the top.`]))}updRootUI();return}
  t.prog+=dt/t.dur;t.wT+=dt;
- if(!G.clampOff&&t.prog>=.5){G.clampOff=1;say(spK(),pick(spD()?["Clamp's off! GO GO GO!","Clamp's off! Love it!"]:["Clamp's off.","Pulling the clamp. Keep 'er lit.","Clamp's coming off."]))}
- const seg=t.prog<.34?0:t.prog<.67?1:2;
+ if(!t.swapped&&t.prog>=.5){t.swapped=1;t.prog=.5;t.sw=1.6;G.clampOff=1;t.seg=0;t.target=t.tg[0];tone(660,.08,'square',.05);say(spK(),pick(spD()?["Clamp's off! GO GO GO!","Clamp's off! Love it!"]:["Clamp's off.","Pulling the clamp. Keep 'er lit.","Clamp's coming off."]));updRootUI();return}
+ const hp=t.prog<.5?t.prog*2:(t.prog-.5)*2,seg=hp<.34?0:hp<.67?1:2;
  if(seg!==t.seg){const o=t.target;t.seg=seg;t.target=t.tg[seg];const df=t.target-o;tone(660,.08,'square',.05);
   say('griff',df>0?pick([`Gimme ${df}! ${t.target}!`,`Bump me ${df}, it's freezing up!`,`Up ${df}! Hurry up fuck!`]):pick([`Drop me ${-df}! ${t.target}!`,`Back it off ${-df}, I'm at the bottom!`,`Down ${-df}! I'm blowing out!`]))}
  const dist=Math.abs(t.amps-t.target),inZ=dist<=t.band;
@@ -2195,7 +2204,7 @@ function frame(now){
  const sig=G&&tk==='signal'&&(m==='signal'||m==='verdict');
  const grindA=m==='grind'&&t&&t.act>=0?t.spots[t.act].p/100:m==='grind'&&t&&t.sa>=0?t.sp/100:m==='buff'&&t&&t.act>=0&&t.segs[t.act]&&t.segs[t.act].d?t.act/8:null;
  const CL=!!G&&!!G.tasks&&!G.clampOff&&G.ti>=G.tasks.indexOf('signal')&&G.ti<=G.tasks.indexOf('root');
- S3.update(dt,{j:G?G.j:0,mode:vis,torch:IN.torch,T:m==='preheat'&&t?t.T:0,amps:m==='root'&&t?t.amps:0,weld:m==='root'&&t&&!t.done&&t.grace<=0,strike:m==='root'&&t&&!t.done?Math.max(0,t.grace):0,prog:m==='root'&&t?t.prog:0,
+ S3.update(dt,{j:G?G.j:0,mode:vis,torch:IN.torch,T:m==='preheat'&&t?t.T:0,amps:m==='root'&&t?t.amps:0,weld:m==='root'&&t&&!t.done&&t.grace<=0&&!(t.sw>0),strike:m==='root'&&t&&!t.done?(t.grace>0?t.grace:t.sw>0&&t.side?t.sw:0):0,prog:m==='root'&&t?t.prog:0,
   amb:G?amb():-30,burst:G&&G.burst,placed:G?G.placed:true,hang:sig&&!G.placed&&m==='signal'?{x:t.x+Math.sin(now0*1.7)*.02,y:t.y}:null,cmd:m==='signal'&&t?t.cmd:'S',
   grind:grindA,chase:m==='grind'&&t?t.chase:(m==='verdict'&&tk==='grind'&&G.vd&&G.vd.v.strike?1:0),dylan:G?G.dyl:0,clampOn:CL,dySpace:CL&&G.sp==='dylan'});
  if(G)G.burst=0;
