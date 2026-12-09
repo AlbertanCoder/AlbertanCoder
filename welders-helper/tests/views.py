@@ -19,6 +19,9 @@ with sync_playwright() as p:
             pg.mouse.move(400, 360); pg.mouse.down()
             for k in range(1, 21): pg.mouse.move(400 + int(opt["drag"]) * k / 20, 360 + int(opt.get("dragy", 0)) * k / 20)
             pg.mouse.up()
+        if "wheel" in opt:
+            pg.mouse.move(400, 360)
+            for k in range(10): pg.mouse.wheel(0, int(opt["wheel"]) / 10); pg.wait_for_timeout(60)
         pg.wait_for_timeout(int(opt.get("wait", 2500)))
         out = here / f"{prefix}_{v}.png"; pg.screenshot(path=str(out)); print(v, "->", out.name)
     print("errors:", errs or "none")

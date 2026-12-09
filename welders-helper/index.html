@@ -826,7 +826,15 @@ function build3D(){
  {const gF=new T.CylinderGeometry(PR,PR,SEC-.34,30,1,true);gF.rotateZ(Math.PI/2);const gB=new T.CylinderGeometry(PR,PR,.17,30,1,true);gB.rotateZ(Math.PI/2);
   const gS=new T.CylinderGeometry(PR+.01,PR+.01,SEC-1.8,16,1,true,Math.PI/2-.75,1.5);gS.rotateZ(Math.PI/2);
   const gE=new T.RingGeometry(PR*.93,PR,30);gE.rotateY(Math.PI/2);
-  const mF=Ph(0x2d6a58,35,{side:T.DoubleSide}),mB=Ph(0x8e959c,90,{specular:0x666666,side:T.DoubleSide}),mS=M(0xf6f9fc),gK=new T.BoxGeometry(.2,.16,1.15),mK=M(0x7a5634);
+  // pipe coating as one texture shared by every length: green coating with handling scuffs, two mill colour bands near one end,
+  // and the mill stencil running along the pipe (spec, size, wall, coating, heat number). Letters stand up toward the top of the pipe.
+  const fbeT=(()=>{const c=document.createElement('canvas');c.width=256;c.height=2048;const x=c.getContext('2d');x.fillStyle='#3a8268';x.fillRect(0,0,256,2048);
+   for(let i=0;i<260;i++){x.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.08)';x.fillRect(Math.random()*256,Math.random()*2048,1+Math.random()*3,6+Math.random()*40)}
+   x.fillStyle='#f2c230';x.fillRect(0,60,256,10);x.fillStyle='#c8322a';x.fillRect(0,78,256,10);
+   const od={8:'8.625',10:'10.750',12:'12.750',16:'16.000'}[JOB.pipe.nps]||'12.750';
+   x.save();x.fillStyle='rgba(240,244,240,.85)';x.font='bold 12px monospace';x.translate(30,320);x.rotate(Math.PI/2);for(const k of[0,820])x.fillText(`API 5L X52 PSL2   ${od}" OD x 0.250" WT   FBE   HEAT 4471`,k,0);x.restore();
+   const t=new T.CanvasTexture(c);t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());return t})();
+  const mF=Ph(0xffffff,35,{map:fbeT,side:T.DoubleSide}),mB=Ph(0x8e959c,90,{specular:0x666666,side:T.DoubleSide}),mS=M(0xf6f9fc),gK=new T.BoxGeometry(.2,.16,1.15),mK=M(0x7a5634);
   for(let i=-6;i<=15;i++){const g=new T.Group();g.position.set(i*SEC+SEC/2,PY,i>0?2.7:0);g.add(new T.Mesh(gF,mF));
    for(const sx of[-1,1]){const b=new T.Mesh(gB,mB);b.position.x=sx*(SEC/2-.085);g.add(b);const e=new T.Mesh(gE,mB);e.position.x=sx*SEC/2;g.add(e)}g.add(new T.Mesh(gS,mS));
    const sk=new T.Group();g.add(sk);for(const sx of[-3.6,3.6])for(let k=0;k<4;k++){const s=new T.Mesh(gK,mK);s.position.set(sx+(k%2?.04:0),-PY+.08+k*.16,0);s.rotation.y=k%2?.06:-.04;sk.add(s)}
