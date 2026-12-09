@@ -1282,7 +1282,10 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  const dylan=person({cov:0x2f3a48,top:0xb6e33a,refl:0xeef7c8,reflE:0x30380c,glove:0x3a3f46,lean:.08,vest:1,hat:0xffffff,beard:0x6b4a2e});
  {const can=new T.Mesh(new T.CylinderGeometry(.033,.033,.12,10),Ph(0x1fc63a,90));can.position.set(0,-.66,.04);dylan.arms[0].add(can)}
  dylan.g.position.set(-3,0,5);dylan.g.visible=false;
- const rusty=person({cov:0x3d3f43,refl:0xdfe36a,reflE:0x2a2c08,glove:0x8a6a3e,beard:0x8a5a2a,lean:.3});hood(rusty,0x6b7078,false);
+ const rusty=person({cov:0x3d3f43,refl:0xdfe36a,reflE:0x2a2c08,glove:0x8a6a3e,beard:0x8a5a2a,lean:.3});const RH=hood(rusty,0x6b7078,false);RH.hp.rotation.x=-1.9;
+ // Rusty's stinger and rod, same as Griff's, so he can actually run the hot pass instead of standing next to a floating arc
+ const RW={arm:rusty.arms[1],st:new T.Group(),rod:null,t:0};rusty.arms[1].add(RW.st);RW.st.position.set(0,-.62,0);
+ {const s=new T.Mesh(new T.CylinderGeometry(.02,.017,.2,8),M(0x1a1714));s.position.y=-.06;RW.st.add(s);const jaw=new T.Mesh(new T.BoxGeometry(.03,.05,.04),Ph(0x8a5230,40,{specular:0x553322}));jaw.position.y=-.17;RW.st.add(jaw);const r=RW.rod=new T.Mesh(new T.CylinderGeometry(.0045,.0045,.3,6),M(0xc2a596));r.position.set(0,-.29,0);RW.st.add(r)}
  const shayne=person({cov:0x2b2f36,top:0x2b2f36,refl:0xdfe36a,reflE:0x2a2c08,glove:0x222222,lean:.1,vest:1,hat:0xffd23f,stickers:4,sc:7,beard:0x4a3826});shayne.g.position.set(3.9,0,3.4);shayne.g.visible=false;// only for his Day 1 intro; the rest of the time he's in the cab
  const tanner=person({cov:0x2c5f3a,refl:0xdfe4ea,reflE:0x3a3d40,glove:0x222222,lean:.18,vest:1,hat:0xff8a1f,lamp:1,stickers:5,sc:5,glasses:1});
  // tiger torch
@@ -1562,16 +1565,24 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   lineClamp.visible=!!s.clampOn;
  const kt=s.clampOn&&!s.dySpace?[.9,-.75]:[2.75,-1.2];if(!walk(kurt,kt[0],kt[1],dt,1.8))face(kurt,0,0,dt);
   relax(kurt.arms[1],dt,s.mode==='fit'?-1.2:-.25,-.15);
-  // hot pass crew: working the joint behind, or coming up to catch you
-  const hx=-12+.35+clamp(s.chase,0,1)*10.1;walk(rusty,hx,.9,dt,3);walk(tanner,hx-.9,1.6,dt,3);
-  if(rusty.g.position.x<-10.5){face(rusty,-12,0,dt);face(tanner,-12,0,dt)}
-  const rw=s.chase<.02&&rusty.g.position.x<-10.5&&Math.sin(time*.7)>-.3;
-  if(rw){const ap=tv.set(pipe.position.x+(s.j-1)*SEC,PY+PR+.01,.05);arc2S.visible=true;arc2S.position.copy(ap);const z=.22*(.7+Math.random()*.6);arc2S.scale.set(z,z,1)}else{arc2S.visible=false}
+  // hot pass crew: Rusty runs the hot pass on the joint behind (right at the pipe, hood down, stinger on it, the arc running downhill round his side),
+  // flips his hood up between rods, or comes up to catch you with his hood down and his stinger out. The arc only burns when he's at the joint welding.
+  const hjx=pipe.position.x+(s.j-1)*SEC,atJ=s.chase<.02,hx=-12+.35+clamp(s.chase,0,1)*10.1;
+  const rMov=walk(rusty,atJ?.24-SEC:hx,atJ?.62:.9,dt,3);walk(tanner,atJ?-.85-SEC:hx-.9,atJ?1.15:1.6,dt,3);// Tanner stands off Rusty's shoulder, where he can see the hot pass
+  if(rusty.g.position.x<-10.5){face(rusty,atJ?.06-SEC:-12,0,dt);face(tanner,-12,0,dt)}
+  RW.t=(RW.t+dt)%7.5;// about 5 s burning a rod, then 2.5 s knocking the stub out and loading the next one
+  const rAt=atJ&&!rMov&&introK!=='tg'&&Math.abs(hjx+SEC)<.05,rw=rAt&&RW.t<5,rNod=rAt&&RW.t>7.25;
+  if(rw){const a=-.1+RW.t/5*1.2,r=RR+.014,ap=tv.set(hjx,PY+r*Math.cos(a),r*Math.sin(a)),f=RW.t<.12;
+   arc2S.visible=true;arc2S.position.copy(ap);const z=.2*(.7+Math.random()*.6)*(f?1.8:1);arc2S.scale.set(z,z,1);
+   if(f||Math.random()<.45)emit(ap,f?5:1,.9,ARCSP);stick(ap,a,RW)}
+  else{arc2S.visible=false;unstick(RW);relax(rusty.arms[1],dt,s.chase>.9?-1.0:-.35,.12)}
+  RH.hp.rotation.x=lerp(RH.hp.rotation.x,rw||rNod||s.chase>.9?0:-1.9,Math.min(1,dt*(rNod?14:9)));RH.lens.color.setHex(rw?0x3dff8a:0x0d2b1a);
+  rusty.up.rotation.x=lerp(rusty.up.rotation.x,rw?.6:.3,Math.min(1,dt*4));relax(rusty.arms[0],dt,rw?-.9:-.2,rw?.2:-.1);
   // Dylan
   const dv=s.dylan;
   if(introK){introT+=dt;const drv=introK==='drive';for(const g of rigGlow)g.visible=drv;
    if(drv){const k=Math.min(1,introT/3.6),e=1-(1-k)*(1-k);rig.position.set(-40+31*e,0,5.1);rig.rotation.y=Math.PI}
-   else{rig.position.copy(rigHome.p);rig.rotation.y=rigHome.r;if(dyS.st!==2){dyS.st=2;dyS.t=0}dyT.visible=true;shayne.g.visible=true;face(shayne,2.2,2.2,dt);face(rusty,-11,-1.2,dt);face(tanner,-11,-1.2,dt)}}
+   else{rig.position.copy(rigHome.p);rig.rotation.y=rigHome.r;if(dyS.st!==2){dyS.st=2;dyS.t=0}dyT.visible=true;shayne.g.visible=true;face(shayne,2.2,2.2,dt);face(tanner,-11,-1.2,dt)}}// Rusty stays on his hot pass; Tanner turns to meet you
   // his truck: slides in when the camera is on it, otherwise it is just parked there; he gets out at the driver door (hoarding side)
   if(dv&&(dyS.st===0||dyS.st===3)){dyS.st=vName==='dytruck'?1:2;dyS.t=0;dyT.visible=true}
   if(dyS.st){dyS.t+=dt;let x=DYP.x,yaw=0,sp=0;
@@ -1611,15 +1622,15 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  // Griff's arm is one stiff piece: put his hand where both the arm (0.62 m) and holder plus rod (0.4 m) fit, on the outside of the pipe,
  // then point the rod at the arc and size it so the tip just touches (before, the rod ran straight on through the pipe)
  const rS=new T.Vector3(),rC=new T.Vector3(),rU=new T.Vector3(),rP=new T.Vector3(),rN=new T.Vector3(),rH=new T.Vector3(),rQ=new T.Quaternion(),rodA=new T.Vector3();
- function stick(A,a){const arm=griff.arms[1];arm.getWorldPosition(rS);rN.set(0,Math.cos(a),Math.sin(a));rodA.copy(A);
+ function stick(A,a,w){const arm=w?w.arm:griff.arms[1],sg=w?w.st:stinger,rm=w?w.rod:rodMesh;arm.getWorldPosition(rS);rN.set(0,Math.cos(a),Math.sin(a));if(!w)rodA.copy(A);
   const L1=.62,L2=.4,d=rS.distanceTo(A);
   if(d<L1+L2&&d>Math.abs(L1-L2)){rU.copy(A).sub(rS).normalize();const x=(d*d+L1*L1-L2*L2)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-x*x));rC.copy(rS).addScaledVector(rU,x);
    rP.copy(A).addScaledVector(rN,L2).sub(rC);rP.addScaledVector(rU,-rP.dot(rU));if(rP.lengthSq()<1e-6)rP.copy(rN);rP.normalize();rH.copy(rC).addScaledVector(rP,h)}
   else rH.copy(A).addScaledVector(rN,L2);
   aimArm(arm,rH);
-  stinger.getWorldPosition(rP);const len=rP.distanceTo(A);rC.copy(A).sub(rP).normalize();arm.getWorldQuaternion(rQ);rC.applyQuaternion(rQ.invert());
-  stinger.quaternion.setFromUnitVectors(down,rC);const rl=clamp(len-.15,.04,.36);rodMesh.scale.y=rl/.3;rodMesh.position.y=-.14-rl/2}
- function unstick(){stinger.quaternion.identity();rodMesh.scale.y=1;rodMesh.position.y=-.29}
+  sg.getWorldPosition(rP);const len=rP.distanceTo(A);rC.copy(A).sub(rP).normalize();arm.getWorldQuaternion(rQ);rC.applyQuaternion(rQ.invert());
+  sg.quaternion.setFromUnitVectors(down,rC);const rl=clamp(len-.15,.04,.36);rm.scale.y=rl/.3;rm.position.y=-.14-rl/2}
+ function unstick(w){const st=w?w.st:stinger,rm=w?w.rod:rodMesh;st.quaternion.identity();rm.scale.y=1;rm.position.y=-.29}
  function relax(arm,dt,x,z){const e=new T.Euler(x,0,z);arm.quaternion.slerp(tq.setFromEuler(e),Math.min(1,dt*5))}
  // seasons: snow on or off, ground colour, rain or bugs instead of snow
  const snowy=[],banks=[],tracks=[];sc.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;const h=o.material.color.getHex();if(h===0xf6f9fc||h===0xf3f6fa)snowy.push(o);else if(h===0xf4f7fb)banks.push(o);else if(h===0xd3dae3)tracks.push(o)});

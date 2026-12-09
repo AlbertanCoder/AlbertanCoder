@@ -312,3 +312,4 @@ Shad: "it doesn't feel like a real welder helper simulation... no multiple choic
   - Wagon tracks: same close-up and rules as the old grind step (`t.gr`), Rusty's hot pass arrives in 45 s; caught = patience −12 and the misses are saved in `t.def` for the X-ray later.
   - Portrait full screen: `aspK()` now pulls the close-ups back when the view is taller than wide, or most of the root was off screen.
   - Amp remote pad: top right in landscape, above the action button in portrait. Keys on PC: `-` `=` for 1 amp, `[` `]` for 5.
+- **2026-12-09: merged a publish from another session** (live 1796857551-a2bf, not made here): Rusty runs the hot pass with his own stinger and rod (`RW`, hood flips, 5 s rod + 2.5 s change), `stick(A,a,w)`/`unstick(w)` take Rusty or Griff. Folded into the local file before republishing, so nothing was lost.
