@@ -305,3 +305,10 @@ Shad: "it doesn't feel like a real welder helper simulation... no multiple choic
 - Signal pad: only shows when you're within 7 m of the pipe end and not under the load. Left/right are flipped to match the screen (camera angle). Standing under the load for 1.6 s ends the joint.
 - Test hooks on `__S3`: mePos, mePut, walkTo, itemPos, whoPos, rimPt, camInfo, rigBox.
 - Known: in the buff close-up a crew member's hands can poke in at the right edge.
+- **Part 2 and 3 (2026-12-09):** phases after `fit`: `prep` (ground + preheat) → `root` → `tracks` → `pull` → `move` → next joint (`roamNext`, 5 joints, clock +45 min each).
+  - Rod can and amp remote go **on your belt** (grab once, keep); grinder and tiger torch are **in your hand**, one at a time. A real helper wears the hip can and remote, so you only juggle the grinder and torch.
+  - Preheat: hold the action button with the torch at the joint; right after you let go the button offers the temp stick for 2.5 s. Melts at 100°C. It cools slowly (about 3°C/s at 125), so put the ground on first. 200°C cooks the bevel (patience −7). Below 92°C after melting, you have to heat it again.
+  - Root: `ROD` seconds a rod (20 in game, real is ~50; `?rod=6` in tests), 3 rods a side. "Rod!" about 6 s before it burns out; hand it from within 1.4 m of Griff. Late = he stands there, patience −2 every 2.5 s. Each burnt rod leaves a stop to grind (tap "Grind the stop" with the grinder). Amps drift; Griff calls changes each third of a side; off by more than 4 for 3.5 s costs patience. At the half, Kurt pulls the clamp and Griff goes to the far side and needs a fresh rod.
+  - Wagon tracks: same close-up and rules as the old grind step (`t.gr`), Rusty's hot pass arrives in 45 s; caught = patience −12 and the misses are saved in `t.def` for the X-ray later.
+  - Portrait full screen: `aspK()` now pulls the close-ups back when the view is taller than wide, or most of the root was off screen.
+  - Amp remote pad: top right in landscape, above the action button in portrait. Keys on PC: `-` `=` for 1 amp, `[` `]` for 5.

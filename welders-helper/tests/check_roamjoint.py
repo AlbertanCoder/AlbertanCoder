@@ -1,6 +1,8 @@
 """Free roam joint (S1.3): grab the grinder, buff the pipe end in the close-up, then signal the joint in from the pad.
 Usage: python -I tests/check_roamjoint.py index.html [--size=844x390]   Screenshots rj_<n>.png. Fails on script errors."""
-import sys, pathlib, math
+import sys, pathlib
+sys.stdout.reconfigure(encoding="utf-8")
+import sys, math
 from playwright.sync_api import sync_playwright
 here = pathlib.Path(__file__).parent
 args = [a for a in sys.argv[1:] if not a.startswith("--")]

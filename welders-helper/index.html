@@ -59,6 +59,12 @@ body.roam #app{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:
 #job b{color:var(--yl)}
 #spad{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:12px;display:grid;grid-template-columns:repeat(3,62px);grid-template-rows:repeat(3,58px);gap:6px;pointer-events:auto;grid-template-areas:". u ." "l s r" ". d ."}
 #spad[hidden]{display:none}
+#apad{position:absolute;right:max(12px,env(safe-area-inset-right));top:62px;background:#2a2d31f0;border:2px solid #f2c230;border-radius:12px;padding:5px 7px 7px;pointer-events:auto;text-align:center;color:#fff}
+#apad[hidden]{display:none}#apad span{display:block;font:800 9px/1 var(--fc);letter-spacing:.08em;color:#f2c230}
+#apad b{display:block;font:800 22px/1.1 var(--fc);color:#ff9a3c;background:#111;border-radius:5px;margin:3px 0 5px;padding:1px 0}
+#apad div{display:flex;gap:4px}#apad button{width:40px;height:38px;border:0;border-radius:8px;background:#1d2430;color:#fff;font:800 15px/1 var(--fc);touch-action:none}
+#act.on{background:#ff5a1f;transform:scale(.95)}
+@media (orientation:portrait){#job{top:54px;max-width:calc(100% - 20px)}#apad{top:auto;bottom:170px}}
 #spad button{border:0;border-radius:12px;background:#1d2430e6;color:#fff;font:800 20px/1 var(--fc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:none}
 #spad button small{font-size:9px;letter-spacing:.05em;opacity:.8}#spad button.on{background:var(--hv);color:#1a0d02}
 #spad [data-c=U]{grid-area:u}#spad [data-c=L]{grid-area:l}#spad [data-c=S]{grid-area:s}#spad [data-c=R]{grid-area:r}#spad [data-c=D]{grid-area:d}
@@ -383,7 +389,7 @@ body.coach .tbar{visibility:hidden}/* Day 1 guided joint: no clock */
   <div id="flash"></div><div id="toasts"></div>
   <div id="card" hidden><b id="cdN"></b><span id="cdR"></span></div>
   <div class="sbtn"><button class="sb" id="rquit" type="button" hidden>Menu</button><button class="sb" id="mute" type="button">Sound on</button><button class="sb" id="reset" type="button">Reset view</button></div>
-  <div id="roamUI" hidden><div id="job"></div><div id="stick" aria-label="Move"><i></i></div><button id="act" type="button" hidden></button><div id="spad" hidden><button type="button" data-c="U" aria-label="Boom up">▲<small>UP</small></button><button type="button" data-c="L" aria-label="Swing left">◀<small>SWING</small></button><button type="button" data-c="S" class="stop" aria-label="Stop">✊<small>STOP</small></button><button type="button" data-c="R" aria-label="Swing right">▶<small>SWING</small></button><button type="button" data-c="D" aria-label="Boom down">▼<small>DOWN</small></button></div></div>
+  <div id="roamUI" hidden><div id="job"></div><div id="stick" aria-label="Move"><i></i></div><button id="act" type="button" hidden></button><div id="apad" hidden><span>AMP REMOTE</span><b id="aRd"></b><div><button type="button" data-d="-5">−5</button><button type="button" data-d="-1">−1</button><button type="button" data-d="1">+1</button><button type="button" data-d="5">+5</button></div></div><div id="spad" hidden><button type="button" data-c="U" aria-label="Boom up">▲<small>UP</small></button><button type="button" data-c="L" aria-label="Swing left">◀<small>SWING</small></button><button type="button" data-c="S" class="stop" aria-label="Stop">✊<small>STOP</small></button><button type="button" data-c="R" aria-label="Swing right">▶<small>SWING</small></button><button type="button" data-c="D" aria-label="Boom down">▼<small>DOWN</small></button></div></div>
   <div id="no3d" hidden>The 3D job site needs an internet connection to load. The game still plays.</div>
  </div>
  <div id="talk"><div id="av">G</div><div class="dt"><div id="wname">GRIFF · TOP GUNN WELDING</div><div id="wline">You the new helper? Grab the torch. Hurry up fuck.</div></div></div>
@@ -802,7 +808,7 @@ const chime=()=>{tone(784,.1,'triangle',.07);setTimeout(()=>tone(1175,.16,'trian
 const bang=()=>{tone(70,.35,'square',.14);tone(180,.2,'sawtooth',.06)};
 
 /* ======================= 3D SCENE ======================= */
-const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},grindHands(){},beadPt(){return{x:0,y:0}},handPtr(){return{dn:false,c:null}},resetView(){},roam(){},carry(){},itemPos(){return[0,0]},whoPos(){return null},mePos(){return[0,0,0]},resize(){},bead(){},clear(){},season(){},setHelper(){}};
+const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},hands(){},grindHands(){},beadPt(){return{x:0,y:0}},handPtr(){return{dn:false,c:null}},resetView(){},roam(){},carry(){},ground(){},groundPos(){return[0,0]},itemPos(){return[0,0]},whoPos(){return null},mePos(){return[0,0,0]},resize(){},bead(){},clear(){},season(){},setHelper(){}};
 if(!window.THREE)$('no3d').hidden=false;
 
 function build3D(){
@@ -1381,7 +1387,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85},idrive:{t:[-10,1.2,4.9],az:2.3,el:.08,r:8.5},igriff:{t:[-.28,1.45,-.68],az:.25,el:.06,r:2},ikurt:{t:[2.75,1.45,-1.2],az:-1.16,el:.06,r:2.2},ishayne:{t:[3.9,1.5,3.4],az:-2.18,el:.05,r:2.1},ihot:{t:[-12.1,1.4,1.25],az:2.72,el:.06,r:2.7},idylan:{t:[-9.1,1.5,3.5],az:2.16,el:.02,r:2.55},hbuff:{t:[-.03,.8,0],az:2.0,el:.3,r:.9},bead:{t:[0,.9,-.06],az:.9,el:.55,r:.62},itg:{t:[-13.9,1.3,5.1],az:-1.571,el:.17,r:4.9},itg2:{t:[-13.6,1.55,5.1],az:-1.38,el:.03,r:1.33},itgG:{t:[-15.55,1.45,5.53],az:1.13,el:.04,r:1.85}};
  VIEWS.hbuff.r=PR*5.2;// close enough that the pipe end fills the view whatever the pipe size
  let vName='wide';const camT=new T.Vector3(0,1.2,0),camTT=new T.Vector3(0,1.2,0);const CV={az:-.7,el:.3,r:7},cv={az:-.7,el:.3,r:7};
- function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1.1?1.18:a<1.5?1.06:1}
+ function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1?1.18*Math.pow(1/a,.6):a<1.1?1.18:a<1.5?1.06:1}// tall full-screen portrait (free roam) pulls the close-ups back so the whole pipe fits across
  function view(n){if(cutNext){cutNext=false;return cut(n)}vName=n;const v=VIEWS[n];camTT.set(v.t[0],v.t[1],v.t[2]);CV.az=v.az;CV.el=v.el;CV.r=v.r*aspK()}
  // a hard cut instead of a glide; cutting to Dylan's view skips him ahead so he's a couple of steps from his spot
  function cut(n){cutNext=false;view(n);camT.copy(camTT);cv.az=CV.az;cv.el=CV.el;cv.r=CV.r;
@@ -1409,12 +1415,23 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   const hold=new T.Group();hold.position.set(0,-.62,.04);me.arms[1].add(hold);
   for(const k in mk){const w=mk[k](),h=mk[k]();w.position.fromArray(HOME[k]);if(k==='torch')w.rotation.y=Math.PI/2+.4;rig.add(w);
    if(k==='rod'){h.position.set(0,.05,0)}else if(k==='torch'){h.rotation.x=.5}
-   h.visible=false;hold.add(h);ITM[k]={w,h}}}
- let carrying=null;
- function carry(k){carrying=k||null;for(const q in ITM){ITM[q].w.visible=q!==carrying;ITM[q].h.visible=q===carrying}}
+   h.visible=false;hold.add(h);ITM[k]={w,h};
+   if(k==='rod'||k==='remote'){const b=mk[k]();b.scale.setScalar(.8);b.position.set(k==='rod'?.24:-.22,.86,.04);b.visible=false;me.g.add(b);ITM[k].b=b}}}
+ let carrying=null,onBelt={};
+ function carry(k,b){carrying=k||null;onBelt=b||{};for(const q in ITM){const B=!!onBelt[q];ITM[q].w.visible=q!==carrying&&!B;ITM[q].h.visible=q===carrying;if(ITM[q].b)ITM[q].b.visible=B}}
+ // ground clamp: lies on the snow at the end of its lead until you put it on the pipe behind the joint
+ const gcl=new T.Group();sc.add(gcl);{const cu=Ph(0xb8733a,60);box(gcl,.05,.03,.16,cu,0,0,0);box(gcl,.05,.03,.14,cu,0,.045,-.01);
+  const sp=new T.Mesh(new T.CylinderGeometry(.018,.018,.06,8),M(0x2a2c30));sp.position.set(0,.022,.05);gcl.add(sp)}
+ let gLead=null;const GLY=new T.Vector3(-2.1,.03,-1.05),GON=new T.Vector3(-1.05,PY+PR*.72,-PR*.72);
+ function ground(on){gcl.position.copy(on?GON:GLY);gcl.rotation.set(on?-.8:0,on?0:.6,0);
+  if(gLead){gLead.geometry.dispose();sc.remove(gLead)}
+  rig.updateMatrixWorld(true);const r=rig.localToWorld(new T.Vector3(-3.5,.35,-.9)),e=gcl.position.clone();
+  const pts=[r,new T.Vector3(r.x+.4,.03,r.z+.5),new T.Vector3(lerp(r.x,e.x,.55),.03,lerp(r.z,e.z,.55)),new T.Vector3(e.x-.25,.03,e.z-.1),e];
+  gLead=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),40,.011,6),M(0x18191b));sc.add(gLead)}
+ ground(0);
  // ---- free roam: the stick (or WASD) drives your helper relative to where the camera looks; drag the screen to look around
  const RM={on:false,box:null,b:new T.Box3()};let curJ=0;
- function roam(on){RM.on=!!on;if(!on)return;
+ function roam(on){RM.on=!!on;if(!on)return;ground(0);
   // the rig's box in its own frame (so the bump follows the truck's angle); tools lying on the snow behind it don't count
   {const P=rig.position.clone(),r=rig.rotation.y;rig.position.set(0,0,0);rig.rotation.y=0;rig.updateMatrixWorld(true);const B=new T.Box3();for(const c of rig.children)if(!Object.values(ITM).some(q=>q.w===c))B.expandByObject(c);RM.box=B.expandByScalar(.12);rig.position.copy(P);rig.rotation.y=r;rig.updateMatrixWorld(true)}
   me.g.position.set(1.4,0,1.7);me.g.rotation.y=Math.PI+.6;vName='roam';
@@ -1476,7 +1493,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   for(const J2 of joints){if(!J2)continue;J2.heat=Math.max(0,J2.heat-dt*.1);J2.mat.emissiveIntensity=J2.heat*.22}
   jw.set(pipe.position.x+s.j*SEC,PY,0);
   // torch
-  const pre=s.mode==='preheat';torch.visible=pre;fl.visible=pre&&s.torch;fGlow.visible=fl.visible;
+  const pre=s.mode==='preheat'&&(!s.roam||s.torch);if(ITM.torch)ITM.torch.h.visible=carrying==='torch'&&!(s.roam&&s.torch);torch.visible=pre;fl.visible=pre&&s.torch;fGlow.visible=fl.visible;
   if(pre){me.arms[0].getWorldPosition(tFrom);tFrom.y-=.35;tFrom.lerp(tTo,.08);const d=tTo.clone().sub(tFrom),l=d.length();d.normalize();tq.setFromUnitVectors(UP,d);
    wand.position.copy(tFrom).addScaledVector(d,l/2);wand.scale.y=l;wand.quaternion.copy(tq);bell.position.copy(tTo);bell.quaternion.copy(tq);
    fl.position.copy(tTo).addScaledVector(d,.08);fl.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),d);
@@ -1720,7 +1737,7 @@ let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
   }
  }
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){if(RM.on){CV.az=me.g.rotation.y+Math.PI;CV.el=.3;CV.r=3.1}else view(vName)},roam,camAz(){return cv.az},camInfo(){return{p:cam.position.toArray().map(v=>+v.toFixed(2)),t:camT.toArray().map(v=>+v.toFixed(2)),hb:HB.on,mode:HB.mode,vis:HB.grp.visible,meVis:me.g.visible}},rimPt(a){/* test helper: screen point on the pipe-end rim at clock a */const v=new T.Vector3(jw.x,jw.y+PR*.97*Math.cos(a),jw.z-PR*.97*Math.sin(a)).project(cam),r=R.domElement.getBoundingClientRect();return{x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}},hangZ(){const h=secs[curJ];return h?h.position.z:2.7},roamCam(){CV.az=me.g.rotation.y+Math.PI;CV.el=.3;CV.r=3.1},rigBox(){return RM.box&&[RM.box.min.x,RM.box.max.x,RM.box.min.z,RM.box.max.z].map(v=>+v.toFixed(2))},mePos(){return me.g.position.toArray()},mePut(x,z){me.g.position.set(x,0,z)},walkTo(x,z){/* test helper: stand as close to (x,z) as the truck allows */me.g.position.set(x,0,z);for(let i=0;i<3;i++)roamMe(.016,{mv:{x:0,y:0}})},carry,
+ return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){if(RM.on){CV.az=me.g.rotation.y+Math.PI;CV.el=.3;CV.r=3.1}else view(vName)},roam,camAz(){return cv.az},ground(on){ground(on)},groundPos(){return[gcl.position.x,gcl.position.z]},camInfo(){return{p:cam.position.toArray().map(v=>+v.toFixed(2)),t:camT.toArray().map(v=>+v.toFixed(2)),hb:HB.on,mode:HB.mode,vis:HB.grp.visible,meVis:me.g.visible}},rimPt(a){/* test helper: screen point on the pipe-end rim at clock a */const v=new T.Vector3(jw.x,jw.y+PR*.97*Math.cos(a),jw.z-PR*.97*Math.sin(a)).project(cam),r=R.domElement.getBoundingClientRect();return{x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}},hangZ(){const h=secs[curJ];return h?h.position.z:2.7},roamCam(){CV.az=me.g.rotation.y+Math.PI;CV.el=.3;CV.r=3.1},rigBox(){return RM.box&&[RM.box.min.x,RM.box.max.x,RM.box.min.z,RM.box.max.z].map(v=>+v.toFixed(2))},mePos(){return me.g.position.toArray()},mePut(x,z){me.g.position.set(x,0,z)},walkTo(x,z){/* test helper: stand as close to (x,z) as the truck allows */me.g.position.set(x,0,z);for(let i=0;i<3;i++)roamMe(.016,{mv:{x:0,y:0}})},carry,
   itemPos(k){const v=new T.Vector3();ITM[k].w.getWorldPosition(v);return[v.x,v.z]},whoPos(n){const p={griff,kurt,dylan,rusty,tanner,shayne}[n];return p&&p.g.visible?[p.g.position.x,p.g.position.z]:null},hands:handsOn,grindHands:handsGrind,handPtr(){return{dn:HB.on&&HB.dn,c:HB.c,n:HB.pat.length,gx:HB.gx}},
   beadPt(c){const R1=RR+RT,v=new T.Vector3(0,R1*Math.cos(c),-R1*Math.sin(c)).add(jw).project(cam),r=R.domElement.getBoundingClientRect();return{x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height,vc:HB.vc}},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
@@ -1737,26 +1754,47 @@ const inSeason=x=>!x.w||(Array.isArray(x.w)?x.w.includes(SE.k):x.w===SE.k);
 /* ---- free roam (new): walk your helper around the joint ---- */
 function roamMv(){const K=IN.K;let x=IN.sx+((K.KeyD||K.ArrowRight)?1:0)-((K.KeyA||K.ArrowLeft)?1:0),y=IN.sy+((K.KeyW||K.ArrowUp)?1:0)-((K.KeyS||K.ArrowDown)?1:0);const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}return{x,y}}
 function startRoam(){audio();CM=false;if(SE!==SEASONS[0]){SE=SEASONS[0];S3.season(SE)}
- G=mkG(1,{});G.mode='roam';G.t=roamNew();S3.clear();S3.setJoint(0);$('intro').hidden=true;$('end').hidden=true;
+ G=mkG(5,{});G.mode='roam';G.t=roamNew();S3.clear();S3.setJoint(0);S3.carry(null,{});IN.torch=false;$('intro').hidden=true;$('end').hidden=true;
  document.body.classList.add('roam');$('roamUI').hidden=false;$('rquit').hidden=false;S3.roam(true);requestAnimationFrame(()=>S3.resize());
  say('griff',pick(["Walk around, get a feel for it. Then get over here. Hurry up fuck.","Quit standing there, Kid. Come here."]))}
-function quitRoam(){document.body.classList.remove('roam');$('roamUI').hidden=true;S3.carry(null);$('rquit').hidden=true;IN.sx=IN.sy=0;IN.K={};S3.roam(false);G=null;menu();$('intro').hidden=false;requestAnimationFrame(()=>S3.resize())}
-const RITM={grinder:'grinder',rod:'rod can',torch:'tiger torch',remote:'amp remote'};
+function quitRoam(){document.body.classList.remove('roam');$('roamUI').hidden=true;S3.carry(null,{});IN.torch=false;if(G&&G.gside){G.gside=0;S3.griffSide(0)}$('rquit').hidden=true;IN.sx=IN.sy=0;IN.K={};S3.roam(false);G=null;menu();$('intro').hidden=false;requestAnimationFrame(()=>S3.resize())}
+const RITM={grinder:'grinder',torch:'tiger torch'},RBELT={rod:'rod can',remote:'amp remote'},ROD=+(new URLSearchParams(location.search).get('rod'))||20;// ROD: seconds a 6010 lasts in the game (real is about 50 s); ?rod=6 for tests
+function roamCarry(){S3.carry(G.t.carry,G.t.belt)}
 // everything you could do right now, each with where you have to stand; the nearest one within reach goes on the action button
-function roamActs(){const t=G.t,a=[];
- if(t.ph==='buff'&&t.carry==='grinder'&&!t.close)a.push({l:'Buff the bevel',p:[0,0],r:1.5,f(){roamClose(true);click()}});
- for(const k in RITM)if(t.carry!==k)a.push({l:(t.carry?'Swap for ':'Grab ')+RITM[k],p:S3.itemPos(k),f(){t.carry=k;S3.carry(k);click()}});
- if(t.carry)a.push({l:'Put back '+RITM[t.carry],p:S3.itemPos(t.carry),w:1.7,f(){t.carry=null;S3.carry(null);click()}});
- const gp=S3.whoPos('griff');if(gp)a.push({l:'Talk to Griff',p:gp,r:1.3,f(){say('griff',pick(["What? Go grab my grinder.","Quit standing there.","You need something? No? Then move.","Hurry up fuck."]))}});
+function roamActs(){const t=G.t,a=[],J=[0,0];
+ if(t.ph==='buff'&&t.carry==='grinder'&&!t.close)a.push({l:'Buff the bevel',p:J,r:1.5,f(){roamClose(true);click()}});
+ if(t.ph==='prep'){
+  if(t.carry==='torch')a.push({l:'Hold to heat the joint',p:J,r:1.6,w:.5,hold:1,f(){}});
+  if(!t.heated)a.push({l:'Check with temp stick',p:J,r:1.6,w:t.t-(t.relT||-9)<2.5?.2:.8,f:roamStick});// right after you let off the torch, the stick comes first
+  if(!t.grounded)a.push({l:'Clamp the ground on',p:S3.groundPos(),r:1.1,w:.4,f(){t.grounded=true;S3.ground(1);tone(320,.06,'square',.05);toast('Ground on','g');say('griff',pick(["Ground's on. Good.","Put it on clean steel? Good."]))}})}
+ if(t.ph==='root'){const gp=S3.whoPos('griff');
+  if(t.belt.rod&&t.call&&!t.ready&&gp)a.push({l:'Hand Griff a rod',p:gp,r:1.4,w:.3,f:roamRod});
+  if(t.carry==='grinder'&&t.stops>0&&!(t.gT>0))a.push({l:`Grind the stop (${t.stops})`,p:J,r:1.6,w:.6,f(){t.gT=1.3;click()}})}
+ if(t.ph==='tracks'&&t.carry==='grinder'&&!t.close)a.push({l:'Grind the root',p:J,r:1.6,w:.4,f(){roamClose('grind');click()}});
+ if(t.ph==='pull')a.push({l:'Pull the ground',p:S3.groundPos(),r:1.2,w:.4,f(){S3.ground(0);tone(320,.06,'square',.05);t.ph='move';t.mvT=0;say('griff',pick(["Next one. Let's go.","Grab your shit, we're moving up.","Move up, Kid. Hurry up fuck."]))}});
+ for(const k in RITM)if(t.carry!==k)a.push({l:(t.carry?'Swap for ':'Grab ')+RITM[k],p:S3.itemPos(k),f(){t.carry=k;roamCarry();click()}});
+ if(t.carry)a.push({l:'Put back '+RITM[t.carry],p:S3.itemPos(t.carry),w:1.7,f(){t.carry=null;roamCarry();click()}});
+ for(const k in RBELT)if(!t.belt[k])a.push({l:'Put '+RBELT[k]+' on your belt',p:S3.itemPos(k),f(){t.belt[k]=1;roamCarry();click()}});
+ const gp=S3.whoPos('griff');if(gp)a.push({l:'Talk to Griff',p:gp,r:1.3,w:1.5,f(){say('griff',t.ph==='root'?pick(["Not now, I'm burning.","Watch my rod, Kid."]):pick(["What? Get me ready to strike.","Quit standing there.","You need something? No? Then move.","Hurry up fuck."]))}});
  return a}
-/* the joint, worked in real time. ph: buff (pipe end) -> bring (signal the next joint in) -> fit (Kurt clamps) -> ... */
+function roamStick(){const t=G.t;IN.torch=false;
+ if(t.T>=100){t.heated=true;chime();toast('Stick melted · '+(t.T>150?'hot':'good'),'g');say('griff',t.T>150?"Melted quick. Bit hot, but she'll go.":pick(["Stick's melted. Good.","There's your preheat."]))}
+ else{lowTone();toast("Stick didn't melt","b");say('griff',pick(["That stick didn't even smear. Heat it.","Still cold, Kid. More heat."]))}}
+function roamRod(){const t=G.t;t.ready=true;t.call=false;click();tone(760,.05,'triangle',.05);
+ if(t.rodT>=ROD){t.waitT=0;say('griff',pick(["About time.","Finally. Hurry up fuck."]))}else{addPat(1);updHUD();say('griff',pick(["Good. Hold the stub.","There he is.","That's what I like."]))}}
+/* the joint, worked in real time. ph: buff (pipe end) -> bring (signal the next joint in) -> fit (Kurt clamps) -> prep (ground + preheat) -> root -> end */
 function roamJob(h){const j=$('job');if(j&&j.innerHTML!==h)j.innerHTML=h}
 function roamNew(){const n=irand(4,6),idx=shuffle([0,1,2,3,4,5,6,7]).slice(0,n);
- return{ph:'buff',wm:'idle',carry:null,near:null,close:false,
+ return{ph:'buff',wm:'idle',carry:null,belt:{},near:null,close:false,
   segs:Array.from({length:8},(_,i)=>({d:idx.includes(i)?(Math.random()<.5?'rust':'ice'):null,p:0})),idle:0,waste:0,
-  x:pick([-1,1])*rand(.55,.9),y:rand(.5,.85),vx:0,vy:0,cmd:'S',hold:0,bumps:0,bcd:0,sigOn:false,under:0,swing:0,fitT:0,clamp:false,t:0}}
+  x:pick([-1,1])*rand(.55,.9),y:rand(.5,.85),vx:0,vy:0,cmd:'S',hold:0,bumps:0,bcd:0,sigOn:false,under:0,swing:0,fitT:0,clamp:false,t:0,
+  T:amb(),heated:false,grounded:false,heating:false}}
 function roamAt(x,z,r){const m=S3.mePos();return Math.hypot(m[0]-x,m[2]-z)<r}
-function roamClose(on){const t=G.t;t.close=on;$('stick').style.display=on?'none':'';if(on){S3.hands(t.segs);S3.view('hbuff')}else{S3.hands(null);S3.roamCam()}}
+function roamClose(on){const t=G.t;t.close=on;$('stick').style.display=on?'none':'';if(on==='grind'){t.wm='grind';S3.grindHands(t.gr)}else if(on){S3.hands(t.segs);S3.view('hbuff')}else{S3.hands(null);S3.grindHands(null);S3.roamCam()}}
+function roamRootStart(){const t=G.t,base=irand(116,126),tg=[base];tg[1]=clamp(base+pick([-7,-5,5,7]),110,140);tg[2]=clamp(tg[1]+pick([-8,-6,5,6]),110,140);
+ Object.assign(t,{ph:'root',wm:'root',tg,seg:0,target:tg[0],amps:t.amps||G.amps||irand(108,132),prog:0,rodT:0,strike:1.4,weld:false,call:false,ready:false,waitT:0,wy:0,
+  half:false,sw:0,side:0,stops:0,missed:0,badT:0,ampY:0,dT:0,drift:0,gT:0});
+ IN.torch=false;t.heating=false;say('griff',pick(Q.strike(t.target)))}
 function updRoam(dt){const t=G.t;t.t+=dt;const me=S3.mePos();
  // --- buff the open pipe end (the hands-on close-up opens from the joint)
  if(t.ph==='buff'){t.wm=t.close?'buff':'idle';const left=t.segs.filter(q=>q.d).length;
@@ -1781,16 +1819,83 @@ function updRoam(dt){const t=G.t;t.t+=dt;const me=S3.mePos();
    if(t.hold>=.45){G.placed=true;t.sigOn=false;roamSig('S');t.ph='fit';t.fitT=0;chime();say('shayne',t.bumps?"Got it. Easy on my bevels next time, bud.":"Like a dance, bud.")}}}
  // --- Kurt spaces it and puts the clamp on
  else if(t.ph==='fit'){t.wm='fit';t.fitT+=dt;roamJob(`Kurt's spacing the joint and putting the clamp on.`);if(t.fitT>1.5)t.clamp=true;
-  if(t.fitT>5){t.ph='end';say('kurt',"Clamp's on. She's yours, Griff.")}}
- else if(t.ph==='end'){t.wm='fit';roamJob(`Joint's lined up and clamped. <b>That's all this test build does so far.</b> Next: preheat, Griff's root, grinding behind him.`)}
- $('spad').hidden=!t.sigOn;
+  if(t.fitT>5){t.ph='prep';t.T=amb();say('kurt',"Clamp's on. She's yours, Griff.");setTimeout(()=>G&&G.t===t&&say('griff',"Ground on, preheat, then I strike. Go."),1800)}}
+ // --- get Griff ready to strike: ground clamp on, preheat (torch, then temp stick)
+ else if(t.ph==='prep'){t.wm='preheat';
+  t.heating=IN.torch&&!!t.near&&!!t.near.hold;
+  if(t.heating)t.T+=(44+Math.sin(G.time*2.3)*6)*G.heatK*dt;else t.T-=.025*(t.T-amb())*dt;
+  if(t.T>=200&&!t.cooked){t.cooked=1;IN.torch=false;addPat(-7);updHUD();bang();flash();toast('Cooked the bevel','b');say('griff',"It's PREHEAT, not a barbecue! Now we wait for it to cool!")}
+  if(t.cooked&&t.T<160)t.cooked=0;
+  if(t.heated&&t.T<92){t.heated=false;say('griff',"It's cooled off on you. Heat it again.")}
+  const ck=b=>b?'✅':'⬜';
+  roamJob(`Get Griff ready to strike: ${ck(t.grounded)} <b>ground clamp</b> on the pipe · ${ck(t.heated)} <b>preheat</b> (tiger torch, then the temp stick)${t.belt.rod&&t.belt.remote?'':' · grab the <b>rod can</b> and <b>amp remote</b> too'}`);
+  if(t.grounded&&t.heated&&!t.cooked)roamRootStart()}
+ // --- Griff's root: hand him rods, keep his amps where he calls them, grind his stops behind him
+ else if(t.ph==='root')roamRoot(dt);
+ else if(t.ph==='tracks')roamTracks(dt);
+ else if(t.ph==='pull'){t.wm='idle';roamJob(`Rusty's on the hot pass. <b>Pull the ground</b> so Griff can move up.`)}
+ else if(t.ph==='move'){t.wm='idle';t.mvT+=dt;roamJob(`Griff's pulling the truck up to the next joint…`);if(t.mvT>2.2)roamNext()}
+ else if(t.ph==='shift'){t.wm='idle'}
+ $('spad').hidden=!t.sigOn;$('apad').hidden=!(t.belt.remote&&(t.ph==='prep'||t.ph==='root'));if(!$('apad').hidden){const a=Math.round(t.amps||G.amps||120);if($('aRd').textContent!==a+' A')$('aRd').textContent=a+' A'}
  // nearest thing you can do goes on the action button
  let best=null,bd=1e9;if(t.close)best={l:'Done',f(){roamClose(false)}};else for(const a of roamActs()){const d=Math.hypot(a.p[0]-me[0],a.p[1]-me[2]);if(d<(a.r||1.1)&&d*(a.w||1)<bd){bd=d*(a.w||1);best=a}}
- t.near=best;const b=$('act');if(best&&!t.sigOn){if(b.hidden)b.hidden=false;if(b.textContent!==best.l)b.textContent=best.l}else if(!b.hidden)b.hidden=true}
+ if(t.heating&&t.near&&t.near.hold&&best&&!best.hold)best=t.near;// keep the torch going while you hold
+ t.near=best;const b=$('act');if(best&&!t.sigOn){if(b.hidden)b.hidden=false;if(b.textContent!==best.l)b.textContent=best.l;b.classList.toggle('on',!!(best.hold&&IN.torch))}else if(!b.hidden){b.hidden=true;IN.torch=false}}
+function roamRoot(dt){const t=G.t;t.weld=false;
+ t.dT-=dt;if(t.dT<=0){t.dT=rand(.7,1.3);t.drift=rand(-1,1)*1.1*G.drift}t.amps=clamp(t.amps+t.drift*dt,90,150);
+ if(t.gT>0){t.gT-=dt;t.on='rust';if(Math.random()<dt*14)tone(rand(170,230),.05,'sawtooth',.018);if(t.gT<=0){t.on=null;t.stops--;tone(1300,.05,'triangle',.05)}}else t.on=null;
+ const half=t.prog>=.5?2:1;
+ roamJob(t.sw>0?`Clamp's off. Griff's going round to the <b>far side</b> to run the other half.`:
+  `Griff's root, side ${half} of 2${t.call&&!t.ready?' · <b>He wants a rod!</b>':''}${t.stops?` · stops to grind: <b>${t.stops}</b>`:''}${!t.belt.remote?' · grab the <b>amp remote</b>':''}`);
+ // switching sides at the half: Kurt pulls the clamp, Griff walks round
+ if(t.sw>0){t.sw-=dt;if(!t.side&&t.sw<=.9){t.side=1;G.gside=1;S3.griffSide(1);say('griff',pick([`Other side. Set me back at ${t.target}. Rod!`,`Top again. ${t.target}, bud. Gimme a rod.`]))}return}
+ if(t.strike>0){t.strike-=dt;return}
+ if(t.rodT>=ROD){// rod's burnt: he's standing there until you hand him one
+  if(t.ready){t.ready=false;t.rodT=0;t.strike=.9;t.waitT=0;return}
+  t.waitT+=dt;if(t.waitT>2.5){t.waitT=0;t.wy++;addPat(-2);updHUD();lowTone();say('griff',pick(["ROD! Where's my rod?","Hurry up fuck! ROD!","I'm standing here with a stub, Kid!","Rod. Now."]))}
+  return}
+ t.weld=true;t.rodT+=dt;t.prog=Math.min(1,t.prog+dt/(6*ROD));
+ if(!t.call&&!t.ready&&t.rodT>=ROD-Math.min(6,ROD*.35)){t.call=true;tone(660,.08,'square',.05);say('griff',pick(["Rod!","Rod, Kid!","Gimme a rod!"]))}
+ if(t.rodT>=ROD){t.weld=false;t.stops++;if(!t.call&&!t.ready){t.call=true}}
+ // amps: Griff calls a change each third of the way down a side
+ const hp=t.prog<.5?t.prog*2:(t.prog-.5)*2,seg=hp<.34?0:hp<.67?1:2;
+ if(seg!==t.seg){const o=t.target;t.seg=seg;t.target=t.tg[seg];const df=t.target-o;tone(660,.08,'square',.05);
+  say('griff',df>0?pick([`Gimme ${df}! ${t.target}!`,`Bump me ${df}, it's freezing up!`,`Up ${df}! Hurry up fuck!`]):pick([`Drop me ${-df}! ${t.target}!`,`Back it off ${-df}, I'm at the bottom!`,`Down ${-df}! I'm blowing out!`]))}
+ if(Math.abs(t.amps-t.target)>4){t.badT+=dt;t.ampY+=dt;if(t.ampY>3.5){t.ampY=0;addPat(-1);updHUD();say('griff',t.amps>t.target?pick([`Too hot! ${t.target}!`,`I'm blowing through! Down!`]):pick([`Too cold! ${t.target}!`,`It's freezing up! Gimme some!`]))}}else t.ampY=Math.max(0,t.ampY-dt);
+ // half way: clamp off, he goes round
+ if(!t.half&&t.prog>=.5){t.half=true;t.prog=.5;t.weld=false;t.sw=1.8;t.clampOff=1;t.seg=0;t.target=t.tg[0];t.stops++;t.rodT=ROD;t.call=true;t.ready=false;
+  say('kurt',pick(["Clamp's off.","Pulling the clamp. Keep 'er lit."]))}
+ if(t.prog>=1){t.weld=false;t.stops++;t.ph='tracks';roamGrindNew();chime();if(G.gside){G.gside=0;S3.griffSide(0)}say('griff',t.badT>8?"Root's in. Watch my amps next time.":pick(["Root's in. Not bad, Kid.","There. Now grind it."]))}}
+// wagon tracks: the whole root gets ground into a U (8 sections), plus the bad spots (tie-ins, starts, high spots, slag). Rusty's hot pass is walking up.
+function roamGrindNew(){const t=G.t,n=irand(3,5),pos=[];let guard=0;while(pos.length<n&&guard++<300){const p=rand(6,94);if(pos.every(q=>Math.abs(q-p)>13))pos.push(p)}pos.sort((a,b)=>a-b);
+ const types=shuffle(['tie','ss',...Array.from({length:pos.length-2},()=>pick(['hi','slag','ss']))]);
+ t.gr={spots:pos.map((p,i)=>({p,k:types[i],g:0,st:'bad',faint:Math.random()<.4})),secs:Array.from({length:8},()=>({g:0,need:rand(.5,.8),st:'bad'})),sa:-1,sp:0,act:-1,chase:0,cs:G.chaseK/45,miss:0,thru:0,yell:0,dn:0};t.def=t.def||[]}
+function roamTracks(dt){const t=G.t,g=t.gr;t.wm=t.close?'grind':'idle';g.chase+=g.cs*dt;
+ const left=g.spots.filter(q=>q.st==='bad').length,wt=g.secs.filter(q=>q.st==='bad').length,sec=Math.max(0,Math.ceil((1-g.chase)*45));
+ roamJob(t.close?`Grind out the <b>wagon tracks</b> all the way round and feather the bad spots. Don't grind through. Tracks left: <b>${wt}</b> of 8 · spots: <b>${left}</b> · Rusty in <b>${sec}s</b>`
+  :t.carry==='grinder'?`Root's in. Get on it with the grinder before Rusty's hot pass gets here: <b>${sec}s</b>`:`Grab the <b>grinder</b> and grind the root before Rusty gets here: <b>${sec}s</b>`);
+ if(t.close){const h=S3.handPtr(),on=h.dn&&h.c!=null,root=on&&Math.abs(h.gx||0)<.035;g.dn=root?1:0;if(root)g.sp=h.c/(Math.PI*2)*100;
+  if(on&&!root){g.off=(g.off||0)+dt;if(g.off>.7){g.off=0;g.miss++;g.chase+=.03;tone(220,.06,'square',.04);if(G.time-g.yell>1.4){g.yell=G.time;say('griff',pick(["That's the bevel. Grind the root.","Root's in the middle, Kid.","Stay on the root!"]))}}}else g.off=0;
+  let a=-1,sc=-1;if(g.dn){const wn=clamp(7.2/JOB.pipe.od/Math.PI,2.2,5.5);a=g.spots.findIndex(q=>(q.st==='bad'||q.st==='flush')&&Math.min(Math.abs(q.p-g.sp),100-Math.abs(q.p-g.sp))<wn);if(a<0)sc=Math.floor(g.sp/12.5)}
+  if(g.act>=0&&g.act!==a){const q=g.spots[g.act];if(q.st==='flush'){q.st='clean';tone(1200,.06,'triangle',.05)}}
+  g.act=a;g.sa=sc;if(g.dn&&Math.random()<dt*14)tone(rand(170,230),.05,'sawtooth',.018);
+  const thru=()=>{g.thru++;bang();S3.shake(.4);flash();toast('Ground through!','b');addPat(-5);updHUD();say('griff',"You ground through my fucking root!")};
+  if(sc>=0&&g.secs[sc].st!=='thru'){const q=g.secs[sc];q.g+=dt*G.grindK/q.need;if(q.g>=1&&q.st==='bad'){q.st='clean';tone(1200,.05,'triangle',.04)}if(q.g>=SEC_THRU){q.st='thru';g.sa=-1;thru()}}
+  if(a>=0){const q=g.spots[a];q.g+=dt*G.grindK/SPOT[q.k].need;if(q.g>=1&&q.st==='bad')q.st='flush';if(q.g>=1.6){q.st='thru';g.act=-1;thru()}}}
+ const nl=g.spots.filter(q=>q.st==='bad').length+g.secs.filter(q=>q.st==='bad').length;
+ if(!nl&&!g.spots.some(q=>q.st==='flush')){if(t.close)roamClose(false);t.ph='pull';chime();addPat(g.thru?0:3);updHUD();say('griff',g.thru?"Clean, except where you went through.":pick(["Fucking dialed. Rusty's gonna be bored.","That's clean. Pull my ground."]));setTimeout(()=>G&&G.t===t&&say('rusty',pick(["Nice and clean, bud.","Moving in."])),2200);return}
+ if(g.chase>=1){if(t.close)roamClose(false);t.ph='pull';addPat(-12);updHUD();bang();flash();toast('Hot pass caught you','b');
+  g.spots.filter(q=>q.st==='bad').forEach(q=>t.def.push({k:SPOT[q.k].def,at:clk(q.p)}));g.secs.forEach((q,i)=>{if(q.st==='bad')t.def.push({k:'wt',at:clk(i*12.5+6.25)})});
+  say('griff',"Rusty's standing there with his hood down! Hurry up FUCK!")}}
+function roamNext(){const o=G.t;G.j++;if(G.j>=G.N){o.ph='shift';roamJob(`<b>That's ${G.N} joints.</b> Griff's patience: <b>${G.pat}</b>. The full shift and the X-ray come next in the build. Tap Menu.`);say('griff',"That's a shift, Kid. Not bad.");return}
+ G.placed=false;S3.setJoint(G.j);S3.ground(0);const t=roamNew();t.carry=o.carry;t.belt=o.belt;t.def=o.def;G.t=t;G.clock=(G.clock||6.5)+.75;updHUD();roamCarry();
+ say('griff',pick(["Buff the end, Kid. Shayne's coming with the next one.","New joint. Get my bevel clean."]))}
+function roamAmp(d){const t=G.t;if(!t.belt.remote)return;t.amps=clamp(Math.round((t.amps||G.amps||120)+d),90,150);click()}
 function roamSig(c){const t=G.t;t.cmd=c;document.querySelectorAll('#spad button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}
 function roamBump(bevel){const t=G.t;if(t.bcd>0)return;t.bcd=1;t.bumps++;bang();S3.shake(.5);flash();toast(bevel?'Bang! On the bevel':'Bang!','b');say(bevel?'griff':'shayne',bevel?"Off my bevel! What the fuck!":"Whoa! Easy, bud.")}
 function roamOver(head,detail){const t=G.t;t.ph='over';t.sigOn=false;$('spad').hidden=true;$('act').hidden=true;roamJob(`<b>${esc(head)}.</b> ${esc(detail)} Tap Menu to try again.`);say('dylan',"WHOA WHOA WHOA! Nope. Go sit in my truck.");return}
-function roamDo(){if(!G||G.mode!=='roam'||!G.t.near)return;audio();G.t.near.f()}
+function roamDo(){if(!G||G.mode!=='roam'||!G.t.near)return;audio();const n=G.t.near;if(n.hold){IN.torch=true;return}n.f()}
+function roamUp(){if(IN.torch&&G&&G.mode==='roam'){IN.torch=false;G.t.relT=G.t.t}}
 function startShift(N,o){
  o=o||{};audio();CM=!!o.career;
  if(!CM&&SE!==SEASONS[0]){SE=SEASONS[0];S3.season(SE)}// quick shifts are always winter
@@ -2634,9 +2739,11 @@ function updHUD(){
 
 /* ======================= LOOP ======================= */
 let last=performance.now(),now0=0;
-document.addEventListener('keyup',e=>{delete IN.K[e.code]});window.addEventListener('blur',()=>{IN.K={}});
+document.addEventListener('keyup',e=>{delete IN.K[e.code];if(e.code==='KeyE'||e.code==='Space')roamUp()});window.addEventListener('blur',()=>{IN.K={};roamUp()});
 $('rquit').addEventListener('click',()=>{audio();quitRoam()});
-$('act').addEventListener('pointerdown',e=>{e.preventDefault();roamDo()});
+$('act').addEventListener('pointerdown',e=>{e.preventDefault();try{$('act').setPointerCapture(e.pointerId)}catch(_){}roamDo()});
+for(const ev of['pointerup','pointercancel','lostpointercapture'])$('act').addEventListener(ev,roamUp);
+$('apad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||!G||G.mode!=='roam')return;e.preventDefault();audio();roamAmp(+b.dataset.d)});
 $('spad').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||!G||G.mode!=='roam')return;e.preventDefault();audio();
  let c=b.dataset.c;if(c==='L'||c==='R'){const right=-Math.sin(S3.camAz())>0;/* +z shows on the right of the screen */c=(c==='R')===right?'R':'L'}roamSig(c);click()});
 (()=>{const st=$('stick'),kn=st.firstElementChild,R=50;let id=null,cx=0,cy=0;
@@ -2656,15 +2763,16 @@ function frame(now){
  const m=G?G.mode:'idle',t=G&&G.t,tk=G&&G.tasks[G.ti];
  const vis=m==='roam'?(t.wm||'idle'):m==='verdict'?tk:m;
  const sig=G&&tk==='signal'&&(m==='signal'||m==='verdict')||m==='roam'&&t.ph==='bring';
- const grindA=m==='grind'&&t&&t.act>=0?t.spots[t.act].p/100:m==='grind'&&t&&t.sa>=0?t.sp/100:null;
+ const RT=m==='root'||m==='roam'&&t&&t.wm==='root';
+ const GT=m==='grind'?t:m==='roam'&&t&&t.close==='grind'?t.gr:null,grindA=GT&&GT.act>=0?GT.spots[GT.act].p/100:GT&&GT.sa>=0?GT.sp/100:null;
  const CL=!!G&&!!G.tasks&&!G.clampOff&&G.ti>=G.tasks.indexOf('signal')&&G.ti<=G.tasks.indexOf('root');
- S3.update(dt,{roam:m==='roam',rsig:m==='roam'&&t.sigOn?t.cmd:null,mv:m==='roam'&&!t.close?roamMv():null,j:G?G.j:0,mode:vis,torch:IN.torch,T:m==='preheat'&&t?t.T:0,amps:m==='root'&&t?t.amps:0,weld:m==='root'&&t&&!t.done&&t.grace<=0&&!(t.sw>0),strike:m==='root'&&t&&!t.done?(t.grace>0?t.grace:t.sw>0&&t.side?t.sw:0):0,prog:m==='root'&&t?t.prog:0,
+ S3.update(dt,{roam:m==='roam',rsig:m==='roam'&&t.sigOn?t.cmd:null,mv:m==='roam'&&!t.close?roamMv():null,j:G?G.j:0,mode:vis,torch:m==='roam'?!!t.heating:IN.torch,T:(m==='preheat'||m==='roam')&&t?t.T||0:0,amps:RT?t.amps:0,weld:m==='roam'?!!t.weld:m==='root'&&t&&!t.done&&t.grace<=0&&!(t.sw>0),strike:m==='roam'?(RT&&t.strike>0?t.strike:0):m==='root'&&t&&!t.done?(t.grace>0?t.grace:t.sw>0&&t.side?t.sw:0):0,prog:RT?t.prog:0,
   amb:G?amb():-30,burst:G&&G.burst,placed:G?G.placed:true,hang:sig&&!G.placed&&m==='signal'?{x:t.x+Math.sin(now0*1.7)*.02,y:t.y}:null,cmd:m==='signal'&&t?t.cmd:'S',
-  grind:grindA,buffing:(m==='buff'||m==='roam')&&t&&t.on,chase:m==='grind'&&t?t.chase:(m==='verdict'&&tk==='grind'&&G.vd&&G.vd.v.strike?1:0),dylan:G?G.dyl:0,clampOn:m==='roam'?!!t.clamp:CL,dySpace:CL&&G.sp==='dylan'});
+  grind:grindA,buffing:(m==='buff'||m==='roam')&&t&&t.on,chase:m==='grind'&&t?t.chase:m==='roam'&&t&&t.gr?t.gr.chase:(m==='verdict'&&tk==='grind'&&G.vd&&G.vd.v.strike?1:0),dylan:G?G.dyl:0,clampOn:m==='roam'?!!t.clamp&&!t.clampOff:CL,dySpace:CL&&G.sp==='dylan'});
  if(G)G.burst=0;
- const weld=m==='root'&&t&&!t.done&&t.grace<=0;aset(AU.arc,weld?(.025+clamp((t.amps-90)/60,0,1)*.07)*(Math.random()<.15?.3:.7+Math.random()*.3):0);
- aset(AU.torch,m==='preheat'&&IN.torch?.2:0);aset(AU.eng,G?.045:.02);aset(AU.wind,.03);
- const gr=grindA!=null;aset(AU.grind,gr?.09:0);aset(AU.whine,gr?.012:0);aset(AU.hoe,m==='signal'?.05:.012);
+ const weld=m==='roam'?!!t.weld:m==='root'&&t&&!t.done&&t.grace<=0;aset(AU.arc,weld?(.025+clamp((t.amps-90)/60,0,1)*.07)*(Math.random()<.15?.3:.7+Math.random()*.3):0);
+ aset(AU.torch,(m==='preheat'&&IN.torch)||(m==='roam'&&t.heating)?.2:0);aset(AU.eng,G?.045:.02);aset(AU.wind,.03);
+ const gr=grindA!=null||m==='roam'&&!!t.on;aset(AU.grind,gr?.09:0);aset(AU.whine,gr?.012:0);aset(AU.hoe,m==='signal'?.05:.012);
 }
 
 /* ======================= INPUT ======================= */
@@ -2678,7 +2786,7 @@ addEventListener('resize',()=>{const o=matchMedia('(orientation:portrait)').matc
 document.addEventListener('keydown',e=>{
  if(G&&G.mode==='roam'&&G.t.sigOn&&(/^Arrow/.test(e.code)||e.code==='Space')){e.preventDefault();if(e.repeat)return;audio();// signalling: arrows signal, Space = stop
   let c={ArrowUp:'U',ArrowDown:'D',ArrowLeft:'L',ArrowRight:'R',Space:'S'}[e.code];if(c==='L'||c==='R'){const right=-Math.sin(S3.camAz())>0;c=(c==='R')===right?'R':'L'}roamSig(c);return}
- if(G&&G.mode==='roam'){if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();IN.K[e.code]=1}else if((e.code==='KeyE'||e.code==='Space')&&!e.repeat){e.preventDefault();roamDo()}return}
+ if(G&&G.mode==='roam'){if(/^(Key[WASD]|Arrow)/.test(e.code)){e.preventDefault();IN.K[e.code]=1}else if((e.code==='KeyE'||e.code==='Space')&&!e.repeat){e.preventDefault();roamDo()}else if(/^(Minus|Equal|BracketLeft|BracketRight)$/.test(e.code)){roamAmp({Minus:-1,Equal:1,BracketLeft:-5,BracketRight:5}[e.code])}return}
  if(!G||G.over){if(e.key==='Enter'){const o=[...document.querySelectorAll('.ov')].find(x=>!x.hidden),b=o&&o.querySelector('.btn.go:not([disabled])');if(b&&b.offsetParent){e.preventDefault();b.click()}}return}
  const k=e.key,m=G.mode,t=G.t;
  if(m==='preheat'&&e.code==='Space'){e.preventDefault();if(!IN.torch&&!t.done){IN.torch=true;$('bT')&&$('bT').classList.add('on')}}
