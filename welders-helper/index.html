@@ -1199,8 +1199,8 @@ function build3D(){
  const griff=person({cov:0x5a4630,top:0x5a4630,refl:0xdfe36a,reflE:0x2a2c08,glove:0xb08850,gaunt:1,sleeves:0x9a6232,beard:0x3b2b1e,lean:.3});
  {const tq=new T.Mesh(new T.SphereGeometry(.133,14,10,0,6.3,0,1.6),M(0x1d1f22));tq.position.y=.015;griff.hd.add(tq)}
  const GH=hood(griff,0xbfc2c3,true);// light grey, like the real hood in the owner's photo
- const stinger=new T.Group();griff.arms[1].add(stinger);stinger.position.set(0,-.62,0);
- {const s=new T.Mesh(new T.CylinderGeometry(.02,.02,.2,6),M(0x111111));s.position.y=-.06;stinger.add(s);const r=new T.Mesh(new T.CylinderGeometry(.004,.004,.3,4),M(0xc9b48a));r.position.set(0,-.29,0);stinger.add(r)}
+ let rodMesh=null;const stinger=new T.Group();griff.arms[1].add(stinger);stinger.position.set(0,-.62,0);
+ {const s=new T.Mesh(new T.CylinderGeometry(.02,.02,.2,6),M(0x111111));s.position.y=-.06;stinger.add(s);const r=rodMesh=new T.Mesh(new T.CylinderGeometry(.004,.004,.3,4),M(0xc9b48a));r.position.set(0,-.29,0);stinger.add(r)}
  griff.g.position.set(-.28,0,-.68);griff.g.rotation.y=.25;
  const me=person({cov:0xff6a13,refl:0xdfe4ea,reflE:0x3a3d40,glove:0xa8834f,gaunt:1,bala:1,glasses:1,shield:1,lean:.18,vest:1,hat:0xc9ced3,sticker:1,stickers:10,lamp:1,light:1});
 
@@ -1316,8 +1316,8 @@ function build3D(){
    const amp=clamp((s.amps-90)/60,0,1);arcL.color.setHex(0xcfe4ff);arcL.distance=9;arcL.position.copy(ap).add(new T.Vector3(0,.06,.1));const ai=(.8+amp*3)*(.6+Math.random()*.7)*(first?1.6:1);arcL.intensity=ai*.25;
    arcSh.position.copy(ap).add(arcOff);arcSh.target.position.set(jw.x-.5,.9,-1.6);arcSh.intensity=ai*1.25;setShadows(true);R.shadowMap.needsUpdate=true;hoardFx.tarp.emissiveIntensity=Math.min(3,.6+ai*.5);
    arcS.visible=true;arcS.position.copy(ap);const z=(.16+amp*.3)*(.7+Math.random()*.6)*(first?2:1);arcS.scale.set(z,z,1);if(first&&stT<=dt*1.5)emit(ap,26,2.2);
-   if(Math.random()<.4+amp*.5)emit(ap,1+Math.round(amp*3),.9+amp*1.4);J.heat=Math.min(1,J.heat+dt*2);GH.lens.color.setHex(0x3dff8a);aimArm(griff.arms[1],ap)}
-  else{arcSh.intensity=0;setShadows(false);hoardFx.tarp.emissiveIntensity=.6;arcS.visible=false;GH.lens.color.setHex(0x0d2b1a);if(s.strike>0&&J)aimArm(griff.arms[1],tv.set(jw.x,PY+RR+.06,.02));else relax(griff.arms[1],dt,-.5,-.15)}
+   if(Math.random()<.4+amp*.5)emit(ap,1+Math.round(amp*3),.9+amp*1.4);J.heat=Math.min(1,J.heat+dt*2);GH.lens.color.setHex(0x3dff8a);stick(ap,a)}
+  else{arcSh.intensity=0;setShadows(false);hoardFx.tarp.emissiveIntensity=.6;arcS.visible=false;GH.lens.color.setHex(0x0d2b1a);if(s.strike>0&&J)stick(tv.set(jw.x,PY+RR+.03,0),0);else{unstick();relax(griff.arms[1],dt,-.5,-.15)}}
   // grinder sparks
   if(s.grind!=null&&J){const a=s.grind*Math.PI*2,gp=tv.set(jw.x,PY+(PR+.01)*Math.cos(a),(PR+.01)*Math.sin(a)).clone();emit(gp,3,1.6,{x:.8,z:.6});aimArm(me.arms[1],gp)}
   if(s.burst&&J){emit(tv.set(jw.x,PY+.2,.06).clone(),50,2.6)}
@@ -1378,6 +1378,18 @@ function build3D(){
  }
  const wp=new T.Vector3(),pq=new T.Quaternion(),down=new T.Vector3(0,-1,0);
  function aimArm(arm,target){arm.getWorldPosition(wp);const d=target.clone().sub(wp).normalize();arm.parent.getWorldQuaternion(pq);d.applyQuaternion(pq.invert());arm.quaternion.slerp(tq.setFromUnitVectors(down,d),.35)}
+ // Griff's arm is one stiff piece: put his hand where both the arm (0.62 m) and holder plus rod (0.4 m) fit, on the outside of the pipe,
+ // then point the rod at the arc and size it so the tip just touches (before, the rod ran straight on through the pipe)
+ const rS=new T.Vector3(),rC=new T.Vector3(),rU=new T.Vector3(),rP=new T.Vector3(),rN=new T.Vector3(),rH=new T.Vector3(),rQ=new T.Quaternion(),rodA=new T.Vector3();
+ function stick(A,a){const arm=griff.arms[1];arm.getWorldPosition(rS);rN.set(0,Math.cos(a),Math.sin(a));rodA.copy(A);
+  const L1=.62,L2=.4,d=rS.distanceTo(A);
+  if(d<L1+L2&&d>Math.abs(L1-L2)){rU.copy(A).sub(rS).normalize();const x=(d*d+L1*L1-L2*L2)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-x*x));rC.copy(rS).addScaledVector(rU,x);
+   rP.copy(A).addScaledVector(rN,L2).sub(rC);rP.addScaledVector(rU,-rP.dot(rU));if(rP.lengthSq()<1e-6)rP.copy(rN);rP.normalize();rH.copy(rC).addScaledVector(rP,h)}
+  else rH.copy(A).addScaledVector(rN,L2);
+  aimArm(arm,rH);
+  stinger.getWorldPosition(rP);const len=rP.distanceTo(A);rC.copy(A).sub(rP).normalize();arm.getWorldQuaternion(rQ);rC.applyQuaternion(rQ.invert());
+  stinger.quaternion.setFromUnitVectors(down,rC);const rl=clamp(len-.15,.04,.36);rodMesh.scale.y=rl/.3;rodMesh.position.y=-.14-rl/2}
+ function unstick(){stinger.quaternion.identity();rodMesh.scale.y=1;rodMesh.position.y=-.29}
  function relax(arm,dt,x,z){const e=new T.Euler(x,0,z);arm.quaternion.slerp(tq.setFromEuler(e),Math.min(1,dt*5))}
  // seasons: snow on or off, ground colour, rain or bugs instead of snow
  const snowy=[],banks=[],tracks=[];sc.traverse(o=>{if(!o.isMesh||!o.material||!o.material.color)return;const h=o.material.color.getHex();if(h===0xf6f9fc||h===0xf3f6fa)snowy.push(o);else if(h===0xf4f7fb)banks.push(o);else if(h===0xd3dae3)tracks.push(o)});
@@ -1397,7 +1409,7 @@ function build3D(){
  new ResizeObserver(()=>{resize()}).observe(host);resize();view('rig');
  for(const p of[griff,me,dylan,kurt,rusty,tanner])p.g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},resetView(){view(vName)},
+ return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
 }
