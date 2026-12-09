@@ -53,6 +53,10 @@ button{font:inherit;color:inherit}
 #flash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(transparent 45%,#ff2a1a99);opacity:0;transition:opacity .45s;z-index:2}
 #flash.on{opacity:1;transition:none}
 #flash.dy{background:radial-gradient(transparent 40%,#ff3d7fa8)}
+#card{position:absolute;left:0;top:12px;z-index:3;pointer-events:none;padding:7px 48px 8px 14px;border-left:5px solid var(--hv);background:linear-gradient(90deg,#0b0e12f0 55%,#0b0e1200);animation:cdin .4s ease-out}
+#card b{display:block;font:800 clamp(24px,4.4vw,44px)/1 var(--fc);letter-spacing:.04em;color:#fff;text-transform:uppercase}
+#card span{display:block;margin-top:3px;font:700 clamp(10px,1.5vw,13px)/1.2 var(--fb);letter-spacing:.12em;text-transform:uppercase;color:var(--hv)}
+@keyframes cdin{from{transform:translateX(-30px);opacity:0}to{transform:none;opacity:1}}
 #toasts{position:absolute;left:0;right:0;top:26%;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;z-index:3}
 .toast{font:800 clamp(17px,3.4vw,26px)/1 var(--fc);padding:4px 12px;border-radius:6px;background:#000c;animation:tu 1.6s ease-out forwards;white-space:nowrap}
 .toast.g{color:var(--ok)}.toast.b{color:var(--bad)}.toast.n{color:var(--yl)}.toast.d{color:var(--dy)}
@@ -343,7 +347,7 @@ button{font:inherit;color:inherit}
  .si{padding:5px 8px 5px 10px}.si b{font-size:13px}.si small{font-size:11.5px}.si .btn{min-height:36px;font-size:14.5px}
  .promo{font-size:13.5px;padding:8px 10px}.promo b{font-size:19px}.chk{margin-top:10px;font-size:13px}
 }
-@media (prefers-reduced-motion:reduce){.toast,#wline.say,.phn,.stamp,.tbar.urg>i,#hud.p3 #pfill,#talk.dy,.spot.hot>i{animation:none}}
+@media (prefers-reduced-motion:reduce){#card,.toast,#wline.say,.phn,.stamp,.tbar.urg>i,#hud.p3 #pfill,#talk.dy,.spot.hot>i{animation:none}}
 </style>
 </head>
 <body>
@@ -359,6 +363,7 @@ button{font:inherit;color:inherit}
  </header>
  <div id="scene">
   <div id="flash"></div><div id="toasts"></div>
+  <div id="card" hidden><b id="cdN"></b><span id="cdR"></span></div>
   <div class="sbtn"><button class="sb" id="mute" type="button">Sound on</button><button class="sb" id="reset" type="button">Reset view</button></div>
   <div id="no3d" hidden>The 3D job site needs an internet connection to load. The game still plays.</div>
  </div>
@@ -773,7 +778,7 @@ const chime=()=>{tone(784,.1,'triangle',.07);setTimeout(()=>tone(1175,.16,'trian
 const bang=()=>{tone(70,.35,'square',.14);tone(180,.2,'sawtooth',.06)};
 
 /* ======================= 3D SCENE ======================= */
-const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
+const S3=window.THREE?build3D():{update(){},shake(){},setJoint(){},light(){},view(){},cut(){},griffSide(){},intro(){},resetView(){},resize(){},bead(){},clear(){},season(){},setHelper(){}};
 if(!window.THREE)$('no3d').hidden=false;
 
 function build3D(){
@@ -1126,7 +1131,10 @@ function build3D(){
   {const p=new T.Sprite(dyAmbM);p.position.set(.65,2.1,0);p.scale.set(1.8,1.8,1);dyT.add(p)}}
  // snow spray off the tires while it slides
  const spray=[];for(let i=0;i<30;i++){const s=new T.Sprite(new T.SpriteMaterial({map:tSmoke,transparent:true,depthWrite:false,opacity:0}));s.userData={life:0};sc.add(s);spray.push(s)}
- const dyS={st:0,t:0,acc:0};let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
+ const dyS={st:0,t:0,acc:0};
+ // Day 1 orientation: Griff's rig drives in down the travel lane with its headlights on, then the crew stand for their intros
+ const rigHome={p:rig.position.clone(),r:rig.rotation.y},rigGlow=[];for(const sd of[-1,1]){const p=new T.Sprite(dyHeadM);p.position.set(-3.62,1.27,sd*.75);p.scale.set(1.3,1.3,1);p.visible=false;rig.add(p);rigGlow.push(p)}
+ let introK=null,introT=0;let spI=0;   // truck: 0 gone, 1 sliding in, 2 parked, 3 backing out
  // people
  // people: rounded shapes (capsules, domes). Same parts as before (g, up, hd, arms) so every animation still works; legs swing in walk()
  function person(o){
@@ -1206,6 +1214,7 @@ function build3D(){
  let rodMesh=null;const stinger=new T.Group();griff.arms[1].add(stinger);stinger.position.set(0,-.62,0);
  {const s=new T.Mesh(new T.CylinderGeometry(.02,.02,.2,6),M(0x111111));s.position.y=-.06;stinger.add(s);const r=rodMesh=new T.Mesh(new T.CylinderGeometry(.004,.004,.3,4),M(0xc9b48a));r.position.set(0,-.29,0);stinger.add(r)}
  griff.g.position.set(-.28,0,-.68);griff.g.rotation.y=.25;let cutNext=false;
+ function intro(k){introK=k;introT=0;if(!k){rig.position.copy(rigHome.p);rig.rotation.y=rigHome.r;for(const g of rigGlow)g.visible=false;dylan.g.visible=false;dyS.st=0;dyT.visible=false;shayne.g.visible=false}}
  function griffSide(k){griff.g.position.set(-.28,0,k?.68:-.68);griff.g.rotation.y=k?Math.PI-.25:.25;if(!k)cutNext=true} // far side for the second half of the root
  const me=person({cov:0xff6a13,refl:0xdfe4ea,reflE:0x3a3d40,glove:0xa8834f,gaunt:1,bala:1,glasses:1,shield:1,lean:.18,vest:1,hat:0xc9ced3,sticker:1,stickers:10,lamp:1,light:1});
 
@@ -1217,6 +1226,7 @@ function build3D(){
  {const can=new T.Mesh(new T.CylinderGeometry(.033,.033,.12,10),Ph(0x1fc63a,90));can.position.set(0,-.66,.04);dylan.arms[0].add(can)}
  dylan.g.position.set(-3,0,5);dylan.g.visible=false;
  const rusty=person({cov:0x3d3f43,refl:0xdfe36a,reflE:0x2a2c08,glove:0x8a6a3e,beard:0x8a5a2a,lean:.3});hood(rusty,0x6b7078,false);
+ const shayne=person({cov:0x2b2f36,top:0x2b2f36,refl:0xdfe36a,reflE:0x2a2c08,glove:0x222222,lean:.1,vest:1,hat:0xffd23f,stickers:4,sc:7,beard:0x4a3826});shayne.g.position.set(3.9,0,3.4);shayne.g.visible=false;// only for his Day 1 intro; the rest of the time he's in the cab
  const tanner=person({cov:0x2c5f3a,refl:0xdfe4ea,reflE:0x3a3d40,glove:0x222222,lean:.18,vest:1,hat:0xff8a1f,lamp:1,stickers:5,sc:5,glasses:1});
  // tiger torch
  const torch=new T.Group();sc.add(torch);const fl=new T.Group();
@@ -1247,7 +1257,7 @@ function build3D(){
  function puff(who){const s=breath[bi=(bi+1)%breath.length];who.face.getWorldPosition(s.position);who.g.getWorldDirection(tv);s.userData={life:1.6,max:1.6,vx:tv.x*.35,vz:tv.z*.35};s.scale.set(.06,.06,1)}
  const breathT=[1.2,2.1,1.7,2.4];
  // camera: per-task views, drag to orbit, pinch/wheel to zoom
- const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85}};
+ const VIEWS={joint:{t:[.2,1.05,-.15],az:-.62,el:.17,r:3.1},signal:{t:[3.2,1.3,1.2],az:-1.2,el:.24,r:7.5},grind:{t:[-1.6,1,0],az:1.08,el:.22,r:4.1},pack:{t:[-1.4,1,-.7],az:-.95,el:.32,r:5.4},dylan:{t:[1.1,1.25,.9],az:-.32,el:.12,r:3.6},wide:{t:[0,1.2,0],az:-.7,el:.3,r:7},rig:{t:[-4.2,1.2,-3.1],az:.05,el:.12,r:5.2},dytruck:{t:[-10.2,1.05,4.6],az:2.2,el:.07,r:6.8},hoe:{t:[4.5,1.9,2.0],az:1.33,el:-.04,r:9.3},strike:{t:[-.15,1.2,-.3],az:.61,el:.03,r:1.85},joint2:{t:[0,1.05,.05],az:1.25,el:.2,r:2.5},strike2:{t:[-.15,1.2,.3],az:2.53,el:.03,r:1.85},idrive:{t:[-10,1.2,4.9],az:2.3,el:.08,r:8.5},igriff:{t:[-.28,1.45,-.68],az:.25,el:.06,r:2},ikurt:{t:[2.75,1.45,-1.2],az:-1.16,el:.06,r:2.2},ishayne:{t:[3.9,1.5,3.4],az:-2.18,el:.05,r:2.1},ihot:{t:[-12.1,1.4,1.25],az:2.72,el:.06,r:2.7},idylan:{t:[-9.1,1.5,3.5],az:2.16,el:.02,r:2.55}};
  let vName='wide';const camT=new T.Vector3(0,1.2,0),camTT=new T.Vector3(0,1.2,0);const CV={az:-.7,el:.3,r:7},cv={az:-.7,el:.3,r:7};
  function aspK(){const a=host.clientWidth/Math.max(1,host.clientHeight);return a<1.1?1.18:a<1.5?1.06:1}
  function view(n){if(cutNext){cutNext=false;return cut(n)}vName=n;const v=VIEWS[n];camTT.set(v.t[0],v.t[1],v.t[2]);CV.az=v.az;CV.el=v.el;CV.r=v.r*aspK()}
@@ -1271,7 +1281,7 @@ function build3D(){
  function update(dt,s){
   time+=dt;
   const p=LP[Lt],k=Math.min(1,dt*.8);Lc.sky.lerp(tcol.setHex(p[0]),k);Lc.hemi=lerp(Lc.hemi,p[1],k);Lc.sun=lerp(Lc.sun,p[2],k);Lc.el=lerp(Lc.el,p[3],k);Lc.night=lerp(Lc.night,p[4],k);
-  sc.background.copy(Lc.sky);sc.fog.color.copy(Lc.sky);sc.fog.density=lerp(.012,.03,Lc.night);hemi.intensity=Lc.hemi+.06;hemi.groundColor.copy(Lc.sky).multiplyScalar(.5).add(gcol.setRGB(.25,.27,.3));
+  sc.background.copy(Lc.sky);sc.fog.color.copy(Lc.sky);sc.fog.density=lerp(.012,.03,Lc.night);hemi.intensity=Lc.hemi+.06+(introK&&introK!=='drive'?.4:0);// fill light for the Day 1 crew introshemi.groundColor.copy(Lc.sky).multiplyScalar(.5).add(gcol.setRGB(.25,.27,.3));
   sun.intensity=Lc.sun;sun.position.set(-55,Lc.el*60+2,-40);sun.color.setHex(Lc.el<.15?0xffa66a:0xffe6cc);
   const n=Lc.night;rigSpot.intensity=1.1*n;towerGlowM.opacity=.15+.85*n;dyHeadM.opacity=.1+.9*n;hoardLamp.intensity=.55*n+.08;me.hl.intensity=.9*n;if(PK==='snow')snM.color.setScalar(lerp(1,.75,n));
   // pipe string slides so the current joint sits at x=0; sections ahead are strung out beside the line
@@ -1352,6 +1362,9 @@ function build3D(){
   if(rw){const ap=tv.set(pipe.position.x+(s.j-1)*SEC,PY+PR+.01,.05);arc2S.visible=true;arc2S.position.copy(ap);const z=.22*(.7+Math.random()*.6);arc2S.scale.set(z,z,1)}else{arc2S.visible=false}
   // Dylan
   const dv=s.dylan;
+  if(introK){introT+=dt;const drv=introK==='drive';for(const g of rigGlow)g.visible=drv;
+   if(drv){const k=Math.min(1,introT/3.6),e=1-(1-k)*(1-k);rig.position.set(-40+31*e,0,5.1);rig.rotation.y=Math.PI}
+   else{rig.position.copy(rigHome.p);rig.rotation.y=rigHome.r;if(dyS.st!==2){dyS.st=2;dyS.t=0}dyT.visible=true;shayne.g.visible=true;face(shayne,2.2,2.2,dt);face(rusty,-11,-1.2,dt);face(tanner,-11,-1.2,dt)}}
   // his truck: slides in when the camera is on it, otherwise it is just parked there; he gets out at the driver door (hoarding side)
   if(dv&&(dyS.st===0||dyS.st===3)){dyS.st=vName==='dytruck'?1:2;dyS.t=0;dyT.visible=true}
   if(dyS.st){dyS.t+=dt;let x=DYP.x,yaw=0,sp=0;
@@ -1361,7 +1374,8 @@ function build3D(){
    if(sp>2.5&&dyS.st===1)for(dyS.acc+=dt*30;dyS.acc>=1;dyS.acc--){const s2=spray[spI=(spI+1)%spray.length];s2.position.set(x+(Math.random()<.5?1.85:-1.95),.25,DYP.z+(Math.random()<.5?-1:1)*rand(.8,1.1));s2.userData={life:.9,max:.9,vx:rand(-.6,.6),vz:(s2.position.z-DYP.z)*rand(1,2)};s2.scale.set(.3,.3,1)}
    const on=Math.sin(time*13)>0;dyBarM.color.setScalar(on?1:.25);dyAmbM.opacity=on?.4+.45*Lc.night:0;dyT.updateMatrixWorld()}
   for(const b of spray){const u=b.userData;if(u.life>0){u.life-=dt;const t=1-u.life/u.max;b.position.x+=u.vx*dt;b.position.z+=u.vz*dt;b.position.y+=.6*dt;const z=.5+t*1.6;b.scale.set(z,z,1);b.material.opacity=(1-t)*.85;b.material.color.setHex(PK==='snow'?0xf2f5f8:0x8a7a66).multiplyScalar(lerp(1,.6,Lc.night))}else b.material.opacity=0}
-  if(dv){if(!dylan.g.visible&&(dyS.st!==1||dyS.t>1.8)){dyT.localToWorld(dylan.g.position.set(.9,0,-1.25));dylan.g.position.y=0;dylan.g.rotation.y=Math.PI*.8}
+  if(introK&&introK!=='drive'){dylan.g.visible=true;dylan.g.position.set(DYP.x+.9,0,DYP.z-1.6);face(dylan,-7,2.1,dt)} // Day 1: Dylan waits by his truck for his intro
+  else if(dv){if(!dylan.g.visible&&(dyS.st!==1||dyS.t>1.8)){dyT.localToWorld(dylan.g.position.set(.9,0,-1.25));dylan.g.position.y=0;dylan.g.rotation.y=Math.PI*.8}
    if(dylan.g.visible||dyS.st!==1||dyS.t>1.8){dylan.g.visible=true;dyLeave=[DYP.x+.9,DYP.z-1.25];if(!walk(dylan,1.95,1.55,dt,3.2))face(dylan,me.g.position.x,me.g.position.z,dt)}}
   else if(s.dySpace){if(!dylan.g.visible)dylan.g.position.set(4.5,0,-3.5);dylan.g.visible=true;dyLeave=[4.5,-3.5];if(!walk(dylan,.9,-.75,dt,3.2))face(dylan,0,0,dt)} // Dylan spacing this joint: comes from the far side so he never walks through the pipe
   else if(dylan.g.visible){if(!walk(dylan,dyLeave[0],dyLeave[1],dt,3.4))dylan.g.visible=false}
@@ -1414,7 +1428,7 @@ function build3D(){
  new ResizeObserver(()=>{resize()}).observe(host);resize();view('rig');
  for(const p of[griff,me,dylan,kurt,rusty,tanner])p.g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
  for(const g of[pipe,lineClamp])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},
+ return{update,shake(a){shakeA=Math.max(shakeA,a)},light(l){Lt=l},view,cut,griffSide,intro,dyS(){return['gone','sliding in','parked','backing out'][dyS.st]},rodCheck(){const L=rodMesh.scale.y*.3,t=new T.Vector3(0,-.14-L,0);stinger.localToWorld(t);let c=9;for(let k=0;k<=10;k++){const q=new T.Vector3(0,-.14-(L-.02)*k/10,0);stinger.localToWorld(q);c=Math.min(c,Math.hypot(q.y-PY,q.z)-PR)}return{gap:t.distanceTo(rodA),clear:c,len:L}},resetView(){view(vName)},
   setJoint(j){for(let i=0;i<j;i++)if(joints[i])cap(i);if(!joints[j])mkJoint(j)},bead,resize,season,setHelper,
   clear(){for(const J of joints)if(J)pipe.remove(J.g);joints.length=0;pipe.position.x=0;for(const i in secs){const g=secs[i];g.position.set(+i*SEC+SEC/2,PY,+i>0?2.7:0)}}};
 }
@@ -1434,7 +1448,27 @@ function startShift(N,o){
   career:CM,orient:!!o.orient,day:CM?DAYS[C.shift]:0,tm:o.tm||1,loss:o.loss||1,drift:o.drift||1,heatK:o.heatK||1,grindK:o.grindK||1,toolK:o.toolK||1,chaseK:o.chaseK||1,fitK:o.fitK||1,roots:o.orient||N<2?N:irand(20,30),gw:o.gw||0,floor:o.orient?15:0,reps:null,banked:null};
  S3.clear();
  $('intro').hidden=true;$('end').hidden=true;
- tailgate();
+ if(G.orient)arrival();else tailgate();
+}
+// Day 1 orientation opens like a sim: ride in with Griff, then meet each person (camera cut, name card, a line from them), then the tailgate
+const CREW=[
+ {v:'idrive',k:'drive',who:'griff',set:"5:50 AM, pitch black, minus thirty. Griff picked you up at the motel in the red dually. He didn't say a word the whole drive. The heater's on full and the radio's off.",line:"Day one, eh? Grab your lunch kit. Don't touch my leads."},
+ {v:'igriff',who:'griff',name:'Griff',role:'Welder · Top Gunn Welding',set:"Your welder. You work for him, not the pipeline company. His patience is the bar at the top of the screen. Run it out and you're done.",line:"I talk, you listen. I yell, you move. That's the whole job."},
+ {v:'ikurt',who:'kurt',name:'Kurt',role:'Spacer',set:"Kurt runs the line-up clamp and spaces every joint. You hand him the rod stub, the bar and the wedges.",line:"Stub, bar, wedges. When I ask. Not after."},
+ {v:'ishayne',who:'shayne',name:'Shayne',role:'Hoe operator',set:"Shayne swings every joint in with the hoe. He can't see the bevel from the cab, so he goes by your hand signals.",line:"Signal me clean and we'll get along great."},
+ {v:'ihot',who:'rusty',name:'Rusty & Tanner',role:'Hot pass crew',set:"Right behind you all day. The hot pass has to go on within five minutes of the root, so if you're slow grinding, they catch you.",line:"We'll be breathing down your neck all day, bud."},
+ {v:'idylan',who:'dylan',name:'Dylan',role:'Foreman',set:"The foreman. He drives the right-of-way all day. Every time he has to stop at your joint it's a strike. Three strikes and you're gone. Not today though: it's orientation.",line:"Boys! Safety meeting in five! ...Who's the new guy? LOVE IT."}];
+function card(c){const e=$('card');if(!c){e.hidden=true;return}$('cdN').textContent=c.name;$('cdR').textContent=c.role;e.style.borderLeftColor=(WHO[c.who]||WHO.griff)[2];e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation=''}
+function arrival(){G.mode='arrive';G.ai=-1;G.clock=5+50/60;S3.light(lightAt(6));updHUD();nextShot()}
+function nextShot(){
+ if(!G||G.mode!=='arrive')return;const a=++G.ai;
+ if(a>=CREW.length){S3.intro(null);card(null);return tailgate()}
+ const c=CREW[a],last=a===CREW.length-1;S3.intro(c.k||'crew');S3.cut(c.v);card(c.name?c:null);
+ head('Day 1 · Orientation',a?`Meet the crew · ${a} of ${CREW.length-1}`:'Riding in with Griff');
+ body(`<p class="setup">${c.set}</p><div class="gos pin"><button class="btn" id="anx" type="button">${last?'To the safety meeting':'Next'}</button><button class="btn sec" id="ask" type="button">Skip intro</button></div>`);
+ $('anx').addEventListener('click',()=>{audio();click();nextShot()});
+ $('ask').addEventListener('click',()=>{audio();click();G.ai=CREW.length-1;nextShot()});
+ say(c.who,c.line);
 }
 function jClock(x){let c=7+x*(11/G.N);if(G.lunchAt!=null&&x>=G.lunchAt)c+=.5;return c}
 function tailgate(){
@@ -2010,7 +2044,7 @@ function showStub(kind,tip,best,T){
  e.scrollTop=0;
  $('again').addEventListener('click',()=>{if(!cr)return startShift(G.N);C.shift>=5?revealX('DAY 14 · 6:30 TAILGATE',daysOff):camp()});$('menu').addEventListener('click',toMenu);$('again').focus();
 }
-function toMenu(){$('end').hidden=true;$('intro').hidden=false;G=null;CM=false;S3.view('rig');menu();idle()}
+function toMenu(){card(null);S3.intro(null);$('end').hidden=true;$('intro').hidden=false;G=null;CM=false;S3.view('rig');menu();idle()}
 
 /* ======================= CAREER ======================= */
 const SAVE='tgw.career';let SAVEOK=true;

@@ -37,7 +37,8 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 
 Today it's a normal joint with easy timers, no strikes and "How:" boxes. Rebuild it like a sim's opening, one step at a time:
 
-- [ ] O1. **CURRENT.** Ride in and meet the crew: Griff's red dually comes up the ROW at first light with the helper riding along (camera cuts), parks by the hoarding, then the camera introduces each person with a name card (Griff, Kurt, Shayne in the hoe, Dylan, the hot pass boys).
+- [x] O1. Ride in and meet the crew (done 2026-12-09, published). Day 1 now opens at 5:50 AM with Griff's red dually coming up the travel lane, headlights on, then one camera shot per person with a name card (top left) and a line: Griff, Kurt, Shayne (standing by the hoe), Rusty & Tanner, Dylan by his truck. Next or Skip intro in the panel, then the old tailgate screen. Check: `tests/check_intro.py index.html <prefix> [--size=844x390]`. Pictures: `tests/in_*.png`, `tests/inp_*.png` (phone).
+- [ ] **CURRENT: show Shad O1 and ask** if the intro is the right direction before building O2.
 - [ ] O2. Dylan's orientation safety talk at the tailgate, played in 3D with a work gag (no personal-life jokes).
 - [ ] O3. Griff walks you through your first joint: each step shown in 3D first (camera on the thing), then you try it with no timer while he coaches.
 - Later ideas still open: sound pass; audio folder for Griff's real voice clips.
