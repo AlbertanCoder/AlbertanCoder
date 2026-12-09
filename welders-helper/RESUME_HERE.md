@@ -31,7 +31,16 @@ Shad picked **concept 1, "Night tie-in in the hoarding"** (`concepts/look_1_nigh
 - [x] 2. Hoe swing cut (done 2026-12-09, published). When signalling starts, the camera cuts to a shot from up the travel lane: the hoe in front, boom and slings, the next joint lifting off its skids (the skids now stay on the ground), swinging over and coming down to where the helper takes over, the crew waiting in the hoarding behind. Then it cuts back to the helper. It takes 2.6 s every joint; the arrow buttons wait for it, but the "where do you stand" question can be answered while it plays. Check: `tests/check_swing.py index.html <prefix>`. Pictures: `tests/sw_*.png`.
 - [x] 3. Arc strike cut (done 2026-12-09, published; Shad also said keep the 2.6 s hoe swing on every joint). When the root starts, the camera cuts to a close-up from in front of the pipe: Griff behind the joint and clamp with his hood up, stinger moving to 12 o'clock, he nods the hood down, strikes (a brighter first flash and a burst of sparks), the tarps light up orange, then about a second into the weld it cuts back to the joint view. Check: `tests/check_strike.py index.html <prefix>`. Pictures: `tests/st_*.png`.
 - [x] 3b. Rod fix (done 2026-12-09, published). Shad asked why Griff's rod poked out of the pipe: the rod ran straight through it. Now the tip touches the arc, and the root is two downhill halves (Griff's side, then he goes round to the far side at half root; Shad's answer). Check: `tests/check_rod.py index.html`.
-- [ ] 4. **Waiting on Shad (2026-12-09):** he chose to play the three new cuts on his iPhone first and say what feels off. Start the next session by asking what he thought. Ideas left after that: Griff's rig driving in at dawn; a sound pass (6010 arc crackle, grinder, tiger torch, diesel idle, wind, Dylan's truck sliding in); the audio folder for Griff's real voice clips.
+- [x] 4. Shad played it (2026-12-09): asked about the rod (fixed, 3b) and said the Day 1 orientation is lame, nothing like a sim's opening.
+
+## Round 3: Day 1 orientation rebuild (Shad picked "real first day", 2026-12-09)
+
+Today it's a normal joint with easy timers, no strikes and "How:" boxes. Rebuild it like a sim's opening, one step at a time:
+
+- [ ] O1. **CURRENT.** Ride in and meet the crew: Griff's red dually comes up the ROW at first light with the helper riding along (camera cuts), parks by the hoarding, then the camera introduces each person with a name card (Griff, Kurt, Shayne in the hoe, Dylan, the hot pass boys).
+- [ ] O2. Dylan's orientation safety talk at the tailgate, played in 3D with a work gag (no personal-life jokes).
+- [ ] O3. Griff walks you through your first joint: each step shown in 3D first (camera on the thing), then you try it with no timer while he coaches.
+- Later ideas still open: sound pass; audio folder for Griff's real voice clips.
 
 ## How Shad wants to work
 
