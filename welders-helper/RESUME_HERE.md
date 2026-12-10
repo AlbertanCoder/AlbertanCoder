@@ -70,6 +70,16 @@ Shad's answers and the research are in NOTES.md ("Shad's answers for the realism
 - [ ] S4 Full shift and variety.
 - Later ideas still open: sound pass; audio folder for Griff's real voice clips.
 
+## Round 7: the 9-out-of-10 rebuild (Shad, 2026-12-09 evening)
+Shad rates the game **3-4 out of 10**; 8 is a pass, he wants **9**. He asked: compare with other simulators, ask multiple-choice questions, show concepts and animations, then a plan (plan mode). S1.5 and S2-S4 are on hold until this plan is agreed.
+Research on other sims is in NOTES.md ("What top job sims have").
+Answers so far:
+- Biggest drag: **looks fake** (not the controls, not the job steps, not the reading).
+- Camera: **first-person** the whole time (your gloves and tool in front of you), like PowerWash / Car Mechanic Simulator. Replaces the third-person choice.
+- Screen: built for **iPhone sideways**; a PC just gets it sharper.
+- OK'd downloading free photo-scanned textures and a few models (Poly Haven, ambientCG; CC0). Keep sources in git-ignored `_assets_src/`.
+- [ ] P1. **CURRENT: first-person concepts** (stills plus a live animated concept page for his phone), then more questions if needed, then the plan in plan mode.
+
 ## How Shad wants to work
 
 - Ask multiple-choice questions **one at a time**, recommended answer first.

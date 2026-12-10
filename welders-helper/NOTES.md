@@ -313,3 +313,8 @@ Shad: "it doesn't feel like a real welder helper simulation... no multiple choic
   - Portrait full screen: `aspK()` now pulls the close-ups back when the view is taller than wide, or most of the root was off screen.
   - Amp remote pad: top right in landscape, above the action button in portrait. Keys on PC: `-` `=` for 1 amp, `[` `]` for 5.
 - **2026-12-09: merged a publish from another session** (live 1796857551-a2bf, not made here): Rusty runs the hot pass with his own stinger and rod (`RW`, hood flips, 5 s rod + 2.5 s change), `stick(A,a,w)`/`unstick(w)` take Rusty or Griff. Folded into the local file before republishing, so nothing was lost.
+
+## What top job sims have (research, 2026-12-09 evening)
+No pipeline welding sim exists to copy. From welding trainers and hands-on job sims (PowerWash, Car Mechanic, House Flipper, Farming Sim, Construction Sim, Lincoln VRTEX, Miller AugmentedArc), ranked:
+1. The work shows on the surface (grime/rust/frost visibly coming off). 2. Live green/yellow/red cues while you work (VRTEX). 3. A debrief that names causes. 4. Sound as the reward (grinder pitch under load, a ding when done). 5. Tool choice matters. 6. Highlight what's left. 7. Sparks, flash, small shake (not too much). 8. Pay buys upgrades that cut busywork. 9. Weather and atmosphere (fog, haze, breath, frost). 10. Camera and controls that don't fight you (snap to the task on a phone). 11. Teach by doing, sparks in the first 30 s. 12. Vary the jobs.
+Browser on iPhone: PBR + environment map, decals and half-res bloom are fine; pixel ratio ~1-1.5, under ~100 draw calls, one shadowed light. No vibration on iPhone Safari, so sound and visuals carry the feedback. Proof it works on phones: Slow Roads (web.dev/case-studies/slow-roads).
