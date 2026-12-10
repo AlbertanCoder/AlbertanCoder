@@ -396,7 +396,7 @@ function post(){const rt=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType});com
    float l=dot(c,vec3(.2126,.7152,.0722));c=mix(c,c*vec3(.86,.95,1.12),clamp(1.-l*3.,0.,1.)*.5);
    c=aces(c);c=srgb(c);vec2 d=vUv-.5;c*=1.-dot(d,d)*.85;c+=(h(vUv*vec2(1731.,977.)+fract(time*7.1))-.5)*.035;gl_FragColor=vec4(c,1.);}`});comp.addPass(fin)}
 // ---------- views (standing, eye height 1.65 m)
-const VIEWS={site:[7.6,1.65,5,-2.2,1.4,-12.6],rig:[5.0,1.65,2.2,8.9,1.25,-4.6],line:[2.6,1.65,-.5,-.4,1.2,-30]};
+const VIEWS={site:[7.6,1.65,5,-2.2,1.4,-12.6],rig:[5.0,1.65,2.2,8.9,1.25,-4.6],line:[3.9,1.65,.8,-.6,1.2,-30]};
 let VIEW=QS.get('view')||'site';const CAMO=QS.get('cam')&&QS.get('cam').split(',').map(Number);
 function camFor(t){const c=CAMO||VIEWS[VIEW],sw=Math.sin(t*1.3)*.006;cam.position.set(c[0],c[1]+sw,c[2]);cam.lookAt(c[3],c[4],c[5])}
 // ---------- animation: arc flicker through the tarps, strobe, vapour
