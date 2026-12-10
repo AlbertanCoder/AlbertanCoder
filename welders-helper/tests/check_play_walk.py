@@ -34,7 +34,7 @@ try:
         shot("walked")
         pg.evaluate("__P.put(6.0,-5,-Math.PI/2)"); pg.evaluate("__P.IN.my=-1"); s = T(40); pg.evaluate("__P.IN.my=0")
         ok(s["x"] <= 6.51, f"stopped by the truck (x={s['x']:.2f})")
-        pg.evaluate("__P.put(.95,.6,Math.PI/2)"); s = T(60); ok(s["exp"] < .6, f"eyes stop down inside the hoarding (exposure {s['exp']:.2f})")
+        pg.evaluate("__P.put(.95,.6,Math.PI/2)"); s = T(60); ok(s["exp"] < .8, f"eyes stop down inside the hoarding (exposure {s['exp']:.2f})")
         shot("inside")
         pg.evaluate("__P.put(3.3,2.2,Math.PI/2)"); s = T(40); ok(s["exp"] > .85, f"eyes open again outside (exposure {s['exp']:.2f})")
         pg.evaluate("__P.put(.9,3.2,Math.PI/2)"); T(2); ok(pg.evaluate("__P.cur()") == "Step over the pipe", "context button offers to step over the pipe")

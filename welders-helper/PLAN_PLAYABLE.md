@@ -1,5 +1,11 @@
 # Plan: Welder's Helper — the playable joint (aiming for 9/10)
 
+## Where we are (2026-12-10)
+- Step 0, tidy up: done.
+- Step 1, walk the site: done. Shad rated walking 8+.
+- **Step 2, buffing: built, tested, published; waiting for Shad's rating.** Walk into the hoarding, tap "Buff the bevel", circle your right thumb round the pipe end. Rust and frost come off where the disc goes; sitting on one spot turns the steel straw then blue and rounds the land; Griff passes or fails it and says why.
+- Steps 3 to 7: not started.
+
 ## Why
 Shad rates the night-site concept 6.5-7.5: "looks really really good", but he wants to *play* it, not look at it. He wants a hands-on first-person sim (button to switch to third person) where you do one whole joint as the helper, start to finish, with your own thumbs, on his iPhone held sideways.
 

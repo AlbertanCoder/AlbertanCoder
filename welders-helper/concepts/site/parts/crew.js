@@ -15,7 +15,7 @@ const DBG=()=>QS.get('crewdbg')||'';
 
 // ---------- the people (site metres: the line runs along z at x=0, joint at z=0; 'ry' 0 faces +z)
 // cov: coverall, vest: hi-vis vest or null, hat, head: 'liner' (winter hard-hat liner) | 'toque' | 'hood' (Griff), knit: balaclava colour
-const WHO=[
+const WHO_=[
  {id:'griff',pose:'griff_side_crouch',scale:.95,cov:0x2c303a,lth:0x5e3c22,glove:0x86683f,boot:0x221f1c,knit:0x2e2e31,head:'hood',cap:0x4a4f57,gauntlet:1},
  {id:'helper',pose:'helper_wait_watch',scale:.97,at:[2.3,-1.5],ry:-.75,cov:0x1d2b45,vest:0xff5a0a,hat:0xf1efe6,head:'liner',liner:0x18191d,knit:0x3c4048,glove:0xb08a3a,cuff:0x8e2a1e,look:'helper'},
  {id:'spotter',clip:'Idle_Loop',t0:.2,scale:.98,at:[1.55,-8.2],ry:-1.9,cov:0x2c4127,vest:0xb6ef12,hat:0x2a5bb8,head:'toque',toque:0x9e2020,knit:0x232428,glove:0x2a2a2a,signal:1,look:'spotter'},
@@ -23,6 +23,8 @@ const WHO=[
   loop:[[4.45,1.5],[4.6,-4],[4.55,-9.3],[5.3,-10.4],[6.25,-9.4],[6.4,-4],[6.2,1.3],[5.35,2.35]]},
  {id:'talk1',clip:'Idle_Talking_Loop',t0:.6,scale:.97,at:[2.7,-12.6],ry:2.6,cov:0xb84a10,hat:0xf1efe6,head:'toque',toque:0x2b2b2b,knit:0x2a2c30,glove:0x353535,look:'talk1'},
  {id:'talk2',clip:'Idle_Loop',t0:1.4,scale:.95,at:[2.25,-13.5],ry:.45,cov:0x1a2233,vest:0xff6a12,hat:0xe8c21a,head:'liner',liner:0x15161a,knit:0x33373e,glove:0xb48a50,look:'talk2'}];
+// the play page can stand Griff aside (no arc yet): GRIFF_WAIT={at:[x,z],ry}
+const WHO=WHO_.map(w=>w.id==='griff'&&window.GRIFF_WAIT?Object.assign({},w,{pose:null,clip:'Idle_Loop',t0:.9,at:GRIFF_WAIT.at,ry:GRIFF_WAIT.ry,look:'helper'}):w);
 
 // the eye slot of the balaclava, in head-socket metres (x his left, y up, z forward; origin at the head bone in the bind pose)
 const SLOT={y:.1,w:.061,h:.027};

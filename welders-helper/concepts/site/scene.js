@@ -79,8 +79,8 @@ function snowFence(){const t=canvasTex(64,64,(x)=>{x.fillStyle='#fff';for(let y=
 // ---------- the line: green FBE joints on timber skids, grey cutbacks, welds, end caps on the strung joints
 function theLine(){const joints=[],caps=[];
  for(let z=JL*5;z>0;z-=JL)joints.push({z0:z,z1:z-JL,welded:true});// welded string behind you
- joints.push({z0:-.002,z1:-JL,next:true});// the next joint, hanging from the sideboom
- for(let z=-JL-.6,i=0;z>-170;z-=JL+.6,i++)joints.push({z0:z,z1:z-JL,x:srnd(-.06,.06),strung:true});// strung out ahead, not yet welded
+ const ND=window.NEXT_DZ||0;joints.push({z0:-.002+ND,z1:-JL+ND,next:true});// the next joint, hanging from the sideboom (the play page can hold it back: NEXT_DZ)
+ for(let z=-JL-.6+ND,i=0;z>-170;z-=JL+.6,i++)joints.push({z0:z,z1:z-JL,x:srnd(-.06,.06),strung:true});// strung out ahead, not yet welded
  const cg=new T.CylinderGeometry(PR,PR,JL-.2,40,1,true);cg.rotateX(Math.PI/2);
  const coat=new T.InstancedMesh(cg,M.coat,joints.length),bandG=new T.CylinderGeometry(PR+.0006,PR+.0006,.1,40,1,true);bandG.rotateX(Math.PI/2);
  const band=new T.InstancedMesh(bandG,M.cutback,joints.length*2),m4=new T.Matrix4(),one=V(1,1,1),q=new T.Quaternion();
@@ -97,7 +97,9 @@ function theLine(){const joints=[],caps=[];
  const tg=new T.BoxGeometry(1.2,.1,.14),tm=new T.InstancedMesh(tg,M.timber,stacks.length*10),bg=new T.CapsuleGeometry(.11,.3,3,8),bm=new T.InstancedMesh(bg,M.bag,stacks.length),e=new T.Euler();let ti=0;
  stacks.forEach(([x,z],si)=>{for(let l=0;l<5;l++)for(const o of[-.4,.4]){e.set(0,(l%2?0:Math.PI/2)+srnd(-.04,.04),0);q.setFromEuler(e);m4.compose(V(x+(l%2?0:o),.05+l*.1,z+(l%2?o:0)),q,one);tm.setMatrixAt(ti++,m4)}
   e.set(0,0,Math.PI/2);q.setFromEuler(e);m4.compose(V(x,.5+.055,z),q,V(1,1,.55));bm.setMatrixAt(si,m4)});
- q.identity();tm.castShadow=tm.receiveShadow=bm.castShadow=true;scene.add(tm,bm)}
+ q.identity();tm.castShadow=tm.receiveShadow=bm.castShadow=true;scene.add(tm,bm);
+ window.LINE={coat,band,joints};// the play page swaps the string's open end for a bevel it can buff
+ if(window.OPEN_END){const i=joints.findIndex(j=>j.z1===0&&j.welded);m4.makeScale(0,0,0);band.setMatrixAt(i*2+1,m4);band.instanceMatrix.needsUpdate=true}}
 // ---------- the hoarding: steel frame, orange poly tarps lit from inside, arc flicker coming through, a white roof tarp
 function tarpTex(){return canvasTex(1024,512,(g,W,H)=>{g.fillStyle='#cf5418';g.fillRect(0,0,W,H);
  // loose folds: broad soft shading, pull wrinkles running down from the grommets, creases from being folded in the truck, tape patches
@@ -363,7 +365,7 @@ function camFor(t){const c=CAMO||VIEWS[VIEW],sw=Math.sin(t*1.3)*.006;cam.positio
 // ---------- animation: arc flicker through the tarps, strobe, vapour
 let simT=0;
 function step(dt,draw=true){simT+=dt;const t=simT;if(PLAY)PLAY.cam(dt,t);else camFor(t);P_('stepSnow')(dt,t);P_('stepCrew')(dt);for(const f of STEPS)f(dt,t);
- const fl=.75+.25*Math.sin(t*37)*Math.sin(t*13.1)+(Math.random()-.5)*.35,arcOn=(t%9)<7.2;
+ const fl=.75+.25*Math.sin(t*37)*Math.sin(t*13.1)+(Math.random()-.5)*.35,arcOn=!window.ARC_OFF&&(t%9)<7.2;
  const k=arcOn?fl:0;for(const m of TARPS){if(m.emissiveMap){m.emissive.setRGB(2.4+k*2,1.9+k*1.9,1.6+k*2.1);m.emissiveIntensity=1}}
  HOARD_L.color.setRGB(1,.6+k*.3,.32+k*.62);HOARD_L.intensity=16+k*46;ARC_SPR[0].material.color.setRGB(30*k,30*k,36*k);ARC_SPR[1].material.color.setRGB(2.2*k,2.6*k,4*k);
  const on=(t*1.6)%1<.18,bo=Math.max(0,Math.sin(t*5.2));BEACON.material.color.setRGB(5*bo+.3,2.2*bo+.12,.3*bo);STROBE_S.material.color.setRGB(...(on?[9,4.2,.6]:[.6,.25,.04]));STROBE_L.intensity=on?60:0;

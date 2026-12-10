@@ -60,9 +60,9 @@ function src(){const rg=(x,y,z)=>RIG?RIG.localToWorld(V(x,y,z)).toArray():[8,1.4
 const ARC_OFF_DB=-7,ARC_LP=[4000,9000];// through the tarp walls (the door side is open)
 function arcOpen(p){// 0..1: how much of a straight line from the arc to you goes out through the rolled-up door (side wall x=1.45, z -0.3..1.6)
  if(p[0]<=1.45)return 1;const A=[-.05,.8,0],zc=A[2]+(p[2]-A[2])*(1.45-A[0])/(p[0]-A[0]);return sstep((zc+.3)/.35)*sstep((1.6-zc)/.35)}
-function arcState(t){const c=t%ARC_P;return{on:c<ARC_ON,since:c<ARC_ON?c:c-ARC_ON}}
+function arcState(t){if(window.ARC_OFF)return{on:false,since:9};const c=t%ARC_P;return{on:c<ARC_ON,since:c<ARC_ON?c:c-ARC_ON}}
 function rpm(t){// welder engine speed at scene time t: high from just after a strike, down to idle after the arc goes out
- const c=t%ARC_P;if(c<ARC_ON)return REV.idle+(REV.high-REV.idle)*sstep(c/REV.up);
+ if(window.ARC_OFF)return REV.idle;const c=t%ARC_P;if(c<ARC_ON)return REV.idle+(REV.high-REV.idle)*sstep(c/REV.up);
  const x=c-ARC_ON-REV.hold;return x<0?REV.high:REV.high-(REV.high-REV.idle)*sstep(x/REV.down)}
 window.SITE_SOUND={spec:()=>({src:src(),arcP:ARC_P,arcOn:ARC_ON,rev:REV,arcOffDb:ARC_OFF_DB,arcLp:ARC_LP,stepLen:STEP_LEN,
  walk:WALK0==null?null:{T0:WALK0,steps:STEPS_AT,end:W_END,len:LEN}}),rpm,walkSample,arcOpen};
@@ -88,6 +88,13 @@ function loop(k,o){const c=L.ctx,s=c.createBufferSource();s.buffer=L.buf[k];s.lo
  s.start(0,Math.random()*L.buf[k].duration);L.nodes[k]={s,g,o};if(k==='arc')g.gain.value=0;if(k==='wind')g.gain.value=dbg(o.db)}
 function shot(k,rate=1,db){const b=L.buf[k];if(!b)return;const o=L.S[k],c=L.ctx,s=c.createBufferSource();s.buffer=b;s.playbackRate.value=rate;const g=chain(o);
  g.gain.value=dbg(db??o.db);s.connect(g);s.start(0);return{s,g}}
+// a tool in your hands (play page): one looped recording you start, stop, and bend (rate = motor speed, level in dB at 1 m)
+window.SITE_SOUND.tool=function(file,on,rate=1,db=90,pos){const c=L.ctx;if(!c||c.state!=='running')return;let n=L.nodes['tool:'+file];
+ if(!n){const k='tool:'+file;if(!L.buf[k]){if(!L.want)L.want={};if(!L.want[k]){L.want[k]=1;fetch(SND+file).then(r=>r.arrayBuffer()).then(a=>new Promise((res,rej)=>c.decodeAudioData(a,res,rej))).then(b=>L.buf[k]=b).catch(e=>console.warn('sound',k,e))}return}
+  const s=c.createBufferSource(),g=c.createGain(),p=c.createPanner();s.buffer=L.buf[k];s.loop=true;g.gain.value=0;p.panningModel='equalpower';p.refDistance=1;
+  s.connect(g);g.connect(p);p.connect(L.master);s.start(0);n=L.nodes[k]={s,g,p}}
+ const now=c.currentTime;if(pos){if(n.p.positionX){n.p.positionX.value=pos.x;n.p.positionY.value=pos.y;n.p.positionZ.value=pos.z}else n.p.setPosition(pos.x,pos.y,pos.z)}
+ n.s.playbackRate.setTargetAtTime(rate,now,.08);n.g.gain.setTargetAtTime(on?dbg(db):0,now,on?.04:.12)};
 function grain(t){// one boot squeak: the boot file is several single steps, 0.6 s apart
  const b=L.buf.boots;if(!b)return;const n=Math.max(1,Math.floor(b.duration/.6)),i=Math.floor(Math.random()*n),c=L.ctx,s=c.createBufferSource(),g=c.createGain();
  s.buffer=b;s.playbackRate.value=.94+Math.random()*.12;g.gain.value=dbg(L.S.boots.db+(Math.random()*4-2));s.connect(g);g.connect(L.master);s.start(0,i*.6,.55)}
