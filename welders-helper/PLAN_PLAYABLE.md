@@ -74,6 +74,7 @@ It looks fake because its 3D scene is old. The new site concept (`concepts/site/
   - iPhones can't sense finger pressure, so "pressure" means how long you hold and how fast you move.
   - **Checkpoint: Shad buffs a bevel and rates the feel.** This is the make-or-break step: if it doesn't feel hands-on, we fix it before going on.
 - **Step 3: guide the joint in.** Sideboom and crane signals, load swing, clamp, gap check.
+- **2026-12-10: steps 4-7 are replaced by the whole-joint plan** (you weld as Griff): `~/.claude/plans/functional-singing-marble-*.md`. Kept below for history.
 - **Step 4: preheat.** Torch heat painting (from fp `torch`, `paintFrost`, `stepHeat`), temp stick, wind and tarps.
 - **Step 5: the root.**
   - Griff's poses per clock position (`concepts/poses/poses_baked.json`), rod handoff and stub catch, amps by ear, grinding stops.

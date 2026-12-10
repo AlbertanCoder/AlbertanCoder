@@ -171,7 +171,25 @@ try:
         if held: let_go(held)
         res = pg.evaluate("PLAY.job.lineup")
         ok(bool(res), f"the joint gets lined up ({json.dumps(res)})")
-        T(140, True)
+        # ---------- 4. clamp-up and preheat: circle the thumb (drag the mouse) to sweep the flame round, then tap Temp stick
+        T(120); ok(bool(pg.evaluate("PLAY.job.clamp")), "Griff's clamp goes on")
+        ok(st()["cur"] == "Preheat the joint", f"the job button says Preheat the joint (got {st()['cur']})")
+        job_button(); T(25)
+        cx, cy, rr = W * .62, H * .55, min(W, H) * .16; R.press(cx + rr, cy); a = 0.0
+        for i in range(2400):
+            if pg.evaluate("!!PLAY.job.preheat"): break
+            if pg.evaluate("getComputedStyle(document.getElementById('tdone')).display==='block'&&!__H.G.stick"):
+                R.lift(); shot("4b_preheated")
+                if TOUCH:
+                    bx = pg.evaluate("(()=>{const r=document.getElementById('tdone').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()"); pg.touchscreen.tap(bx[0], bx[1])
+                else: pg.locator("#tdone").click()
+                T(80); continue
+            if not R.down: R.press(cx + rr * math.cos(a), cy + rr * math.sin(a))
+            a += .3; R.move(cx + rr * math.cos(a), cy + rr * math.sin(a)); T(1)
+            if i == 200: shot("4a_preheating")
+        R.lift(); res = pg.evaluate("PLAY.job.preheat")
+        ok(bool(res), f"the joint gets preheated and the temp stick melts all round ({json.dumps(res)})")
+        T(160, True)
         ok(pg.evaluate("(()=>{const e=document.getElementById('endcard');return!!e&&e.style.display==='flex'})()"), "the end screen comes up")
         shot("5_end")
         ok(not errs, "no console errors" + ("" if not errs else ": " + " | ".join(errs[:3])))

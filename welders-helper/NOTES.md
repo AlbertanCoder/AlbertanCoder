@@ -12,7 +12,7 @@ Everything about the game lives in `index.html` (one file; Three.js r149 loads f
 
 ## The game
 
-You are the helper (you never weld) for **Griff "Griff" Gunn of Top Gunn Welding**. Griff is the **bead / root welder** on a **poor boy crew** pipeline spread in the **northern Alberta bush**. Pipe is 8"–16", SMAW, **6010 root, downhill**.
+You are the helper for **Griff "Griff" Gunn of Top Gunn Welding**. Griff is the **bead / root welder** on a **poor boy crew** pipeline spread in the **northern Alberta bush**. Pipe is 8"–16", SMAW, **6010 root, downhill**. **Changed 2026-12-10 (Shad):** you are mostly the helper; before any pass you can choose to take over as Griff under the hood and run it (root, hot pass, fill, cap); you switch back to the helper for rod changes and clean-up. Plan: `~/.claude/plans/functional-singing-marble-*.md`.
 
 ### People
 
