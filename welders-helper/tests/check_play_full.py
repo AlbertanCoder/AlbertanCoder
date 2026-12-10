@@ -1,7 +1,7 @@
 """The whole game so far, played the way a person plays it, start to finish, with real input (no shortcuts into the game's code;
 the test only READS the game's state to decide what to do next, like your eyes would):
   walk from the truck into the hoarding to the open pipe end -> press the job button -> circle a thumb round the end until Griff
-  passes it (touching up if he doesn't) -> press the job button -> draw the crane signals until the joint is lined up -> end screen.
+  passes it (touching up if he doesn't) -> press the job button -> hold the signal pad's buttons until the joint is lined up -> end screen.
 --mode=phone : 844x390 touch screen, two-thumb touch events (left stick, right look, thumb on the steel)
 --mode=desktop: 1280x720, W A S D keys, mouse drags, E for the job
 Usage (from welders-helper/): python -I tests/check_play_full.py --mode=phone [--url=https://...]  -> pictures in concepts/site/out/full_*.png"""
@@ -31,7 +31,7 @@ try:
         ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=TOUCH, is_mobile=TOUCH)
         pg = ctx.new_page(); cdp = ctx.new_cdp_session(pg)
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
-        pg.goto(url + ("&" if "?" in url else "?") + "manual=1"); pg.wait_for_function("window.ready===true", timeout=300000)
+        pg.goto(url + ("&" if "?" in url else "?") + "manual=1&ui=1"); pg.wait_for_function("window.ready===true", timeout=300000)
         pg.evaluate("window.__ev=[];for(const t of['pointerdown','pointerup','pointercancel','click'])addEventListener(t,e=>{__ev.push(t+':'+(e.target.id||e.target.tagName)+':'+e.pointerId);if(__ev.length>40)__ev.shift()},true)")
         T = lambda n=1, draw=False: pg.evaluate(f"tick(.05,{n},{'true' if draw else 'false'})&&0")
         st = lambda: pg.evaluate("({x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,cur:__P.cur(),tool:!!PLAY.tool})")
@@ -66,11 +66,10 @@ try:
             else: pg.keyboard.press("KeyE")
             T(3)
         # ---------- 1. walk from the truck to the open pipe end inside the hoarding
-        if MODE == "upright":
-            ok(pg.evaluate("getComputedStyle(document.getElementById('rot')).display") != "none", "held upright, it asks you to turn the phone")
-            bx = pg.evaluate("(()=>{const r=document.querySelector('#rot button').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()")
-            pg.touchscreen.tap(bx[0], bx[1]); T(2)
-            ok(pg.evaluate("getComputedStyle(document.getElementById('rot')).display") == "none", "Play upright anyway lets you in")
+        ok(pg.evaluate("getComputedStyle(document.getElementById('uiTitle')).display") == "flex", "the title screen comes up")
+        if TOUCH: pg.locator("#uiTitle .uiB.main").tap()
+        else: pg.locator("#uiTitle .uiB.main").click()
+        T(2); ok(pg.evaluate("UI.screen") is None and not pg.evaluate("PLAY.paused"), "Play starts the shift")
         T(10); shot("0_start")
         route = [(2.6, .65), (1.0, .65), (.85, -.55)]
         GAIN = [None]
@@ -122,8 +121,8 @@ try:
                 wob = 1 + .12 * math.sin(i * .37); R.move(cx + rad * wob * math.cos(a), cy + rad * wob * math.sin(a)); T(1)
                 if i % 20 == 0 and pg.evaluate("__B.G.pct") > .985: break
             if attempt == 0:
-                shot("2_buffing"); pv = pg.evaluate("[...document.querySelectorAll('div')].map(d=>d.textContent).find(t=>/^Bright steel/.test(t))||''")
-                ok(pv.startswith("Bright steel"), f"the bright-steel readout shows ({pv})")
+                shot("2_buffing"); pv = pg.evaluate("(()=>{const b=document.querySelector('#uiJob .bar');return b&&getComputedStyle(b).display!=='none'?document.querySelector('#uiJob .bar i').style.width:''})()")
+                ok(bool(pv) and pv != "0%", f"the job card's bar shows how bright it is ({pv})")
             R.lift(); T(60)
             res = pg.evaluate("PLAY.job.buff")
             print("   buff try", attempt + 1, json.dumps(res), flush=True)
@@ -131,38 +130,45 @@ try:
             T(20)
         ok(passed, "Griff passes the buffed end")
         T(40); shot("3_buffed")
-        # ---------- 3. bring the joint in: draw the crane signals, reading where the joint is like your eyes would
+        # ---------- 3. bring the joint in: hold the signal pad's buttons (keys on a computer), reading the target panel like a player would
         ok(st()["cur"] == "Signal the joint in", f"the job button says Signal the joint in (got {st()['cur']})")
         job_button(); T(25)
-        gest, ga, gid = None, 0.0, 10; wait = 0.0; shotted = False
+        gest, ga = None, 0.0; wait = 0.0; shotted = False
+        KEYS = {"hoist": "ArrowUp", "lower": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "stop": "Space"}
+        def screen_of(w):  # the pad is in screen terms; the joint's x is the world's
+            return w if w not in ("left", "right") else pg.evaluate(f"__L.worldSide('{w}')==='{w}'?'{w}':'{'left' if w == 'right' else 'right'}'")
+        def hold(s):
+            if TOUCH:
+                r = pg.evaluate(f"(()=>{{const e=document.querySelector('#sigpad [data-s={s}]').getBoundingClientRect();return[e.x+e.width/2,e.y+e.height/2]}})()")
+                R.press(r[0], r[1])
+            else: pg.keyboard.down(KEYS[s])
+        def let_go(s):
+            if TOUCH: R.lift()
+            else: pg.keyboard.up(KEYS[s])
+        held = None
         for i in range(2400):
-            L = pg.evaluate("({ex:__L.G.ex||0,ey:__L.G.ey||0,vx:__L.L.vx,vy:__L.L.vy,sig:__L.G.sig,stopT:__L.G.stopT||0,done:!!__L.G.result,rx:new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion).x})")
+            L = pg.evaluate("({ex:__L.G.ex||0,ey:__L.G.ey||0,vx:__L.L.vx,vy:__L.L.vy,sig:__L.G.sig,stopT:__L.G.stopT||0,done:!!__L.G.result})")
             if L["done"]: break
-            ex, ey, vx, vy = L["ex"], L["ey"], L["vx"], L["vy"]; px, py = ex + vx * 2.4, ey + vy * 1.6
+            ex, ey, vx, vy = L["ex"], L["ey"], L["vx"], L["vy"]; px, py = ex + vx * 1.6, ey + vy * 1.2
             want = None
             if abs(py) > .025: want = "lower" if py > 0 else "hoist"
-            elif abs(vy) > .012: want = "stop"
             elif abs(px) > .025: want = "right" if px < 0 else "left"
-            elif math.hypot(vx, vy) > .01: want = "stop"
+            elif abs(vx) > .02: want = "stop"
+            if math.hypot(ex, ey) < .022 and abs(vx) < .03 and abs(vy) < .03: want = None  # there: hands off, let it settle
             if want == "stop" and L["sig"] == "stop" and L["stopT"] > .3: want = None
             close = (want in ("hoist", "lower") and abs(ey) < .1) or (want in ("left", "right") and abs(ex) < .15)
             wait -= .05
             if close:
-                if gest == want and ga > .5: want = None; wait = 1.8
+                if gest == want and ga > max(.1, min(.6, 6 * (abs(ey) if want in ("hoist", "lower") else abs(ex)))): want = None; wait = 1.4  # short taps close in
                 elif gest != want and wait > 0: want = None
             if want != gest:
-                R.lift(); gest, ga = want, 0.0
-                if want:
-                    x0 = W * .72; y0 = H * (.28 if want == "hoist" else .72 if want == "lower" else .5); R.x0, R.y0 = x0, y0; R.press(x0, y0)
-            if want:
-                ga += .05; x, y = R.x0, R.y0
-                if want in ("hoist", "lower"): x += 45 * math.cos(ga * 9); y += 45 * math.sin(ga * 9)
-                elif want == "stop": x += 50 * math.sin(ga * 2 * math.pi * 3); y += 9 * math.sin(ga * 2 * math.pi * 4.3)  # a real wave wobbles
-                else: x += (1 if (want == "right") == (L["rx"] > 0) else -1) * min(1, ga * 6) * 120
-                R.move(x, y)
+                if held: let_go(held); held = None
+                gest, ga = want, 0.0
+                if want: held = screen_of(want); hold(held)
+            if want: ga += .05
             T(1)
             if not shotted and gest in ("left", "right") and ga > 1: shot("4_signalling"); shotted = True
-        R.lift()
+        if held: let_go(held)
         res = pg.evaluate("PLAY.job.lineup")
         ok(bool(res), f"the joint gets lined up ({json.dumps(res)})")
         T(140, True)

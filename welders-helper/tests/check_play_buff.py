@@ -41,7 +41,7 @@ try:
         shot("view")
         c = pg.evaluate("(()=>{const v=new THREE.Vector3(0,PY,0).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]})()")
         rr = min(W, H) * .3
-        def at(a): return c[0] + rr*math.cos(a), c[1] - rr*math.sin(a)
+        def at(a, k=1): return c[0] + rr*k*math.cos(a), c[1] - rr*k*math.sin(a)  # k<1: on the pipe end itself, where the disc goes where you point
         # circle the thumb counter-clockwise at about 2 rad/s
         a = 0.0; pg.mouse.move(*at(a)); pg.mouse.down(); T(4)
         for i in range(32): a += .1; pg.mouse.move(*at(a)); T(1)
@@ -61,10 +61,10 @@ try:
         ok(pg.evaluate("__P.cur()") == "Signal the joint in", "once Griff passes it, the next job is signalling the joint in")
         pg.evaluate("__B.enter()"); T(20)
         ok(pg.evaluate("__B.G.pct") == 0, "buff it again starts from a dirty end")
-        a = 0.0; pg.mouse.move(*at(a)); pg.mouse.down(); T(4)
+        a = 0.0; pg.mouse.move(*at(a, .5)); pg.mouse.down(); T(4)
         for i in range(160):
-            a = .35*math.sin(i*.25); pg.mouse.move(*at(a)); T(1)
-        pg.mouse.move(*at(0)); T(80)
+            a = .35*math.sin(i*.25); pg.mouse.move(*at(a, .5)); T(1)
+        pg.mouse.move(*at(0, .5)); T(80)
         shot("hot")
         pg.mouse.up(); T(30)
         ok(pg.evaluate("__B.G.warned"), "Griff warns you to keep it moving")

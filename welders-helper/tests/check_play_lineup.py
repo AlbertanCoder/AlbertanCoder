@@ -1,7 +1,8 @@
-"""Playable joint, step 3: bringing the next joint in on the sideboom with hand signals. Loads concepts/site/play.html?step=3 (buffing
-counted as done), takes the signalling spot, checks each drawn signal is read (circle high = hoist, circle low = lower, hold to a side =
-swing, wave = stop), that the operator answers a beat late, that the joint swings on the hook, that a careful run lines it up and Griff
-passes it, that rushing it bangs the bevels, that standing under the load gets you yelled at, and that there are no errors.
+"""Playable joint, step 3: bringing the next joint in on the sideboom with the signal pad. Loads concepts/site/play.html?step=3 (buffing
+counted as done), takes the signalling spot, checks each signal button works (hoist, lower, swing toward the line, stop), that the operator
+answers a beat late, that the joint swings on the hook, that the target panel and operator chip show it, that Back puts the joint back,
+that a careful run lines it up and Griff passes it, that rushing it bangs the bevels, that standing under the load gets you yelled at,
+and that there are no errors.
 Usage (from welders-helper/): python -I tests/check_play_lineup.py [--size=1280x720]  -> pictures in concepts/site/out/play_lineup_*.png"""
 import sys, pathlib, threading, functools, http.server, socketserver, time, json
 from playwright.sync_api import sync_playwright
@@ -20,8 +21,6 @@ while True:
         else: time.sleep(2)
 fails = []; errs = []
 def ok(c, msg): print(("ok  " if c else "FAIL"), msg); c or fails.append(msg)
-# a gesture drawn through the same thumb reader the page uses: n frames of points, one per 0.05 s of game time
-CIRCLE = "(cy,n)=>{const id=900+Math.floor(Math.random()*1e5),x0=innerWidth*.72,y0=innerHeight*cy;PLAY.tool.ptr('down',{pointerId:id,clientX:x0,clientY:y0});for(let i=0;i<n;i++){const a=i*.45;PLAY.tool.ptr('move',{pointerId:id,clientX:x0+50*Math.cos(a),clientY:y0+50*Math.sin(a)});tick(.05,1,false)}return id}"
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
@@ -31,7 +30,6 @@ try:
         pg.wait_for_function("window.ready===true", timeout=240000)
         T = lambda n, dt=.05: pg.evaluate(f"tick({dt},{n})&&0")
         shot = lambda name: pg.screenshot(path=str(out / f"play_lineup_{name}_{W}x{H}.png"), timeout=120000)
-        pg.evaluate(f"window.__circle={CIRCLE};window.__up=id=>PLAY.tool.ptr('up',{{pointerId:id,clientX:0,clientY:0}});0")
         T(10)
         ok(pg.evaluate("!!window.NEXTJ&&NEXTJ.parent!==scene"), "the next joint hangs from the sideboom hook")
         ok(pg.evaluate("__P.cur()") == "Signal the joint in", f"context button offers to signal the joint in (got {pg.evaluate('__P.cur()')})")
@@ -39,25 +37,29 @@ try:
         ok(pg.evaluate("!!PLAY.tool&&PLAY.tool.crouch===false"), "you're standing, signalling")
         shot("start")
         y0 = pg.evaluate("__L.L.y")
-        r = pg.evaluate("(()=>{const id=__circle(.28,12);const s=__L.G.sig,y1=__L.L.y;const id2=__circle(.28,14);const y2=__L.L.y;__up(id2);__up(id);return[s,y1,y2]})()")
-        ok(r[0] == "hoist", f"circling high reads as hoist (got {r[0]})")
+        r = pg.evaluate("(()=>{__L.press('hoist');tick(.05,4,false);const s=__L.G.sig,y1=__L.L.y;tick(.05,26,false);const y2=__L.L.y;__L.release();return[s,y1,y2]})()")
+        ok(r[0] == "hoist", f"holding Hoist signals hoist (got {r[0]})")
         ok(abs(r[1] - y0) < .003 and r[2] > r[1] + .005, f"the operator answers a beat late, then hoists ({y0:.3f} -> {r[1]:.3f} -> {r[2]:.3f})")
+        ok("HOISTING" in pg.evaluate("document.querySelector('#lpanel .op').textContent"), "the operator chip says he's hoisting")
         T(40)
-        r = pg.evaluate("(()=>{const id=__circle(.72,30);const s=__L.G.sig;__up(id);return s})()")
-        ok(r == "lower", f"circling low reads as lower (got {r})")
+        r = pg.evaluate("(()=>{const y0=__L.L.y;__L.press('lower');tick(.05,30,false);const s=__L.G.sig;__L.release();return[s,y0,__L.L.y]})()")
+        ok(r[0] == "lower" and r[2] < r[1] - .01, f"holding Lower lowers it ({r[1]:.3f} -> {r[2]:.3f})")
         T(40)
-        r = pg.evaluate("""(()=>{const id=77,x0=innerWidth*.7,y0=innerHeight*.5,rx=new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion).x>0?1:-1;
-           PLAY.tool.ptr('down',{pointerId:id,clientX:x0,clientY:y0});const x1=__L.L.x;let th=0,s;
-           for(let i=0;i<50;i++){PLAY.tool.ptr('move',{pointerId:id,clientX:x0+rx*Math.min(130,i*25),clientY:y0});tick(.05,1,false);if(i===10)s=__L.G.sig;th=Math.max(th,Math.abs(__L.L.th))}
-           return[s,x1,__L.L.x,th,id]})()""")
-        ok(r[0] == "right", f"holding your thumb out toward the line reads as swing that way (got {r[0]})")
+        side = pg.evaluate("__L.worldSide('right')==='right'?'right':'left'")
+        r = pg.evaluate(f"""(()=>{{const x1=__L.L.x;let th=0;__L.press('{side}');
+           for(let i=0;i<50;i++){{tick(.05,1,false);th=Math.max(th,Math.abs(__L.L.th))}}
+           return[__L.G.sig,x1,__L.L.x,th,document.querySelector('#lpanel .d').textContent]}})()""")
+        ok(r[0] == "right", f"the swing arrow pointing at the line on screen swings toward the line (screen {side} -> {r[0]})")
         ok(r[2] > r[1] + .1, f"the boom swings the joint toward the line ({r[1]:.2f} -> {r[2]:.2f})")
         ok(r[3] > .004, f"the joint swings on the hook as the boom starts (up to {r[3]:.3f} rad)")
+        ok("cm" in r[4], f"the panel says which way and how far: {r[4]}")
         T(1); shot("swing")
-        r = pg.evaluate(f"""(()=>{{__up({r[4]});const id=78,x0=innerWidth*.7,y0=innerHeight*.5;PLAY.tool.ptr('down',{{pointerId:id,clientX:x0,clientY:y0}});let s=null;
-           for(let i=0;i<14;i++){{PLAY.tool.ptr('move',{{pointerId:id,clientX:x0+55*Math.sin(i*.05*2*Math.PI*3),clientY:y0}});tick(.05,1,false);if(__L.G.sig==='stop')s='stop'}}
-           __up(id);tick(.05,30);return[s,Math.abs(__L.L.vx)]}})()""")
-        ok(r[0] == "stop" and r[1] < .005, f"waving side to side reads as stop and the boom stops (speed {r[1]:.3f})")
+        r = pg.evaluate("(()=>{__L.press('stop');tick(.05,2,false);__L.release();tick(.05,40);return[__L.G.sig,Math.abs(__L.L.vx)]})()")
+        ok(r[1] < .005, f"Stop stops the boom (speed {r[1]:.3f})")
+        # Back puts the joint back where it started
+        r = pg.evaluate("(()=>{document.getElementById('tback').click();tick(.05,30);return[__L.L.x,__L.L.y,!!PLAY.tool]})()")
+        ok(abs(r[0] + .9) < .01 and abs(r[1] - .45) < .01 and not r[2], f"Back hands you back and the operator takes the joint back out ({r[0]:.2f}, {r[1]:.2f})")
+        pg.evaluate("__P.act()"); T(25)
         # rushing it: bring it across fast at the right height and it bangs
         r = pg.evaluate("(()=>{__L.reset();__L.L.y=0;__L.L.x=-.6;__L.bot('fast');for(let i=0;i<10;i++)tick(.05,20);__L.bot(null);return[__L.G.bumps,document.getElementById('say').textContent]})()")
         ok(r[0] >= 1 and "Easy" in r[1], f"swinging it in at full speed bangs the bevels ({r[0]} bumps; {r[1]!r})")
