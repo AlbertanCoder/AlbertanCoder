@@ -205,6 +205,6 @@ float sn=smoothstep(.6,.92,vTN.y)*tN;sn=clamp(sn*smoothstep(.25,.75,sc.r*1.15),0
  const sl=new T.SpotLight(0xfff0d8,170,30,.7,.6,2);sl.position.copy(W(V(.6,3.25,CW+.1)));sl.target.position.set(0,PY+.4,SZ);scene.add(sl,sl.target);
  // ---------------- exhaust: a low plume that drifts off the stack and catches the light
  {const st=W(V(-1.1,3.14,-.26)),tx=softSprite('rgba(220,225,232,.55)','rgba(220,225,232,0)'),P=[];
-  for(let i=0;i<7;i++){const s=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthWrite:false,opacity:0}));s.userData.l=i/7*4;scene.add(s);P.push(s)}
+  for(let i=0;i<7;i++){const s=new T.Sprite(new T.SpriteMaterial({map:tx,transparent:true,depthWrite:false,opacity:0,color:0x4a4e55}));s.userData.l=i/7*4;scene.add(s);P.push(s)}
   STEPS.push((dt)=>{for(const s of P){const u=s.userData;u.l=(u.l+dt)%4;const f=u.l/4;s.position.copy(st).add(V(f*1.6+Math.sin(u.l*1.7)*.1,f*1.1,f*.6));s.scale.setScalar(.2+f*1.8);s.material.opacity=.16*Math.sin(f*PI)*(1-f*.4)}})}
 };
