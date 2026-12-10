@@ -82,6 +82,14 @@ Answers so far:
 - [x] P1b. Shad rated the concept **5-6** (2026-12-09 night): better, not there. Still off, all four: **Griff looks fake** (mannequin body, bare-looking arms, helmet hood), **gloves and tools look toy-ish**, **site too empty** (no truck, welder, crew, sideboom, light tower, pipe stacks), **too clean** (needs grime, slag, steam off hot pipe, smoke haze, dirty snow, wear).
 - Shad OK'd (2026-12-09 night): **free 3D models that need a credit line** (CC-BY, credits screen in the menu; strip logos), downloaded to this PC; and **real recorded sound effects** (CC0 or credit) that react to what you do. Griff's own voice not now.
 - [x] Grit added to the concept: spatter by the weld, rod stubs and slag on the snow, trampled dirty snow, steam off warm pipe, smoke haze.
+- Helper agents launched 2026-12-09 night (Shad asked for more agents). Each writes only its own place, no commits; the main session reviews and commits:
+  - models search (report only), sound search (report only)
+  - textures: `_assets_src/tex2/` + `sheet.png`
+  - site night concept: `concepts/site/` (renders in `concepts/site/out/`)
+  - body positions: `concepts/poses/` (`poses.json`, renders + `out/sheet.png`)
+  - welding research: `research/welding_ref.md` + frames in `research/yt/`
+  - pipeline research: `research/pipeline_ref.md` + frames
+  If this session died, check those folders before redoing anything.
 - [ ] P1c. **CURRENT: pick models** (a search for realistic CC0/CC-BY welder, gauntlets, hood, grinder, torch, dually, engine-drive welder, sideboom, light tower is running), then concept 2, then the plan in plan mode.
 - Known concept weak spots: Griff's leather sleeves still read as bare arms, skin shows through the top of his toque, gauntlet fingers are blobby, no sound, no truck/light tower in view.
 
