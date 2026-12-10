@@ -19,7 +19,10 @@ with sync_playwright() as p:
     job = lambda: ev("document.getElementById('job').textContent")
     act = lambda: ev("(()=>{const b=document.getElementById('act');return b.hidden?'(none)':b.textContent})()")
     # skip to Kurt's clamp (buff and signal are covered by check_roamjoint.py)
-    ev("(()=>{const t=__G().t;t.segs.forEach(s=>s.d=null);t.ph='fit';t.fitT=0;__G().placed=true})()"); pg.wait_for_timeout(5600)
+    ev("(()=>{const t=__G().t;t.segs.forEach(s=>s.d=null);t.ph='fit';t.fitT=0;__G().placed=true})()")
+    for _ in range(100):  # Kurt's clamp takes 5 s of game time; a slow run needs longer in real time
+        pg.wait_for_timeout(200)
+        if ev("__G().t.ph") != "fit": break
     print("1", ev("__G().t.ph"), "|", job())
     def go(x, z): ev(f"__S3.walkTo({x},{z})"); pg.wait_for_timeout(350)
     def use(): pg.keyboard.press("KeyE"); pg.wait_for_timeout(250)

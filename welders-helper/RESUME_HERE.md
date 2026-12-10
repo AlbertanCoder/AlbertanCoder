@@ -3,7 +3,7 @@
 Read this first, then `NOTES.md` (the full build notes; the "Look and realism (owner decisions)" section is the current plan).
 The Desktop button "Welder's Helper - Pick Up Where I Left Off.bat" opens a fresh Claude window that reads this file.
 
-**Last saved:** 2026-12-09. All five look steps done and published. Shad answered on 2026-12-09: the clamp **stays red**, and the new look is **good, move on**. Now on Round 3, camera cuts (see the list at the bottom). Dylan's pickup, the hoe swing cut and the arc strike cut are done and published. Nothing marked CURRENT: waiting for Shad to play them (step 4). The session updates this file after every step.
+**Last saved:** 2026-12-09 (evening re-check: all free roam checks pass). All five look steps done and published. Shad answered on 2026-12-09: the clamp **stays red**, and the new look is **good, move on**. Now on Round 3, camera cuts (see the list at the bottom). Dylan's pickup, the hoe swing cut and the arc strike cut are done and published. Nothing marked CURRENT: waiting for Shad to play them (step 4). The session updates this file after every step.
 
 ## Before touching anything
 
@@ -64,6 +64,7 @@ Shad's answers and the research are in NOTES.md ("Shad's answers for the realism
 - [x] S1.3 (done 2026-12-09, published) One joint in real time: buff the open end, signal the joint in, Kurt clamps, ground clamp + preheat (hold the torch, then the temp stick), Griff's root (hand rods on "Rod!", amp remote on his calls, grind his stops), clamp off and the far side, wagon tracks in the close-up before Rusty, pull the ground, move up. Tests: check_roamjoint, check_roamroot (?rod=6), check_roamtracks.
 - [x] S1.4 (done 2026-12-09, published) Scoring in the world: faults saved per joint for the X-ray (dinged bevel, ground through, wagon tracks/spots left, leftover stops, burn-through or lack of fusion from amps off >4 s, cold root when caught); Dylan's truck pulls up and yells while you keep working (caught by the hot pass, Griff waiting >9 s on rods in a joint, or >75 s getting him ready), three strikes = fired; patience 0 = sent to the truck; run-off ends the shift; joint 5 done = X-ray sheet and paystub. `tests/check_roamscore.py`.
 - [ ] S1.5 **CURRENT: Shad plays a whole shift of "Work a joint" on his phone** (rod length 20 s, heat + temp stick, far side at the half, Dylan's strikes). Tests: check_freeroam, check_roamjoint, check_roamroot, check_roamtracks, check_roamscore.
+  - 2026-12-09 evening re-check: live page matches local (version 1796860725-64ac). All five checks pass at 1280x720 and 844x390 after fixing two test timing bugs (check_roamroot waited a fixed 5.6 s for Kurt's clamp; check_roamscore fired Dylan's next visit before the last one ended). Now they wait for the game state instead. No game change. Still waiting on Shad's play.
 - [ ] S2 Look real: line + crib stacks, red 2016 dually + welder in the box, sideboom, shack, crews behind (ask fill crew names), welds by pass, gear.
 - [ ] S3 People move like people (clips, kneel/crouch, collar specks).
 - [ ] S4 Full shift and variety.

@@ -21,14 +21,23 @@ with sync_playwright() as p:
     for k in range(3):
         ev("roamDylan('slow')"); pg.wait_for_timeout(3600)
         if k == 0: ev("__S3.walkTo(-1.5,2.4)"); pg.wait_for_timeout(300); pg.screenshot(path=str(here / "rs_1.png"))
-        print(f"visit {k+1}: strikes", ev("__G().strikes"), "| dyl", ev("__G().dyl")); pg.wait_for_timeout(4400)
-    pg.wait_for_timeout(3000); print("after 3 strikes:", end()); pg.screenshot(path=str(here / "rs_2.png"))
+        print(f"visit {k+1}: strikes", ev("__G().strikes"), "| dyl", ev("__G().dyl"))
+        for _ in range(150):  # a visit lasts 7.5 s of game time; wait for it to finish (slow runs take longer)
+            pg.wait_for_timeout(200)
+            if not ev("__G().dy") or ev("!document.getElementById('end').hidden"): break
+    for _ in range(40):
+        if ev("!document.getElementById('end').hidden"): break
+        pg.wait_for_timeout(200)
+    print("after 3 strikes:", end()); pg.screenshot(path=str(here / "rs_2.png"))
     # 2: out of patience
     pg.goto(url); pg.wait_for_function("window.__G && window.__S3", timeout=20000); pg.wait_for_timeout(500); fresh()
     ev("addPat(-100)"); pg.wait_for_timeout(3200); print("patience 0:", end())
     # 3: finish the shift with a few faults on the film
     pg.goto(url); pg.wait_for_function("window.__G && window.__S3", timeout=20000); pg.wait_for_timeout(500); fresh()
     ev("(()=>{const G=__G();for(let j=0;j<5;j++)G.jr[j]={def:j===1?[{k:'wt',at:\"3 o'clock\"},{k:'por',at:\"7 o'clock\"}]:j===3?[{k:'bt',at:\"6 o'clock\"}]:[]};G.j=4;G.t.ph='move';G.t.mvT=0})()")
-    pg.wait_for_timeout(4500); print("shift done:", end()); pg.screenshot(path=str(here / "rs_3.png"))
+    for _ in range(75):  # the X-ray card comes up a few seconds after the last joint; slow runs take longer
+        pg.wait_for_timeout(200)
+        if ev("!document.getElementById('end').hidden"): break
+    print("shift done:", end()); pg.screenshot(path=str(here / "rs_3.png"))
     print("joint 2 faults saved:", ev("__G().jr[1].def.length"), "| errors:", errs or "none")
     b.close(); sys.exit(1 if errs else 0)
