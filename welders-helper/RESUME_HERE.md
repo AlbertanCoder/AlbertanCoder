@@ -78,7 +78,9 @@ Answers so far:
 - Camera: **first-person** the whole time (your gloves and tool in front of you), like PowerWash / Car Mechanic Simulator. Replaces the third-person choice.
 - Screen: built for **iPhone sideways**; a PC just gets it sharper.
 - OK'd downloading free photo-scanned textures and a few models (Poly Haven, ambientCG; CC0). Keep sources in git-ignored `_assets_src/`.
-- [ ] P1. **CURRENT: first-person concepts** (stills plus a live animated concept page for his phone), then more questions if needed, then the plan in plan mode.
+- [x] P1a. First-person concept built (2026-12-09 night): `concepts/fp/index.html`, three shots (buff the bevel, Griff's root while you hold out a rod, tiger torch preheat). Real photo textures, colour handled properly (the game has none: no tone mapping, no colour conversion, which is a big part of why it looks flat), bloom, film tone mapping, falling snow, breath, sparks, painted tarps, frost that melts, flap disc cleaning rust live, Griff = crew model bent over with hood and toque. Published privately: https://claude.ai/artifact/JQDtHksMPSdqExjqQK4woS (slug 8ce96776-cd4a-4937-a673-f1e639695915). Not yet checked on the live site (Chrome extension was offline). Rebuild assets: `python -I concepts/fp/assets.py`; pictures: `python -I concepts/fp/render.py buff@2.2 root@3 heat@2.5 [--size=844x390] [--video=4] [--cam=x,y,z,tx,ty,tz] [--js=...]` into `concepts/fp/out/` (git-ignored).
+- [ ] P1b. **CURRENT: Shad looks at the concept** (link above, phone sideways) and rates it; then more questions, then the plan in plan mode.
+- Known concept weak spots: Griff's leather sleeves still read as bare arms, skin shows through the top of his toque, gauntlet fingers are blobby, no sound, no truck/light tower in view.
 
 ## How Shad wants to work
 
