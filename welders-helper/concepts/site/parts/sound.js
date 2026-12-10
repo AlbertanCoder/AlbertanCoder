@@ -94,7 +94,7 @@ function grain(t){// one boot squeak: the boot file is several single steps, 0.6
 // a small "tap for sound" note; it goes away once sound starts
 let hint=null;
 addEventListener('DOMContentLoaded',()=>{hint=document.createElement('div');hint.textContent='Tap for sound';
- hint.style.cssText='position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));font:600 12px system-ui,sans-serif;color:rgba(242,239,232,.7);background:rgba(12,14,18,.55);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 11px;pointer-events:none';
+ hint.style.cssText=(window.PLAY?'position:fixed;z-index:4;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));':'position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));')+'font:600 12px system-ui,sans-serif;color:rgba(242,239,232,.7);background:rgba(12,14,18,.55);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:7px 11px;pointer-events:none';
  document.body.appendChild(hint)});
 for(const ev of['touchend','click','pointerdown','keydown'])addEventListener(ev,unlock,{passive:true});
 const fw=new THREE.Vector3(),up=new THREE.Vector3();
@@ -116,6 +116,7 @@ STEPS.push((dt,t)=>{const c=L.ctx;if(!c||c.state!=='running'||!L.S)return;const 
  for(const k of['grinder','beeper','radio']){const o=L.S[k];if(L.next[k]==null)L.next[k]=t+o.every[0]*(.3+Math.random()*.7);
   if(t>=L.next[k]){shot(k);L.next[k]=t+o.every[0]*(.7+Math.random()*.6)}}
  // boots: a squeak every step's worth of camera travel (a view switch is a jump, not a walk)
- if(L.last){const d=Math.hypot(p.x-L.last.x,p.z-L.last.z);if(d<.5){L.travel+=d;if(L.travel>=STEP_LEN){L.travel-=STEP_LEN;grain(t)}}else L.travel=0}
- L.last=(L.last||new THREE.Vector3()).copy(p)});
+ const fp=window.PLAY&&PLAY.feet?PLAY.feet():p;
+ if(L.last){const d=Math.hypot(fp.x-L.last.x,fp.z-L.last.z);if(d<.5){L.travel+=d;if(L.travel>=STEP_LEN){L.travel-=STEP_LEN;grain(t)}}else L.travel=0}
+ L.last=(L.last||new THREE.Vector3()).copy(fp)});
 })();
