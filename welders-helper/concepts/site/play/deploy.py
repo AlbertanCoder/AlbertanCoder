@@ -32,7 +32,7 @@ head = ('<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" typ
         '<link rel="apple-touch-icon" href="icon/apple-touch-icon.png">\n<meta name="theme-color" content="#0d0b0a">\n'
         '<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n'
         '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n<meta name="apple-mobile-web-app-title" content="Weld Helper">\n'
-        '<meta name="description" content="Welder\'s Helper: a hands-on pipeline welding helper game. Buff the bevel, signal the joint in. Play on a phone held sideways or on a computer.">\n'
+        '<meta name="description" content="Welder\'s Helper: a hands-on pipeline welding helper game. Buff the bevel, signal the joint in. Play on a phone, either way up, or on a computer.">\n'
         "<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'))</script>\n"
         # a home-screen app resumes without reloading: when it comes back to the front, check for a newer version and reload (never mid-job)
         "<script>window.WH_VER='" + VER + "';document.addEventListener('visibilitychange',()=>{if(document.hidden)return;"
