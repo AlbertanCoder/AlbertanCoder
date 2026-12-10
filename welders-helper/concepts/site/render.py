@@ -14,6 +14,12 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 with sync_playwright() as p:
     for v in views:
         name, _, at = v.partition("@"); at = float(at or 3)
+        lock = out / ".render.lock"  # several builders share this PC: one software-GL browser at a time
+        while True:
+            try: lock.mkdir(); break
+            except FileExistsError:
+                if time.time() - lock.stat().st_mtime > 300: lock.rmdir()
+                else: time.sleep(2)
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         pg = b.new_page(viewport={"width": W, "height": H}); errs = []; t0 = time.time()
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
@@ -24,5 +30,5 @@ with sync_playwright() as p:
         if "js" in opt: print("js:", pg.evaluate(opt["js"]))
         pg.evaluate(f"renderAt({at})"); f = out / f"{pre}_{name}_{W}x{H}.png"; pg.screenshot(path=str(f))
         print(name, "->", f.name, f"| {time.time() - t0:.0f}s | errors:", errs or "none")
-        pg.close(); b.close()
+        pg.close(); b.close(); lock.rmdir()
 srv.shutdown()

@@ -31,6 +31,12 @@ canvas{display:block;width:100%;height:100%}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="../fp/assets/crew-model.js"></script>
+<script>window.PARTS={};window.STEPS=[];</script>
+<script src="parts/truck.js"></script>
+<script src="parts/sideboom.js"></script>
+<script src="parts/crew.js"></script>
+<script src="parts/hoarding.js"></script>
+<script src="parts/night.js"></script>
 <script>
 'use strict';
 // The wider site at night, first person, standing on the right-of-way beside the joint being rooted.
@@ -395,7 +401,7 @@ let VIEW=QS.get('view')||'site';const CAMO=QS.get('cam')&&QS.get('cam').split(',
 function camFor(t){const c=CAMO||VIEWS[VIEW],sw=Math.sin(t*1.3)*.006;cam.position.set(c[0],c[1]+sw,c[2]);cam.lookAt(c[3],c[4],c[5])}
 // ---------- animation: arc flicker through the tarps, strobe, vapour
 let simT=0;
-function step(dt,draw=true){simT+=dt;const t=simT;camFor(t);stepSnow(dt,t);stepCrew(dt);
+function step(dt,draw=true){simT+=dt;const t=simT;camFor(t);P_('stepSnow')(dt,t);P_('stepCrew')(dt);for(const f of STEPS)f(dt,t);
  const fl=.75+.25*Math.sin(t*37)*Math.sin(t*13.1)+(Math.random()-.5)*.35,arcOn=(t%9)<7.2;
  const k=arcOn?fl:0;for(const m of TARPS){if(m.emissiveMap){m.emissive.setRGB(2.4+k*2,1.9+k*1.9,1.6+k*2.1);m.emissiveIntensity=1}}
  HOARD_L.color.setRGB(1,.6+k*.3,.32+k*.62);HOARD_L.intensity=16+k*46;ARC_SPR[0].material.color.setRGB(30*k,30*k,36*k);ARC_SPR[1].material.color.setRGB(2.2*k,2.6*k,4*k);
@@ -405,7 +411,7 @@ function step(dt,draw=true){simT+=dt;const t=simT;camFor(t);stepSnow(dt,t);stepC
 window.renderAt=t=>{while(simT<t-1/30)step(1/30,false);step(1/30,true);return simT};
 function setView(v){VIEW=v;document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 // ---------- boot
-async function boot(){
+function oldSky(){
  {// reflections: a night sky made in the page (overcast, a warm lit band low down from the site lights)
   const sk=new T.Scene(),g=new T.SphereGeometry(10,32,16),P=g.attributes.position,col=new Float32Array(P.count*3),c=new T.Color();
   for(let i=0;i<P.count;i++){const y=P.getY(i)/10,x=P.getX(i)/10,z=P.getZ(i)/10;c.setRGB(.02,.025,.04).lerp(new T.Color(.1,.085,.07),Math.max(0,1-Math.abs(y)*4)*.8);if(y<0)c.setRGB(.06,.06,.07);
@@ -415,7 +421,11 @@ async function boot(){
  // sky dome: darker overhead, ice-fog grey near the horizon
  {const g=new T.SphereGeometry(300,32,16),P=g.attributes.position,col=new Float32Array(P.count*3),c=new T.Color();
   for(let i=0;i<P.count;i++){const y=Math.max(0,P.getY(i)/300);c.copy(FOG).multiplyScalar(1.5).lerp(new T.Color(.012,.013,.017),Math.pow(y,.5));col.set([c.r,c.g,c.b],i*3)}
-  g.setAttribute('color',new T.BufferAttribute(col,3));scene.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,fog:false,depthWrite:false})))}
+  g.setAttribute('color',new T.BufferAttribute(col,3));scene.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide,fog:false,depthWrite:false})))}}
+// Each piece can be replaced by a file in parts/ that sets PARTS.<name> (same name as the built-in function); STEPS gets per-frame functions (dt,t).
+const P_=n=>PARTS[n]||{oldSky,ground,snowFence,theLine,hoarding,rig,sideboom,lightTower,farCrews,snow,crew,stepCrew,stepSnow}[n];
+async function boot(){
+ P_('oldSky')();
  M.weaveN=tex('denim_fabric_03_nor',[6,4]);
  M.coat=pbr('green_metal_rust',[2,12],{color:0xa9b8a2,roughness:.62,metalness:.05});
  M.cutback=pbr('metal_plate',[2,.2],{color:0x8a8e92,roughness:.6,metalness:.7});
@@ -443,9 +453,10 @@ async function boot(){
  M.sling=new T.MeshStandardMaterial({color:0x8fcf2a,roughness:.75});
  M.tower=new T.MeshStandardMaterial({color:0xdedbd2,roughness:.5,metalness:.2});M.mast=new T.MeshStandardMaterial({color:0x9aa0a6,roughness:.4,metalness:.7});
  for(const m of[M.paint,M.yellow,M.welder,M.cw2,M.tower])grime(m);
- ground();snowFence();theLine();hoarding();rig();sideboom();lightTower();farCrews();snow();
+ for(const n of['ground','snowFence','theLine','hoarding','rig','sideboom','lightTower','farCrews','snow'])P_(n)();
+ if(PARTS.night)PARTS.night();
  scene.add(new T.HemisphereLight(0x3a4660,0x1c1a18,.08));
- try{await crew()}catch(e){console.error('crew',e)}
+ try{await P_('crew')()}catch(e){console.error('crew',e)}
  scene.traverse(o=>{if(o.isMesh&&o.material){for(const m of[].concat(o.material))if(m.isMeshStandardMaterial)m.envMapIntensity=m===M.paint||m===M.chrome||m===M.glass?1.2:.5}});
  post();resize();setView(VIEW);
  document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
