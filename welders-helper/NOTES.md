@@ -323,3 +323,10 @@ Browser on iPhone: PBR + environment map, decals and half-res bloom are fine; pi
 - No account needed (CC0, Poly Haven), downloaded to `_assets_src/models/` with `ph_models.py`: garden_gloves_01, propane_tank, portable_generator, flood_lights.
 - Sketchfab (CC-BY, free login needed to download, so Shad would have to fetch them): worker "Mapontes v2 Animated Worker" 42da3640654a42c78d0fbb4b265391c9 (light v1 41dd5a856d454c8aa5834541971cb87e, Mixamo rig, shirt and jeans); FP arms e3c42c05b22944e5839deb8e003f0987; leather work gloves 7f77c9de776b450480d3226903f10b48; welding mask 4f0462e1c43e4c1db947b8eb9d37b746; grinder scan 8db23dbfd2a54c1c9524931b753292a4; diesel generator box c305341e187b486d9f2700630dbb9a11; light tower 9addea6a4129438b83a1fc3ed4a784ec; D8 dozer scan b26ce56081304c1988ec7490e439d882 (sideboom base); construction pack a6cccf5af6514f2f9289beeead38fe1b; sandbags 8cda4370170746d393aa311a7c080c50.
 - Nothing good free: realistic rigged worker in coveralls, pipeliner hood, 7"/9" grinder, tiger torch, recent crew-cab dually, sideboom, bevelled pipe. Avoid uploaders watsonmalik459, amogusstrikesback2, hotdoggaragecanada, tangwang920, David_Holiday (rips). Possible worker route: MakeHuman (exports CC0) rigged in Mixamo.
+
+## Free sound effects found (2026-12-09 night; Freesound previews load without login, ids are freesound.org/s/ID)
+- Grinder: 516592 (9in grinder, CC0), 516593 (wind-up/run/stop, CC0). Arc: 367200 (crackle, CC-BY YleArkisto), 438496 (start/stop, CC0), strike 62925 (CC0). Nothing confirmed as 6010: listen first.
+- Torch: 244230 burn + 244229 light (SyntaxSeed, CC0). Diesel: 516759 generator (CC0), truck idle 128160 (CC0).
+- Wind: 783602 (Jasper cabin, CC-BY Trashcan_Studios), 454213 (CC0). Boots on squeaky snow: 161192 (Quebec, CC0).
+- Pipe drop 848209 (CC0), clamp 181635 (CC0), excavator tracks 91402 (CC-BY Benboncan). Kenney Impact Sounds (CC0) for clanks. BigSoundBank is all CC0.
+- Gaps: real 6010, engine-drive welder revving on strike, sideboom, slag chipping.

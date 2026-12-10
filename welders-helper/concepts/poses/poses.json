@@ -1,0 +1,1388 @@
+{
+ "about": "Body positions for Welder's Helper. World: pipe along X, joint at x=0, pipe centre 0.78 m up, radius 0.162 m. Clock: 12 top, 3 toward +Z (Griff's usual side), 6 bottom. 'turn' = [bone, x, y, z] degrees about the man's own axes (x: pitch forward, y: turn to his left, z: lean to his right), applied after the clip in order. 'reach' = two-bone reach for a hand (palm centre) or foot (ankle) to a point, elbow/knee pointing along 'bend'. Points: [x,y,z] world, {clock,out,x}, {body:[x,y,z]} from the man's feet in his axes, {grip:'tool.point'}. 'hips' = pelvis shift in his axes (m). poses_baked.json has the same poses as plain per-bone quaternion offsets after the clip.",
+ "poses": {
+  "griff_top_bent": {
+   "who": "griff",
+   "clip": "Idle_Loop",
+   "t": 0.4,
+   "note": "Top, 12 to 1 o'clock: standing, knees soft, bent at the hips over the pipe, hood down, left hand on the pipe",
+   "root": {
+    "pos": [
+     0.02,
+     0,
+     0.52
+    ],
+    "yaw": 180
+   },
+   "hips": [
+    0,
+    -0.02,
+    -0.12
+   ],
+   "turn": [
+    [
+     "pelvis",
+     44,
+     0,
+     0
+    ],
+    [
+     "spine_01",
+     8,
+     0,
+     -4
+    ],
+    [
+     "spine_02",
+     6,
+     0,
+     -4
+    ],
+    [
+     "spine_03",
+     3,
+     0,
+     0
+    ]
+   ],
+   "tools": [
+    {
+     "type": "stinger",
+     "at": {
+      "clock": 0.5
+     },
+     "back": [
+      0.45,
+      0.72,
+      0.55
+     ],
+     "arc": true
+    }
+   ],
+   "reach": {
+    "leg_r": {
+     "to": {
+      "body": [
+       -0.17,
+       0.08,
+       -0.1
+      ]
+     },
+     "bend": {
+      "char": [
+       -0.15,
+       0,
+       1
+      ]
+     }
+    },
+    "leg_l": {
+     "to": {
+      "body": [
+       0.16,
+       0.08,
+       0.06
+      ]
+     },
+     "bend": {
+      "char": [
+       0.15,
+       0,
+       1
+      ]
+     }
+    },
+    "arm_r": {
+     "to": {
+      "grip": "stinger.handle"
+     },
+     "bend": {
+      "char": [
+       -0.5,
+       -1,
+       0.2
+      ]
+     },
+     "fingers": {
+      "char": [
+       0,
+       -0.6,
+       1
+      ]
+     },
+     "side": [
+      -0.18,
+      -0.77,
+      -0.62
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "clock": 1.2,
+      "out": 0.03,
+      "x": -0.26
+     },
+     "bend": {
+      "char": [
+       0.6,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "char": [
+       -0.2,
+       -0.5,
+       1
+      ]
+     },
+     "side": {
+      "char": [
+       -1,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "grip": [
+    [
+     "r",
+     75,
+     35
+    ],
+    [
+     "l",
+     15,
+     10
+    ]
+   ],
+   "look": {
+    "at": {
+     "clock": 0.5
+    }
+   },
+   "hood": "down"
+  },
+  "griff_side_crouch": {
+   "who": "griff",
+   "clip": "Crouch_Idle_Loop",
+   "t": 0.5,
+   "note": "Side, 2:30 to 4 o'clock: deep squat on the balls of his feet, right forearm resting near the knee, left hand on the pipe",
+   "root": {
+    "pos": [
+     0.05,
+     0,
+     0.72
+    ],
+    "yaw": 180
+   },
+   "tools": [
+    {
+     "type": "stinger",
+     "at": {
+      "clock": 3.2
+     },
+     "back": [
+      0.3,
+      -0.3,
+      0.9
+     ],
+     "arc": true
+    }
+   ],
+   "reach": {
+    "arm_r": {
+     "to": {
+      "grip": "stinger.handle"
+     },
+     "bend": {
+      "char": [
+       -0.5,
+       -1,
+       0.2
+      ]
+     },
+     "fingers": {
+      "to": {
+       "grip": "stinger.handle"
+      },
+      "from": {
+       "bone": "lowerarm_r"
+      }
+     },
+     "side": [
+      -0.3,
+      0.3,
+      -0.9
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "clock": 1.6,
+      "out": 0.03,
+      "x": -0.22
+     },
+     "bend": {
+      "char": [
+       1,
+       -0.6,
+       0
+      ]
+     },
+     "fingers": {
+      "char": [
+       -0.2,
+       -0.6,
+       1
+      ]
+     },
+     "side": {
+      "char": [
+       -1,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "grip": [
+    [
+     "r",
+     75,
+     35
+    ],
+    [
+     "l",
+     15,
+     10
+    ]
+   ],
+   "look": {
+    "at": {
+     "clock": 3.2
+    }
+   },
+   "hood": "down"
+  },
+  "griff_bottom_kneel": {
+   "who": "griff",
+   "clip": "Fixing_Kneeling",
+   "t": 1.0,
+   "note": "Bottom, 5 to 6 o'clock: down on one knee, folded forward, head turned and tipped so the hood looks up at the joint",
+   "root": {
+    "pos": [
+     0.05,
+     0,
+     0.75
+    ],
+    "yaw": 180
+   },
+   "tools": [
+    {
+     "type": "stinger",
+     "at": {
+      "clock": 5.6
+     },
+     "back": [
+      0.3,
+      -0.45,
+      0.85
+     ],
+     "arc": true
+    }
+   ],
+   "reach": {
+    "arm_r": {
+     "to": {
+      "grip": "stinger.handle"
+     },
+     "bend": {
+      "char": [
+       -0.5,
+       -1,
+       0.2
+      ]
+     },
+     "fingers": {
+      "to": {
+       "grip": "stinger.handle"
+      },
+      "from": {
+       "bone": "lowerarm_r"
+      }
+     },
+     "side": [
+      -0.3,
+      0.45,
+      -0.85
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "clock": 4,
+      "out": 0.03,
+      "x": -0.2
+     },
+     "bend": {
+      "char": [
+       1,
+       -0.6,
+       0
+      ]
+     },
+     "fingers": {
+      "char": [
+       -0.2,
+       0.2,
+       1
+      ]
+     },
+     "side": {
+      "char": [
+       -1,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "turn": [
+    [
+     "spine_01",
+     20,
+     0,
+     0
+    ],
+    [
+     "spine_02",
+     15,
+     0,
+     0
+    ]
+   ],
+   "grip": [
+    [
+     "r",
+     75,
+     35
+    ],
+    [
+     "l",
+     15,
+     10
+    ]
+   ],
+   "look": {
+    "at": {
+     "clock": 5.6
+    },
+    "roll": -25
+   },
+   "hood": "down"
+  },
+  "griff_bottom_lying": {
+   "who": "griff",
+   "clip": "Idle_Loop",
+   "t": 0.4,
+   "note": "Bottom, 6 o'clock: flat on his back on cardboard, head under the joint, knees up, stinger held straight up",
+   "root": {
+    "pos": [
+     0.0,
+     0.12,
+     1.42
+    ],
+    "yaw": 0,
+    "pitch": -90
+   },
+   "cardboard": [
+    0.0,
+    0.55,
+    0
+   ],
+   "tools": [
+    {
+     "type": "stinger",
+     "at": {
+      "clock": 6
+     },
+     "back": [
+      -0.25,
+      -0.92,
+      0.3
+     ],
+     "arc": true
+    }
+   ],
+   "reach": {
+    "arm_r": {
+     "to": {
+      "grip": "stinger.handle"
+     },
+     "bend": [
+      -1,
+      0,
+      0.3
+     ],
+     "fingers": {
+      "to": {
+       "grip": "stinger.handle"
+      },
+      "from": {
+       "bone": "lowerarm_r"
+      }
+     },
+     "side": [
+      0.25,
+      0.92,
+      -0.3
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "bone": "hand_r",
+      "add": [
+       0.06,
+       -0.03,
+       0.0
+      ]
+     },
+     "bend": [
+      1,
+      0,
+      0.3
+     ],
+     "fingers": [
+      -1,
+      0.2,
+      0
+     ],
+     "side": [
+      0,
+      0,
+      -1
+     ]
+    },
+    "leg_r": {
+     "to": [
+      -0.15,
+      0.1,
+      0.98
+     ],
+     "bend": [
+      0,
+      1,
+      0
+     ]
+    },
+    "leg_l": {
+     "to": [
+      0.15,
+      0.1,
+      0.95
+     ],
+     "bend": [
+      0,
+      1,
+      0
+     ]
+    }
+   },
+   "grip": [
+    [
+     "r",
+     75,
+     35
+    ],
+    [
+     "l",
+     40,
+     20
+    ]
+   ],
+   "look": {
+    "at": {
+     "clock": 6
+    }
+   },
+   "hood": "down",
+   "cams": {
+    "a": {
+     "pos": [
+      -2.4,
+      1.3,
+      1.3
+     ],
+     "at": [
+      0,
+      0.4,
+      0.6
+     ]
+    },
+    "b": {
+     "pos": [
+      1.1,
+      1.0,
+      2.9
+     ],
+     "at": [
+      0,
+      0.4,
+      0.5
+     ]
+    }
+   }
+  },
+  "griff_brace_two_hand": {
+   "who": "griff",
+   "clip": "Crouch_Idle_Loop",
+   "t": 0.5,
+   "note": "Side, 1:30 to 2:30: crouched, left hand cups the right wrist from below, left elbow on the left knee, elbows tucked",
+   "root": {
+    "pos": [
+     0.05,
+     0,
+     0.8
+    ],
+    "yaw": 180
+   },
+   "tools": [
+    {
+     "type": "stinger",
+     "at": {
+      "clock": 2
+     },
+     "back": [
+      0.3,
+      0.15,
+      0.94
+     ],
+     "arc": true
+    }
+   ],
+   "reach": {
+    "arm_r": {
+     "to": {
+      "grip": "stinger.handle"
+     },
+     "bend": {
+      "char": [
+       -0.5,
+       -1,
+       0.2
+      ]
+     },
+     "fingers": {
+      "to": {
+       "grip": "stinger.handle"
+      },
+      "from": {
+       "bone": "lowerarm_r"
+      }
+     },
+     "side": [
+      -0.3,
+      -0.15,
+      -0.94
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "bone": "hand_r",
+      "add": [
+       0.0,
+       -0.05,
+       0.02
+      ]
+     },
+     "bend": {
+      "char": [
+       0.3,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "char": [
+       -1,
+       0.3,
+       0.3
+      ]
+     },
+     "side": {
+      "char": [
+       0,
+       0,
+       1
+      ]
+     }
+    }
+   },
+   "grip": [
+    [
+     "r",
+     75,
+     35
+    ],
+    [
+     "l",
+     50,
+     25
+    ]
+   ],
+   "look": {
+    "at": {
+     "clock": 2
+    }
+   },
+   "hood": "down"
+  },
+  "helper_grind_root": {
+   "who": "helper",
+   "clip": "Idle_Loop",
+   "t": 0.4,
+   "note": "Helper grinds the root at 11 o'clock from the far side: 7-inch grinder, wheel in the joint, side handle up, both hands, bent at the hips",
+   "root": {
+    "pos": [
+     0.12,
+     0,
+     -0.72
+    ],
+    "yaw": 0
+   },
+   "hips": [
+    0,
+    -0.05,
+    -0.08
+   ],
+   "turn": [
+    [
+     "pelvis",
+     24,
+     0,
+     0
+    ],
+    [
+     "spine_01",
+     6,
+     0,
+     0
+    ],
+    [
+     "spine_02",
+     4,
+     0,
+     0
+    ]
+   ],
+   "tools": [
+    {
+     "type": "grinder",
+     "at": [
+      0.05,
+      0.99,
+      -0.121
+     ],
+     "up": [
+      1,
+      0,
+      0
+     ],
+     "back": [
+      0.25,
+      0.35,
+      -0.9
+     ],
+     "spindle": true
+    }
+   ],
+   "reach": {
+    "leg_r": {
+     "to": {
+      "body": [
+       -0.18,
+       0.08,
+       -0.08
+      ]
+     },
+     "bend": {
+      "char": [
+       -0.15,
+       0,
+       1
+      ]
+     }
+    },
+    "leg_l": {
+     "to": {
+      "body": [
+       0.17,
+       0.08,
+       0.08
+      ]
+     },
+     "bend": {
+      "char": [
+       0.15,
+       0,
+       1
+      ]
+     }
+    },
+    "arm_r": {
+     "to": {
+      "grip": "grinder.body"
+     },
+     "bend": {
+      "char": [
+       -0.6,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "to": {
+       "grip": "grinder.body"
+      },
+      "from": {
+       "bone": "lowerarm_r"
+      }
+     },
+     "side": [
+      0,
+      -0.45,
+      0.89
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "grip": "grinder.side"
+     },
+     "bend": {
+      "char": [
+       0.6,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "to": {
+       "grip": "grinder.side"
+      },
+      "from": {
+       "bone": "lowerarm_l"
+      }
+     },
+     "side": [
+      0,
+      -0.87,
+      -0.5
+     ]
+    }
+   },
+   "grip": [
+    [
+     "r",
+     70,
+     30
+    ],
+    [
+     "l",
+     70,
+     30
+    ]
+   ],
+   "look": {
+    "at": {
+     "clock": 11
+    }
+   }
+  },
+  "helper_buff_bevel": {
+   "who": "helper",
+   "clip": "Idle_Loop",
+   "t": 0.4,
+   "note": "Helper buffs the bevel on an open pipe end with a wire wheel, standing at the end, wheel edge on the bevel face",
+   "openEnd": 0.7,
+   "root": {
+    "pos": [
+     0.25,
+     0,
+     -0.62
+    ],
+    "yaw": -15
+   },
+   "hips": [
+    0,
+    -0.03,
+    -0.06
+   ],
+   "turn": [
+    [
+     "pelvis",
+     22,
+     0,
+     0
+    ],
+    [
+     "spine_01",
+     8,
+     0,
+     0
+    ],
+    [
+     "spine_02",
+     6,
+     0,
+     0
+    ]
+   ],
+   "tools": [
+    {
+     "type": "wire",
+     "name": "grinder",
+     "at": [
+      0.068,
+      0.895,
+      -0.124
+     ],
+     "up": [
+      0,
+      -0.5,
+      -0.866
+     ],
+     "back": [
+      0.35,
+      0.3,
+      -0.89
+     ],
+     "spindle": true
+    }
+   ],
+   "reach": {
+    "leg_r": {
+     "to": {
+      "body": [
+       -0.18,
+       0.08,
+       -0.05
+      ]
+     },
+     "bend": {
+      "char": [
+       -0.15,
+       0,
+       1
+      ]
+     }
+    },
+    "leg_l": {
+     "to": {
+      "body": [
+       0.17,
+       0.08,
+       0.08
+      ]
+     },
+     "bend": {
+      "char": [
+       0.15,
+       0,
+       1
+      ]
+     }
+    },
+    "arm_r": {
+     "to": {
+      "grip": "grinder.body"
+     },
+     "bend": {
+      "char": [
+       -0.6,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "to": {
+       "grip": "grinder.body"
+      },
+      "from": {
+       "bone": "lowerarm_r"
+      }
+     },
+     "side": [
+      -0.35,
+      -0.3,
+      0.89
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "grip": "grinder.side"
+     },
+     "bend": {
+      "char": [
+       0.6,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "to": {
+       "grip": "grinder.side"
+      },
+      "from": {
+       "bone": "lowerarm_l"
+      }
+     },
+     "side": [
+      0,
+      0.866,
+      -0.5
+     ]
+    }
+   },
+   "grip": [
+    [
+     "r",
+     70,
+     30
+    ],
+    [
+     "l",
+     70,
+     30
+    ]
+   ],
+   "look": {
+    "at": [
+     0,
+     0.9,
+     -0.1
+    ]
+   }
+  },
+  "helper_torch": {
+   "who": "helper",
+   "clip": "Idle_Loop",
+   "t": 0.4,
+   "note": "Helper preheats with the propane torch: upright, wand in both hands, rear hand at the hip on the valve, flame 20 cm off the joint",
+   "root": {
+    "pos": [
+     0.18,
+     0,
+     -1.5
+    ],
+    "yaw": -8
+   },
+   "tank": [
+    1.3,
+    -1.9
+   ],
+   "turn": [
+    [
+     "pelvis",
+     6,
+     0,
+     0
+    ],
+    [
+     "spine_01",
+     6,
+     8,
+     0
+    ],
+    [
+     "spine_02",
+     4,
+     6,
+     0
+    ]
+   ],
+   "tools": [
+    {
+     "type": "torch",
+     "at": {
+      "clock": 9.6,
+      "out": 0.2
+     },
+     "back": [
+      0.15,
+      0.08,
+      -0.99
+     ]
+    }
+   ],
+   "reach": {
+    "arm_r": {
+     "to": {
+      "grip": "torch.rear"
+     },
+     "bend": {
+      "char": [
+       -0.6,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "char": [
+       0,
+       -1,
+       0.6
+      ]
+     },
+     "side": [
+      -0.15,
+      -0.08,
+      0.99
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "grip": "torch.front"
+     },
+     "bend": {
+      "char": [
+       0.6,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "char": [
+       -0.4,
+       -1,
+       0.3
+      ]
+     },
+     "side": [
+      -0.15,
+      -0.08,
+      0.99
+     ]
+    },
+    "leg_r": {
+     "to": {
+      "body": [
+       -0.17,
+       0.08,
+       -0.14
+      ]
+     },
+     "bend": {
+      "char": [
+       -0.1,
+       0,
+       1
+      ]
+     }
+    },
+    "leg_l": {
+     "to": {
+      "body": [
+       0.15,
+       0.08,
+       0.2
+      ]
+     },
+     "bend": {
+      "char": [
+       0.1,
+       0,
+       1
+      ]
+     }
+    }
+   },
+   "grip": [
+    [
+     "r",
+     70,
+     30
+    ],
+    [
+     "l",
+     65,
+     30
+    ]
+   ],
+   "look": {
+    "at": {
+     "clock": 10.6
+    }
+   },
+   "hips": [
+    0,
+    -0.03,
+    0
+   ]
+  },
+  "helper_hand_rod": {
+   "who": "helper",
+   "with": "griff_side_crouch",
+   "clip": "Idle_Loop",
+   "t": 0.4,
+   "note": "Helper hands a fresh rod, bare end first, to the welder's stinger hand; stands behind his right shoulder, out of the arc light",
+   "root": {
+    "pos": [
+     0.75,
+     0,
+     1.15
+    ],
+    "yaw": -140
+   },
+   "hips": [
+    0,
+    -0.03,
+    -0.04
+   ],
+   "turn": [
+    [
+     "pelvis",
+     18,
+     0,
+     0
+    ],
+    [
+     "spine_01",
+     8,
+     0,
+     0
+    ]
+   ],
+   "tools": [
+    {
+     "type": "rod",
+     "at": [
+      0.3,
+      0.72,
+      0.62
+     ],
+     "back": [
+      0.75,
+      0.3,
+      0.6
+     ]
+    }
+   ],
+   "reach": {
+    "arm_r": {
+     "to": {
+      "grip": "rod.flux"
+     },
+     "bend": {
+      "char": [
+       -0.6,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "char": [
+       0,
+       -0.5,
+       1
+      ]
+     },
+     "side": [
+      -0.75,
+      -0.3,
+      -0.6
+     ]
+    },
+    "arm_l": {
+     "to": {
+      "body": [
+       0.12,
+       1.0,
+       0.22
+      ]
+     },
+     "bend": {
+      "char": [
+       1,
+       -1,
+       0
+      ]
+     },
+     "fingers": {
+      "char": [
+       -1,
+       0,
+       0.3
+      ]
+     },
+     "side": {
+      "char": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   },
+   "grip": [
+    [
+     "r",
+     55,
+     40
+    ],
+    [
+     "l",
+     75,
+     30
+    ]
+   ],
+   "look": {
+    "at": [
+     0.25,
+     0.72,
+     0.6
+    ]
+   },
+   "withArc": false
+  },
+  "helper_wait_watch": {
+   "who": "helper",
+   "with": "griff_top_bent",
+   "clip": "Idle_Loop",
+   "t": 1.2,
+   "note": "Helper waits: two steps back off the welder's right, weight on one leg, grinder hanging in his right hand, head turned to the joint",
+   "root": {
+    "pos": [
+     1.0,
+     0,
+     1.25
+    ],
+    "yaw": -142
+   },
+   "hips": [
+    0.04,
+    -0.01,
+    0
+   ],
+   "turn": [
+    [
+     "pelvis",
+     0,
+     0,
+     -4
+    ],
+    [
+     "spine_01",
+     0,
+     0,
+     3
+    ]
+   ],
+   "tools": [
+    {
+     "type": "grinder",
+     "at": {
+      "body": [
+       -0.25,
+       0.7,
+       0.2
+      ]
+     },
+     "up": {
+      "char": [
+       0,
+       1,
+       0
+      ]
+     },
+     "back": {
+      "char": [
+       0,
+       0.25,
+       -1
+      ]
+     },
+     "spindle": true
+    }
+   ],
+   "reach": {
+    "arm_r": {
+     "to": {
+      "grip": "grinder.body"
+     },
+     "bend": {
+      "char": [
+       -0.2,
+       0,
+       -1
+      ]
+     },
+     "fingers": {
+      "to": {
+       "grip": "grinder.body"
+      },
+      "from": {
+       "bone": "lowerarm_r"
+      }
+     }
+    },
+    "arm_l": {
+     "to": {
+      "body": [
+       0.17,
+       1.0,
+       0.04
+      ]
+     },
+     "bend": {
+      "char": [
+       1,
+       0,
+       -0.5
+      ]
+     },
+     "fingers": {
+      "char": [
+       -0.6,
+       -1,
+       0
+      ]
+     },
+     "side": {
+      "char": [
+       0,
+       0,
+       1
+      ]
+     }
+    }
+   },
+   "grip": [
+    [
+     "r",
+     70,
+     30
+    ],
+    [
+     "l",
+     20,
+     10
+    ]
+   ],
+   "look": {
+    "at": {
+     "clock": 0.5
+    }
+   }
+  }
+ },
+ "research": {
+  "sources": [
+   "YouTube Xl1qaXACi4g (pass-by-pass pipeline weld on skids): welder bent flat-backed over the top, deep heels-up squat for the sides",
+   "YouTube q3ndhBhuz1Y (pipeline crew teamwork): welders on both sides at once, one sitting on an upside-down bucket for the bottom, one knee down, rod bucket beside them, helper standing back",
+   "YouTube 9D1UpvFnp2w, uYL4ZxGRlXw, JJZ54dgAILk (helper grinding the bead): two hands on a 7-inch grinder, squat or bent at the hips, wheel in the groove",
+   "YouTube swKdC5qA23o (helper break-out): grinding at shoulder level with the side handle, head tipped to one side out of the spark line",
+   "Industry articles (abrasives maker jobsite visits, worldpipelines.com): helper grinds the root with a 1/8-inch pipeline wheel into a U groove while it is still hot, often first to spot defects; above 12-inch two welders and two helpers work the joint at once"
+  ],
+  "frames": "research/yt/sb_<id>_<n>.jpg (from research/yt_story.py)"
+ }
+}
