@@ -99,6 +99,11 @@ function theLine(){const joints=[],caps=[];
   e.set(0,0,Math.PI/2);q.setFromEuler(e);m4.compose(V(x,.5+.055,z),q,V(1,1,.55));bm.setMatrixAt(si,m4)});
  q.identity();tm.castShadow=tm.receiveShadow=bm.castShadow=true;scene.add(tm,bm);
  window.LINE={coat,band,joints};// the play page swaps the string's open end for a bevel it can buff
+ if(window.LOAD_LIVE){// the play page swings the next joint on the sideboom: take it out of the instances, give it its own meshes
+  const i=joints.findIndex(j=>j.next),J=joints[i];m4.makeScale(0,0,0);coat.setMatrixAt(i,m4);band.setMatrixAt(i*2,m4);band.setMatrixAt(i*2+1,m4);coat.instanceMatrix.needsUpdate=band.instanceMatrix.needsUpdate=true;
+  const NJ=new T.Group(),c=new T.Mesh(cg,M.coat),b1=new T.Mesh(bandG,M.cutback),b2=new T.Mesh(bandG,M.cutback);c.position.set(0,PY,(J.z0+J.z1)/2);b1.position.set(0,PY,J.z0-.05);b2.position.set(0,PY,J.z1+.05);
+  const bore=new T.Mesh(new T.CylinderGeometry(PR-.0064,PR-.0064,.6,32,1,true),new T.MeshStandardMaterial({color:0x2a221c,roughness:.95,side:T.BackSide}));bore.geometry.rotateX(Math.PI/2);bore.position.set(0,PY,J.z0-.3);
+  NJ.add(c,b1,b2,bore);NJ.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});scene.add(NJ);window.NEXTJ=NJ;window.NEXTJ_Z0=J.z0}
  if(window.OPEN_END){const i=joints.findIndex(j=>j.z1===0&&j.welded);m4.makeScale(0,0,0);band.setMatrixAt(i*2+1,m4);band.instanceMatrix.needsUpdate=true}}
 // ---------- the hoarding: steel frame, orange poly tarps lit from inside, arc flicker coming through, a white roof tarp
 function tarpTex(){return canvasTex(1024,512,(g,W,H)=>{g.fillStyle='#cf5418';g.fillRect(0,0,W,H);

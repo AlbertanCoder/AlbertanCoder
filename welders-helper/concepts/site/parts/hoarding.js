@@ -26,7 +26,7 @@ PARTS.hoarding=function(){
  function finish(g,col,pin,auv,shd){const n=g.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++){const v=r(.95,1.03)*(shd?shd[i]:1);c.set([col[0]*v,col[1]*v,col[2]*v],i*3)}
   g.setAttribute('color',new T.BufferAttribute(c,3));g.setAttribute('pin',new T.BufferAttribute(pin||new Float32Array(n),1));if(!auv){auv=new Float32Array(n*2)}g.setAttribute('auv',new T.BufferAttribute(auv,2));geos.push(g);return g}
  // a wall: grid over (u along the wall, height). Returns a function giving the cloth's world position at (u,y) so ties and bags can sit on it.
- function wall(o){const sk=o.skirt??.32,L=o.L,nu=Math.ceil(L/.045),nv=Math.ceil((TOP+sk)/.05),rc=o.rect,ph=o.ph;
+ function wall(o){const g0=geos.length;const sk=o.skirt??.32,L=o.L,nu=Math.ceil(L/.045),nv=Math.ceil((TOP+sk)/.05),rc=o.rect,ph=o.ph;
   const s=L/Math.max(2,Math.round(L/.42));o.s=s;// tie spacing along the top hem
   const folds=[[.17,.01],[.29,.02],[.47,.032],[.8,.036],[1.4,.028]].map(([l,a])=>[l*r(.85,1.15),a*r(.7,1.3),r(0,6.3),r(-.4,.4)]);
   function bayAt(u){let i=0;while(i<o.posts.length-2&&u>o.posts[i+1])i++;const a=o.posts[i],b=o.posts[i+1];return Math.sin(Math.PI*clamp((u-a)/(b-a),0,1))}
@@ -78,7 +78,7 @@ PARTS.hoarding=function(){
   ag.globalCompositeOperation='lighter';ag.filter='blur(1.5px)';ag.fillStyle='rgb(0,255,0)';
   for(const t of o.tears||[]){ag.save();ag.translate(cx(t[0]),cy(t[1]));ag.rotate(t[3]);ag.beginPath();ag.ellipse(0,0,t[2]*pu,.006*pv+1,0,0,7);ag.fill();ag.restore()}
   ag.restore();ag.globalCompositeOperation='source-over';ag.filter='none';
-  return o}
+  o.gi=[g0,geos.length];return o}
  // walls (front faces point out: U x up = N), posts listed in u
  const PZ=[-X,-.6,.6,X];
  const WZ=wall({o:V(-X-.035,0,Z),U:V(1,0,0),N:V(0,0,1),L:2*X+.07,posts:PZ.map(x=>x+X+.035),press:.75,ph:.3,rect:[0,0,512,440],hole:{u:X+.035,y:PY,r:PR+.035},seam:-.6+X+.035,
@@ -152,6 +152,8 @@ float segD2(vec2 a,vec2 b,vec2 c){vec2 ab=b-a;float t=clamp(dot(c-a,ab)/dot(ab,a
  float wf=1.-smoothstep(.2,.6,fwidth(vUv.x*150.));tr*=1.+.22*wf*sin(vUv.x*942.5)*sin(vUv.y*942.5);// the woven scrim shows when backlit, close up
  totalEmissiveRadiance=tarpCol*E*tr*(1.-snowA*.8)+vec3(1.,.55,.25)*max(E.r-2.2,0.)*.12*tr*(1.-snowA)+snowA*E*vec3(.6,.42,.3)*.3*tr+lk*E*vec3(1.,.75,.5)*.5;
  if(!gl_FrontFacing)totalEmissiveRadiance*=.5;`)};
+ if(window.HOARD_OPEN_BACK){// the back flap rolled up and tied at the top rail, so a joint can swing in through the end
+  geos.splice(WZm.gi[0],WZm.gi[1]-WZm.gi[0]);const rl=new T.Mesh(new T.CylinderGeometry(.11,.11,2*X+.1,16),new T.MeshStandardMaterial({color:0xb2340a,roughness:.7}));rl.rotation.z=Math.PI/2;rl.position.set(0,TOP-.06,-Z-.06);rl.castShadow=true;scene.add(rl)}
  const cg=T.BufferGeometryUtils.mergeBufferGeometries(geos.map(g=>g.index?g:g));
  const cm=new T.Mesh(cg,cloth);cm.castShadow=true;cm.receiveShadow=true;scene.add(cm);
  TARPS=[cloth];

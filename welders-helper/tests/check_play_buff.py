@@ -58,7 +58,8 @@ try:
         ok(pg.evaluate("PLAY.tool===null&&PLAY.me.root.visible"), "you get your hands back and can walk again")
         T(10); shot("done")
         # sit on 3 o'clock (screen right) after it's clean: it should heat up there and round the land
-        pg.evaluate("__P.act()"); T(20)
+        ok(pg.evaluate("__P.cur()") == "Signal the joint in", "once Griff passes it, the next job is signalling the joint in")
+        pg.evaluate("__B.enter()"); T(20)
         ok(pg.evaluate("__B.G.pct") == 0, "buff it again starts from a dirty end")
         a = 0.0; pg.mouse.move(*at(a)); pg.mouse.down(); T(4)
         for i in range(160):

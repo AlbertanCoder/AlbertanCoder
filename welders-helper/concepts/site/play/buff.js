@@ -11,7 +11,7 @@ window.ARC_OFF=true;window.NEXT_DZ=-1.8;window.OPEN_END=true;window.GRIFF_WAIT={
 PLAY.expIn=.7;
 const WT=.00635,LAND=.0016,BEV=(WT-LAND)*Math.tan(30*Math.PI/180),CUT=.11;
 const EW=1024,EH=256,ROW={bore:[0,.30],face:[.30,.40],cut:[.40,1]},NB=180;
-const RATE=1.25,W_MAX=3.4,HW=7;// clean per second under the disc; fastest the grinder follows your thumb (rad/s); disc half-width in bins
+const RATE=3.2,W_MAX=5,HW=10;// clean per second under the disc; fastest the grinder follows your thumb (rad/s); disc half-width in bins
 const G={on:false,ph:.6,target:.6,c:0,w:0,touch:false,pid:null,sx:0,sy:0,clean:new Float32Array(NB),heat:new Float32Array(NB),flats:[],warned:false,
  t:0,glide:0,dir:1,done:false,result:null,spin:0,lastComp:0,dirtyAt:0};
 let T=THREE,endMesh,GR,SLR,SLL,SPARKS,SPARKL,ready=false;
@@ -155,10 +155,18 @@ function enter(){if(G.result){reset()}G.on=true;G.dir=1;G.glide=0;g0.p.copy(cam.
  const o=new THREE.PerspectiveCamera();o.position.copy(TC);o.lookAt(TL);g1.q.copy(o.quaternion);// a camera looks down its -z
  PLAY.tool=TOOL;G.side=1;G.bz=STANCE.z;G.bx=STANCE.x;S.x=STANCE.x;S.z=STANCE.z;S.yaw=STANCE.yaw;S.pitch=-.5;G.eye=null;
  GR.visible=true;SLR.visible=SLL.visible=!!Q.has('sleeves');$('camb').style.display='none';$('tdone').style.display='none';$('tback').style.display='block';
- const h=$('hint');if(h){h.textContent='Circle your thumb round the pipe end';h.style.opacity=1;setTimeout(()=>h.style.opacity=0,4000)}}
+ const h=$('hint');if(h){h.textContent=matchMedia('(pointer:fine)').matches?'Drag the mouse round the pipe end':'Circle your thumb round the pipe end';h.style.opacity=1;setTimeout(()=>h.style.opacity=0,4000)}}
 function leave(){G.dir=-1;G.glide=1;G.touch=false;G.pid=null;$('tdone').style.display='none';$('tback').style.display='none';cue.style.display='none'}
 function finish(){leave();const r=judge();G.result=r;PLAY.job.buff=r;setTimeout(()=>PLAY.say(r.line,8),900)}
 function reset(){G.clean.fill(0);G.heat.fill(0);G.flats=[];G.warned=false;G.result=null;G.t=0;paintEnd()}
+// when your own arm comes between your eyes and the steel, it goes see-through so you can still watch the disc work
+const _sa=new THREE.Vector3(),_sb=new THREE.Vector3(),_so=new THREE.Vector3();
+function segHits(a,b,c,r){_sa.copy(a).project(cam);_sb.copy(b).project(cam);const asp=innerWidth/innerHeight;_sa.x*=asp;_sb.x*=asp;const dx=_sb.x-_sa.x,dy=_sb.y-_sa.y,l=dx*dx+dy*dy||1e-6,k=clamp(((c.x-_sa.x)*dx+(c.y-_sa.y)*dy)/l,0,1);return Math.hypot(_sa.x+dx*k-c.x,_sa.y+dy*k-c.y)<r}
+function seeThrough(P,B,dt){const F=PLAY.bodyFx;if(!G.mats){G.mats=[];P.root.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();for(const m of[].concat(o.material))G.mats.push(m)}})}
+ _so.set(0,PY,0).project(cam);const asp=innerWidth/innerHeight;_so.x*=asp;const rr=_sb.set(PR,PY,0).project(cam);const r=Math.hypot(rr.x*asp-_so.x,rr.y-_so.y)*.95;
+ let hit=false;for(const sd of['r','l']){const u=F.wp(B['upperarm_'+sd]),e=F.wp(B['lowerarm_'+sd]),h=F.wp(B['hand_'+sd]);if(segHits(u,e,_so,r)||segHits(e,h,_so,r)){hit=true;break}}
+ const want=hit&&G.dir>0?.28:1;G.fade=(G.fade??1)+(want-(G.fade??1))*(1-Math.exp(-dt*10));setFade(G.fade)}
+function setFade(f){if(!G.mats)return;const t=f<.99;for(const m of G.mats){if(m.transparent!==t){m.transparent=t;m.needsUpdate=true}m.opacity=t?f:1}}
 function judge(){let s=0;for(const v of G.clean)s+=Math.min(1,v);const pct=s/NB,miss=new Set();for(let k=0;k<NB;k++)if(G.clean[k]<.75)miss.add(clockOf(phOfBin(k)));
  const misses=[...miss].sort((a,b)=>a-b),flats=[...new Set(G.flats)],list=a=>a.slice(0,3).map(c=>c+" o'clock").join(', ').replace(/, ([^,]*)$/,' and $1');
  let line;if(!misses.length&&!flats.length)line="Griff: That's bright all the way round and the land's still square. Good.";
@@ -186,7 +194,7 @@ const TOOL={
   if(!G.eye)G.eye=_e.clone();G.eye.lerp(_e,1-Math.exp(-dt*4));TC.copy(G.eye);
   const fb=innerWidth/innerHeight<1?78:62,fz=lerp(fb,innerWidth/innerHeight<1?52:38,f);if(Math.abs(cam.fov-fz)>.01){cam.fov=fz;cam.updateProjectionMatrix()}
   LO.position.copy(TC);LO.lookAt(.01,PY-.03,.03);g1.q.copy(LO.quaternion);cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
-  if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;GR.visible=SLR.visible=SLL.visible=false;SPARKL.intensity=0;$('camb').style.display='';
+  if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;setFade(1);GR.visible=SLR.visible=SLL.visible=false;SPARKL.intensity=0;$('camb').style.display='';
    window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false)}}};
 function stepBuff(dt,t){if(SPARKS)stepSparks(dt);if(!G.on)return;
  if(G.dir>0&&G.glide>=1)G.t+=dt;
@@ -213,7 +221,7 @@ function stepBuff(dt,t){if(SPARKS)stepSparks(dt);if(!G.on)return;
   const ax=_p.set(1,0,0).applyQuaternion(GR.quaternion).clone(),ay=_p.set(0,1,0).applyQuaternion(GR.quaternion).clone(),az=_p.set(0,0,1).applyQuaternion(GR.quaternion).clone();
   F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,gr.clone().addScaledVector(ay,.035).addScaledVector(az,-.01));F.rotTo(B.hand_r,F.wp(B.middle_01_r).sub(F.wp(B.hand_r)),ay.clone().multiplyScalar(-.6).addScaledVector(az,1));
   F.ik2(B.upperarm_l,B.lowerarm_l,B.hand_l,gl.clone().addScaledVector(ay,.03).addScaledVector(ax,-.01));F.rotTo(B.hand_l,F.wp(B.middle_01_l).sub(F.wp(B.hand_l)),ay.clone().multiplyScalar(-.6).addScaledVector(ax,1));
-  P.root.updateMatrixWorld(true)}
+  P.root.updateMatrixWorld(true);seeThrough(P,B,dt)}
  else{aimArm(SLR,GR.userData.R?GR.userData.R.localToWorld(_p.set(-.17,0,0)).clone():GR.position,.26)}
  // the steel: clean where the disc rides, heat where it sits on bright metal
  const u=uOf(G.ph),k0=Math.floor(u*NB);let dirtyHere=0,hot=0;

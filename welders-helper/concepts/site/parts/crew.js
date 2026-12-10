@@ -528,7 +528,7 @@ function setupMe(P){P.me=true;P.pose=null;P.off=null;P.walkA=sampler(P,S.clips.W
  P.grip=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],new T.Quaternion(...q)]).filter(e=>e[0]);// a full grip, for tool handles
  PLAY.me=P;PLAY.bodyFx={ik2,rotTo,setWorldQ,rotW,wp,wq,charAxis}}
 function meFrame(P,dt){const m=PLAY.state;P.root.position.set(m.x,m.y,m.z);P.root.rotation.set(0,m.yaw+Math.PI,0);
- const tl=PLAY.tool&&PLAY.tool.body;// a job that puts you down on your hunkers, hands on a tool
+ const tl=PLAY.tool&&PLAY.tool.body&&PLAY.tool.crouch!==false;// a job that puts you down on your hunkers, hands on a tool
  if(tl){P.ct=(P.ct+dt)%P.cdur;sample(P.crouchA,P.ct,1);for(const[b,q]of P.grip)b.quaternion.multiply(q)}
  else{P.it=(P.it+dt)%P.idur;sample(P.idleA,P.it,1);const g=Math.min(1,m.speed/1.1);P.wt=(P.wt+dt*Math.max(m.speed,.0001)/P.wsp*(g>0?1:0))%P.wdur;if(g>.01)sample(P.walkA,P.wt,g);
  for(const[b,q]of P.curl)b.quaternion.multiply(q)}

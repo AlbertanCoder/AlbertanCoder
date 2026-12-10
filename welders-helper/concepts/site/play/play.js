@@ -97,7 +97,7 @@ PLAY.feet=()=>V3(S.x,0,S.z);
 PLAY.state=S;PLAY.ACTS=ACTS;
 PLAY.start=function(){
  if(matchMedia('(pointer:coarse)').matches){R.setPixelRatio(Math.min(devicePixelRatio||1,1.25));resize()}
- if(Q.has('manual')){window.tick=(dt,n=1)=>{for(let i=0;i<n;i++)step(dt,i===n-1);return S};return}// tests step the world themselves
+ if(Q.has('manual')){window.tick=(dt,n=1,draw=true)=>{for(let i=0;i<n;i++)step(dt,draw&&i===n-1);return S};return}// tests step the world themselves
  let last=performance.now();const loop=now=>{const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);requestAnimationFrame(loop)};requestAnimationFrame(loop)};
 // test hooks
 window.__P={S,IN,ACTS,act:doAct,flip:flipCam,put:(x,z,yaw)=>{S.x=x;S.z=z;if(yaw!=null)S.yaw=yaw},cur:()=>curAct&&lbl(curAct)};

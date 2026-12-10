@@ -165,18 +165,18 @@ float sn=smoothstep(.6,.92,vTN.y)*tN;sn=clamp(sn*smoothstep(.25,.75,sc.r*1.15),0
  // ---------------- wire rope: boom hoist (5 parts, tip to gantry), load line from the drum, 4 parts down to the hook block
  for(let i=0;i<5;i++){const dx=(i-2)*.035;k.rod('cable',V(dx,H+.05,R-.1),GT.clone().add(V(dx,.1,0)),.011,4)}
  k.rod('cable',V(2.02,1.82,-.2),GT.clone().add(V(0,0,.1)),.011,4).rod('cable',V(2.02,1.82,.2),GT.clone().add(V(.05,0,.12)),.011,4).rod('cable',GT.clone().add(V(.12,.12,0)),V(.12,H+.1,R-.12),.011,4);
- const hookY=PY+1.25,BC=hookY+.45;
- for(const[i,dx]of[-.09,-.03,.03,.09].entries()){const dz=i%2?-.15:.15;k.rod('cable',V(dx,H-.02,R+dz-.02),V(dx,BC+.06,R+dz*.9+.02),.011,4)}
+ const hookY=PY+1.25,BC=hookY+.45,LIVE=!!window.LOAD_LIVE,kh=LIVE?new Kit():k,addh=(m,geo,p,rot)=>kh.add(m,geo,p||V(0,0,0),rot),LLS=[];
+ for(const[i,dx]of[-.09,-.03,.03,.09].entries()){const dz=i%2?-.15:.15,a=V(dx,H-.02,R+dz-.02),b=V(dx,BC+.06,R+dz*.9+.02);if(LIVE)LLS.push([a,b]);else k.rod('cable',a,b,.011,4)}
  // hook block: cheek plates, sheaves, crosshead, swivel, forged hook
  const blk=[[-.14,-.17],[.14,-.17],...arc(0,.03,.19,-.6,PI+.6,12)];
- for(const x of[-.15,.15])add('sb_paint',extrudeSide(blk.map(p=>[p[0]+R,p[1]+BC]),.03,.01),V(x,0,0),[0,-PI/2,0]);
- for(const x of[-.09,-.03,.03,.09])k.add('dark',new T.CylinderGeometry(.16,.16,.045,14),V(x,BC+.05,R+.02),[0,0,PI/2]);
- k.add('sb_steel',new T.CylinderGeometry(.05,.05,.38,8),V(0,BC+.05,R),[0,0,PI/2]).box('sb_steel',-.16,.16,BC-.26,BC-.18,R-.1,R+.1).cylY('sb_steel',.05,.1,0,BC-.3,R,10);
+ for(const x of[-.15,.15])addh('sb_paint',extrudeSide(blk.map(p=>[p[0]+R,p[1]+BC]),.03,.01),V(x,0,0),[0,-PI/2,0]);
+ for(const x of[-.09,-.03,.03,.09])kh.add('dark',new T.CylinderGeometry(.16,.16,.045,14),V(x,BC+.05,R+.02),[0,0,PI/2]);
+ kh.add('sb_steel',new T.CylinderGeometry(.05,.05,.38,8),V(0,BC+.05,R),[0,0,PI/2]).box('sb_steel',-.16,.16,BC-.26,BC-.18,R-.1,R+.1).cylY('sb_steel',.05,.1,0,BC-.3,R,10);
  const HR=.07,HT=.026,hc=V(0,hookY-.03,R);
  const hookPts=[V(0,BC-.3,R),V(0,hookY+.07,R),V(-.045,hookY+.0,R)];for(let i=0;i<=12;i++){const a=PI+i/12*(PI+.45);hookPts.push(V(Math.cos(a)*HR,hc.y+Math.sin(a)*HR,R))}
- k.add('sb_steel',new T.TubeGeometry(new T.CatmullRomCurve3(hookPts),24,HT,8),V(0,0,0));
- k.add('sb_steel',new T.SphereGeometry(HT*1.1,8,6),hookPts[hookPts.length-1]);
- k.add('sb_paint',new T.BoxGeometry(.012,.12,.03),V(.05,hookY+.04,R),[0,0,-.5]);// safety latch
+ kh.add('sb_steel',new T.TubeGeometry(new T.CatmullRomCurve3(hookPts),24,HT,8),V(0,0,0));
+ kh.add('sb_steel',new T.SphereGeometry(HT*1.1,8,6),hookPts[hookPts.length-1]);
+ kh.add('sb_paint',new T.BoxGeometry(.012,.12,.03),V(.05,hookY+.04,R),[0,0,-.5]);// safety latch
  k.build(g);
  const SBS=QS.get('sbs')==='near'?1:-1;g.position.set(SBS*R,0,SZ);g.rotation.y=-SBS*PI/2;scene.add(g);g.updateMatrixWorld(true);
  const W=p=>g.localToWorld(p.clone());
@@ -189,7 +189,14 @@ float sn=smoothstep(.6,.92,vTN.y)*tN;sn=clamp(sn*smoothstep(.25,.75,sc.r*1.15),0
    for(const[a,b]of[[1,1],[1,-1],[-1,-1],[-1,1]]){const q=p.clone().addScaledVector(n,a*th).add(V(0,0,b*w));pos.push(q.x,q.y,q.z);uv.push(b>0?1:0,u*30)}}
   for(let i=0;i<N;i++)for(let j=0;j<4;j++){const a=i*4+j,b=i*4+(j+1)%4,c2=a+4,d=b+4;idx.push(a,c2,b,b,c2,d)}
   const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(pos,3));sg.setAttribute('uv',new T.Float32BufferAttribute(uv,2));sg.setIndex(idx);sg.computeVertexNormals();
-  const sm=new T.Mesh(sg,M.sb_sling);sm.castShadow=true;sm.receiveShadow=true;scene.add(sm)}
+  const sm=new T.Mesh(sg,M.sb_sling);sm.castShadow=true;sm.receiveShadow=true;scene.add(sm)
+  if(LIVE){// the load: hook block, sling and the joint hang together from the hook; it moves (boom, hoist) and swings about the hook
+   const hl=V(0,hookY-.03,R),LP=new T.Group(),LI=new T.Group();LP.position.copy(hl);LI.position.copy(hl).negate();LP.add(LI);g.add(LP);kh.build(LI);g.updateMatrixWorld(true);LI.attach(sm);if(window.NEXTJ)LI.attach(NEXTJ);
+   const lg=new T.CylinderGeometry(.011,.011,1,4);lg.translate(0,.5,0);const LL=LLS.map(()=>{const m=new T.Mesh(lg,M.cable);m.castShadow=true;g.add(m);return m});
+   const rest=W(hl),axL=V(0,0,1).applyQuaternion(g.quaternion.clone().invert()),_d=V(0,0,0),_b=V(0,0,0);
+   window.SB_LOAD={x:0,y:0,th:0,rest,set(dx,dy,th){this.x=dx;this.y=dy;this.th=th;LP.position.copy(g.worldToLocal(rest.clone().add(V(dx,dy,0))));LP.quaternion.setFromAxisAngle(axL,th);LP.updateMatrixWorld(true);
+    LL.forEach((m,i)=>{const[a,b]=LLS[i];_b.copy(b).sub(hl).applyQuaternion(LP.quaternion).add(LP.position);_d.copy(_b).sub(a);m.position.copy(a);m.scale.set(1,_d.length(),1);m.quaternion.setFromUnitVectors(V(0,1,0),_d.normalize())})},
+    hook(){return LP.getWorldPosition(V(0,0,0))}};window.SB_LOAD.set(0,0,0)}}
  {let n=0;g.traverse(o=>{if(o.isMesh)n+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3});window.SB_TRIS=Math.round(n)}// for the render script
  // ---------------- lights: lamp glows, the beacon, a work light on the sling, the cab glow
  for(const[x,y,z,d]of LAMPS)glowSprite([2.2,2.05,1.8],.28,W(V(x+(d?d*.07:0),y,z+(d?0:.07))));
