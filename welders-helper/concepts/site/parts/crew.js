@@ -524,10 +524,14 @@ PARTS.crew=async function(){window.CREW_STAGE='start';if(!window.CREW_GLB)return
 function setupMe(P){P.me=true;P.pose=null;P.off=null;P.walkA=sampler(P,S.clips.Walk_Loop);P.idleA=sampler(P,S.clips.Idle_Loop);
  P.wdur=S.clips.Walk_Loop.duration;P.idur=S.clips.Idle_Loop.duration;P.wsp=walkSpeed(P)*(P.w.scale||.96);P.wt=0;P.it=rr(0,3);
  const hw=S.poses.helper_wait_watch.offsets;P.curl=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],Q().slerp(new T.Quaternion(...q),.55)]).filter(e=>e[0]);
- PLAY.me=P}
+ P.crouchA=sampler(P,S.clips.Crouch_Idle_Loop);P.cdur=S.clips.Crouch_Idle_Loop.duration;P.ct=rr(0,2);
+ P.grip=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],new T.Quaternion(...q)]).filter(e=>e[0]);// a full grip, for tool handles
+ PLAY.me=P;PLAY.bodyFx={ik2,rotTo,setWorldQ,rotW,wp,wq,charAxis}}
 function meFrame(P,dt){const m=PLAY.state;P.root.position.set(m.x,m.y,m.z);P.root.rotation.set(0,m.yaw+Math.PI,0);
- P.it=(P.it+dt)%P.idur;sample(P.idleA,P.it,1);const g=Math.min(1,m.speed/1.1);P.wt=(P.wt+dt*Math.max(m.speed,.0001)/P.wsp*(g>0?1:0))%P.wdur;if(g>.01)sample(P.walkA,P.wt,g);
- for(const[b,q]of P.curl)b.quaternion.multiply(q);
+ const tl=PLAY.tool&&PLAY.tool.body;// a job that puts you down on your hunkers, hands on a tool
+ if(tl){P.ct=(P.ct+dt)%P.cdur;sample(P.crouchA,P.ct,1);for(const[b,q]of P.grip)b.quaternion.multiply(q)}
+ else{P.it=(P.it+dt)%P.idur;sample(P.idleA,P.it,1);const g=Math.min(1,m.speed/1.1);P.wt=(P.wt+dt*Math.max(m.speed,.0001)/P.wsp*(g>0?1:0))%P.wdur;if(g>.01)sample(P.walkA,P.wt,g);
+ for(const[b,q]of P.curl)b.quaternion.multiply(q)}
  P.bones.Head.scale.setScalar(m.headHidden?.001:1);P.root.updateMatrixWorld(true)}
 let simT=0;
 PARTS.stepCrew=function(dt){simT+=dt;const t=simT;cam.updateMatrixWorld();

@@ -89,25 +89,42 @@ function sleeve(){const g=new T.Group(),m=new T.Mesh(new T.CylinderGeometry(.058
 const UP=new T.Vector3(0,1,0),_a=new T.Vector3(),_b=new T.Vector3();
 function aimArm(sl,from,x){const e=cam.localToWorld(new T.Vector3(x*2.6,-.8,.1));_b.copy(e).sub(from);if(_b.length()>.15)e.copy(from).addScaledVector(_b.normalize(),.15);// just the forearm: the rest runs out of view
  sl.position.copy(from);_a.copy(e).sub(from);const L=_a.length();sl.scale.set(1,L,1);sl.quaternion.setFromUnitVectors(UP,_a.normalize())}
-function grinder(){const g=new T.Group(),body=new T.MeshStandardMaterial({color:0x1d2024,roughness:.7,metalness:.05}),alu=new T.MeshStandardMaterial({color:0xa6abb0,roughness:.38,metalness:.85}),blk=new T.MeshStandardMaterial({color:0x151617,roughness:.8});
- // frame: x along the motor (toward you), y up the spindle (disc on -y)
- const add=(geo,mat,f)=>{const m=new T.Mesh(geo,mat);f(m);g.add(m);return m};
- add(new T.CylinderGeometry(.04,.043,.27,24),body,m=>{m.rotation.z=Math.PI/2;m.position.x=.17});
- add(new T.CylinderGeometry(.0435,.0435,.05,24,1,true),blk,m=>{m.rotation.z=Math.PI/2;m.position.x=.07});
- add(new T.CylinderGeometry(.035,.03,.12,20),blk,m=>{m.rotation.z=Math.PI/2;m.position.x=.36});
- add(new T.CylinderGeometry(.008,.008,.25,8),blk,m=>{m.rotation.z=Math.PI/2;m.position.x=.53});
- add(new T.BoxGeometry(.09,.075,.08),alu,()=>{});
- add(new T.CylinderGeometry(.03,.034,.05,20),alu,m=>{m.position.y=-.055});
- add(new T.CylinderGeometry(.016,.018,.13,14),blk,m=>{m.rotation.x=Math.PI/2;m.position.set(-.005,0,.1)});
- add(new T.CylinderGeometry(.098,.098,.035,40,1,true,Math.PI*.5,Math.PI),alu,m=>{m.position.y=-.075});
- add(new T.CircleGeometry(.098,40,Math.PI*.5,Math.PI),alu,m=>{m.rotation.x=-Math.PI/2;m.position.y=-.058});
- // flap disc: zirconia flaps fanned round a fibreglass back
+function grinder(){const g=new T.Group();// a 7" angle grinder: frame x along the motor toward the back handle, y up the spindle (disc on -y), z out the side handle
+ const shell=new T.MeshStandardMaterial({color:0x2b2f33,roughness:.55,metalness:.1}),rub=new T.MeshStandardMaterial({color:0x131415,roughness:.92}),
+  alu=new T.MeshStandardMaterial({color:0x8d9399,roughness:.42,metalness:.85}),stl=new T.MeshStandardMaterial({color:0xb8bdc2,roughness:.3,metalness:.95});
+ const vents=canvasTex(128,32,(d,w,h)=>{d.fillStyle='#2b2f33';d.fillRect(0,0,w,h);d.fillStyle='#08090a';for(let i=0;i<12;i++)d.fillRect(4+i*10,5,5,h-10)});
+ const ventM=new T.MeshStandardMaterial({map:vents,roughness:.6});
+ const add=(geo,mat,f)=>{const m=new T.Mesh(geo,mat);f&&f(m);g.add(m);return m};
+ const along=(m,x)=>{m.rotation.z=Math.PI/2;m.position.x=x};
+ // gear head: a cast aluminium box, rounded, with the spindle lock button on top
+ add(new T.CapsuleGeometry(.036,.035,6,16),alu,m=>{m.rotation.x=Math.PI/2;m.scale.set(1.15,1,1)});
+ add(new T.CylinderGeometry(.009,.009,.012,12),rub,m=>{m.position.set(-.01,.04,0)});
+ add(new T.CylinderGeometry(.022,.026,.03,20),alu,m=>{m.position.y=-.045});
+ // motor: tapered housing with air slots near the head, then the back handle in rubber with the paddle trigger under it
+ add(new T.CylinderGeometry(.037,.04,.05,24),ventM,m=>along(m,.06));
+ add(new T.CylinderGeometry(.04,.042,.16,24),shell,m=>along(m,.165));
+ add(new T.CylinderGeometry(.042,.033,.03,24),shell,m=>along(m,.26));
+ add(new T.CylinderGeometry(.029,.031,.15,20),rub,m=>along(m,.35));
+ add(new T.BoxGeometry(.11,.016,.024),rub,m=>{m.position.set(.33,-.034,0)});
+ add(new T.CylinderGeometry(.016,.012,.06,12),rub,m=>along(m,.45));
+ const cord=new T.CatmullRomCurve3([[.47,0,0],[.56,-.02,0],[.64,-.12,.04],[.7,-.32,.1],[.72,-.6,.12]].map(a=>new T.Vector3(...a)));
+ g.add(new T.Mesh(new T.TubeGeometry(cord,24,.0055,6),rub));
+ // side handle, screwed into the gear head
+ add(new T.CylinderGeometry(.006,.006,.03,8),stl,m=>{m.rotation.x=Math.PI/2;m.position.z=.045});
+ add(new T.CylinderGeometry(.017,.019,.11,16),rub,m=>{m.rotation.x=Math.PI/2;m.position.z=.115});
+ for(let i=0;i<4;i++)add(new T.TorusGeometry(.0185,.002,6,16),rub,m=>{m.position.z=.08+i*.022});
+ // guard: a half shroud with a lip, on the side toward you
+ add(new T.CylinderGeometry(.1,.1,.03,40,1,true,Math.PI*.5,Math.PI),stl,m=>{m.position.y=-.072});
+ add(new T.RingGeometry(.03,.1,40,1,Math.PI*.5,Math.PI),stl,m=>{m.rotation.x=-Math.PI/2;m.position.y=-.057;m.material=stl});
+ // flap disc: zirconia flaps fanned round a fibreglass back, a steel nut in the middle
  const dt=canvasTex(256,256,(d)=>{d.fillStyle='#2b2a28';d.fillRect(0,0,256,256);
   for(let i=0;i<40;i++){d.save();d.translate(128,128);d.rotate(i/40*Math.PI*2);d.fillStyle=`hsl(${rnd(18,30)},${rnd(30,45)}%,${rnd(26,40)}%)`;d.fillRect(28,-6,100,13);d.fillStyle='rgba(0,0,0,.35)';d.fillRect(28,5,100,2);d.restore()}
   d.fillStyle='#777';d.beginPath();d.arc(128,128,22,0,7);d.fill();d.fillStyle='#333';d.beginPath();d.arc(128,128,10,0,7);d.fill()});
- const disc=new T.Mesh(new T.CylinderGeometry(.09,.09,.008,48),[new T.MeshStandardMaterial({color:0x3a332b,roughness:.9}),new T.MeshStandardMaterial({map:dt,roughness:.85}),new T.MeshStandardMaterial({color:0x22201e,roughness:.9})]);
- disc.position.y=-.09;g.add(disc);g.userData.disc=disc;g.traverse(o=>{if(o.isMesh)o.castShadow=true});
- const R_=gauntlet(1),L_=gauntlet(-1);R_.position.set(.2,0,0);g.add(R_);L_.position.set(-.005,0,.2);L_.rotation.set(0,-Math.PI/2,0);g.add(L_);g.userData.R=R_;g.userData.L=L_;
+ const disc=new T.Mesh(new T.CylinderGeometry(.089,.089,.008,48),[new T.MeshStandardMaterial({color:0x3a332b,roughness:.9}),new T.MeshStandardMaterial({map:dt,roughness:.85}),new T.MeshStandardMaterial({color:0x22201e,roughness:.9})]);
+ disc.position.y=-.09;g.add(disc);g.userData.disc=disc;
+ add(new T.CylinderGeometry(.014,.014,.008,6),stl,m=>{m.position.y=-.097});
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+ g.userData.gripR=new T.Vector3(.35,.0,0);g.userData.gripL=new T.Vector3(0,0,.12);// where your hands go
  return g}
 // ---------- build, once the site is up
 function build(){T=THREE;TC.set(.12+Math.sin(G.ph)*.36,PY+.3+Math.cos(G.ph)*.45,-.58);TL.set(0,PY-.02,.03);
@@ -131,10 +148,12 @@ const $=id=>document.getElementById(id);
 const S=PLAY.state;
 PLAY.ACTS.push({label:()=>G.result?'Buff it again':'Buff the bevel',can:()=>ready&&!PLAY.tool&&!S.busy&&S.x>.25&&S.x<1.4&&S.z>-1.5&&S.z<-.05,run:()=>enter()});
 // where your eyes go when you're on the tool: crouched at the end, a little above and to the right of the pipe
+// where you crouch: off the +x side of the end, facing it, a little back so your hands reach right round
+const STANCE={x:.55,z:-.42,yaw:Math.atan2(-.55,.42)-Math.PI};
 const LO=new THREE.PerspectiveCamera(),TC=new THREE.Vector3(),TL=new THREE.Vector3(),g0={p:new THREE.Vector3(),q:new THREE.Quaternion()},g1={p:TC,q:new THREE.Quaternion()};
 function enter(){if(G.result){reset()}G.on=true;G.dir=1;G.glide=0;g0.p.copy(cam.position);g0.q.copy(cam.quaternion);
  const o=new THREE.PerspectiveCamera();o.position.copy(TC);o.lookAt(TL);g1.q.copy(o.quaternion);// a camera looks down its -z
- PLAY.tool=TOOL;S.x=.55;S.z=-.95;S.yaw=Math.PI+.25;S.pitch=-.55;if(PLAY.me)PLAY.me.root.visible=false;
+ PLAY.tool=TOOL;G.side=1;G.bz=STANCE.z;G.bx=STANCE.x;S.x=STANCE.x;S.z=STANCE.z;S.yaw=STANCE.yaw;S.pitch=-.5;G.eye=null;
  GR.visible=true;SLR.visible=SLL.visible=!!Q.has('sleeves');$('camb').style.display='none';$('tdone').style.display='none';$('tback').style.display='block';
  const h=$('hint');if(h){h.textContent='Circle your thumb round the pipe end';h.style.opacity=1;setTimeout(()=>h.style.opacity=0,4000)}}
 function leave(){G.dir=-1;G.glide=1;G.touch=false;G.pid=null;$('tdone').style.display='none';$('tback').style.display='none';cue.style.display='none'}
@@ -148,7 +167,7 @@ function judge(){let s=0;for(const v of G.clean)s+=Math.min(1,v);const pct=s/NB,
  else line=`Griff: Missed ${list(misses)} and rounded the land at ${list(flats)}. Again.`;
  return{clean:Math.round(pct*100),misses,flats,time:Math.round(G.t),line}}
 // ---------- the tool: camera, thumb, grinder, steel
-const _c=new THREE.Vector3(),_n=new THREE.Vector3(),_h=new THREE.Vector3(),_z=new THREE.Vector3(),_m=new THREE.Matrix4(),_p=new THREE.Vector3(),_cr=new THREE.Vector3(),_cu=new THREE.Vector3();
+const _e=new THREE.Vector3(),_f=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Vector3(),_n=new THREE.Vector3(),_h=new THREE.Vector3(),_z=new THREE.Vector3(),_m=new THREE.Matrix4(),_p=new THREE.Vector3(),_cr=new THREE.Vector3(),_cu=new THREE.Vector3();
 const ease=f=>f<.5?2*f*f:1-2*(1-f)*(1-f);
 let cue=null;addEventListener('DOMContentLoaded',()=>{cue=$('cue');$('tdone').addEventListener('click',e=>{e.stopPropagation();finish()});$('tback').addEventListener('click',e=>{e.stopPropagation();leave()})});
 function thumbAngle(){// where your thumb points round the pipe end on screen -> angle round the pipe
@@ -157,11 +176,17 @@ function thumbAngle(){// where your thumb points round the pipe end on screen ->
 const TOOL={
  ptr(type,e){if(type==='down'){if(G.pid!=null||G.dir<0)return;G.pid=e.pointerId;G.sx=e.clientX;G.sy=e.clientY;G.touch=true;const a=thumbAngle();if(a!=null){G.ph=G.target=a}return}
   if(e.pointerId!==G.pid)return;G.sx=e.clientX;G.sy=e.clientY;if(type==='up'){G.pid=null;G.touch=false}},
+ body:true,
  cam(dt){G.glide=clamp(G.glide+G.dir*dt/.7,0,1);const f=ease(G.glide);
-  // lean to see where you're working: your head drifts out toward the side the disc is on, so the band behind the bevel shows
-  const lk=1-Math.exp(-dt*2.2),lx=Math.sin(G.ph)*.36,ly=Math.cos(G.ph)*(Math.cos(G.ph)>0?.45:.22);G.lx=(G.lx||0)+(lx-(G.lx||0))*lk;G.ly=(G.ly||0)+(ly-(G.ly||0))*lk;
-  TC.set(.12+G.lx,PY+.3+G.ly,-.58);LO.position.copy(TC);LO.lookAt(G.lx*.22,PY-.02+G.ly*.22,.03);g1.q.copy(LO.quaternion);cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
-  if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;GR.visible=SLR.visible=SLL.visible=false;SPARKL.intensity=0;if(PLAY.me)PLAY.me.root.visible=true;$('camb').style.display='';
+  // your eyes, crouched at the end: steady (smoothed head bob), looking at the pipe end; your body shifts a little toward the far side when you reach
+  // you kneel off the near (+x) side of the end and lean a little toward wherever the disc is
+  const P=PLAY.me;if(G.dir>0){const tx=STANCE.x+.08*Math.sin(G.ph);G.bx+=(tx-G.bx)*(1-Math.exp(-dt*2));G.bz=STANCE.z;S.x=G.bx;S.z=G.bz;S.yaw=Math.atan2(-G.bx,-G.bz)-Math.PI}
+  // over your shoulder: behind and above your left shoulder, zoomed in on the pipe end; you see your own arms on the grinder
+  const fw=_f.set(-Math.sin(S.yaw),0,-Math.cos(S.yaw)),lf=_s.set(-fw.z,0,fw.x);_e.set(.03,.98,-1.0);// out in front of the end, a little above: your body kneels off to the left
+  if(!G.eye)G.eye=_e.clone();G.eye.lerp(_e,1-Math.exp(-dt*4));TC.copy(G.eye);
+  const fb=innerWidth/innerHeight<1?78:62,fz=lerp(fb,innerWidth/innerHeight<1?52:38,f);if(Math.abs(cam.fov-fz)>.01){cam.fov=fz;cam.updateProjectionMatrix()}
+  LO.position.copy(TC);LO.lookAt(.01,PY-.03,.03);g1.q.copy(LO.quaternion);cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
+  if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;GR.visible=SLR.visible=SLL.visible=false;SPARKL.intensity=0;$('camb').style.display='';
    window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false)}}};
 function stepBuff(dt,t){if(SPARKS)stepSparks(dt);if(!G.on)return;
  if(G.dir>0&&G.glide>=1)G.t+=dt;
@@ -174,11 +199,22 @@ function stepBuff(dt,t){if(SPARKS)stepSparks(dt);if(!G.on)return;
  const rad=_n.set(Math.sin(G.ph),Math.cos(G.ph),0).clone(),rp=new THREE.Vector3(rad.x*PR,PY+rad.y*PR,0);
  _n.set(0,0,-1).addScaledVector(rad,1).normalize();
  _c.copy(rp).addScaledVector(rad,.055).addScaledVector(_n,lerp(.04,.006,G.c));
- _h.set(Math.cos(G.ph),-Math.sin(G.ph),0).multiplyScalar(.85).addScaledVector(rad,.45).add(_p.copy(cam.position).sub(_c).normalize().multiplyScalar(.12));// body along the rim (clockwise) and a little out: it never covers the steel you're looking at// motor sticks out from the rim and back toward you, never over the steel_h.addScaledVector(_n,-_h.dot(_n)).normalize();_z.crossVectors(_h,_n).normalize();
+ // the motor points back toward your shoulders (but not across the face of the pipe) and a little out from the rim
+ // the motor runs round the rim toward your side and a little out: on the far side the handle comes up over the top, so your arm reaches over, not across the face
+ const P=PLAY.me;_s.copy(P?PLAY.bodyFx.wp(P.bones.spine_03):cam.position).sub(rp);const t1=_p.set(Math.cos(G.ph),-Math.sin(G.ph),0),k=clamp(t1.dot(_s)/.12,-1,1);
+ _h.copy(t1).multiplyScalar(k).addScaledVector(rad,.6).add(_f.set(0,0,-.15));
+ _h.addScaledVector(_n,-_h.dot(_n)).normalize();_z.crossVectors(_h,_n).normalize();
  _m.makeBasis(_h,_n,_z);GR.quaternion.setFromRotationMatrix(_m);GR.position.copy(_c).addScaledVector(_n,.09);
  if(on)GR.position.add(_p.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.0012));
  GR.userData.disc.rotation.y+=dt*60*G.spin;
- GR.updateMatrixWorld(true);aimArm(SLR,GR.userData.R.localToWorld(_p.set(-.17,0,0)).clone(),.26);aimArm(SLL,GR.userData.L.localToWorld(_p.set(.17,0,0)).clone(),-.26);
+ GR.updateMatrixWorld(true);
+ // your arms: hands onto the back handle and the side handle, fingers wrapped round them
+ if(P&&PLAY.bodyFx){const F=PLAY.bodyFx,B=P.bones,gr=GR.localToWorld(GR.userData.gripR.clone()),gl=GR.localToWorld(GR.userData.gripL.clone());
+  const ax=_p.set(1,0,0).applyQuaternion(GR.quaternion).clone(),ay=_p.set(0,1,0).applyQuaternion(GR.quaternion).clone(),az=_p.set(0,0,1).applyQuaternion(GR.quaternion).clone();
+  F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,gr.clone().addScaledVector(ay,.035).addScaledVector(az,-.01));F.rotTo(B.hand_r,F.wp(B.middle_01_r).sub(F.wp(B.hand_r)),ay.clone().multiplyScalar(-.6).addScaledVector(az,1));
+  F.ik2(B.upperarm_l,B.lowerarm_l,B.hand_l,gl.clone().addScaledVector(ay,.03).addScaledVector(ax,-.01));F.rotTo(B.hand_l,F.wp(B.middle_01_l).sub(F.wp(B.hand_l)),ay.clone().multiplyScalar(-.6).addScaledVector(ax,1));
+  P.root.updateMatrixWorld(true)}
+ else{aimArm(SLR,GR.userData.R?GR.userData.R.localToWorld(_p.set(-.17,0,0)).clone():GR.position,.26)}
  // the steel: clean where the disc rides, heat where it sits on bright metal
  const u=uOf(G.ph),k0=Math.floor(u*NB);let dirtyHere=0,hot=0;
  if(on&&ready){const eff=1-.6*clamp((G.w-2.2)/1.2,0,1),dwell=G.w<.3?1:.18;

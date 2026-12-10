@@ -74,7 +74,7 @@ function move(dt){
 function headPos(out){const P=PLAY.me;if(P&&P.bones.Head){P.bones.Head.getWorldPosition(out);out.y+=.06}else out.set(S.x,S.y+1.6,S.z);return out}
 PLAY.cam=function(dt,t){
  dt=Math.min(dt,.05);
- if(PLAY.tool){IN.mx=IN.my=0;touch.stick=touch.look=null;S.speed=0;S.vx=S.vz=0;S.headHidden=true;S.dist=0;PLAY.tool.cam(dt,t)}else{
+ if(PLAY.tool){IN.mx=IN.my=0;touch.stick=touch.look=null;S.speed=0;S.vx=S.vz=0;S.headHidden=!PLAY.tool.body;S.dist=0;PLAY.tool.cam(dt,t)}else{
  move(dt);
  // third person pulls the camera back over your right shoulder; first person sits at your eyes
  const want=S.fp?0:TP_DIST;S.dist+=(want-S.dist)*(1-Math.exp(-dt*9));S.headHidden=S.dist<.45;
