@@ -12,7 +12,14 @@ Brands appear only in source notes; the game shows none.
 - **Amp remote:** most are a smooth knob, not clicks. A stiff glove makes a small knob hard to turn.
 
 ## Shad's answers
-(filled in from his multiple-choice answers)
+Answers 2026-12-10. Where they disagree with the research below, these win.
+- **Gloves:** long-cuff leather welding gauntlets on the helper.
+- **Amp remote:** a smooth knob, no clicks. The welder's display shows the amps and the arc sound changes; you turn it until it reads right.
+- **Grinder trigger:** a paddle under the rear handle with a flip lock-off lever.
+- **Grinder power:** the welder's own 120 V outlets on the front panel, often through one extension cord out to the joint. No spider box.
+- **Grinder rack:** hooks on a rail along the side or back of the rig deck. Grinders hang by their handles with cords looped over, and spare discs and wheels sit on a pin or in a bucket.
+- **Rods:** done the real way. On "Rod!" you slap a rod, bare end first, into Griff's open glove. He flicks the stub into the stub can or the snow, and you pick up stubs from the snow later.
+- **Flip:** past 3 and 9 o'clock the helper flips the grinder and re-grips it so the side handle points down for the bottom half.
 
 
 "(est.)" means a typical figure from photos or memory, not from a spec sheet.
