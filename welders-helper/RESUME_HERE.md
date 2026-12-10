@@ -91,8 +91,8 @@ Answers so far:
   - pipeline research: `research/pipeline_ref.md` + frames
   If this session died, check those folders before redoing anything.
 - Shad chose (2026-12-09 night): **I build the hood, dually, sideboom, tiger torch and 7" grinder myself** with the new photo textures, plus the free no-login Poly Haven models (in `_assets_src/models/`). No Sketchfab, nothing paid.
-- Agent results in: textures (19 CC0 sets, `_assets_src/tex2/sheet.png`), sounds (list in NOTES), poses (10 poses, `concepts/poses/out/sheet.png`, `poses.json`), `research/welding_ref.md`, `research/pipeline_ref.md`. Site night concept still running.
-- [ ] P1c. **CURRENT: pick models** (a search for realistic CC0/CC-BY welder, gauntlets, hood, grinder, torch, dually, engine-drive welder, sideboom, light tower is running), then concept 2, then the plan in plan mode.
+- Agent results in: textures (19 CC0 sets, `_assets_src/tex2/sheet.png`), sounds (list in NOTES), poses (10 poses, `concepts/poses/out/sheet.png`, `poses.json`), `research/welding_ref.md`, `research/pipeline_ref.md`. Site night concept done: `concepts/site/` (render with `python -I concepts/site/render.py`; best shots `out/final_site_*.png`, `out/final_rig_*.png`). Box-built truck and sideboom, stiff tarps, black sky still read fake. All seven agents finished.
+- [ ] P1c. **CURRENT: build the models** (7" grinder, gauntlets, pipeliner hood, tiger torch, then dually and sideboom) with the tex2 textures and fold them plus poses and sounds into concept 2. Was: pick models (a search for realistic CC0/CC-BY welder, gauntlets, hood, grinder, torch, dually, engine-drive welder, sideboom, light tower is running), then concept 2, then the plan in plan mode.
 - Known concept weak spots: Griff's leather sleeves still read as bare arms, skin shows through the top of his toque, gauntlet fingers are blobby, no sound, no truck/light tower in view.
 
 ## How Shad wants to work
