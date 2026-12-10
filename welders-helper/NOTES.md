@@ -285,6 +285,9 @@ Shad: "it doesn't feel like a real welder helper simulation... no multiple choic
 - Crew order: line-up (sideboom holds the joint in nylon slings until the root is in), root welders, hot pass within ~5 min of the root (1-3 joints back), fill/cap spread further back. Welder numbers paint-sticked beside each weld.
 - Skids: crossed 4x6 in timbers about 1.2 m long, 2 per layer, 3-6 layers; 1-2 stacks per 12 m joint about 1-2 m back from each weld; sand bags/pipe pillows/carpet on top; pipe bottom 40-75 cm off the ground so you can lie under 6 o'clock.
 - Pipe: green FBE, 5-15 cm dull grey cutback each end, white mill stencil, painted joint/welder numbers, plastic end caps until line-up.
+- **Day or night shift (Shad, 2026-12-10):** a Day shift / Night shift choice on the title. Day = winter daylight, low sun; night = the Sodium night look. Same jobs.
+- **Crew at the joint (Shad, 2026-12-10, from his phone screenshot of job 2):** "where is the stabber, the spacer, the pre heater": put the real line-up and welding crew in the game doing their jobs (research: `reports/Pipeline crew roles and duties.md`).
+- **Griff's amps (Shad, 2026-12-10):** Griff only changes amps by 2s: he calls "up 2" or "down 2". If the helper turns it more than he asked (say 5) and he finds out, he gives you hell. The game's knob clicks in 1 A steps and Griff notices big jumps in the arc.
 - Root: 5/32 6010 ~125 A, 12 down to 6; narrow convex bead 6-8 mm, wagon tracks, start/stop lumps. Helper grinds it to a U with a 9 x 1/8 in pipeline wheel on edge, pipe still hot. Hot pass 8010, later passes wire-wheeled (not ground). Cap 1-3 mm proud, chevron ripples, heat tint 2-4 cm each side. A rod lasts ~45-60 s.
 - Preheat: propane tiger torch 75-100 mm back from the bevel, temp stick.
 - 6010/8010 rod is NOT kept in a rod oven (needs moisture): sealed tins and a hip can. Oven is for 7018.
