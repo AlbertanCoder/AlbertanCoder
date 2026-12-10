@@ -108,12 +108,13 @@ try:
         ok(okw, f"walked from the truck into the hoarding to the pipe end ({s['x']:.2f},{s['z']:.2f})")
         T(4); ok(st()["cur"] == "Buff the bevel", f"the job button says Buff the bevel (got {st()['cur']})")
         shot("1_at_end")
-        # ---------- 2. buff: circle a thumb round the pipe end, with the odd pause like a real thumb, until it's bright, then lift
+        # ---------- 2. buff: slide a finger round the pipe end's rim, with the odd pause like a real thumb, until it's bright, then lift
         passed = False
         for attempt in range(4):
             job_button(); T(20)
             if not st()["tool"]: ok(False, "the grinder comes into your hands"); print("   events:", pg.evaluate("__ev.slice(-14)"), "act:", pg.evaluate("(()=>{const e=document.getElementById('act');const r=e.getBoundingClientRect();return[e.style.display,e.textContent,r.x,r.y,document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).id]})()")); break
-            cx, cy, rad = W * .78, H * .58, min(W, H) * .16  # where a right thumb sits: off to the side, not over the pipe
+            T(14)  # let the view settle on the pipe end, then slide a finger round its rim (the disc sits under the finger)
+            cx, cy = pg.evaluate("(()=>{const v=new THREE.Vector3(0,PY,0).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]})()"); rad = min(W, H) * .22
             a = 0.0; R.press(cx + rad * math.cos(a), cy + rad * math.sin(a)); T(3)
             for i in range(900):
                 a += .11
