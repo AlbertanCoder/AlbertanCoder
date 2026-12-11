@@ -178,7 +178,11 @@ function reset(){G.clean.fill(0);G.heat.fill(0);G.flats=[];G.warned=false;G.told
 function touchUp(){G.heat.fill(0);G.flats=[];G.warned=false;G.toldLift=false;G.result=null}
 // when your own arm comes between your eyes and the steel, it goes see-through so you can still watch the disc work
 const _sa=new THREE.Vector3(),_sb=new THREE.Vector3(),_so=new THREE.Vector3();
-function segHits(a,b,c,r){_sa.copy(a).project(cam);_sb.copy(b).project(cam);const asp=innerWidth/innerHeight;_sa.x*=asp;_sb.x*=asp;const dx=_sb.x-_sa.x,dy=_sb.y-_sa.y,l=dx*dx+dy*dy||1e-6,k=clamp(((c.x-_sa.x)*dx+(c.y-_sa.y)*dy)/l,0,1);return Math.hypot(_sa.x+dx*k-c.x,_sa.y+dy*k-c.y)<r}
+const _ci=new THREE.Vector3(),_cj=new THREE.Vector3();
+/* audit 2: only the part of an arm in front of the camera counts (a shoulder behind the camera projects to nonsense) */
+function clipNear(a,b){_ci.copy(a).applyMatrix4(cam.matrixWorldInverse);_cj.copy(b).applyMatrix4(cam.matrixWorldInverse);const n=-.08;
+ if(_ci.z>n&&_cj.z>n)return null;if(_ci.z>n)return[a.clone().lerp(b,(n-_ci.z)/(_cj.z-_ci.z)),b];if(_cj.z>n)return[a,b.clone().lerp(a,(n-_cj.z)/(_ci.z-_cj.z))];return[a,b]}
+function segHits(a,b,c,r){const cl=clipNear(a,b);if(!cl)return false;a=cl[0];b=cl[1];_sa.copy(a).project(cam);_sb.copy(b).project(cam);const asp=innerWidth/innerHeight;_sa.x*=asp;_sb.x*=asp;const dx=_sb.x-_sa.x,dy=_sb.y-_sa.y,l=dx*dx+dy*dy||1e-6,k=clamp(((c.x-_sa.x)*dx+(c.y-_sa.y)*dy)/l,0,1);return Math.hypot(_sa.x+dx*k-c.x,_sa.y+dy*k-c.y)<r}
 function fadeMats(P){if(G.mats||!P)return;G.mats=[];P.root.traverse(o=>{if(o.isMesh){const cl=m=>{const c=m.clone();c.transparent=true;c.onBeforeCompile=m.onBeforeCompile;if(m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey)c.customProgramCacheKey=m.customProgramCacheKey;c.userData=m.userData;return c};o.material=Array.isArray(o.material)?o.material.map(cl):cl(o.material);for(const m of[].concat(o.material))G.mats.push(m)}})}
 function seeThrough(P,B,dt){const F=PLAY.bodyFx;fadeMats(P);
  _so.set(0,PY,0).project(cam);const asp=innerWidth/innerHeight;_so.x*=asp;const rr=_sb.set(PR,PY,0).project(cam);const r=Math.hypot(rr.x*asp-_so.x,rr.y-_so.y)*.95;
@@ -245,7 +249,7 @@ function stepBuff(dt,t){if(SPARKS)stepSparks(dt);if(!G.on)return;
  // the motor points back toward your shoulders (but not across the face of the pipe) and a little out from the rim
  // the motor runs round the rim toward your side and a little out: on the far side the handle comes up over the top, so your arm reaches over, not across the face
  const P=PLAY.me;_s.copy(P?PLAY.bodyFx.wp(P.bones.spine_03):cam.position).sub(rp);const t1=_p.set(Math.cos(G.ph),-Math.sin(G.ph),0),k=clamp(t1.dot(_s)/.12,-1,1);
- _h.copy(t1).multiplyScalar(k).addScaledVector(rad,.6).add(_f.set(0,0,-.15));
+ _h.copy(t1).multiplyScalar(k*.45).addScaledVector(rad,1).add(_f.set(0,0,-.06));/* audit 2: the motor sticks out from the rim (your hands at the rim's edge), not back at your face */
  _h.addScaledVector(_n,-_h.dot(_n)).normalize();_z.crossVectors(_h,_n).normalize();
  _m.makeBasis(_h,_n,_z);GR.quaternion.setFromRotationMatrix(_m);GR.position.copy(_c).addScaledVector(_n,GR.userData.reach||.09);// the cup's knot tips (or the flap disc face) on the steel
  if(on)GR.position.add(_p.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.0012));

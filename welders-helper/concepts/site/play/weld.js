@@ -106,25 +106,44 @@ function stepClampOff(dt){if(!clT||!CL)return;clT.f=Math.min(1,clT.f+dt/1.3);con
 PLAY.ACTS.unshift({label:'Help Griff on the root',can:()=>built&&PLAY.ready('root')&&!PLAY.job.root&&!PLAY.tool&&!S.busy&&Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6,run:()=>enter()});
 const crewG=()=>(window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff)||null;// looked up live: the crew can be built (or rebuilt) after this file
 function enter(){griff=crewG();G.ph='rod';G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=G.t;G.rodLen=0;G.first=true;G.held=false;G.grab=false;G.want=window.AMPS?AMPS.WANT:130;
- G.amps0=window.AMPS?AMPS.amps:130;PLAY.tool=TOOL;$('camb').style.display='none';helperTo('hands');griffTo(1,'crouch');
+ G.amps0=window.AMPS?AMPS.amps:130;PLAY.tool=TOOL;$('camb').style.display='none';helperTo('hands');griffTo(1,'idle');
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove (or click the can, then his glove)');
  PLAY.say("Griff: Hood's down. Rod, butt end first. Let's go.",4)}
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 // where Griff and you are: Griff crouched at the joint on the side he's running, facing it; you beside him
-function griffTo(side,mode){if(!griff)return;const s=side===1?1:-1;griff.place(s*.6,.12,-s*Math.PI/2);griff.setMode(mode||'crouch');griff.reach('l',V(s*.12,PY+PR+.015,-.1))}
+function griffTo(side,mode){if(!griff)return;mode=mode||'idle';G.top=mode==='idle'?true:mode==='crouch'?false:null;G.lnA=0;griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);const s=side===1?1:-1;griff.place(s*.6,s*.28,-s*Math.PI/2)/* his head beside the joint along the pipe, out of the stinger's path */;griff.setMode(mode||'crouch');if(griff.drv)griff.drv.fade=1;/* he's just been moved round to this side: no slow blend from the old stance */griff.reach('l',V(s*.16,PY+PR+.012,s*.26))}
 function helperTo(v){const s=sideSign();S.x=s*.75;S.z=-1.0;S.yaw=Math.atan2(S.x-s*.1,S.z);S.pitch=-.3}
 // first person: your body kneels just behind the camera, facing where you look (your arms reach into view for the helper moments)
 function helperAt(cp,cl){let hx=cl.x-cp.x,hz=cl.z-cp.z;const l=Math.hypot(hx,hz)||1;hx/=l;hz/=l;let x=cp.x-hx*.3,z=cp.z-hz*.3;if(Math.abs(x)<.45)x=(x<0?-1:1)*.45;S.x=x;S.z=z;S.yaw=Math.atan2(-hx,-hz);S.pitch=-.3}
 // ---------- Griff's stinger: welding (tip on the arc) or held up for a rod change (the stub pointing at you)
 const _d=V(0,0,0),_n=V(0,0,0),_tv=V(0,0,0),_j=V(0,0,0),_h=V(0,0,0),_q=new THREE.Quaternion(),Z1=V(0,0,1),Y1=V(0,1,0);
 function arcPoint(out){return onPipe(phAt(G.side,G.u),PR+.0005,out)}
-function poseWeld(tipP,ph){const s=sideSign();_n.set(Math.sin(ph),Math.cos(ph),0);_tv.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s);
+function poseWeld(tipP,ph){const s=sideSign();G.phNow=ph;_n.set(Math.sin(ph),Math.cos(ph),0);_tv.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s);
  const low=Math.max(0,-Math.cos(ph));_d.copy(_n).multiplyScalar(.8).addScaledVector(_tv,.32).add(_r.set(s*(.25+.65*low),.4*low,-.12)).normalize();
- return placeSting(tipP,_d,G.rodLen)}
-function poseChange(){const s=sideSign();if(G.ph==='feather')_h.set(s*.5,1.2,.32);else _h.set(s*.42,.98,-.12);/* he stands back, hood up, while you feather */_d.set(s*.35,-.3,1).normalize();_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
-function placeSting(tipP,d,len){_j.copy(tipP).addScaledVector(d,len);STING.position.copy(_j);STING.quaternion.setFromUnitVectors(Z1,d);
+ const j=placeSting(tipP,_d,G.rodLen);stance(ph,tipP);return j}
+/* audit 2: a pipeliner's stance. Over the top of the pipe he stands, knees soft, bent at the hips over the joint, his left hand on the pipe;
+   round the side and underneath he drops into a crouch and steadies the stinger with his left hand under his right wrist, elbows in. */
+const _lw=V(0,0,0);
+function stance(ph,tip){if(!griff||G.handsOff)return;const c=Math.cos(ph),top=G.top?c>.5:c>.66;
+ if(top!==G.top){G.top=top;griff.setMode(top?'idle':'crouch');G.lnA=0}
+ if(tip&&griff.bones.Head){const hd=griff.bones.Head.getWorldPosition(V(0,0,0)).distanceTo(tip);G.lnA=Math.max(-.5,Math.min(.15,(G.lnA||0)+(hd<.36?-.015:hd>.5?.005:0)))}
+ const low=Math.max(0,-c);/* from about 4 o'clock down he sinks lower and leans in, to look at the puddle from beside and below */
+ griff.drop&&griff.drop(top?0:.13*Math.min(1,low/.5));
+ griff.lean&&griff.lean(Math.max(0,(top?.42:.08+.3*Math.min(1,low/.6))+(G.lnA||0)));
+ if(top)griff.reach('l',V(sideSign()*.16,PY+PR+.012,sideSign()*.26));/* standing: flat on the pipe at his own left, not across his body */
+ else griff.reach('l',null)}/* crouched: his free arm rests on his knee, clear of his face */
+function poseChange(){const s=sideSign();
+ if(G.ph==='feather')_h.set(s*.42,1.0,-s*.06);/* he stands back, hood up, stinger down by his right hip while you feather */
+ else{const up=G.top!==false;_h.set(s*.4,up?1.02:.8,-s*.1);/* stinger held at his chest for the next rod: standing over the top, crouched further round; same stance as his weld */
+  if(griff){griff.lean&&griff.lean(up?.15:0);if(!up)griff.reach('l',null)}}
+ _d.set(s*.35,-.3,s).normalize();_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
+const _sd=V(0,0,0),_w=V(0,0,0);
+function stingDir(d){const s=sideSign();_w.set(s,0,-s*.75);if(griff){const lo=Math.max(0,-Math.cos(G.phNow||0));_w.set(griff.root.position.x-_j.x,0,griff.root.position.z-_j.z).normalize().multiplyScalar(1-.65*lo).addScaledVector(V(0,0,-s),.75+.35*lo);_w.y=-.45-.5*lo}
+ /* the handle slopes down to his right hand; low on the pipe it swings out to his right and down (underhand), below the line from his eyes to the arc */_w.normalize();
+ const a=d.angleTo(_w),k=a>1e-3?Math.min(1,1.15/a):0;_sd.copy(d).lerp(_w,k).normalize();return _sd}// up to ~66 degrees between the rod and the handle, the way pipeliners clamp it
+function placeSting(tipP,d,len){_j.copy(tipP).addScaledVector(d,len);const sd=stingDir(d);STING.position.copy(_j);STING.quaternion.setFromUnitVectors(Z1,sd);
  RODM.visible=len>.001&&STING.visible;if(RODM.visible){RODM.position.copy(tipP);RODM.quaternion.setFromUnitVectors(Y1,d);RODM.scale.set(1,len/.355,1)}
- if(griff){_h.copy(_j).addScaledVector(d,.13);griff.reach('r',_h)}return _j}
+ if(griff){_h.copy(_j).addScaledVector(sd,.13);griff.reach('r',_h)}return _j}
 // ---------- input: taps on the stub / can / glove, circling on the crater, dragging the rod
 const _p=V(0,0,0);
 function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
@@ -195,7 +214,7 @@ function runPass(cfg){PASS=Object.assign({feather:false,clamp:false,call:false,h
  Object.assign(G,{ph:'rod',side:1,u:0,rodN:0,t:0,stopT:0,rodLen:0,first:true,held:false,grab:false,handed:false,stubOut:false,caught:false,want:cfg.want||(window.AMPS?AMPS.amps:130),
   stops:[],faults:[],rodFaults:{},clampOff:true,called:true,callDone:true,call:null,callAt:null,notice:null,cool:0,leaving:false,rodCalled:false,swapped:false,offT:0,fly:null,
   crater:null,stopSide:null,stopU:null,phT:0,waitR:4,feather:null,handsOff:false});
- for(const s of[1,2])setBead(s,0,0);PLAY.tool=TOOL;$('camb').style.display='none';helperTo('hands');griffTo(1,'crouch');
+ for(const s of[1,2])setBead(s,0,0);PLAY.tool=TOOL;$('camb').style.display='none';helperTo('hands');griffTo(1,'idle');
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove (or click the can, then his glove)')}
 function leave(){G.leaving=true;G.lt=0;GR.visible=HELD.visible=false;for(const m of[CAN])m.visible=true;cue.style.display='none'}
 // ---------- the arc
@@ -220,13 +239,13 @@ function noticed(){const n=G.notice;G.notice=null;if(!n)return;
 const _a=V(0,0,0),_b=V(0,0,0),_c=V(0,0,0),_e=V(0,0,0);
 function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepClampOff(dt);
  // Griff walks up to the joint once the amps are set; he waits there crouched until you come help
- if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'&&griff&&!G.walked){G.walked=true;const s=1;griff.setMode('idle');griff.go([[s*1.0,.5],[s*.6,.12]],-s*Math.PI/2);G.walkWait=true}
- if(G.walkWait&&griff&&!griff.busy()){G.walkWait=false;if(G.ph==='idle'){griff.setMode('crouch');griff.lookAt(V(0,PY,0))}}
+ if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'&&griff&&!G.walked){G.walked=true;const s=1;griff.setMode('idle');griff.go([[s*1.0,.5],[s*.6,s*.28]],-s*Math.PI/2);G.walkWait=true}
+ if(G.walkWait&&griff&&!griff.busy()){G.walkWait=false;if(G.ph==='idle'){griff.setMode('idle');G.top=true;griff.lookAt(V(0,PY,0))}}
  if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'){CAN.visible=true;placeCan(1);G.nag=(G.nag??12)-dt;if(G.nag<=0&&!PLAY.tool){G.nag=28;PLAY.say(pick(["Griff: I'm hooded up and waiting. Get over here with a rod.","Griff: Rod can's on the pipe. Come hand me a rod."]),5)}}
  if(G.fly){G.fly.f+=dt/.55;const f=Math.min(1,G.fly.f),b=V(sideSign()*1.15,.2,-.55);STUB.visible=true;STUB.position.lerpVectors(G.fly.p,b,f);STUB.position.y+=Math.sin(f*Math.PI)*.18;STUB.rotation.set(f*9,f*4,0);if(f>=1){G.fly=null;STUB.visible=false}}
  if(G.cool>0){G.cool=Math.max(0,G.cool-dt/8)}
  if(G.ph==='idle'||G.ph==='done'&&!G.leaving){arcOff();if(G.ph==='done'&&PASS.beads[0].mesh.visible&&G.cool>0)setBead(G.side,1,0);return}
- if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
+ if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
  G.t+=dt;G.phT=(G.phT||0)+dt;const s=sideSign();STING.visible=true;BUCKET.visible=true;BUCKET.position.set(s*1.15,0,-.55);placeCan(s);
  if(G.bot!=null)bot(dt);
  const ph=phAt(G.side,G.u);
@@ -261,7 +280,7 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
   setBead(G.stopSide||G.side,G.stopU??G.u,G.cool*.8);
   poseChange();
   if(G.stubOut)G.stubTip.copy(RODM.position);
-  if(griff){griff.lookAt(G.ph==='feather'?G.crater:cam.position);if(G.ph==='feather'!==!!G.handsOff){G.handsOff=G.ph==='feather';griff.setMode(G.handsOff?'idle':'crouch');griff.reach('l',G.handsOff?null:V(sideSign()*.12,PY+PR+.015,-.1))}}// hands clear while you feather
+  if(griff){griff.lookAt(G.ph==='feather'?G.crater:cam.position);if(G.ph==='feather'!==!!G.handsOff){G.handsOff=G.ph==='feather';griff.setMode(G.handsOff||G.top?'idle':'crouch');griff.reach('l',G.handsOff?null:V(sideSign()*.16,PY+PR+.012,sideSign()*.26))}}// hands clear while you feather
   CRATER.visible=G.cool>.02&&!!G.crater;if(CRATER.visible){CRATER.position.copy(G.crater);CRATER.material.color.setRGB(3*G.cool,1.1*G.cool*G.cool,.2*G.cool);CRATER.scale.setScalar(.03+.02*G.cool)}
   if((G.ph==='stub'||G.ph==='final')&&!G.caught){if(G.phT>7){PLAY.say("Griff: I'll knock my own stub out then.",2.5);catchStub()}}
   if(G.ph==='final'&&G.caught&&G.phT>.8&&!G.fly)finish();
@@ -275,7 +294,7 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
  // ---- the clamp, then Griff goes round to the far side
  if(G.ph==='clamp'){poseChange();if(!G.clampOff)wbtn('Knock the clamp off',knockClamp);else wbtn(null);if(G.phT-G.yell>7){G.yell=G.phT;PLAY.say(pick(["Griff: CLAMP! Get it off, I'm waiting!","Griff: Pull the clamp! Hurry up fuck!"]),3)}}
  if(G.ph==='switch'){wbtn(null);const f=G.phT;fade.style.opacity=f<.6?f/.6:f<1.2?1:Math.max(0,1-(f-1.2)/.6);
-  if(f>=.6&&!G.swapped){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);griffTo(2,'crouch');helperTo('watch');G.ph2=true}
+  if(f>=.6&&!G.swapped){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);griffTo(2,'idle');helperTo('watch');G.ph2=true}
   poseWeld(arcPoint(_a),phAt(G.side,G.u));if(f>=1.8){fade.style.opacity=0;G.ph='strike';G.phT=0}}
  // ---- cues on screen
  if(G.ph!=='weld'&&G.ph!=='clamp')wbtn(null);
@@ -351,7 +370,7 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
 window.WELD={G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
  beadGeo,beadMat:()=>BMAT,runPass,pass:()=>PASS,ROOTP,ROD,arcOn:()=>arcOn,arcPoint,later};
-window.__W={G,enter,finish,knockClamp,catchStub,handRod,stop,
+window.__W={sting:()=>STING,G,enter,finish,knockClamp,catchStub,handRod,stop,
  spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test
  bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m);for(const k of['__RG','__HP','__BR'])if(window[k])window[k].bot(m)},amps:window.AMPS,jobs:(window.__W&&__W.jobs)||{}};
 })();
