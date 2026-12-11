@@ -32,7 +32,7 @@ function paint(slag){const W=window.WELD,M=7;
     C.setXYZ(o,v*(sl>.5?.96:1),v*(sl>.5?.97:.99),v*(sl>.5?1.03:.97))}}C.needsUpdate=true}}
 // ---------- the job: the amps, then Griff runs it
 const near=(x,z,r)=>Math.hypot(S.x-x,S.z-z)<r;
-const atJoint=()=>Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-1.6&&S.z<1.6;
+const atJoint=()=>Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6;
 PLAY.ACTS.unshift({label:`Set the amps: ${WANT}`,can:()=>built&&H.ph==='amps'&&!PLAY.tool&&!S.busy&&window.AMPS&&near(AMPS.stand().x,AMPS.stand().z,1.5),run:()=>amps()});
 PLAY.ACTS.unshift({label:'Help Griff on the hot pass',can:()=>built&&H.ph==='ready'&&!PLAY.tool&&!S.busy&&atJoint(),run:()=>start()});
 function amps(){if(!window.AMPS||AMPS.on())return;AMPS.open('set',{want:WANT,pass:'hot pass'},r=>{H.amps=r;AMPS.A.need=false;H.ph='ready';H.nag=12;

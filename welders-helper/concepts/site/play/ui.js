@@ -139,7 +139,7 @@ const st_=(o,k)=>o&&o.G&&o.G[k];
 const JOBDEF={
  thaw:{t:'Dry the frost off',has:()=>!!window.__T,on:()=>st_(window.__T,'on'),s:()=>RIM()+'Torch it till it\'s dry all round.',bar:()=>__T.G.pct,walk:'Walk to the open pipe end with the torch. Follow the orange arrow.',ban:r=>`${r.time??''}${r.time!=null?' s · ':''}dry all round`},
  buff:{t:'Buff the bevel',has:()=>!!window.__B,on:()=>st_(window.__B,'on'),s:()=>RIM()+'Slow and steady.'+(__B.G.pct>.9?' Tap Done when it\'s bright.':''),bar:()=>__B.G.pct,walk:'Walk to the open pipe end. Follow the orange arrow.',
-  ban:r=>r.clean==null||(r.misses&&(r.misses.length||r.flats.length))?null:`${r.clean}% bright · ${r.time} s`,redo:r=>r.misses&&(r.misses.length||r.flats.length)?'Touch up the bevel':null},
+  ban:r=>r.clean==null||(r.misses&&(r.misses.length||r.flats.length))?null:`${r.clean}% bright · ${r.time} s`,redo:r=>r.wantTouch?'Touch up the bevel':null},
  land:{t:'Put the land on',has:()=>!!window.__LD,on:()=>st_(window.__LD,'on'),s:()=>__LD.G.phase==='file'||__LD.G.file?(TOUCH?'Swipe along the inside edge over each burr.':'Drag along the inside edge over each burr.'):RIM()+'Grind it flat to a penny land all round.',bar:()=>__LD.G.pct,walk:'Back to the open pipe end.',ban:r=>`${r.thin&&r.thin.length?'thin at '+r.thin.join(', '):'penny land all round'}`},
  hang:{t:'Hang the clamp',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='hang',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'The clamp\'s on the skid by the joint.',ban:r=>'clamp hung, hand-tight'},
  lineup:{t:'Signal the joint in',has:()=>!!window.__L,on:()=>st_(window.__L,'on'),s:()=>TOUCH?'Hold the arrows to signal. Stop early, let it settle.':'W A S D or arrows to signal, Space stops. Stop early, let it settle.',walk:'Stand by the joint, out of the boom\'s way.',
@@ -166,7 +166,7 @@ function tracker(){const list=(PLAY.JOBS||[]).filter(n=>JOBDEF[n]&&JOBDEF[n].has
  else{const n=list[idx],d=jdef(n);k=`Job ${idx+1} of ${list.length}`;t=d.t;
   let on=false;try{on=!!d.on()}catch(e){}
   if(on){try{s=d.s()}catch(e){s=''}try{const b=d.bar&&d.bar();bar=b==null||isNaN(b)?null:b}catch(e){}}
-  else s=cur&&cur.replace(/ again$/,'')===t?TAP():d.walk;
+  else s=cur&&cur!=='Step over the pipe'?TAP():((d.walk||'')+(/arrow/i.test(d.walk||'')?'':' Follow the orange arrow.')).trim();
   const prev=list[idx-1]&&PLAY.job[list[idx-1]],redo=list[idx-1]&&JOBDEF[list[idx-1]].redo;// a job Griff wants touched up still shows first
   if(prev&&redo&&redo(prev)&&!on){t=redo(prev);k=`Job ${idx} of ${list.length}`;s=cur&&/Touch|Buff/.test(cur)?TAP():'Griff found spots. Back to the open pipe end.'}}
  if(job._k!==k+t+s){job._k=k+t+s;job.querySelector('.k').textContent=k;job.querySelector('.t').textContent=t;job.querySelector('.s').textContent=s;job.classList.toggle('done',done)}

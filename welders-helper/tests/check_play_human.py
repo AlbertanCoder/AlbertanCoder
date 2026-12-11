@@ -52,12 +52,13 @@ try:
         SCREEN = """(()=>{const t=id=>{const e=typeof id==='string'?document.getElementById(id):id;if(!e)return null;const s=getComputedStyle(e);
           if(s.display==='none'||+s.opacity<.05||s.visibility==='hidden')return null;const r=e.getBoundingClientRect();if(r.width<2)return null;
           return{t:e.innerText.replace(/\\n+/g,' | ').slice(0,160),r:[r.x,r.y,r.right,r.bottom]}};
-          const cones=[];scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.material&&o.material.color&&o.material.color.r>.9&&o.material.color.b<.4){let v=true,q=o;while(q){if(!q.visible)v=false;q=q.parent}
+          const rings=[];const cones=[];scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='RingGeometry'&&o.visible&&o.material&&o.material.color&&o.material.color.r>.9&&o.material.color.b<.4){const w=o.getWorldPosition(new THREE.Vector3()),s=w.clone().project(cam);rings.push({x:w.x,z:w.z,on:Math.abs(s.x)<.95&&Math.abs(s.y)<.95&&s.z<1})}
+            if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.material&&o.material.color&&o.material.color.r>.9&&o.material.color.b<.4){let v=true,q=o;while(q){if(!q.visible)v=false;q=q.parent}
             if(v){const w=o.getWorldPosition(new THREE.Vector3()),s=w.clone().project(cam);cones.push({x:w.x,z:w.z,on:Math.abs(s.x)<.95&&Math.abs(s.y)<.95&&s.z<1})}}});
           const ptr=[...document.querySelectorAll('[data-guide]')].filter(e=>getComputedStyle(e).display!=='none').map(e=>({x:+e.dataset.x,z:+e.dataset.z}));
           const panel=!!(window.AMPS&&AMPS.on())||!!(document.getElementById('sigpad')&&getComputedStyle(document.getElementById('sigpad')).display!=='none');
           return{card:t('uiJob'),act:t('act'),say:t('say'),ban:t('uiBanner'),done:t('tdone'),back:t('tback'),wb:t('wbtn'),end:t('endcard'),
-            tool:!!PLAY.tool,panel,cones,ptr,x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,paused:!!PLAY.paused,title:UI&&UI.screen}})()"""
+            tool:!!PLAY.tool,panel,cones,rings,ptr,x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,paused:!!PLAY.paused,title:UI&&UI.screen}})()"""
         def look(): return E(SCREEN)
         def shot(name):
             E("tick(.05,1,true)&&0"); k = len(shots) + 1; f = out / f"{k:03d}_{name}.png"; pg.screenshot(path=str(f)); shots.append(f); return f
@@ -78,7 +79,7 @@ try:
             if ct != D["job"]: D["job"] = ct; D["jobT"] = 0.0
             D["jobT"] += dt
             if D["jobT"] > BUDGET: hiccup(f"the job '{ct}' has taken over {BUDGET:.0f} s")
-            on_screen_pointer = any(c["on"] for c in s["cones"]) or bool(s["ptr"])
+            on_screen_pointer = any(c["on"] for c in s["cones"] + s["rings"]) or bool(s["ptr"])
             if s["act"] or s["tool"] or s["panel"] or s["wb"] or on_screen_pointer: D["stuck"] = 0.0
             else:
                 D["stuck"] += dt
@@ -97,10 +98,11 @@ try:
         # ---------------- hands
         def ts(kind, x=0, y=0, i=5):
             if TOUCH:
-                pts = {} if not hasattr(ts, "held") else ts.held
-                if kind == "touchEnd": pts.pop(i, None)
-                else: pts[i] = (x, y)
-                ts.held = pts
+                pts = {} if not hasattr(ts, "held") else ts.held; ts.held = pts
+                if kind == "touchEnd":  # CDP lifts the fingers listed in a touchEnd, so list only the one lifting
+                    if i not in pts: return
+                    v = pts.pop(i); cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": v[0], "y": v[1], "id": i}]}); return
+                pts[i] = (x, y)
                 cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": v[0], "y": v[1], "id": k} for k, v in pts.items()]})
             elif i in (5, 2):
                 if kind == "touchStart": pg.mouse.move(x, y); pg.mouse.down()
@@ -146,6 +148,8 @@ try:
             T(2)
         def find_pointer():
             s = look()
+            for c in s["rings"]:  # the ring on the snow: where to stand
+                if c["on"]: return c
             for c in s["cones"]:
                 if c["on"]: return c
             if s["ptr"]: return s["ptr"][0]
@@ -195,7 +199,8 @@ try:
                 steps = 60 if STYLE != "sloppy" else rng.randint(40, 90)
                 for i in range(steps):
                     a += 2 * math.pi / steps * (1 if STYLE != "sloppy" or rng.random() > .1 else -.5); x, y, R = fpos(a); ts("touchMove", x, y, 2); T(1)
-                    if ph_js and i > 6:
+                    if i % 8 == 0 and E(done_js): break
+                    if ph_js and i > 6 and PLAY_TOOL():
                         t = E(ph_js); e = abs(math.atan2(math.sin(a - t), math.cos(a - t))) * min(R, min(W, H) / 2)
                         t_off = t_off + .05 if e > 25 else 0.0
                         if t_off >= .5 and not D.get("off_" + name): D["off_" + name] = 1; hiccup(f"{name}: the tool is {e:.0f} px off your thumb for half a second", fatal=False)
@@ -210,6 +215,7 @@ try:
                 stray_tap()
             rest_second_thumb(False)
         PR_ = E("PR"); PY_ = E("PY")
+        def PLAY_TOOL(): return E("!!PLAY.tool&&PLAY.tool.cam&&true")
         # ---------------- the jobs, chosen by what the card says
         def job_done(n): return E(f"!!PLAY.job.{n}")
         def do_until(n, fn, limit=60):
@@ -324,6 +330,10 @@ try:
                     ts("touchEnd", i=2); T(4); continue
                 if ph == "rod" and not g["handed"]:
                     T(rng.randint(6, 12)); sp = E("__W.spots()")
+                    def seen(q): return q[2] and 0 < q[0] < W and 0 < q[1] < H
+                    for _w in range(8):  # a person gives the view a moment to settle
+                        if seen(sp["can"]) and seen(sp["glove"]): break
+                        T(5); sp = E("__W.spots()")
                     for k in ("can", "glove"):
                         if not sp[k][2] or not (0 < sp[k][0] < W and 0 < sp[k][1] < H): hiccup(f"{name}: the {'rod can' if k == 'can' else 'glove'} isn't on screen", fatal=False)
                     if not g["held"]: tap(sp["can"][0], sp["can"][1]); T(4); sp = E("__W.spots()")
@@ -348,7 +358,7 @@ try:
         def grind(): drag_root("grind", "!!PLAY.job.rootgrind")
         def brush(): drag_root("brush", "!!PLAY.job.brush1")
         # the card's title -> what a person does once the job's in their hands
-        JOBS = [("DRY THE FROST OFF", "thaw", frost), ("BUFF THE BEVEL", "buff", buff), ("PUT THE LAND ON", "land", land),
+        JOBS = [("DRY THE FROST OFF", "thaw", frost), ("BUFF THE BEVEL", "buff", buff), ("TOUCH UP THE BEVEL", "buff", lambda: rim_job("touchup", 0, "!PLAY.job.buff.wantTouch", "__B.G.ph")), ("PUT THE LAND ON", "land", land),
                 ("HANG THE CLAMP", "hang", hang), ("SIGNAL THE JOINT IN", "lineup", signal), ("CRANK IT SHUT", "fit", fit),
                 ("WEDGE THE GAP", "gap", gap), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps),
                 ("HELP GRIFF ON THE ROOT", "root", lambda: helper("root")), ("GRIND THE ROOT", "rootgrind", grind),
@@ -375,7 +385,7 @@ try:
                 fn(); T(30); continue
             if not s["act"]: walk_until_button(ct)
             s = look(); label = s["act"]["t"]
-            if label.upper().startswith(("BUFF IT AGAIN", "TOUCH IT UP", "SIGNAL IT AGAIN")) and not ct.upper().startswith(("BUFF", "SIGNAL")):
+            if label.upper().startswith(("BUFF IT AGAIN", "TOUCH IT UP", "SIGNAL IT AGAIN")) and not ct.upper().startswith(("BUFF", "SIGNAL", "TOUCH UP")):
                 hiccup(f"the card says '{ct}' but the orange button offers '{label}'", fatal=False)
             shot(name + "_button"); press_act(); T(30)
             if name == "hang" and not look()["tool"]:  # picked it up off the skid: now carry it to the end

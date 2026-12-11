@@ -95,7 +95,7 @@ addEventListener('DOMContentLoaded',()=>{
 // ---------- every frame: Griff asks for it, the arrow over the welder until you've been, the bot
 function step(dt,t){if(!built)return;
  const want=PLAY.ready('amps')&&!PLAY.job.amps&&!PLAY.job.runOff;
- ARROW.visible=(want||!!A.need)&&!A.on;// A.need: a later pass wants the amps set (play/hotpass.js)
+ ARROW.visible=false;// play/guide.js points the way now (A.need: a later pass wants the amps set, play/hotpass.js)
  if(ARROW.visible){ARROW.position.y=KP.y+.55+.05*Math.sin(t*3);ARROW.rotation.y+=dt*1.5}
  if(want){A.since+=dt;const card=$('endcard'),cardUp=card&&card.style.display==='flex';
   if(!A.said&&!cardUp&&A.since>(PLAY.job.preheat&&PLAY.job.preheat.skipped?2:8)){A.said=true;A.nagT=30;PLAY.say(`Griff: Set me at ${WANT} for the root. Welder's on the truck.`,6)}
@@ -104,6 +104,6 @@ function step(dt,t){if(!built)return;
 // the stand-in helper: bot(1) turns it straight to the number (or exactly what he asked), bot(0) overshoots and sets it wrong
 function bot(dt){A.botT+=dt;if(A.botT<.25)return;A.botT=0;const good=!!A.bot,tgt=A.mode==='set'?(good?A.want:A.want-8):A.base+(good?A.ask:A.ask*2);
  if(A.amps!==tgt)bump(Math.sign(tgt-A.amps));else close()}
-window.AMPS={open,close,get amps(){return A.amps},set amps(v){A.amps=v;setKnob();draw()},on:()=>A.on,WANT,A,bump,stand:()=>STAND};
+window.AMPS={knob:()=>KP&&KP.clone(),open,close,get amps(){return A.amps},set amps(v){A.amps=v;setKnob();draw()},on:()=>A.on,WANT,A,bump,stand:()=>STAND};
 const st0=PLAY.start;PLAY.start=function(){st0();build()};
 })();

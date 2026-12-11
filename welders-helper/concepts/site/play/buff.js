@@ -152,7 +152,8 @@ let nagT=14;function guide(dt,t){FILL.intensity=G.on?3.5:0;
  if(!PCT){PCT=document.createElement('div');PCT.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;padding:5px 12px;border-radius:12px;background:rgba(10,12,16,.62);color:#f2efe8;font:700 15px system-ui,sans-serif;display:none';document.body.appendChild(PCT)}
  const showP=G.on&&G.dir>0&&G.glide>=1&&!(window.UI&&UI.on);// the job card's bar shows it otherwise
 PCT.style.display=showP?'block':'none';if(showP){const v=Math.floor((G.pct||0)*100);if(PCT._v!==v){PCT._v=v;PCT.textContent=`Bright steel: ${v}%`;PCT.style.color=v>=98?'#7cf29a':'#f2efe8'}}
-const first=!PLAY.job.buff&&!PLAY.tool;ARROW.visible=first&&!G.on;if(ARROW.visible){ARROW.position.y=PY+.5+.05*Math.sin(t*3);ARROW.rotation.y+=dt*1.5}
+const first=false;ARROW.visible=false;// play/guide.js points the way now
+ if(ARROW.visible){ARROW.position.y=PY+.5+.05*Math.sin(t*3);ARROW.rotation.y+=dt*1.5}
  if(first&&PLAY._bl!=='Buff the bevel'){nagT-=dt;if(nagT<=0){nagT=20;PLAY.say(S.x>-.5&&S.x<1.5&&S.z>-1.6&&S.z<1.6?"Griff: Round to the open end of the pipe, by the orange arrow. Stand there and grab the grinder.":"Griff: Over here, buddy. The open end of the pipe, by the orange arrow.",6)}}else nagT=Math.max(nagT,8)}
 const st0=PLAY.start;PLAY.start=function(){build();fadeMats(PLAY.me);st0();
  if(PLAY.before('buff')){G.clean.fill(1);try{composeEnd()}catch(e){}G.result=PLAY.job.buff={clean:100,misses:[],flats:[],skipped:true,line:''};return}// ?at= a later job: already bright
@@ -160,7 +161,7 @@ const st0=PLAY.start;PLAY.start=function(){build();fadeMats(PLAY.me);st0();
 // ---------- the job: walk up, buff, Griff looks it over
 const $=id=>document.getElementById(id);
 const S=PLAY.state;
-PLAY.ACTS.push({label:()=>G.result?(G.result.misses.length||G.result.flats.length?'Touch it up':'Buff it again'):'Buff the bevel',can:()=>ready&&PLAY.ready('buff')&&!PLAY.job.land&&!PLAY.tool&&!S.busy&&S.x>.25&&S.x<1.4&&S.z>-1.5&&S.z<.6,run:()=>enter()});
+PLAY.ACTS.push({label:()=>G.result?'Touch it up':'Buff the bevel',can:()=>ready&&PLAY.ready('buff')&&!PLAY.job.land&&(!G.result||G.result.wantTouch)&&!PLAY.tool&&!S.busy&&S.x>.25&&S.x<1.4&&S.z>-1.5&&S.z<.6,run:()=>enter()});
 // where your eyes go when you're on the tool: crouched at the end, a little above and to the right of the pipe
 // where you crouch: off the +x side of the end, facing it, a little back so your hands reach right round
 const STANCE={x:.55,z:-.42,yaw:Math.atan2(-.55,.42)-Math.PI};
@@ -171,7 +172,7 @@ function enter(){if(G.result){if(G.result.misses.length||G.result.flats.length)t
  GR.visible=true;SLR.visible=SLL.visible=!!Q.has('sleeves');$('camb').style.display='none';$('tdone').style.display='none';$('tback').style.display='block';
  const h=$('hint');if(h){h.textContent=matchMedia('(pointer:fine)').matches?'Drag the mouse round the pipe end':'Put your finger on the pipe end and slide it round the rim';h.style.opacity=1;setTimeout(()=>h.style.opacity=0,4000)}}
 function leave(){G.dir=-1;G.glide=1;G.touch=false;G.pid=null;$('tdone').style.display='none';$('tback').style.display='none';cue.style.display='none'}
-function finish(){leave();const r=judge();G.result=r;PLAY.job.buff=r;setTimeout(()=>PLAY.say(r.line,8),900)}
+function finish(){leave();const r=judge();r.tries=((PLAY.job.buff&&PLAY.job.buff.tries)||0)+1;r.wantTouch=!!(r.misses&&(r.misses.length||r.flats.length))&&r.tries<2;G.result=r;PLAY.job.buff=r;setTimeout(()=>PLAY.say(r.line,8),900)}
 function reset(){G.clean.fill(0);G.heat.fill(0);G.flats=[];G.warned=false;G.toldLift=false;G.result=null;G.t=0;paintEnd()}
 // after a miss you go back and touch up what's left; a rounded land Griff files flat himself (he'll grumble), so you start that attempt clean of it
 function touchUp(){G.heat.fill(0);G.flats=[];G.warned=false;G.toldLift=false;G.result=null}

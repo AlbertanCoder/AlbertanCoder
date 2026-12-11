@@ -85,7 +85,7 @@ let NZ=null;function crackle(){const L=window.SITE_SOUND&&SITE_SOUND.live,c=L&&L
  const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=NZ;s.playbackRate.value=rnd(.7,1.4);f.type='bandpass';f.frequency.value=rnd(2200,5200);f.Q.value=1.2;
  g.gain.value=Math.pow(10,(rnd(74,84)-100)/20);s.connect(f);f.connect(g);g.connect(L.master||c.destination);s.start()}
 // ---------- the jobs: walk up to the joint once the root's in (then once the hot pass is in)
-const atJoint=()=>Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-1.6&&S.z<1.6;
+const atJoint=()=>Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6;
 const wantGrind=()=>built&&PLAY.ready('rootgrind')&&!PLAY.job.rootgrind,wantBrush=()=>built&&PLAY.ready('brush1')&&!PLAY.job.brush1;
 PLAY.ACTS.unshift({label:'Grind the root',can:()=>wantGrind()&&!PLAY.tool&&!S.busy&&atJoint(),run:()=>enter('grind')});
 PLAY.ACTS.unshift({label:'Wire-brush the hot pass',can:()=>wantBrush()&&!PLAY.tool&&!S.busy&&atJoint(),run:()=>enter('brush')});

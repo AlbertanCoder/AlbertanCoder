@@ -140,6 +140,11 @@ const seam=(ph,r=PR)=>V(Math.sin(ph)*r,PY+Math.cos(ph)*r,0);
 const RC=new THREE.Raycaster();
 function hitPipe(x,y,r=PR){RC.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},cam);const o=RC.ray.origin,d=RC.ray.direction,oy=o.y-PY;
  const a=d.x*d.x+d.y*d.y,b=2*(o.x*d.x+oy*d.y),c=o.x*o.x+oy*oy-r*r,D=b*b-4*a*c;if(D<0||a<1e-9)return null;const t=(-b-Math.sqrt(D))/(2*a);return t>0?o.clone().addScaledVector(d,t):null}
+// a tap on the pipe end itself (its face or the opening) counts as "right at the end" (audit finding 23): the cylinder test above runs
+// on past the end into thin air, so tapping the end you can see used to do nothing
+function hitEnd(x,y){RC.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},cam);const o=RC.ray.origin,d=RC.ray.direction;if(Math.abs(d.z)<1e-6)return null;
+ const t=-o.z/d.z;if(t<=0)return null;const q=o.clone().addScaledVector(d,t);return Math.hypot(q.x,q.y-PY)<PR+.05?q:null}
+function hitHang(x,y){let h=hitPipe(x,y,PR+.02);const e=hitEnd(x,y);if(e&&(!h||h.z>.09||h.z<-.06))h=new THREE.Vector3(e.x,e.y,0);return h}
 // ---------- the clamp, every frame: on the skid, carried, held up to the pipe, or hung; chain slack, crank, lever, screws
 function clampVis(dt){const slack=G.placed?1-Math.min(1,G.crank/SNUG):1,s=1+.14*slack,hang=G.carry||G.placed||(G.on&&G.job==='hang');
  LOOP.scale.set(s,s,1);LOOP.position.set(0,hang?-(s-1)*(PR+.022):0,0);// a slack loop hangs off its top
@@ -252,8 +257,8 @@ const PT={id:null,x0:0,y0:0,x:0,y:0,t0:0,rx:0,ry:0,rh:null,lx:0,ly:0,moved:0};
 function circle(){const dx=PT.x-PT.rx,dy=PT.ry-PT.y;if(Math.hypot(dx,dy)<6)return 0;PT.rx=PT.x;PT.ry=PT.y;const h=Math.atan2(dx,dy);let turn=0;
  if(PT.rh!=null){const dh=wrapA(h-PT.rh);if(Math.abs(dh)<1.3)turn=dh/TAU}PT.rh=h;return turn}// a clockwise circle on screen = a turn clockwise
 function onTap(x,y){const ph=G.ph;
- if(ph==='aim'){const h=hitPipe(x,y,PR+.02);if(h&&h.z>-.06&&h.z<.6)place(h.z)}
- else if(ph==='crank'&&G.hz>.09){const h=hitPipe(x,y,PR+.02);if(h&&h.z>-.06&&h.z<.6){G.anim={t:0,dur:.45,p0:CL.position.clone(),q0:CL.quaternion.clone()};G.tries++;if(h.z<=.09){G.hz=HUNG_Z;sayOnce('snug',"Kurt: Snug 'er up, not cranked yet.",3.5)}else G.hz=Math.min(.45,h.z);SND.rattle()}}
+ if(ph==='aim'){const h=hitHang(x,y);if(h&&h.z>-.06&&h.z<.6)place(h.z)}
+ else if(ph==='crank'&&G.hz>.09){const h=hitHang(x,y);if(h&&h.z>-.06&&h.z<.6){G.anim={t:0,dur:.45,p0:CL.position.clone(),q0:CL.quaternion.clone()};G.tries++;if(h.z<=.09){G.hz=HUNG_Z;sayOnce('snug',"Kurt: Snug 'er up, not cranked yet.",3.5)}else G.hz=Math.min(.45,h.z);SND.rattle()}}
  else if(ph==='hilo'){let b=-1,bd=Math.max(60,innerHeight*.12);for(let i=0;i<NBAR;i++){const a=barA(i),rr=PR+(G.d.x*Math.sin(a)+G.d.y*Math.cos(a))/1000+.07,p=scr(LOOP.localToWorld(V(Math.sin(a)*rr,Math.cos(a)*rr,-.045)));const d=Math.hypot(p.x-x,p.y-y);if(p.z<1&&d<bd){bd=d;b=i}}if(b>=0)select(b)}
  else if(ph==='wedge'){const h=hitPipe(x,y,PR+.01);if(h&&Math.abs(h.z)<.1)setWedge(Math.atan2(h.x,h.y-PY))}}
 function swing(){if(G.wAt==null)return;const dx=PT.x-PT.x0,dy=PT.y-PT.y0,dist=Math.hypot(dx,dy),dur=Math.max(.03,performance.now()/1000-PT.t0);
@@ -267,7 +272,7 @@ function stubDrag(){const ph=G.stub.ph,a=scr(seam(ph-.06)),b=scr(seam(ph+.06)),t
  PT.lx=PT.x;PT.ly=PT.y;G.stub.ph=wrapA(ph+cl(mv/L*.12,-.25,.25))}
 const TOOL={body:false,crouch:false,
  ptr(type,e){if(type==='lost'){PT.id=null;return}const live=G.dir>0&&G.glide>=1;
-  if(type==='down'){if(PT.id!=null||!live)return;PT.id=e.pointerId;PT.x0=PT.x=PT.rx=PT.lx=e.clientX;PT.y0=PT.y=PT.ry=PT.ly=e.clientY;PT.t0=performance.now()/1000;PT.rh=null;PT.moved=0;return}
+  if(type==='down'){if(PT.id!=null)return;PT.id=e.pointerId;PT.x0=PT.x=PT.rx=PT.lx=e.clientX;PT.y0=PT.y=PT.ry=PT.ly=e.clientY;PT.t0=performance.now()/1000;PT.rh=null;PT.moved=0;return}
   if(e.pointerId!==PT.id)return;PT.x=e.clientX;PT.y=e.clientY;PT.moved=Math.max(PT.moved,Math.hypot(PT.x-PT.x0,PT.y-PT.y0));
   if(type==='up'){PT.id=null;if(G.ph==='hammer'){swing();return}if(PT.moved<14&&performance.now()/1000-PT.t0<.6)onTap(PT.x0,PT.y0);return}
   const ph=G.ph;if(ph==='crank')crankBy(circle());else if(ph==='shut')shutBy(circle());else if(ph==='hilo'&&G.sel>=0)applyScrew(G.sel,circle());else if(ph==='stub')stubDrag()},
@@ -345,7 +350,8 @@ function step(dt,t){if(!built)return;
  clampVis(dt);wedgeVis(dt);jointVis();handsVis(dt);stepSparks(dt);uiVis(t);
  if(G.carry&&!PLAY.tool)carryHands();
  // the orange arrow: over the clamp on its skid, then over the pipe end while you carry it
- const aw=PLAY.ready('hang')&&!PLAY.job.hang&&!PLAY.tool&&!G.placed;ARROW.visible=aw;if(aw){ARROW.position.set(G.carry?0:SKID.x,(G.carry?PY+.55:.75)+.05*Math.sin(t*3),G.carry?.12:SKID.z);ARROW.rotation.y+=dt*1.5}}
+ const aw=false;ARROW.visible=false;// play/guide.js points the way now
+ if(aw){ARROW.position.set(G.carry?0:SKID.x,(G.carry?PY+.55:.75)+.05*Math.sin(t*3),G.carry?.12:SKID.z);ARROW.rotation.y+=dt*1.5}}
 // carrying it: your two hands on the top of the clamp, out in front (seen in first person at the bottom of the view)
 function carryHands(){const P=PLAY.me,F=PLAY.bodyFx;if(!P||!F)return;const B=P.bones;
  F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,LOOP.localToWorld(V(-RB-.02,.03,0)));F.ik2(B.upperarm_l,B.lowerarm_l,B.hand_l,LOOP.localToWorld(V(RB+.02,.03,0)));P.root.updateMatrixWorld(true)}

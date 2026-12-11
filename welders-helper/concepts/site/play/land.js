@@ -127,7 +127,7 @@ function build(){T=THREE;for(const k of['base','end','rm','landT'])C[k]=cnv();pa
 const st0=PLAY.start;PLAY.start=function(){build();st0();BUFF=undefined;STEPS.push(stepLand)};// after buff.js's steps, so its work light is ours while we grind
 // ---------- the job
 PLAY.ACTS.unshift({label:()=>G.phase==='file'?'File the burr':'Put the land on',
- can:()=>built&&PLAY.ready('land')&&!PLAY.job.land&&!PLAY.tool&&!S.busy&&S.x>.25&&S.x<1.4&&S.z>-1.5&&S.z<.6,run:()=>enter()});
+ can:()=>built&&PLAY.ready('land')&&!PLAY.job.land&&!(PLAY.job.buff&&PLAY.job.buff.wantTouch)&&!PLAY.tool&&!S.busy&&S.x>.25&&S.x<1.4&&S.z>-1.5&&S.z<.6,run:()=>enter()});
 const LO_CAM=new THREE.PerspectiveCamera(),LK=new THREE.Vector3(),g0={p:new THREE.Vector3(),q:new THREE.Quaternion()},g1={p:new THREE.Vector3(),q:new THREE.Quaternion()};
 const portrait=()=>innerWidth/innerHeight<1;
 function enter(){if(!built||PLAY.tool)return;G.on=true;G.dir=1;G.glide=0;G.touched=false;G.touch=false;G.pid=null;g0.p.copy(cam.position);g0.q.copy(cam.quaternion);G.phc=G.ph;

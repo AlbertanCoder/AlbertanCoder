@@ -102,7 +102,7 @@ let clT=null;function clampAway(f){if(!CL&&window.__F&&__F.clamp)CL=__F.clamp();
 function stepClampOff(dt){if(!clT||!CL)return;clT.f=Math.min(1,clT.f+dt/1.3);const f=clT.f,r=CL_REST(),e=f<.5?2*f*f:1-2*(1-f)*(1-f);
  CL.position.lerpVectors(clT.p,r.p,e);CL.position.y+=Math.sin(f*Math.PI)*.35;CL.quaternion.copy(clT.q).slerp(r.q,e);if(f>=1)clT=null}
 // ---------- the job: walk up to Griff at the joint; you're on the root till it's in
-PLAY.ACTS.unshift({label:'Help Griff on the root',can:()=>built&&PLAY.ready('root')&&!PLAY.job.root&&!PLAY.tool&&!S.busy&&Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-1.6&&S.z<1.6,run:()=>enter()});
+PLAY.ACTS.unshift({label:'Help Griff on the root',can:()=>built&&PLAY.ready('root')&&!PLAY.job.root&&!PLAY.tool&&!S.busy&&Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6,run:()=>enter()});
 const crewG=()=>(window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff)||null;// looked up live: the crew can be built (or rebuilt) after this file
 function enter(){griff=crewG();G.ph='rod';G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=G.t;G.rodLen=0;G.first=true;G.held=false;G.grab=false;G.want=window.AMPS?AMPS.WANT:130;
  G.amps0=window.AMPS?AMPS.amps:130;PLAY.tool=TOOL;$('camb').style.display='none';helperTo('hands');griffTo(1,'crouch');
