@@ -192,7 +192,7 @@ function pick(){G.carry=true;SND.rattle();sayOnce('pick',"Kurt: Halfway over the
 function nearEnd(){return S.x>.2&&S.x<2.6&&S.z>-1.3&&S.z<1.6}
 function enter(job){if(G.on&&G.job===job)return;G.job=job;G.on=true;G.dir=1;G.glide=0;g0.p.copy(cam.position);g0.q.copy(cam.quaternion);PLAY.tool=TOOL;PT.id=null;
  if(G.t0[job]==null)G.t0[job]=G.t;
- if(job==='hang'){G.carry=true;G.ph=G.placed?'crank':'aim'}
+ if(job==='hang'){G.carry=!G.placed;G.ph=G.placed?'crank':'aim'}
  else if(job==='fit'){if(!G.inited)initFit();if(!JT.on)startJoint();G.ph=G.shutDone?'hilo':'shut';if(!G.shutDone)sayOnce('shut',"Kurt: She's in. Crank 'er shut till the shoes bite.",3.5)}
  else{if(!G.inited)initFit();if(!JT.on){startJoint();G.shut=BITE;G.shutDone=true}G.ph=G.wAt==null?'wedge':'hammer';introGap()}
  S.x=.8;S.z=.6;S.yaw=Math.atan2(.8,.6);if(PLAY.me)PLAY.me.root.visible=false;// your body steps aside: the view is your hands
@@ -293,7 +293,7 @@ function drawPanel(){const c=pctx,W=256,C=128;c.clearRect(0,0,W,W);const ph=G.ph
  else{const a=G.wAt!=null?G.wAt:G.gp.t;big=gapAt(a).toFixed(1);small='mm gap at '+clockOf(a)}
  c.fillStyle='#f3efe6';c.font='900 40px system-ui,sans-serif';c.fillText(big,C,C-8);c.font='700 17px system-ui,sans-serif';c.fillStyle='#c6cfe2';c.fillText(small,C,C+24)}
 function hint(){const ph=G.ph,mouse=!TOUCH;
- if(!G.on){if(PLAY.job.hang||!PLAY.ready('hang'))return'';return G.carry?'Carry it to the open pipe end.':'Pick up the chain clamp off the skid by the pipe end.'}
+ if(!G.on){if(PLAY.job.hang||!PLAY.ready('hang'))return'';return G.placed?'It\'s hung. Tap Crank the clamp and snug it hand-tight.':G.carry?'Carry it to the open pipe end.':'Pick up the chain clamp off the skid by the pipe end.'}
  if(ph==='aim')return mouse?'Click the pipe end to hang it halfway over.':'Tap the pipe end to hang it halfway over.';
  if(ph==='crank')return G.hz>.09?'Tap the very end of the pipe to slide it halfway over.':G.crank>OVER?'Too tight: circle the other way to back it off.':G.crank>=SNUG?'Snug. Let go.':(mouse?'Drag circles clockwise to crank it snug.':'Circle your thumb clockwise to crank it snug.');
  if(ph==='shut')return G.shutDone?'Shoes are biting.':`Crank it shut: ${Math.max(1,Math.ceil(BITE-G.shut))} more turn${BITE-G.shut>1?'s':''}.`;

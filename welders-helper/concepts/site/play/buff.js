@@ -160,7 +160,7 @@ const st0=PLAY.start;PLAY.start=function(){build();fadeMats(PLAY.me);st0();
 // ---------- the job: walk up, buff, Griff looks it over
 const $=id=>document.getElementById(id);
 const S=PLAY.state;
-PLAY.ACTS.push({label:()=>G.result?(G.result.misses.length||G.result.flats.length?'Touch it up':'Buff it again'):'Buff the bevel',can:()=>ready&&PLAY.ready('buff')&&!(PLAY.job.land&&!PLAY.job.land.skipped&&!G.result)&&!PLAY.tool&&!S.busy&&S.x>.25&&S.x<1.4&&S.z>-1.5&&S.z<.6,run:()=>enter()});
+PLAY.ACTS.push({label:()=>G.result?(G.result.misses.length||G.result.flats.length?'Touch it up':'Buff it again'):'Buff the bevel',can:()=>ready&&PLAY.ready('buff')&&!PLAY.job.land&&!PLAY.tool&&!S.busy&&S.x>.25&&S.x<1.4&&S.z>-1.5&&S.z<.6,run:()=>enter()});
 // where your eyes go when you're on the tool: crouched at the end, a little above and to the right of the pipe
 // where you crouch: off the +x side of the end, facing it, a little back so your hands reach right round
 const STANCE={x:.55,z:-.42,yaw:Math.atan2(-.55,.42)-Math.PI};
