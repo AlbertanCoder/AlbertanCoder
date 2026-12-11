@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Welder's Helper · Play</title>
+<meta name="claude:search" content="A first-person 3D walk around a pipeline welding site on a snowy winter night, built for a phone, either way up. You steer with your left thumb, look with your right, switch to a third-person view, and step over the pipe. An orange tarp shelter glows with welding light beside a red pickup, a sideboom and a light tower.">
+<style>
+html,body{margin:0;height:100%;background:#07090c;color:#f2efe8;font:15px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{display:block;width:100%;height:100%}
+#touch{position:fixed;inset:0;z-index:1}
+.btn{position:fixed;z-index:3;font:700 14px system-ui,sans-serif;color:#f2efe8;background:rgba(12,14,18,.55);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:10px 14px;min-height:44px;min-width:44px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#camb{top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+#act{right:max(22px,calc(env(safe-area-inset-right) + 14px));bottom:max(40px,calc(env(safe-area-inset-bottom) + 30px));background:rgba(255,138,42,.9);color:#1a0d02;border:0;padding:16px 22px;font-size:16px;display:none}
+#fps{position:fixed;pointer-events:none;z-index:3;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));font:600 11px system-ui,sans-serif;color:rgba(242,239,232,.45)}
+#hint{position:fixed;pointer-events:none;z-index:2;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);font:600 13px system-ui,sans-serif;color:rgba(242,239,232,.75);background:rgba(12,14,18,.5);border-radius:999px;padding:8px 14px;transition:opacity 1s;white-space:nowrap}
+.ring{position:fixed;z-index:2;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.05);display:none;pointer-events:none}
+.knob{position:fixed;z-index:2;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.35);display:none;pointer-events:none}
+#load{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#07090c;color:rgba(242,239,232,.62);font-weight:600;transition:opacity .6s}
+#say{position:fixed;pointer-events:none;z-index:3;left:50%;bottom:max(70px,calc(env(safe-area-inset-bottom) + 60px));transform:translateX(-50%);max-width:min(560px,70vw);text-align:center;font:600 15px/1.35 system-ui,sans-serif;color:#f2efe8;background:rgba(12,14,18,.68);border-radius:12px;padding:9px 14px;opacity:0;transition:opacity .4s;pointer-events:none}
+#tdone{right:max(22px,calc(env(safe-area-inset-right) + 14px));bottom:max(40px,calc(env(safe-area-inset-bottom) + 30px));background:rgba(78,226,122,.9);color:#04140a;border:0;padding:14px 20px;display:none}
+#tback{right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:none}
+#cue{position:fixed;z-index:2;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #4ee27a;display:none;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<div id="touch"></div>
+<div class="ring" id="ring"></div><div class="knob" id="knob"></div>
+<button class="btn" id="camb">3rd person</button>
+<button class="btn" id="act"></button>
+<button class="btn" id="tdone">Done</button>
+<button class="btn" id="tback">Back</button>
+<div id="cue"></div>
+<div id="say"></div>
+<div id="fps"></div>
+<div id="hint">Left thumb: walk · Right thumb: look</div>
+<script>// on a computer: keys to walk, mouse to look and to work the tools; Esc backs out of a job
+if(matchMedia('(pointer:fine)').matches)document.getElementById('hint').innerHTML='<b>W A S D</b>: walk · <b>drag</b>: look · <b>E</b>: do the job · <b>C</b>: camera';
+addEventListener('keydown',e=>{if(e.code==='Escape'){const b=document.getElementById('tback');if(b&&b.style.display==='block')b.click()}});</script>
+<div id="load">Loading the site…</div>
+<script>// graphics level, decided before anything is built: phones get the light version unless Settings says otherwise (?gfx=low|high overrides)
+window.GFX=(()=>{const q=new URLSearchParams(location.search).get('gfx');if(q)return q;try{const s=JSON.parse(localStorage.getItem('wh-settings')||'{}');if(s.gfx)return s.gfx}catch(e){}return matchMedia('(pointer:coarse)').matches?'low':'high'})();window.LOW_GFX=window.GFX==='low';
+// day or night shift, picked on the title card and saved (wh-settings.shift); ?shift=day|night overrides. Parts read window.SHIFT while they build.
+window.SHIFT=(()=>{const q=new URLSearchParams(location.search).get('shift');if(q==='day'||q==='night')return q;try{const s=JSON.parse(localStorage.getItem('wh-settings')||'{}');if(s.shift==='day')return'day'}catch(e){}return'night'})();</script>
+<script>// the loading screen says what it's doing, shows any problem in plain words, and offers a way out if it stalls or the phone drops the picture
+(function(){let last=Date.now(),msg='Loading the site…';
+const B='<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" style="position:static" onclick="location.reload()">Reload</button><button class="btn" style="position:static" onclick="whFresh()">Clear saved copy and reload</button></div>';
+function show(t,btns){let e=document.getElementById('load');if(!e){e=document.createElement('div');e.id='load';document.body.appendChild(e)}e.style.opacity=1;e.innerHTML='<div style="text-align:center;max-width:82vw;line-height:1.4">'+t+(btns?B:'')+'</div>'}
+window.whFresh=function(){const a=navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(r=>Promise.all(r.map(x=>x.unregister()))):Promise.resolve(),b=window.caches?caches.keys().then(k=>Promise.all(k.map(n=>caches.delete(n)))):Promise.resolve();Promise.all([a,b]).catch(()=>{}).then(()=>location.replace(location.pathname+'?fresh='+Date.now()))};
+window.whLoadStep=function(t){last=Date.now();msg=t;if(!window.ready)show(t)};
+addEventListener('error',e=>{if(window.ready)return;const t=e.target,f=((e.filename||(t&&(t.src||t.href))||'')+'').split('/').pop();show('Hit a problem loading:<br><b>'+(e.message||('could not download '+f))+'</b>'+(e.lineno?'<br>('+f+' line '+e.lineno+')':''),true)},true);
+addEventListener('unhandledrejection',e=>{if(!window.ready)show('Hit a problem loading:<br><b>'+((e.reason&&e.reason.message)||e.reason)+'</b>',true)});
+document.addEventListener('webglcontextlost',e=>{e.preventDefault();show('The phone ran short of memory and dropped the picture.<br>Close other apps or tabs, then reload.',true)},true);
+const iv=setInterval(()=>{if(window.ready){clearInterval(iv);return}if(Date.now()-last>25000)show(msg+'<br><br>This is taking a long time: weak signal, or the phone is short of memory.',true)},2000)})();</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>if(window.THREE){whLoadStep('Loading the site… getting the 3D engine');THREE.DefaultLoadingManager.onProgress=(u,a,n)=>whLoadStep('Loading the site… '+a+' of '+n)}</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/Pass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../fp/assets/crew-model.js"></script>
+<script>window.PARTS={};window.STEPS=[];</script>
+<script src="parts/logo.js"></script>
+<script src="play/play.js"></script>
+<script src="play/ui.js"></script>
+<script src="play/thaw.js"></script>
+<script src="play/buff.js"></script>
+<script src="play/land.js"></script>
+<script src="play/lineup.js"></script>
+<script src="play/torch.js"></script>
+<script src="play/preheat.js"></script>
+<script src="play/welder.js"></script><script src="play/weld.js"></script>
+<script src="play/fitup.js"></script>
+<script src="play/crew_jobs.js"></script>
+<script src="play/runoff.js"></script>
+<script src="play/bench.js"></script>
+<script src="parts/tools.js"></script>
+<script src="parts/hands.js"></script>
+<script src="parts/truck.js"></script>
+<script src="parts/sideboom.js"></script>
+<script src="parts/crew.js"></script>
+<script src="parts/hoarding.js"></script>
+<script src="parts/night.js"></script>
+<script src="parts/sound.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>
