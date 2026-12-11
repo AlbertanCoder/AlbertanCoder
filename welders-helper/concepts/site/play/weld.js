@@ -340,5 +340,6 @@ const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.er
 window.WELD={G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
  beadGeo,beadMat:()=>BMAT,runPass,pass:()=>PASS,ROOTP,ROD,arcOn:()=>arcOn,arcPoint,later};
 window.__W={G,enter,finish,knockClamp,catchStub,handRod,stop,
+ spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test
  bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m);for(const k of['__RG','__HP','__BR'])if(window[k])window[k].bot(m)},amps:window.AMPS,jobs:(window.__W&&__W.jobs)||{}};
 })();
