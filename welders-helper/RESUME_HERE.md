@@ -3,6 +3,8 @@
 Read this first, then `NOTES.md` (the full build notes; the "Look and realism (owner decisions)" section is the current plan).
 The Desktop button "Welder's Helper - Pick Up Where I Left Off.bat" opens a fresh Claude window that reads this file.
 
+**CURRENT (2026-12-11): the 100% playable audit.** Shad rated the public game **3/10** upright on his iPhone and wants 8+. Plan approved: `~/.claude/plans/snoopy-inventing-lagoon-of-4d9ca55d-*.md`; checklist and clean-run count: `research/audit_2026-12-11.md`. Work the phases in order (0 tools, 1 never stuck, 2 tool under your thumb, 3 see the work, 4 real hand-lever cage clamp, 5 ten clean upright runs). Test like Shad plays: upright 390x844, real touches, screenshots, never the auto-players. Everything below this paragraph is older history.
+
 **Last saved:** 2026-12-11 (Part B: grind the root, hot pass, wire brush built and passing `check_play_full.py`, committed locally, not released yet). Before that: 2026-12-10 (Part A released: crew, Dylan, truck, day/night, open air). Earlier: 2026-12-09 (evening re-check: all free roam checks pass). All five look steps done and published. Shad answered on 2026-12-09: the clamp **stays red**, and the new look is **good, move on**. Now on Round 3, camera cuts (see the list at the bottom). Dylan's pickup, the hoe swing cut and the arc strike cut are done and published. Nothing marked CURRENT: waiting for Shad to play them (step 4). The session updates this file after every step.
 
 ## Before touching anything
