@@ -289,13 +289,18 @@ try:
         def fit(): fallback("fit", "__F.bot('fit',1)", 200)
         def gap(): fallback("gap", "__F.bot('gap',1)", 200)
         def preheat():
-            T(16); rest_second_thumb(True); cx, cy, rr = W * .55, H * .55, min(W, H) * .16; a = 0.0; ts("touchStart", cx + rr, cy, 2)
+            T(16); rest_second_thumb(True); g = E("__H.ring()")  # the clock ring on screen round the joint
+            if not g: hiccup("preheat: no clock ring on screen to put your thumb on")
+            cx, cy, rr = g["x"], g["y"], g["r"]; a = rng.uniform(0, 6.28); ts("touchStart", cx + rr * math.sin(a), cy - rr * math.cos(a), 2)
             for i in range(2400):
                 if job_done("preheat"): break
                 s = look()
                 if s["done"] and not E("__H.G.stick"):
-                    ts("touchEnd", i=2); shot("preheat_hot"); tap_el("#tdone"); T(60); ts("touchStart", cx + rr, cy, 2); continue
-                a += .3 * wob(); ts("touchMove", cx + rr * math.cos(a), cy + rr * math.sin(a), 2); T(1)
+                    ts("touchEnd", i=2); shot("preheat_hot"); tap_el("#tdone"); T(60); ts("touchStart", cx + rr * math.sin(a), cy - rr * math.cos(a), 2); continue
+                a += .2 * wob(); r2 = rr * (1 + (rng.uniform(-.2, .2) if STYLE == "sloppy" else 0)); ts("touchMove", cx + r2 * math.sin(a), cy - r2 * math.cos(a), 2); T(1)
+                if i > 8 and not s["done"]:
+                    t = E("__H.G.ph"); e = abs(math.atan2(math.sin(a - t), math.cos(a - t))) * rr; D["phoff"] = D.get("phoff", 0) + .05 if e > 25 else 0
+                    if D["phoff"] >= .5 and not D.get("off_preheat"): D["off_preheat"] = 1; hiccup(f"preheat: the flame is {e:.0f} px off your thumb for half a second", fatal=False)
                 if i == 150: shot("preheat_working")
             ts("touchEnd", i=2); rest_second_thumb(False); T(20)
         def dial(target):

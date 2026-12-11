@@ -104,7 +104,7 @@ function enter(){G.on=true;G.dir=1;G.glide=0;G.touched=false;G.bph=null;G.aim=nu
  PLAY.tool=TOOL;S.x=STANCE.x;S.z=STANCE.z;S.yaw=BODY.yaw0;S.pitch=-.3;TORCH.show(true);
  $('camb').style.display='none';$('tback').style.display='block';const d=$('tdone');doneLabel=d.textContent;d.textContent='Temp stick';d.style.display='none';
  if(!G.t)PLAY.say('Griff: Keep it moving. Both sides of the gap, a hand-width back.',4)}
-function leave(){G.dir=-1;G.glide=1;G.touch=false;G.pid=null;$('tback').style.display='none';const d=$('tdone');d.style.display='none';d.textContent=doneLabel;showPanel(false)}
+function leave(){drawRing(false);G.dir=-1;G.glide=1;G.touch=false;G.pid=null;$('tback').style.display='none';const d=$('tdone');d.style.display='none';d.textContent=doneLabel;showPanel(false)}
 function finish(){const r={time:Math.round(G.t),overheats:G.overs};r.line=r.overheats?`Griff: She's up to temp. You cooked it in ${r.overheats>1?'a couple of spots':'one spot'}, though. Keep that flame moving.`:"Griff: Stick melted at all four. That's 250 all the way round. Hand me a rod.";
  G.result=r;PLAY.job.preheat=r;leave();setTimeout(()=>PLAY.say(r.line,7),700);G.endT=6}
 // the 250 °F temp stick: touched at 12, 3, 6 and 9; it melts (tip goes shiny green) where the steel is hot enough, and only leaves a
@@ -119,6 +119,23 @@ function stepStick(dt){const s=G.stick;if(!s)return;s.t+=dt;const spots=[0,Math.
    if(s.cold.length){const l=s.cold.map(c=>c+" o'clock").join(' and ');PLAY.say(`Griff: Stick won't melt at ${l}. More heat there.`,5)}else finish()}}}
 // the heat ring: each clock position, as seen from where you stand
 function showPanel(on){if(panel&&panel._on!==on){panel._on=on;panel.style.display=on?'flex':'none'}}
+// the clock ring round the joint, on screen: the same clock as the panel (12 at the top, running clockwise). Put your thumb on it and
+// the flame goes to that o'clock; the white dot sits under your thumb. Seen side-on the joint itself is a thin sliver, too thin to
+// trace (audit 2026-12-11: the old circling count was 68 px off the thumb).
+let ring=null,rctx=null;const RS=2;
+function ringGeo(){const v=_rg.set(0,PY,0).project(cam),W=innerWidth,H=innerHeight,r=Math.round(Math.min(W,H)*.33);
+ const cx=Math.min(W-r-16,Math.max(r+16,(v.x+1)/2*W)),cy=Math.min(H-r-150,Math.max(r+120,(1-v.y)/2*H));return{x:cx,y:cy,r}}
+const _rg=new THREE.Vector3();
+function drawRing(on){if(!ring)return;if(!on){if(ring.style.display!=='none')ring.style.display='none';return}
+ const g=G.rc=ringGeo(),S2=(g.r+22)*2;if(ring.width!==S2*RS){ring.width=ring.height=S2*RS;ring.style.width=ring.style.height=S2+'px'}
+ ring.style.display='block';ring.style.left=(g.x-S2/2)+'px';ring.style.top=(g.y-S2/2)+'px';
+ const c=rctx,C=S2/2;c.setTransform(RS,0,0,RS,0,0);c.clearRect(0,0,S2,S2);
+ c.lineWidth=7;for(let k=0;k<NB;k++){const h=G.heat[k],a0=phOfBin(k)-Math.PI/NB,a1=a0+2*Math.PI/NB;
+  c.strokeStyle=h>HOT?'rgba(255,59,47,.85)':h>=GOOD?'rgba(78,226,122,.85)':h>.45?'rgba(255,177,59,.8)':'rgba(90,140,255,.7)';c.beginPath();c.arc(C,C,g.r,-Math.PI/2+a0,-Math.PI/2+a1);c.stroke()}
+ c.fillStyle='rgba(243,239,230,.9)';c.font='800 13px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+ for(const[n,a]of[[12,0],[3,Math.PI/2],[6,Math.PI],[9,Math.PI*1.5]])c.fillText(n,C+Math.sin(a)*(g.r-17),C-Math.cos(a)*(g.r-17));
+ const a=-Math.PI/2+G.ph;c.fillStyle='#fff';c.strokeStyle='#ff8a2a';c.lineWidth=3;c.beginPath();c.arc(C+Math.cos(a)*g.r,C+Math.sin(a)*g.r,13,0,7);c.fill();c.stroke()}
+function thumbAim(){const g=G.rc||ringGeo(),dx=G.sx-g.x,dy=G.sy-g.y;if(Math.hypot(dx,dy)<14)return;G.target=G.ph+wrapA(Math.atan2(dx,-dy)-G.ph)}
 function drawPanel(){const c=pctx,W=256,C=W/2;c.clearRect(0,0,W,W);const sx=1;// seen from where you stand (the +z side), the clock runs clockwise
  for(let k=0;k<NB;k++){const h=G.heat[k],a0=phOfBin(k)-Math.PI/NB,a1=a0+2*Math.PI/NB;
   c.strokeStyle=h>HOT?'#ff3b2f':h>=GOOD?'#4ee27a':h>.45?'#ffb13b':'#5a8cff';c.lineWidth=26;c.beginPath();
@@ -129,11 +146,13 @@ function drawPanel(){const c=pctx,W=256,C=W/2;c.clearRect(0,0,W,W);const sx=1;//
 addEventListener('DOMContentLoaded',()=>{
  const css=document.createElement('style');css.textContent=`
 #hpanel{position:fixed;z-index:3;display:none;pointer-events:none;flex-direction:column;align-items:center;gap:6px;left:max(14px,calc(env(safe-area-inset-left) + 8px));bottom:max(14px,calc(env(safe-area-inset-bottom) + 8px))}
+#hring{position:fixed;z-index:2;display:none;pointer-events:none}
 #hpanel canvas{width:128px;height:128px;border-radius:16px;background:rgba(11,18,38,.78);border:1px solid rgba(255,177,59,.35)}
 #hpanel .d{font:900 13px var(--ui-font,system-ui),sans-serif;letter-spacing:.04em;color:#f2efe8;background:rgba(11,18,38,.78);border-radius:10px;padding:4px 9px;text-align:center;max-width:180px}
 @media (orientation:portrait){#hpanel{left:auto;bottom:auto;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 100px)}#hpanel canvas{width:104px;height:104px}}`;document.head.appendChild(css);
  panel=document.createElement('div');panel.id='hpanel';panel.innerHTML='<canvas width="256" height="256"></canvas><div class="d"></div>';document.body.appendChild(panel);
  pctx=panel.querySelector('canvas').getContext('2d');ptxt=panel.querySelector('.d');
+ ring=document.createElement('canvas');ring.id='hring';document.body.appendChild(ring);rctx=ring.getContext('2d');
  $('tdone').addEventListener('click',e=>{if(G.on&&PLAY.tool===TOOL){e.stopPropagation();e.stopImmediatePropagation();tempStick()}},true);
  $('tback').addEventListener('click',()=>{if(G.on&&PLAY.tool===TOOL)leave()})});
 // ---------- thumb: circling turns the flame round the pipe (the same feel as buffing); the mouse: drag round
@@ -142,8 +161,8 @@ function circleStep(){const dx=G.sx-G.rx,dy=G.ry-G.sy;if(Math.hypot(dx,dy)<6)ret
 const ease=f=>f<.5?2*f*f:1-2*(1-f)*(1-f);
 const TOOL={body:true,crouch:false,// your own body poses itself round the torch (play/torch.js)
  ptr(type,e){if(type==='lost'){G.pid=null;G.touch=false;return}
-  if(type==='down'){G.touched=true;if(G.pid!=null||G.dir<0)return;G.pid=e.pointerId;G.sx=G.rx=e.clientX;G.sy=G.ry=e.clientY;G.rh=null;G.touch=true;G.target=G.ph;return}
-  if(e.pointerId!==G.pid)return;G.sx=e.clientX;G.sy=e.clientY;if(type==='up'){G.pid=null;G.touch=false}else circleStep()},
+  if(type==='down'){G.touched=true;if(G.pid!=null||G.dir<0)return;G.pid=e.pointerId;G.sx=G.rx=e.clientX;G.sy=G.ry=e.clientY;G.rh=null;G.touch=true;G.target=G.ph;thumbAim();return}
+  if(e.pointerId!==G.pid)return;G.sx=e.clientX;G.sy=e.clientY;if(type==='up'){G.pid=null;G.touch=false}else thumbAim()},
  cam(dt){G.glide=clamp(G.glide+G.dir*dt/.7,0,1);const f=ease(G.glide);if(G.dir>0)frame(dt);cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
   const P=portrait(),fb=P?78:62,fz=lerp(fb,CAMP[P?'p':'l'].fov,f);if(Math.abs(cam.fov-fz)>.01){cam.fov=fz;cam.updateProjectionMatrix()}
   if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;TORCH.show(false);$('camb').style.display='';if(G.s0)Object.assign(S,G.s0)}}};// back where you were standing, where the camera's gone back to
@@ -154,7 +173,7 @@ function stepPreheat(dt,t){if(!built)return;
  if(FROST.meshes[0].visible&&t-FROST.last>.25){FROST.last=t;paintFrost()}
  if(G.endT>0){G.endT-=dt;if(G.endT<=0&&PLAY.endCard&&!window.__W)PLAY.endCard()}// with the welding loaded the shift carries on
  if(!G.on){return}
- const live=G.dir>0&&G.glide>=1;if(live)G.t+=dt;showPanel(live);if(G.bot&&live)bot(dt);
+ const live=G.dir>0&&G.glide>=1;if(live)G.t+=dt;showPanel(live);drawRing(live&&!G.stick);if(G.bot&&live)bot(dt);
  // the flame chases your thumb round the pipe
  const d=G.target-G.ph,mx=W_MAX*dt;G.ph+=G.touch||G.bot?clamp(d,-mx,mx):0;G.ph=wrapA(G.ph);G.target=G.ph+wrapA(G.target-G.ph);
  const lit=live;
@@ -179,6 +198,6 @@ function bot(dt){G.target=G.ph+1.1*dt*6;if(G.pct>=1&&!G.stick&&!G.result)tempSti
 const st0=PLAY.start;PLAY.start=function(){build();st0();
  if(PLAY.before('preheat')){PLAY.job.clamp=true;G.result=PLAY.job.preheat={time:0,overheats:0,skipped:true,line:''}}// ?at= a later job: it's up to temp
 STEPS.push((dt,t)=>{HB.guard(CREW_CAP);stepPreheat(dt,t);HB.mark()})};
-window.__H={G,camp:CAMP,enter,leave,finish,tempStick,clampUp,clamp:()=>CLAMP,bot:m=>{G.bot=m},TEMP,GOOD,NB,HOT,CREW_CAP,sweat:SW,
+window.__H={ring:()=>G.rc,G,camp:CAMP,enter,leave,finish,tempStick,clampUp,clamp:()=>CLAMP,bot:m=>{G.bot=m},TEMP,GOOD,NB,HOT,CREW_CAP,sweat:SW,
  addHeat:(k,amt,cap)=>HB.add(k,amt,Math.min(cap??CREW_CAP,CREW_CAP))};// for the crew: add heat to bin k, never past GOOD+0.1
 })();

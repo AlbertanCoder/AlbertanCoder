@@ -37,6 +37,9 @@ def run(job):
         # the rim point at angle a, and the pipe's centre, on screen
         geo = lambda a: E(f"(()=>{{const P=a=>{{const v=a.project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}};"
                           f"return{{c:P(new THREE.Vector3(0,PY,{z})),r:P(new THREE.Vector3(Math.sin({a})*PR,PY+Math.cos({a})*PR,{z}))}}}})()")
+        if job == "preheat":  # the clock ring drawn round the joint: 12 at the top, clockwise
+            def geo(a, _g=[None]):
+                g = E("__H.ring()") or E("(T=>{tick(.05,1,true);return __H.ring()})()"); return {"c": [g["x"], g["y"]], "r": [g["x"] + math.sin(a) * g["r"], g["y"] - math.cos(a) * g["r"]]}
         def finger(a):  # on the rim if it's on screen, else along the same line from the centre, kept 24 px inside the edge
             g = geo(a); cx, cy = g["c"]; rx, ry = g["r"]; dx, dy = rx - cx, ry - cy; L = math.hypot(dx, dy) or 1
             k = 1.0
@@ -53,8 +56,9 @@ def run(job):
         a = .6; fx, fy, R = finger(a); ts("touchStart", fx, fy); T(4)
         e_move = []
         for i in range(60):  # one turn in 3 s
-            a += 2 * math.pi / 60; fx, fy, R = finger(a); ts("touchMove", fx, fy); T(1)
+            a += 2 * math.pi / 60; fx, fy, R = finger(a); ts("touchMove", fx, fy); E("new Promise(r=>requestAnimationFrame(()=>r(0)))"); T(1)  # the browser hands moves over on its next frame
             e_move.append(err(a, tool()) * R)
+            if i == 30: E("tick(.05,1,true)&&0"); pg.screenshot(path=str(root / "site" / "out" / f"thumb_{job}_{MODE}.png"))  # what you see mid-turn
         t0 = tool(); e_hold = []
         for i in range(30):
             T(1); e_hold.append(err(a, tool()) * R)

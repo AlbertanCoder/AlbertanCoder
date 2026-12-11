@@ -159,15 +159,17 @@ function screenDir(dx,dy){_cr.set(1,0,0).applyQuaternion(cam.quaternion);_cu.set
 const RAY=new THREE.Raycaster(),_v2=new THREE.Vector2();
 function ctrlAngle(){_v2.set(G.sx/innerWidth*2-1,1-G.sy/innerHeight*2);RAY.setFromCamera(_v2,cam);const o=RAY.ray.origin,d=RAY.ray.direction;if(Math.abs(d.z)<1e-4)return null;
  const k=-o.z/d.z;if(k<=0)return null;const x=o.x+d.x*k,y=o.y+d.y*k-PY;if(Math.hypot(x,y)<.03)return null;return Math.atan2(x,y)}
-function frame(){const P=portrait(),a=P?.42:.4,D=P?.54:.5,s=Math.sin(G.phc),c=Math.cos(G.phc);LK.set(s*PR*a,PY+c*PR*a,0);
- _e.set(.12+s*.1,.22+c*.1,-1).normalize();g1.p.copy(LK).addScaledVector(_e,D);LO_CAM.position.copy(g1.p);LO_CAM.lookAt(LK);g1.q.copy(LO_CAM.quaternion)}
+// the whole pipe end in view, held still, so your thumb can follow the rim all the way round (audit: the close sliding view put most of the
+// rim off screen and moved under your thumb). The gauge in the corner reads the land.
+function frame(){const P=portrait(),fov=P?54:38,vh=fov*Math.PI/360,hh=Math.atan(Math.tan(vh)*innerWidth/innerHeight),D=PR*1.22/Math.tan(Math.min(vh,hh));LK.set(0,PY,0);
+ _e.set(.1,.2,-1).normalize();g1.p.copy(LK).addScaledVector(_e,D);LO_CAM.position.copy(g1.p);LO_CAM.lookAt(LK);g1.q.copy(LO_CAM.quaternion)}
 const TOOL={body:true,
  ptr(type,e){if(type==='lost'){G.pid=null;G.touch=false;return}
   if(type==='down'){G.touched=true;if(G.pid!=null||G.dir<0)return;G.pid=e.pointerId;G.sx=e.clientX;G.sy=e.clientY;G.touch=true;const a=ctrlAngle();if(a!=null){G.target=a;if(G.phase==='grind')G.ph=a}return}
   if(e.pointerId!==G.pid)return;G.sx=e.clientX;G.sy=e.clientY;if(type==='up'){G.pid=null;G.touch=false}},
  cam(dt){G.glide=clamp(G.glide+G.dir*dt/.7,0,1);const f=ease(G.glide);
   if(G.dir>0){S.x=STANCE.x;S.z=STANCE.z;S.yaw=STANCE.yaw}
-  G.phc=wrapA(G.phc+wrapA(G.ph-G.phc)*(1-Math.exp(-dt*3)));frame();cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
+  frame();cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
   const P=portrait(),fz=lerp(P?78:62,P?54:38,f);if(Math.abs(cam.fov-fz)>.01){cam.fov=fz;cam.updateProjectionMatrix()}
   if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;GR.visible=FILE.visible=false;setFade(1);$('camb').style.display='';window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false)}}};
 // the rasp: a burst of filtered noise chopped by the file's teeth (Web Audio, no file to load)
