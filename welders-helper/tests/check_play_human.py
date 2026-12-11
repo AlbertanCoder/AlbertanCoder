@@ -1,0 +1,408 @@
+"""The human-like player: the whole game from the title screen, the way a first-timer plays it on a phone held upright.
+Real touches (or mouse/keys on a computer) only: no teleports, no auto-players, no code calls into the jobs. It decides what to do from what
+a person can see: the job card's words, the orange button, arrows and edge pointers on screen, and the thing each job puts in front of you
+(the pipe end, the crater, Griff's glove, the dial...). The game's state is read only to know where those things are on screen.
+
+The hiccup detector (the plan's rules) stops the run at the first hiccup, with a screenshot and the reason:
+  stuck (8 s with no orange button, no tool in your hands, no panel, and no arrow or pointer on screen) · the card and the button disagree
+  · a caption or banner covers the button or another message · the tool is more than 25 px off your thumb for half a second (rim jobs)
+  · a job takes more than its time budget · any console error.
+Steps still being rebuilt (the clamp's hi-lo screws, the gap) are played by the game's own auto-player and the run is then marked
+NOT CLEAN: it can't count toward the 10 clean runs until those steps are hand-played too.
+
+Usage (from welders-helper/): python -I tests/check_play_human.py [--mode=upright|phone|desktop] [--seed=N] [--style=careful|sloppy|
+  twothumbs|backout|straytaps|mix] [--url=...] [--stop=<job title>]   -> concepts/site/out/human_<mode>_<seed>/ (pictures + sheet.png)"""
+import sys, pathlib, threading, functools, http.server, socketserver, time, math, json, random
+from playwright.sync_api import sync_playwright
+sys.stdout.reconfigure(encoding="utf-8")
+root = pathlib.Path(__file__).resolve().parent.parent / "concepts"
+opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); MODE = opt.get("mode", "upright"); SEED = int(opt.get("seed", "1"))
+W, H = {"phone": (844, 390), "upright": (390, 844)}.get(MODE, (1280, 720)); TOUCH = MODE in ("phone", "upright")
+rng = random.Random(SEED)
+STYLES = ["careful", "sloppy", "twothumbs", "backout", "straytaps"]
+STYLE = opt.get("style", "mix"); STYLE = STYLES[(SEED - 1) % len(STYLES)] if STYLE == "mix" else STYLE
+out = root / "site" / "out" / f"human_{MODE}_{SEED}"; out.mkdir(parents=True, exist_ok=True)
+for f in out.glob("*.png"): f.unlink()
+srv = None; url = opt.get("url")
+if not url:
+    class Q(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"
+url += ("&" if "?" in url else "?") + f"manual=1&ui=1&seed={SEED}"
+lock = root / "site" / "out" / ".render.lock"
+while True:
+    try: lock.mkdir(); break
+    except FileExistsError:
+        if time.time() - lock.stat().st_mtime > 300: lock.rmdir()
+        else: time.sleep(2)
+class Hiccup(Exception): pass
+fallbacks = []; log = []; shots = []
+def say(*a): s = " ".join(str(x) for x in a); log.append(s); print(s, flush=True)
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=TOUCH, is_mobile=TOUCH)
+        pg = ctx.new_page(); cdp = ctx.new_cdp_session(pg); errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
+        pg.goto(url); pg.wait_for_function("window.ready===true", timeout=300000)
+        E = pg.evaluate
+        clock = [0.0]
+        # ---------------- what's on screen
+        SCREEN = """(()=>{const t=id=>{const e=typeof id==='string'?document.getElementById(id):id;if(!e)return null;const s=getComputedStyle(e);
+          if(s.display==='none'||+s.opacity<.05||s.visibility==='hidden')return null;const r=e.getBoundingClientRect();if(r.width<2)return null;
+          return{t:e.innerText.replace(/\\n+/g,' | ').slice(0,160),r:[r.x,r.y,r.right,r.bottom]}};
+          const cones=[];scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'&&o.material&&o.material.color&&o.material.color.r>.9&&o.material.color.b<.4){let v=true,q=o;while(q){if(!q.visible)v=false;q=q.parent}
+            if(v){const w=o.getWorldPosition(new THREE.Vector3()),s=w.clone().project(cam);cones.push({x:w.x,z:w.z,on:Math.abs(s.x)<.95&&Math.abs(s.y)<.95&&s.z<1})}}});
+          const ptr=[...document.querySelectorAll('[data-guide]')].filter(e=>getComputedStyle(e).display!=='none').map(e=>({x:+e.dataset.x,z:+e.dataset.z}));
+          const panel=!!(window.AMPS&&AMPS.on())||!!(document.getElementById('sigpad')&&getComputedStyle(document.getElementById('sigpad')).display!=='none');
+          return{card:t('uiJob'),act:t('act'),say:t('say'),ban:t('uiBanner'),done:t('tdone'),back:t('tback'),wb:t('wbtn'),end:t('endcard'),
+            tool:!!PLAY.tool,panel,cones,ptr,x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,paused:!!PLAY.paused,title:UI&&UI.screen}})()"""
+        def look(): return E(SCREEN)
+        def shot(name):
+            E("tick(.05,1,true)&&0"); k = len(shots) + 1; f = out / f"{k:03d}_{name}.png"; pg.screenshot(path=str(f)); shots.append(f); return f
+        # ---------------- the hiccup detector, run every step
+        D = {"stuck": 0.0, "job": None, "jobT": 0.0, "off": 0.0}
+        BUDGET = 240.0  # game seconds for any one job, generous; a careful thumb takes 10-120
+        def card_title(s): return (s["card"]["t"].split(" | ")[1] if s["card"] and " | " in s["card"]["t"] else "")
+        def hit(a, c): return a and c and not (a["r"][2] <= c["r"][0] or c["r"][2] <= a["r"][0] or a["r"][3] <= c["r"][1] or c["r"][3] <= a["r"][1])
+        KEEP = "keep-going" in opt  # baseline audits: log the hiccups you can carry on from, stop only when truly stuck
+        def hiccup(why, fatal=True):
+            f = shot("HICCUP"); say(f"HICCUP at {clock[0]:.1f} s ({card_title(look()) or '-'}): {why}  [{f.name}]")
+            if fatal or not KEEP: raise Hiccup(why)
+        def watch(dt):
+            if errs: hiccup("console error: " + errs[0][:200])
+            s = look()
+            if s["title"] or s["paused"] or s["end"]: D["stuck"] = 0; return s
+            ct = card_title(s)
+            if ct != D["job"]: D["job"] = ct; D["jobT"] = 0.0
+            D["jobT"] += dt
+            if D["jobT"] > BUDGET: hiccup(f"the job '{ct}' has taken over {BUDGET:.0f} s")
+            on_screen_pointer = any(c["on"] for c in s["cones"]) or bool(s["ptr"])
+            if s["act"] or s["tool"] or s["panel"] or s["wb"] or on_screen_pointer: D["stuck"] = 0.0
+            else:
+                D["stuck"] += dt
+                if D["stuck"] > 8: hiccup("stuck: 8 s with no orange button, no tool in hand and no arrow or pointer on screen")
+            k = (s["ban"] or {}).get("t", "")[:20] + (s["say"] or {}).get("t", "")[:20] + str(bool(s["act"]))
+            if k != D.get("ovk"):  # report each overlap once
+                D["ovk"] = k
+                if hit(s["ban"], s["act"]): hiccup("the banner covers the orange button", fatal=False)
+                if hit(s["say"], s["act"]): hiccup("a caption covers the orange button", fatal=False)
+                if hit(s["ban"], s["say"]): hiccup(f"the banner covers the caption ('{s['say']['t'][:50]}')", fatal=False)
+            return s
+        def T(n=1, draw=False):  # step the world n frames of 50 ms, watching for hiccups every 4 frames
+            while n > 0:
+                k = min(4, n); n -= k
+                E(f"tick(.05,{k},{'true' if draw and n == 0 else 'false'})&&0"); clock[0] += .05 * k; watch(.05 * k)
+        # ---------------- hands
+        def ts(kind, x=0, y=0, i=5):
+            if TOUCH:
+                pts = {} if not hasattr(ts, "held") else ts.held
+                if kind == "touchEnd": pts.pop(i, None)
+                else: pts[i] = (x, y)
+                ts.held = pts
+                cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": v[0], "y": v[1], "id": k} for k, v in pts.items()]})
+            elif i in (5, 2):
+                if kind == "touchStart": pg.mouse.move(x, y); pg.mouse.down()
+                elif kind == "touchMove": pg.mouse.move(x, y)
+                else: pg.mouse.up()
+        def tap(x, y): ts("touchStart", x, y); T(1); ts("touchEnd"); T(1)
+        def tap_el(sel):
+            r = E(f"(()=>{{const e=document.querySelector({json.dumps(sel)});if(!e||getComputedStyle(e).display==='none')return null;const r=e.getBoundingClientRect();return r.width?[r.x+r.width/2,r.y+r.height/2]:null}})()")
+            if r: tap(*r)
+            return r
+        def press_act():
+            if TOUCH or rng.random() < .5: return tap_el("#act")
+            pg.keyboard.press("KeyE"); T(2); return True
+        thumb2 = [False]
+        def rest_second_thumb(on):  # style twothumbs: a left thumb resting low-left while you work
+            if STYLE != "twothumbs" or not TOUCH or on == thumb2[0]: return
+            if on: ts("touchStart", W * .12, H * .9, 9)
+            else: ts("touchEnd", i=9)
+            thumb2[0] = on
+        def stray_tap():
+            if STYLE == "straytaps" and rng.random() < .25: tap(rng.uniform(.1, .9) * W, rng.uniform(.25, .75) * H); T(4)
+        def wob(): return 1 + (rng.uniform(-.15, .15) if STYLE == "sloppy" else rng.uniform(-.03, .03))
+        def proj(x, y, z):
+            return E(f"(()=>{{const v=new THREE.Vector3({x},{y},{z}).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight,v.z<1]}})()")
+        # ---------------- walking: look for the orange arrow (or the edge pointer), walk to it
+        GAIN = [None]
+        def drag_look(px):
+            x0, y0 = W * .75, H * .45; ts("touchStart", x0, y0, 3) if TOUCH else (pg.mouse.move(x0, y0), pg.mouse.down())
+            for i in range(1, 7):
+                ts("touchMove", x0 + px * i / 6, y0, 3) if TOUCH else pg.mouse.move(x0 + px * i / 6, y0); T(1)
+            ts("touchEnd", i=3) if TOUCH else pg.mouse.up(); T(2)
+        def turn_to(yw):
+            if GAIN[0] is None:
+                y0 = look()["yaw"]; drag_look(60); GAIN[0] = (look()["yaw"] - y0) / 60 or -.0052
+            for _ in range(8):
+                e = math.atan2(math.sin(yw - look()["yaw"]), math.cos(yw - look()["yaw"]))
+                if abs(e) < .1: return
+                drag_look(max(-260, min(260, e / GAIN[0])))
+        def step_walk(dx, dz, k):
+            turn_to(math.atan2(-dx, -dz))
+            if TOUCH: ts("touchStart", W * .2, H * .8, 1); ts("touchMove", W * .2, H * .8 - 55, 1); T(k); ts("touchEnd", i=1)
+            else: pg.keyboard.down("KeyW"); T(k); pg.keyboard.up("KeyW")
+            T(2)
+        def find_pointer():
+            s = look()
+            for c in s["cones"]:
+                if c["on"]: return c
+            if s["ptr"]: return s["ptr"][0]
+            return None
+        def walk_until_button(why, max_legs=40):
+            """Walk toward the arrow/pointer until the orange button comes up. Turn round to look for it if none is on screen."""
+            last = None; blocked = 0
+            for leg in range(max_legs):
+                s = look()
+                if s["act"]: return True
+                tgt = find_pointer()
+                if not tgt:
+                    step = 110; turns = int(2 * math.pi / abs((GAIN[0] or -.0052) * step)) + 1
+                    for k in range(turns):  # look all the way round for it, like a person would
+                        drag_look(step); tgt = find_pointer()
+                        if tgt: break
+                if not tgt: hiccup(f"{why}: no arrow or pointer anywhere, even turning all the way round")
+                dx, dz = tgt["x"] - s["x"], tgt["z"] - s["z"]; d = math.hypot(dx, dz)
+                if last and math.hypot(s["x"] - last[0], s["z"] - last[1]) < .03:
+                    blocked += 1; a = math.atan2(-dx, -dz) + (1.2 if blocked % 2 else -1.2); step_walk(-math.sin(a), -math.cos(a), 10)  # side-step round it
+                    if blocked > 6: hiccup(f"{why}: can't walk to the arrow at ({tgt['x']:.1f},{tgt['z']:.1f}), blocked at ({s['x']:.2f},{s['z']:.2f})")
+                else: blocked = 0
+                last = (s["x"], s["z"])
+                if d < .35:  # at the arrow and still no button: step round it a little
+                    step_walk(math.cos(leg), math.sin(leg), 4); continue
+                step_walk(dx, dz, max(2, min(16, int(d / .07))))
+            hiccup(f"{why}: walked {max_legs} legs and the orange button never came up")
+        def maybe_backout(name):
+            if STYLE == "backout" and rng.random() < .5 and look()["back"]:
+                say(f"   (backs out of {name} mid-way, then comes back)"); tap_el("#tback"); T(30)
+                s = look()
+                if not s["act"]: walk_until_button(f"coming back to {name}")
+                press_act(); T(30)
+        # ---------------- the rim jobs: your thumb round the pipe end (or the joint)
+        def rim_job(name, z, done_js, ph_js=None, inner=1.0, turns=40, then_done=True):
+            T(16); rest_second_thumb(True)
+            a = rng.uniform(0, 6.28); backed = False; t_off = 0.0
+            for lap in range(turns):
+                g = E(f"(()=>{{const P=v=>{{const s=v.project(cam);return[(s.x+1)/2*innerWidth,(1-s.y)/2*innerHeight]}};return{{c:P(new THREE.Vector3(0,PY,{z}))}}}})()")
+                def fpos(a):
+                    r = proj(math.sin(a) * PR_ * inner, PY_ + math.cos(a) * PR_ * inner, z); cx, cy = g["c"]; dx, dy = (r[0] - cx) * wob(), (r[1] - cy) * wob()
+                    k = 1.0
+                    for lim, d, c0 in ((W - 24, dx, cx), (24, dx, cx), (H - 24, dy, cy), (24, dy, cy)):
+                        if d and ((lim > c0 and d > 0) or (lim < c0 and d < 0)): k = min(k, (lim - c0) / d)
+                    return cx + dx * max(.05, k), cy + dy * max(.05, k), math.hypot(r[0] - cx, r[1] - cy)
+                x, y, R = fpos(a); ts("touchStart", x, y, 2); T(3)
+                steps = 60 if STYLE != "sloppy" else rng.randint(40, 90)
+                for i in range(steps):
+                    a += 2 * math.pi / steps * (1 if STYLE != "sloppy" or rng.random() > .1 else -.5); x, y, R = fpos(a); ts("touchMove", x, y, 2); T(1)
+                    if ph_js and i > 6:
+                        t = E(ph_js); e = abs(math.atan2(math.sin(a - t), math.cos(a - t))) * min(R, min(W, H) / 2)
+                        t_off = t_off + .05 if e > 25 else 0.0
+                        if t_off >= .5 and not D.get("off_" + name): D["off_" + name] = 1; hiccup(f"{name}: the tool is {e:.0f} px off your thumb for half a second", fatal=False)
+                    if STYLE == "sloppy" and rng.random() < .02: T(rng.randint(4, 12))
+                ts("touchEnd", i=2); T(4)
+                if lap == 0: shot(f"{name}_working")
+                if not backed and lap == 1: backed = True; maybe_backout(name)
+                if E(done_js): break
+                s = look()
+                if then_done and s["done"]: tap_el("#tdone"); T(30)
+                if E(done_js): break
+                stray_tap()
+            rest_second_thumb(False)
+        PR_ = E("PR"); PY_ = E("PY")
+        # ---------------- the jobs, chosen by what the card says
+        def job_done(n): return E(f"!!PLAY.job.{n}")
+        def do_until(n, fn, limit=60):
+            for _ in range(limit):
+                if job_done(n): return
+                fn()
+            hiccup(f"{n}: still not done after trying {limit} times")
+        def frost(): rim_job("frost", .02, "!!PLAY.job.thaw", "__T.G.ph")
+        def buff(): do_until("buff", lambda: (rim_job("buff", 0, "!!PLAY.job.buff", "__B.G.ph"), (not job_done("buff") and look()["act"]) and (press_act(), T(20))), 6)
+        def land():
+            rim_job("land", 0, "!!PLAY.job.land||__LD.G.phase==='file'", "__LD.G.ph")
+            if not job_done("land"): rim_job("land_file", 0, "!!PLAY.job.land", None, inner=.93)
+        def hang():
+            T(10)
+            if look()["tool"]: pass
+            s = look()
+            # aim: tap the pipe end you can see
+            x, y, ok = proj(0, PY_ + PR_ * .5, .01)  # where a person taps "the pipe end": on the end itself
+            if not ok or not (0 < x < W and 0 < y < H): hiccup("hang: the pipe end isn't on screen to tap")
+            tap(x, y); T(20)
+            if "Tap the pipe end" in ((look()["card"] or {}).get("t") or ""):
+                hiccup("hang: tapped the pipe end and nothing happened (only the outside of the pipe near the end counts)", fatal=False)
+                x, y, ok = proj(0, PY_ + PR_, .01); tap(x, y + 8); T(20)
+            shot("hang_aimed")
+            # crank: thumb circles till Kurt says snug, then let go
+            cx, cy, r = W * .5, H * .62, 55; ts("touchStart", cx, cy - r, 2); a = 0.0
+            for i in range(200):
+                a += 2 * math.pi / 16 * wob(); ts("touchMove", cx + math.sin(a) * r, cy - math.cos(a) * r, 2); T(1)
+                if "Let go" in ((look()["card"] or {}).get("t") or ""): break
+            ts("touchEnd", i=2); T(40)
+        def signal():
+            T(20); KEYS = {"hoist": "ArrowUp", "lower": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "stop": "Space"}
+            def screen_of(w): return w if w not in ("left", "right") else E(f"__L.worldSide('{w}')==='{w}'?'{w}':'{'left' if w == 'right' else 'right'}'")
+            held = None; gest = None; ga = 0.0; wait = 0.0
+            def hold(s_):
+                if TOUCH:
+                    r = E(f"(()=>{{const e=document.querySelector('#sigpad [data-s={s_}]').getBoundingClientRect();return[e.x+e.width/2,e.y+e.height/2]}})()"); ts("touchStart", r[0], r[1], 2)
+                else: pg.keyboard.down(KEYS[s_])
+            def let_go(s_):
+                if TOUCH: ts("touchEnd", i=2)
+                else: pg.keyboard.up(KEYS[s_])
+            for i in range(2400):  # reading the target panel like a player would
+                L = E("({ex:__L.G.ex||0,ey:__L.G.ey||0,vx:__L.L.vx,vy:__L.L.vy,sig:__L.G.sig,stopT:__L.G.stopT||0,done:!!__L.G.result})")
+                if L["done"] or job_done("lineup"): break
+                ex, ey, vx, vy = L["ex"], L["ey"], L["vx"], L["vy"]; px, py = ex + vx * 1.6, ey + vy * 1.2; want = None
+                if abs(py) > .025: want = "lower" if py > 0 else "hoist"
+                elif abs(px) > .025: want = "right" if px < 0 else "left"
+                elif abs(vx) > .02: want = "stop"
+                if math.hypot(ex, ey) < .022 and abs(vx) < .03 and abs(vy) < .03: want = None
+                if want == "stop" and L["sig"] == "stop" and L["stopT"] > .3: want = None
+                close = (want in ("hoist", "lower") and abs(ey) < .1) or (want in ("left", "right") and abs(ex) < .15); wait -= .05
+                if close:
+                    if gest == want and ga > max(.1, min(.6, 6 * (abs(ey) if want in ("hoist", "lower") else abs(ex)))): want = None; wait = 1.4
+                    elif gest != want and wait > 0: want = None
+                if want != gest:
+                    if held: let_go(held); held = None
+                    gest, ga = want, 0.0
+                    if want: held = screen_of(want); hold(held)
+                if want: ga += .05
+                T(1)
+                if i == 120: shot("signal_working")
+            if held: let_go(held)
+            T(40)
+        def fallback(name, js, n):
+            fallbacks.append(name); say(f"   NOT HAND-PLAYED: {name} (being rebuilt in Phase 4), the game's auto-player does it")
+            E(js)
+            for _ in range(n):
+                if job_done(name): return
+                T(20)
+            hiccup(f"{name}: never finished")
+        def fit(): fallback("fit", "__F.bot('fit',1)", 200)
+        def gap(): fallback("gap", "__F.bot('gap',1)", 200)
+        def preheat():
+            T(16); rest_second_thumb(True); cx, cy, rr = W * .55, H * .55, min(W, H) * .16; a = 0.0; ts("touchStart", cx + rr, cy, 2)
+            for i in range(2400):
+                if job_done("preheat"): break
+                s = look()
+                if s["done"] and not E("__H.G.stick"):
+                    ts("touchEnd", i=2); shot("preheat_hot"); tap_el("#tdone"); T(60); ts("touchStart", cx + rr, cy, 2); continue
+                a += .3 * wob(); ts("touchMove", cx + rr * math.cos(a), cy + rr * math.sin(a), 2); T(1)
+                if i == 150: shot("preheat_working")
+            ts("touchEnd", i=2); rest_second_thumb(False); T(20)
+        def dial(target):
+            for _ in range(10):
+                d = target - E("AMPS.amps")
+                if abs(d) <= 3: break
+                cx, cy, rad = E("(()=>{const r=document.querySelector('#apanel canvas').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2,r.width*.36]})()")
+                turn = max(-.9, min(.9, d / 30)) * 2 * math.pi; ts("touchStart", cx, cy - rad, 2); T(1)
+                for i in range(1, 13): a2 = turn * i / 12; ts("touchMove", cx + math.sin(a2) * rad, cy - math.cos(a2) * rad, 2); T(1)
+                ts("touchEnd", i=2); T(2)
+            for _ in range(20):
+                d = target - E("AMPS.amps")
+                if d == 0: break
+                tap_el("#apanel .up" if d > 0 else "#apanel .dn")
+            shot("amps_dialed"); tap_el("#apanel .set"); T(30)
+        def amps(): T(20); dial(E("AMPS.A.want"))
+        def helper(name):
+            T(30)
+            for i in range(900):
+                if job_done(name): return
+                g = E("(()=>{const G=__W.G;return{ph:G.ph,stub:!!G.stubOut&&!G.caught,handed:!!G.handed,held:!!G.held,amps:AMPS.on()?{mode:AMPS.A.mode,ask:AMPS.A.ask,base:AMPS.A.base}:null}})()")
+                s = look(); ph = g["ph"]
+                if g["amps"] and g["amps"]["mode"] == "call": T(12); dial(g["amps"]["base"] + g["amps"]["ask"]); continue
+                if s["wb"]: T(rng.randint(6, 16)); say(f"   taps '{s['wb']['t']}'"); tap_el("#wbtn"); T(4); continue
+                if ph in ("stub", "final") and g["stub"]:
+                    T(rng.randint(6, 14)); sp = E("__W.spots().stub")
+                    if not sp or not sp[2] or not (0 < sp[0] < W and 0 < sp[1] < H): hiccup(f"{name}: Griff's hot stub isn't on screen to tap", fatal=False); T(20); continue
+                    tap(sp[0], sp[1]); continue
+                if ph == "feather":
+                    T(6); c = E("__W.spots().crater"); cx, cy = c[0], c[1]; rad = 45 * wob(); ts("touchStart", cx, cy - rad, 2)
+                    for k in range(1, 50): a = k * .46; ts("touchMove", cx + math.sin(a) * rad, cy - math.cos(a) * rad, 2); T(1)
+                    ts("touchEnd", i=2); T(4); continue
+                if ph == "rod" and not g["handed"]:
+                    T(rng.randint(6, 12)); sp = E("__W.spots()")
+                    for k in ("can", "glove"):
+                        if not sp[k][2] or not (0 < sp[k][0] < W and 0 < sp[k][1] < H): hiccup(f"{name}: the {'rod can' if k == 'can' else 'glove'} isn't on screen", fatal=False)
+                    if not g["held"]: tap(sp["can"][0], sp["can"][1]); T(4); sp = E("__W.spots()")
+                    tap(sp["glove"][0], sp["glove"][1]); T(6); continue
+                if i == 60: shot(f"{name}_watching")
+                T(10)
+            hiccup(f"{name}: still going after {900} tries")
+        def drag_root(name, done_js):
+            T(16); rest_second_thumb(True)
+            for lap in range(30):
+                if E(done_js): break
+                s = look()
+                if s["done"] and lap > 4: tap_el("#tdone"); T(30); continue
+                d = E("(()=>{const G=__RG.G,s=Math.sin(G.ph),c=Math.cos(G.ph),P=v=>{const q=v.project(cam);return[(q.x+1)/2*innerWidth,(1-q.y)/2*innerHeight]},"
+                      "a=P(new THREE.Vector3(s*PR,PY+c*PR,0)),b=P(new THREE.Vector3(Math.sin(G.ph+.05)*PR,PY+Math.cos(G.ph+.05)*PR,0));return[a[0],a[1],b[0]-a[0],b[1]-a[1]]})()")
+                L = math.hypot(d[2], d[3]) or 1; ux, uy = d[2] / L, d[3] / L; sg = 1 if (lap // 6) % 2 == 0 else -1
+                x, y = min(W - 30, max(30, d[0])), min(H - 30, max(30, d[1])); ts("touchStart", x, y, 2); T(1)
+                for k in range(1, 25): ts("touchMove", x + ux * sg * 6 * k * wob(), y + uy * sg * 6 * k * wob(), 2); T(2)
+                ts("touchEnd", i=2); T(2)
+                if lap == 2: shot(f"{name}_working")
+            rest_second_thumb(False); T(20)
+        def grind(): drag_root("grind", "!!PLAY.job.rootgrind")
+        def brush(): drag_root("brush", "!!PLAY.job.brush1")
+        # the card's title -> what a person does once the job's in their hands
+        JOBS = [("DRY THE FROST OFF", "thaw", frost), ("BUFF THE BEVEL", "buff", buff), ("PUT THE LAND ON", "land", land),
+                ("HANG THE CLAMP", "hang", hang), ("SIGNAL THE JOINT IN", "lineup", signal), ("CRANK IT SHUT", "fit", fit),
+                ("WEDGE THE GAP", "gap", gap), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps),
+                ("HELP GRIFF ON THE ROOT", "root", lambda: helper("root")), ("GRIND THE ROOT", "rootgrind", grind),
+                ("HOT PASS", "hot", None), ("WIRE-BRUSH", "brush1", brush)]
+        # ---------------- play
+        say(f"human player: {MODE} {W}x{H}, seed {SEED}, style {STYLE}")
+        shot("title")
+        if TOUCH: pg.locator("#uiTitle .uiB.main").tap()
+        else: pg.locator("#uiTitle .uiB.main").click()
+        pg.wait_for_timeout(3500); T(40); shot("start")
+        t0 = time.time(); guard = 0
+        while True:
+            guard += 1
+            if guard > 80: hiccup("the run went round 80 times without reaching the end")
+            s = look()
+            if s["end"]: shot("end"); say("reached the end card"); break
+            ct = card_title(s); job = next((j for j in JOBS if ct.upper().startswith(j[0])), None)
+            if not job: T(20); continue
+            title, name, fn = job
+            if fn is None:  # the hot pass: amps first, then rods
+                fn = amps if "WELDER" in ((s["card"] or {}).get("t") or "").upper() or E("__HP.H.ph") == "amps" else (lambda: helper("hot"))
+            say(f"-- {ct} ({clock[0]:.0f} s): card says: {(s['card'] or {}).get('t','')[:120]}")
+            if s["tool"]:  # still in your hands from last time round: carry on
+                fn(); T(30); continue
+            if not s["act"]: walk_until_button(ct)
+            s = look(); label = s["act"]["t"]
+            if label.upper().startswith(("BUFF IT AGAIN", "TOUCH IT UP", "SIGNAL IT AGAIN")) and not ct.upper().startswith(("BUFF", "SIGNAL")):
+                hiccup(f"the card says '{ct}' but the orange button offers '{label}'", fatal=False)
+            shot(name + "_button"); press_act(); T(30)
+            if name == "hang" and not look()["tool"]:  # picked it up off the skid: now carry it to the end
+                s = look()
+                if not s["act"]: walk_until_button("carrying the clamp to the pipe end")
+                shot("hang_carry"); press_act(); T(30)
+            if not look()["tool"] and not look()["panel"]: hiccup(f"tapped '{label}' and nothing came into your hands")
+            shot(name + "_view"); fn(); T(30); shot(name + "_after")
+            if opt.get("stop") and ct.upper().startswith(opt["stop"].upper()): break
+        say(f"took {time.time() - t0:.0f} s real time, {clock[0]:.0f} s game time")
+except Hiccup as h:
+    pass
+finally:
+    try: lock.rmdir()
+    except Exception: pass
+    if srv: srv.shutdown()
+    try:  # the contact sheet: every picture of the run, small, in order
+        from PIL import Image, ImageDraw
+        ims = [Image.open(f) for f in shots]
+        if ims:
+            s = .34 if H > W else .3; w, h = int(ims[0].width * s), int(ims[0].height * s); cols = 10 if H > W else 6
+            sh = Image.new("RGB", (w * cols, (h + 14) * ((len(ims) + cols - 1) // cols)), "black"); dr = ImageDraw.Draw(sh)
+            for i, (im, f) in enumerate(zip(ims, shots)):
+                x, y = (i % cols) * w, (i // cols) * (h + 14); sh.paste(im.resize((w, h)), (x, y)); dr.text((x + 2, y + h), f.stem[:28], fill="white")
+            sh.save(out / "sheet.png")
+    except Exception as e: print("sheet:", e)
+clean = not any("HICCUP" in l for l in log) and any("reached the end card" in l for l in log) and not fallbacks
+(out / "log.txt").write_text("\n".join(log), encoding="utf-8")
+print("RESULT:", "CLEAN RUN" if clean else ("HICCUP" if any("HICCUP" in l for l in log) else ("FINISHED, NOT CLEAN (auto-played: " + ", ".join(fallbacks) + ")" if fallbacks else "DID NOT FINISH")), f"-> {out}")
+sys.exit(0 if clean else 1)
