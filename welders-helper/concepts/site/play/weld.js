@@ -128,7 +128,7 @@ function stance(ph,tip){if(!griff||G.handsOff)return;const c=Math.cos(ph),top=G.
  if(top!==G.top){G.top=top;griff.setMode(top?'idle':'crouch');G.lnA=0}
  if(tip&&griff.bones.Head){const hd=griff.bones.Head.getWorldPosition(V(0,0,0)).distanceTo(tip);G.lnA=Math.max(-.5,Math.min(.15,(G.lnA||0)+(hd<.36?-.015:hd>.5?.005:0)))}
  const low=Math.max(0,-c);/* from about 4 o'clock down he sinks lower and leans in, to look at the puddle from beside and below */
- griff.drop&&griff.drop(top?0:.13*Math.min(1,low/.5));
+ griff.drop&&griff.drop(top?0:.13*Math.min(1,low/.5)+.12*Math.max(0,(low-.6)/.4))/* round 2: down under the weld at the bottom, looking up at it */;
  griff.lean&&griff.lean(Math.max(0,(top?.42:.08+.3*Math.min(1,low/.6))+(G.lnA||0)));
  if(top)griff.reach('l',V(sideSign()*.16,PY+PR+.012,sideSign()*.26));/* standing: flat on the pipe at his own left, not across his body */
  else griff.reach('l',null)}/* crouched: his free arm rests on his knee, clear of his face */
@@ -245,14 +245,14 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
  if(G.fly){G.fly.f+=dt/.55;const f=Math.min(1,G.fly.f),b=V(sideSign()*1.15,.2,-.55);STUB.visible=true;STUB.position.lerpVectors(G.fly.p,b,f);STUB.position.y+=Math.sin(f*Math.PI)*.18;STUB.rotation.set(f*9,f*4,0);if(f>=1){G.fly=null;STUB.visible=false}}
  if(G.cool>0){G.cool=Math.max(0,G.cool-dt/8)}
  if(G.ph==='idle'||G.ph==='done'&&!G.leaving){arcOff();if(G.ph==='done'&&PASS.beads[0].mesh.visible&&G.cool>0)setBead(G.side,1,0);return}
- if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
+ if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.gazeAt&&griff.gazeAt(null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
  G.t+=dt;G.phT=(G.phT||0)+dt;const s=sideSign();STING.visible=true;BUCKET.visible=true;BUCKET.position.set(s*1.15,0,-.55);placeCan(s);
  if(G.bot!=null)bot(dt);
  const ph=phAt(G.side,G.u);
  // ---- welding
  if(G.ph==='strike'){poseWeld(arcPoint(_a),ph);if(G.phT>.7){strike();G.ph='weld';G.phT=0;const am=window.AMPS?AMPS.amps:G.want;if(G.rodN===1&&Math.abs(am-G.want)>2)later(1.5,()=>PLAY.say(`Griff: That's not ${G.want}. ${am<G.want?'Freezing up':'Way too hot'}. Whatever, I'm running it.`,4))}}
  else if(G.ph==='weld'){G.rodT+=dt;G.u=Math.min(1,G.u+dt/(PASS.rods*ROD));const ap=arcPoint(_a);poseWeld(ap,ph);
-  if(griff)griff.lookAt(ap);
+  if(griff){griff.lookAt(ap);griff.gazeAt&&griff.gazeAt(ap)}
   if(!G.rodCalled&&G.rodT>G.rodMax-5&&G.u<.97){G.rodCalled=true;PLAY.say(pick(["Griff: Rod!","Griff: Rod, bud!","Griff: Gimme a rod!"]),2.5)}
   // amps: once a root he calls a change; wrong amps for a while on a rod is a fault at that clock
   if(!G.called){G.called=true;G.callU=rnd(.45,.75);G.callSide=Math.random()<.5?1:2}
@@ -280,7 +280,7 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
   setBead(G.stopSide||G.side,G.stopU??G.u,G.cool*.8);
   poseChange();
   if(G.stubOut)G.stubTip.copy(RODM.position);
-  if(griff){griff.lookAt(G.ph==='feather'?G.crater:cam.position);if(G.ph==='feather'!==!!G.handsOff){G.handsOff=G.ph==='feather';griff.setMode(G.handsOff||G.top?'idle':'crouch');griff.reach('l',G.handsOff?null:V(sideSign()*.16,PY+PR+.012,sideSign()*.26))}}// hands clear while you feather
+  if(griff){griff.lookAt(G.ph==='feather'?G.crater:cam.position);griff.gazeAt&&griff.gazeAt(G.ph==='feather'?G.crater:cam.position);if(G.ph==='feather'!==!!G.handsOff){G.handsOff=G.ph==='feather';griff.setMode(G.handsOff||G.top?'idle':'crouch');griff.reach('l',G.handsOff?null:V(sideSign()*.16,PY+PR+.012,sideSign()*.26))}}// hands clear while you feather
   CRATER.visible=G.cool>.02&&!!G.crater;if(CRATER.visible){CRATER.position.copy(G.crater);CRATER.material.color.setRGB(3*G.cool,1.1*G.cool*G.cool,.2*G.cool);CRATER.scale.setScalar(.03+.02*G.cool)}
   if((G.ph==='stub'||G.ph==='final')&&!G.caught){if(G.phT>7){PLAY.say("Griff: I'll knock my own stub out then.",2.5);catchStub()}}
   if(G.ph==='final'&&G.caught&&G.phT>.8&&!G.fly)finish();

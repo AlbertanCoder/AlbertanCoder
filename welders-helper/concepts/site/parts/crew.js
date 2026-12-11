@@ -478,7 +478,7 @@ function setupJob(P){const c=S.clips,hand=()=>({t:new T.Vector3(),on:0,w:0});
  P.place=(x,z,ry)=>{P.root.position.set(x,0,z);P.root.rotation.y=ry;D.ry=ry;D.path=[];D.wg=0;D.repin=true;D.sitFix=false};
  P.setMode=m=>{if(m!==D.mode){D.old=D.mode;D.mode=m;D.fade=0;D.sitFix=false}};
  P.reach=(sd,v)=>{const h=D.hands[sd];if(v){h.t.copy(v);h.on=1}else h.on=0};
- P.lookAt=v=>{D.look=v?v.clone():null;P.nextLook=0};
+ P.lookAt=v=>{D.look=v?v.clone():null;P.nextLook=0};P.gazeAt=v=>{if(v){D.gaze=(D.gaze||new T.Vector3()).copy(v)}else{D.gaze=null;D.gw=null}};
  P.sitAt=v=>{D.sitAt=v.clone();D.sitFix=false};
  P.lean=a=>{D.leanT=a};D.lean=0;D.leanT=0;P.drop=a=>{D.dropT=a};D.drop=0;D.dropT=0;// drop: sink the hips (a deeper squat; the pinned feet bend the knees)// bend forward at the waist (pushing on a pipe)
  P.busy=()=>D.path.length>0||D.wg>.05}
@@ -500,6 +500,25 @@ function jobFrame(P,dt){const D=P.drv,r=P.root;let tw=0,moved=0;
  // stopped (and settled into the stance): pin the feet where they are now
  const mv=D.wg>.01||D.fade<1||D.path.length>0;if((D.moving&&!mv)||D.repin){D.repin=false;for(const f of P.feet||[]){f.p=wp(f.ft);f.q=wq(f.ft)}}D.moving=mv}
 // a hand to a point (eased on and off): the pipe, a clamp, a lever, the torch wand
+// eyes on the work (audit 2, Shad: "he should always be looking at the weld"): after the body and arms are posed, the upper
+// chest, neck and head turn the face straight at P.drv.gaze, within what a neck can do measured from the chest (not the feet),
+// so bent over the top he looks down at the puddle and under the pipe he tips his head right back to look up at it
+const _gz=new THREE.Vector3(),_gc=new THREE.Quaternion();
+function gaze(P){const D=P.drv,B=P.bones,eye=P.sock.Head.localToWorld(new T.Vector3(0,.07,.09));
+ _gz.copy(D.gaze).sub(eye);if(_gz.lengthSq()<1e-4)return;_gz.normalize();
+ // clamp in the chest's frame: up to ~70 deg up, ~80 down, ~75 each side
+ _gc.copy(wq(B.spine_03));const l=_gz.clone().applyQuaternion(_gc.clone().invert());
+ const fw=new T.Vector3(0,0,1).applyQuaternion(wq(P.sock.Head)).applyQuaternion(_gc.clone().invert());// the chest-frame axes the face uses
+ let yaw=Math.atan2(l.x,l.z),pit=Math.asin(Math.max(-1,Math.min(1,l.y)));
+ const y0=Math.atan2(fw.x,fw.z),p0=Math.asin(Math.max(-1,Math.min(1,fw.y)));
+ const dy=Math.max(-1.3,Math.min(1.3,yaw-y0)),dp=Math.max(-1.4,Math.min(1.2,pit-p0));
+ const want=new T.Vector3(Math.sin(y0+dy)*Math.cos(p0+dp),Math.sin(p0+dp),Math.cos(y0+dy)*Math.cos(p0+dp)).applyQuaternion(_gc);
+ D.gw=D.gw?D.gw.lerp(want,1-Math.exp(-(P.dtl||.033)*8)).normalize():want.clone();
+ const fwd=()=>new T.Vector3(0,0,1).applyQuaternion(wq(P.sock.Head));
+ rotTo(B.spine_03,fwd(),D.gw.clone(),.15);rotTo(B.neck_01,fwd(),D.gw.clone(),.5);rotTo(B.Head,fwd(),D.gw.clone(),1);
+ // turning the head moved the eyes: one more small correction from where they are now (head only, at most ~20 deg)
+ const e2=P.sock.Head.localToWorld(new T.Vector3(0,.07,.09)),d2=D.gaze.clone().sub(e2).normalize(),f2=fwd(),a2=f2.angleTo(d2);
+ if(a2>.01)rotTo(B.Head,f2,d2,Math.min(1,.35/a2))}
 function handsFrame(P){const D=P.drv,B=P.bones,k=1-Math.exp(-(P.dtl||.033)*5);
  // a far reach leans the body in first (audit 2: arms were locking straight): up to ~0.45 rad more, toward a target in front
  let want=0;const fw=charAxis(P,0,0,1);for(const sd of['r','l']){const h=D.hands[sd];if(!h.on)continue;const u=B['upperarm_'+sd],s0=wp(u),L=s0.distanceTo(wp(B['lowerarm_'+sd]))+wp(B['lowerarm_'+sd]).distanceTo(wp(B['hand_'+sd])),to=h.t.clone().sub(s0);
@@ -542,6 +561,7 @@ function lifeFrame(P,t){const DB=DBG();if(DB.includes('nolife'))return;const B=P
  if(P.drv){const D=P.drv;D.drop+=(D.dropT-D.drop)*(1-Math.exp(-(P.dtl||.033)*4));if(D.drop>.002){const pel=B.pelvis,wpl=wp(pel);wpl.y-=D.drop;pel.position.copy(pel.parent.worldToLocal(wpl));pel.updateMatrixWorld(true)}}
  if(still&&!DB.includes('noik'))for(const f of P.feet){ik2(f.th,f.ca,f.ft,f.p);setWorldQ(f.ft,f.q)}
  if(P.drv)handsFrame(P);else if(!P.w.loop&&!P.pose&&!P.me){relax(P,'l');relax(P,'r')}
+ if(P.drv&&P.drv.gaze)gaze(P);
  if(P.stinger&&!DB.includes('noarc'))onTheArc(P)}
 
 // spotter: right arm out, forearm up, finger circling (hoist), then arm down, look, repeat

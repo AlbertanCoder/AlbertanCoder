@@ -38,3 +38,21 @@ These are the rules the game now follows, and the check that holds them.
   the chest, hand or stinger in the head.
 - Last run (head9): closest Griff's hand came to his head was 14 cm (a forearm passing beside
   the hood at the side 2 start; looks fine in the photos). No stinger in the head.
+
+## Research round 2 (2026-12-11, after Shad: "he should always be looking at the weld")
+Two web studies (sources below). [S] = sourced, [E] = estimate from trade knowledge; forums mostly blocked, so posture is largely [E].
+- Eyes: the line of sight always hits the puddle; hood lens 25-40 cm from the arc, a little to one side of the rod and the smoke. The #1 animation mistake is the head pointing at the ground. [E]
+- Top: standing, bent 40-60 deg at the hips, hood 30-40 cm above, looking 60-80 deg down; free hand on the pipe or the stinger wrist. [E]
+- 1:30-3: half to deep squat, eyes drop to weld height, free forearm on the pipe or elbow on the knee. [E]
+- 4-5: deep squat or one knee, head down to about the weld, looking up and in 30-45 deg; stinger wrist rolls palm-up, rod goes to perpendicular. [E]
+- Bottom (pipe bottom 0.5 m): kneel or deep squat right beside the pipe, head ducked sideways under its edge, face tipped up 60-90 deg, hood 20-30 cm off. Lying on a "mud board" (wood platform) or cardboard is for low clearance: tie-ins and bell holes. [S for the mud board, E for when]
+- Stinger hand creeps in from about 40 cm to about 10 cm from the arc as the rod burns (about a minute a rod). [S rod burn rate (Lincoln), E hand]
+- Rod changes: stays down, flicks the rod out, stub drops, new rod in about 3-8 s. [E]
+- Lead: one wrap round the forearm or draped over the shoulder, weight on the shoulder. [S weldingtipsandtricks]
+- Two welders usually run a 12" joint at once on opposite sides; a solo welder does one half, walks round, does the other. [S Lincoln, welding.com]
+- Hood: a close pancake hood under a hard hat. [S Pipeliners Cloud]
+Sources: Lincoln pipeline welding guide; welding.com "Precision counts on pipeline welds"; Local 798 "what our work consists of"; weldingtipsandtricks.com (downhill pipe, steady hand, stinger comfort); westernweldingacademy.com; pipelinerscloud.com hoods; Dictionary of Pipeliner's Terms (mud board).
+
+## Gaze fix (round 2)
+- parts/crew.js gaze(): after the body and arms are posed, chest, neck and head turn the face at the arc, limited from the chest
+  (not the feet), with an eye correction. Measured face-to-arc error through the whole root: was 20-93 deg, now 0-4 deg.
