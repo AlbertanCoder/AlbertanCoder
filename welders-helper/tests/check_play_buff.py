@@ -25,7 +25,7 @@ try:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         pg = b.new_page(viewport={"width": W, "height": H})
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
-        pg.goto(f"http://127.0.0.1:{port}/site/play.html?manual=1")
+        pg.goto(f"http://127.0.0.1:{port}/site/play.html?manual=1&at=buff")
         pg.wait_for_function("window.ready===true", timeout=240000); pg.wait_for_function("__B.ready()", timeout=60000)
         T = lambda n, dt=.05: pg.evaluate(f"tick({dt},{n})&&0")
         shot = lambda name: pg.screenshot(path=str(out / f"play_buff_{name}_{W}x{H}.png"))
@@ -58,7 +58,7 @@ try:
         ok(pg.evaluate("PLAY.tool===null&&PLAY.me.root.visible"), "you get your hands back and can walk again")
         T(10); shot("done")
         # sit on 3 o'clock (screen right) after it's clean: it should heat up there and round the land
-        ok(pg.evaluate("__P.cur()") == "Signal the joint in", "once Griff passes it, the next job is signalling the joint in")
+        ok(pg.evaluate("__P.cur()") == "Put the land on", "once Griff passes it, the next job is putting the land on")
         pg.evaluate("__B.enter()"); T(20)
         ok(pg.evaluate("__B.G.pct") == 0, "buff it again starts from a dirty end")
         a = 0.0; pg.mouse.move(*at(a, .5)); pg.mouse.down(); T(4)

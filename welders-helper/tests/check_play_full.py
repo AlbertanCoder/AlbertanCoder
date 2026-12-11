@@ -106,7 +106,18 @@ try:
         okw = all(walk_to(*wp) for wp in route); s = st()
         if opt.get("stop") == "walk": print(json.dumps(s)); raise SystemExit
         ok(okw, f"walked from the truck into the hoarding to the pipe end ({s['x']:.2f},{s['z']:.2f})")
-        T(4); ok(st()["cur"] == "Buff the bevel", f"the job button says Buff the bevel (got {st()['cur']})")
+        def bot_job(name, label, start_js, n=60):  # the new prep jobs: the job button offers it, then the job's own test bot plays it well
+            if label: ok(st()["cur"] == label, f"the job button says {label} (got {st()['cur']})")
+            pg.evaluate(start_js)
+            for i in range(n):
+                if pg.evaluate(f"!!PLAY.job.{name}"): break
+                T(40)
+            res = pg.evaluate(f"PLAY.job.{name}"); ok(bool(res), f"{name} gets done ({json.dumps(res)[:160]})"); T(60); return res
+        T(4)
+        # ---------- 1b. dry the frost off (the torch follows your finger; the job's bot sweeps steadily)
+        job_button(); T(20); bot_job("thaw", None, "__T.bot(1)")
+        pg.evaluate("__T.bot(null)"); T(20)
+        ok(st()["cur"] == "Buff the bevel", f"the job button says Buff the bevel (got {st()['cur']})")
         shot("1_at_end")
         # ---------- 2. buff: slide a finger round the pipe end's rim, with the odd pause like a real thumb, until it's bright, then lift
         passed = False
@@ -131,6 +142,9 @@ try:
             T(20)
         ok(passed, "Griff passes the buffed end")
         T(40); shot("3_buffed")
+        # ---------- 2b. put the land on and file the burrs; 2c. pick up the clamp and hang it
+        bot_job("land", "Put the land on", "__LD.bot(1)"); shot("3b_land")
+        bot_job("hang", None, "__F.bot('hang',1)"); shot("3c_hung")
         # ---------- 3. bring the joint in: hold the signal pad's buttons (keys on a computer), reading the target panel like a player would
         ok(st()["cur"] == "Signal the joint in", f"the job button says Signal the joint in (got {st()['cur']})")
         job_button(); T(25)
@@ -173,7 +187,11 @@ try:
         res = pg.evaluate("PLAY.job.lineup")
         ok(bool(res), f"the joint gets lined up ({json.dumps(res)})")
         # ---------- 4. clamp-up and preheat: circle the thumb (drag the mouse) to sweep the flame round, then tap Temp stick
-        T(120); ok(bool(pg.evaluate("PLAY.job.clamp")), "Griff's clamp goes on")
+        T(40)
+        # ---------- 3b. crank it shut and take out the hi-lo, then wedge the gap and check it with a rod stub
+        bot_job("fit", None, "__F.bot('fit',1)"); shot("4b_fit")
+        bot_job("gap", None, "__F.bot('gap',1)"); shot("4c_gap")
+        T(120); ok(bool(pg.evaluate("PLAY.job.clamp")), "the clamp's on and the gap's set")
         ok(st()["cur"] == "Preheat the joint", f"the job button says Preheat the joint (got {st()['cur']})")
         job_button(); T(25)
         cx, cy, rr = W * .62, H * .55, min(W, H) * .16; R.press(cx + rr, cy); a = 0.0

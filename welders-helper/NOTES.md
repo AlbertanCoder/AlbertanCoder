@@ -335,3 +335,15 @@ Browser on iPhone: PBR + environment map, decals and half-res bloom are fine; pi
 - Wind: 783602 (Jasper cabin, CC-BY Trashcan_Studios), 454213 (CC0). Boots on squeaky snow: 161192 (Quebec, CC0).
 - Pipe drop 848209 (CC0), clamp 181635 (CC0), excavator tracks 91402 (CC-BY Benboncan). Kenney Impact Sounds (CC0) for clanks. BigSoundBank is all CC0.
 - Gaps: real 6010, engine-drive welder revving on strike, sideboom, slag chipping.
+
+## Shad's answers, 2026-12-10 (every step by hand; research in reports/Pipeline girth weld step by step.md)
+- Camera: walk in third person; every job drops into first person on your hands.
+- Buffing tool: 4.5" grinder with a knotted cup brush (not the 7" flap disc).
+- Winter order: torch the frost off, buff, put the land on, clamp, preheat.
+- Land: grinding disc held flat on the root face, then a file for the inside burr. The helper does it.
+- Gap: drive a wedge with a hammer, check the gap with a rod stub all round.
+- Clamp: the helper hangs it, cranks it and runs the screws down; Kurt watches and coaches.
+- Preheat look: the pipe goes dark and wet round the flame before it dries (he did not pick steam wisps, frost ring or freezing drips). Target 121 C, 250 F temp stick.
+- Amps: Griff calls "Up 2 / Down 2", the helper walks to the welder on the truck and turns the dial.
+- Root grind: the helper grinds it; hot pass within 5 minutes of the root.
+- Marking: paint stick on top of the pipe, upstream of the weld; the helper writes it.

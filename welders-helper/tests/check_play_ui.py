@@ -34,7 +34,7 @@ try:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=True, is_mobile=True); pg = ctx.new_page()
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
-        pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"); pg.wait_for_function("window.ready===true", timeout=300000); time.sleep(2)
+        pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?at=buff"); pg.wait_for_function("window.ready===true", timeout=300000); time.sleep(2)
         ok(pg.evaluate("getComputedStyle(document.getElementById('uiTitle')).display") == "flex", "the title screen comes up first")
         ok(pg.evaluate("window.GFX") == "low", f"a phone gets the light graphics (got {pg.evaluate('window.GFX')})")
         shot(pg, "1_title")
@@ -56,6 +56,7 @@ try:
         ok(pg.evaluate("getComputedStyle(document.getElementById('tdone')).display") == "block", "Done shows once it's 90% bright")
         pg.evaluate("__B.fill(1.1);__B.finish()"); time.sleep(3.5); layout(pg, "after buffing (banner)"); shot(pg, "9_banner")
         # signalling the joint in
+        pg.evaluate("PLAY.job.land=PLAY.job.land||{skipped:true,thin:[],thick:[],burrs:0,line:''};PLAY.job.hang=PLAY.job.hang||{skipped:true,line:''}")  # the land and clamp jobs have their own tests
         time.sleep(1); ok(pg.evaluate("__P.cur()") == "Signal the joint in", f"then the job button offers to signal the joint in (got {pg.evaluate('__P.cur()')})")
         bx = pg.evaluate("(()=>{const r=document.getElementById('act').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()"); pg.touchscreen.tap(*bx); time.sleep(2.5)
         try: pg.wait_for_function("getComputedStyle(document.getElementById('sigpad')).display==='grid'", timeout=120000, polling=500)
