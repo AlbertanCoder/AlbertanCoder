@@ -300,9 +300,19 @@ function stepFeather(dt,t){const ph=G.stopPh,s=sideSign();GR.visible=true;
 const _cp=V(0,0,0),_cl=V(0,0,0),_cq=new THREE.Quaternion(),LO=new THREE.PerspectiveCamera();
 function fit(pts,back,fov,m=1.08,near=.32){const c=V(0,0,0);for(const p of pts)c.add(p);c.multiplyScalar(1/pts.length);let r=.05;for(const p of pts)r=Math.max(r,p.distanceTo(c));
  const asp=innerWidth/innerHeight,vh=fov*Math.PI/180,hh=2*Math.atan(Math.tan(vh/2)*asp),d=r/Math.sin(Math.min(vh,hh)/2)*m;_cp.copy(c).addScaledVector(back,Math.max(near,d));_cl.copy(c)}
+// the helper moments: look from the first of these directions whose sight lines to the stub, glove and can clear Griff's head and body
+// (he works both sides of the joint, so no one direction always does: audit hiccup 2026-12-11, his hood hid the stub). Chosen once per
+// moment so the view doesn't hop about.
+const DIRS=[[-.4,.7,.6],[.32,.65,-.7],[.4,.7,.6],[-.32,.65,-.7],[0,1,.15]],_o1=V(0,0,0),_o2=V(0,0,0);
+function blocked(eye,pts){if(!griff||!griff.bones)return false;const B=griff.bones,ob=[[B.Head,.16],[B.spine_03,.24],[B.pelvis,.22]];
+ for(const q of pts)for(const[b,r]of ob){if(!b)continue;b.getWorldPosition(_o1);const d=_o2.copy(q).sub(eye),L=d.length();if(L<1e-4)continue;d.multiplyScalar(1/L);
+  const k=Math.max(0,Math.min(L,_o1.clone().sub(eye).dot(d)));if(_o1.distanceTo(eye.clone().addScaledVector(d,k))<r&&k<L-.05)return true}return false}
+function clearDir(pts,s,P){const key=G.ph+':'+G.rodN+':'+G.side;if(G.dirKey===key&&G.dirPick)return G.dirPick;
+ let pick=DIRS[0];for(const D of DIRS){_e.set(s*D[0],D[1],D[2]).normalize();fit(pts,_e,P?70:50,P?1.45:1.2,P?.62:.45);if(!blocked(_cp.clone(),pts)){pick=D;break}}
+ G.dirKey=key;G.dirPick=pick;G.cut=true;return pick}
 function rootCam(dt,t){const s=sideSign(),P=portrait();let fov=P?72:50,hands=false;
  if(G.ph==='feather'&&G.crater){hands=true;fov=P?66:44;_n.set(Math.sin(G.stopPh),Math.cos(G.stopPh),0);_cl.copy(G.crater);_cp.copy(G.crater).addScaledVector(_e.set(Math.cos(G.stopPh),-Math.sin(G.stopPh),0).multiplyScalar(s*.35).addScaledVector(_n,.15).add(_c.set(0,.55,-.8)).normalize(),P?.95:.8)}
- else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());const B=G.camB||[-.4,.7,.6];fit(pts,_e.set(s*B[0],B[1],B[2]).normalize(),fov,G.camM||(P?1.45:1.2),G.camN||(P?.62:.45))}// from across the joint and above: the stub, can and glove show against the snow, clear of Griff's arm (audit finding 16)
+ else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());const B=G.camB||clearDir(pts,s,P);fit(pts,_e.set(s*B[0],B[1],B[2]).normalize(),fov,G.camM||(P?1.45:1.2),G.camN||(P?.62:.45))}// from across the joint and above: the stub, can and glove show against the snow, clear of Griff's arm (audit finding 16)
  else{const s2=G.side===2;_cp.set(s*(s2?(P?.3:.22):(P?.7:.55)),P?1.4:(s2?1.22:1.1),P?-1.45:-1.15);/* side 2 looks over his far shoulder */_cl.set(s*.12,PY+(P?-.05:.02),.02);if(G.ph==='weld')_cl.lerp(arcPoint(_a),.3)}
  if(_cp.y<.22)_cp.y=.22;
  const k=1-Math.exp(-dt*(G.cut?30:3.2));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);LO.lookAt(_cl);cam.quaternion.slerp(LO.quaternion,k);

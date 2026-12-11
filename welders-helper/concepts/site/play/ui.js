@@ -80,7 +80,7 @@ body.injob #say{bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));max-wid
 #camb{width:46px;height:46px;padding:0!important;display:grid;place-items:center;border-radius:50%!important;background:rgba(11,18,38,.72)!important;border:2px solid rgba(255,177,59,.35)!important}
 #fps{display:none;top:calc(max(10px,env(safe-area-inset-top)) + 52px)!important}
 body.showfps #fps{display:block}
-@media (orientation:portrait){#uiJob{box-sizing:border-box;max-width:calc(100vw - 196px)}
+@media (orientation:portrait){#uiJob{box-sizing:border-box;max-width:calc(100vw - 204px)}
  #say{bottom:max(124px,calc(env(safe-area-inset-bottom) + 114px))}
  body.injob #say{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 290px);max-width:84vw}
  #tdone{top:calc(max(10px,env(safe-area-inset-top)) + 124px)!important}#act{left:50%!important;right:auto!important;transform:translateX(-50%)}
@@ -116,7 +116,7 @@ function howTo(box,done){card(box,[div('How to play','uiH'),(()=>{const p=div(`<
  <b style="color:#ffb070">3. Put the land on.</b> Grind flat on the end till there's a penny land all round, then swipe the file over each burr inside.<br>
  <b style="color:#ffb070">4. Hang the clamp.</b> Pick it up off the skid, hang it halfway over the end, crank it hand-tight.<br>
  <b style="color:#ffb070">5. Signal the joint in.</b> Hold the arrows to talk the sideboom in: up, down, swing left or right, the middle stops it. Stop early, let it settle.<br>
- <b style="color:#ffb070">6. Crank it shut.</b> Close the clamp, then run the screw down over the high side till the hi-lo's out.<br>
+ <b style="color:#ffb070">6. Lock the clamp.</b> Pull the lever down till it locks, then run the screw down over the high side till the hi-lo's out.<br>
  <b style="color:#ffb070">7. Wedge the gap.</b> Set the wedge at the tight spot and hammer it to a penny gap; check all round with a rod stub.<br>
  <b style="color:#ffb070">8. Preheat.</b> Sweep the torch round both sides till the ring is green all round (no red), then tap Temp stick.<br>
  <span style="color:#ff9a8a">Never stand under the hanging joint.</span></div>`,'uiPanel');return p})(),btn('Back',done)])}
@@ -144,7 +144,7 @@ const JOBDEF={
  hang:{t:'Hang the clamp',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='hang',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'The clamp\'s on the skid by the joint.',ban:r=>'clamp hung, hand-tight'},
  lineup:{t:'Signal the joint in',has:()=>!!window.__L,on:()=>st_(window.__L,'on'),s:()=>TOUCH?'Hold the arrows to signal. Stop early, let it settle.':'W A S D or arrows to signal, Space stops. Stop early, let it settle.',walk:'Stand by the joint, out of the boom\'s way.',
   ban:r=>`${r.time} s · ${r.bumps?r.bumps+' bang'+(r.bumps>1?'s':''):'no bangs'}`},
- fit:{t:'Crank it shut, take out the hi-lo',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='fit',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'Back to the clamp.',ban:r=>`worst hi-lo ${r.worst!=null?(+r.worst).toFixed(1)+' mm':'ok'}`},
+ fit:{t:'Lock it, take out the hi-lo',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='fit',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'Back to the clamp.',ban:r=>`worst hi-lo ${r.worst!=null?(+r.worst).toFixed(1)+' mm':'ok'}`},
  gap:{t:'Wedge the gap',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='gap',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'Back to the clamp.',ban:r=>'penny gap all round'},
  preheat:{t:'Preheat the joint',has:()=>!!window.__H,on:()=>st_(window.__H,'on'),s:()=>(TOUCH?'Slide your finger round the clock ring. ':'Drag the mouse round the clock ring. ')+'Get it green all the way round.',bar:()=>__H.G.pct,walk:'Back to the joint.',
   ban:r=>`${r.time} s · ${r.overheats?r.overheats+' hot spot'+(r.overheats>1?'s':''):'nice and even'}`}};
@@ -196,15 +196,19 @@ addEventListener('DOMContentLoaded',()=>{
   if(UI.screen==='pause')resume();else if(!UI.screen)showPause()}},true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!UI.screen&&PLAY._started)showPause()});
  apply();showTitle()});
-const st0=PLAY.start;PLAY.start=function(){st0();apply()};
+const st0=PLAY.start;PLAY.start=function(){st0();apply();setTimeout(()=>STEPS.push(placeSay),0)};// placed last in each frame, after every job has shown or hidden its buttons
 // one message strip (audit findings 17-19): the caption always sits just above whatever's at the bottom of the screen (the orange button,
 // Griff's weld button, the signal pad, the amps panel), never over the middle of the work; a caption from before a job opened clears
-function placeSay(){const e=document.getElementById('say');if(!e)return;let top=innerHeight;
- for(const id of['act','wbtn','sigpad','apanel']){const b=document.getElementById(id);if(!b||b.style.display==='none')continue;const cs=getComputedStyle(b);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.05)continue;
-  const r=b.getBoundingClientRect();if(r.width>2&&r.top>innerHeight*.35)top=Math.min(top,r.top)}
+const LOW=['act','wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','tpanel','tdone','hint'];
+const RIGHT=['fpanel','ldpanel','lpanel','hpanel','rgpanel','tpanel','bpanel','wtip'];
+function placeSay(){if(job&&innerHeight>innerWidth){const jb=job.getBoundingClientRect().bottom;// held upright, the job panels sit just under the card, whatever its height
+  for(const id of RIGHT){const b=document.getElementById(id);if(b&&b.style.display!=='none'&&jb>0)b.style.top=Math.round(jb+10)+'px'}}
+ const e=document.getElementById('say');if(!e)return;let top=innerHeight;const w=Math.min(560,innerWidth*.84),x0=(innerWidth-w)/2,x1=x0+w;
+ for(const id of LOW){const b=document.getElementById(id);if(!b||b.style.display==='none')continue;const cs=getComputedStyle(b);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.05)continue;
+  const r=b.getBoundingClientRect();if(r.width>2&&r.top>innerHeight*.35&&r.right>x0&&r.left<x1)top=Math.min(top,r.top)}
  e.style.top='auto';e.style.bottom=top<innerHeight?(innerHeight-top+10)+'px':'max(16px,calc(env(safe-area-inset-bottom) + 8px))';
  if(PLAY.tool!==lastTool){if(PLAY.tool&&performance.now()-sayAt>600)e.style.opacity=0;lastTool=PLAY.tool}}
-STEPS.push(()=>{if(!job)return;tracker();watchJobs();placeSay();
+STEPS.push(()=>{if(!job)return;tracker();watchJobs();
  const B=window.__B&&__B.G,L=window.__L&&__L.G,inJob=!!PLAY.tool;document.body.classList.toggle('injob',inJob);job.style.display=UI.screen?'none':'block';pauseB.style.display=UI.screen?'none':'grid';
  ghost.style.display=TOUCH&&!inJob&&!UI.screen&&!(document.getElementById('ring').style.display==='block')?'flex':'none';
  const h=document.getElementById('hint');if(h)h.style.display=h.dataset.job?'block':'none'});

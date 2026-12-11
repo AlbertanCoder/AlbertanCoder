@@ -57,7 +57,8 @@ try:
             if(v){const w=o.getWorldPosition(new THREE.Vector3()),s=w.clone().project(cam);cones.push({x:w.x,z:w.z,on:Math.abs(s.x)<.95&&Math.abs(s.y)<.95&&s.z<1})}}});
           const ptr=[...document.querySelectorAll('[data-guide]')].filter(e=>getComputedStyle(e).display!=='none').map(e=>({x:+e.dataset.x,z:+e.dataset.z}));
           const panel=!!(window.AMPS&&AMPS.on())||!!(document.getElementById('sigpad')&&getComputedStyle(document.getElementById('sigpad')).display!=='none');
-          return{card:t('uiJob'),act:t('act'),say:t('say'),ban:t('uiBanner'),done:t('tdone'),back:t('tback'),wb:t('wbtn'),end:t('endcard'),
+          const low=['wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','tpanel','tdone','hint','wtip','hring'].map(id=>{const b=t(id);return b&&{id,r:b.r}}).filter(Boolean);
+          return{low,card:t('uiJob'),act:t('act'),say:t('say'),ban:t('uiBanner'),done:t('tdone'),back:t('tback'),wb:t('wbtn'),end:t('endcard'),
             tool:!!PLAY.tool,panel,cones,rings,ptr,x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,paused:!!PLAY.paused,title:UI&&UI.screen}})()"""
         def look(): return E(SCREEN)
         def shot(name):
@@ -90,6 +91,9 @@ try:
                 if hit(s["ban"], s["act"]): hiccup("the banner covers the orange button", fatal=False)
                 if hit(s["say"], s["act"]): hiccup("a caption covers the orange button", fatal=False)
                 if hit(s["ban"], s["say"]): hiccup(f"the banner covers the caption ('{s['say']['t'][:50]}')", fatal=False)
+                for b in s["low"]:
+                    if hit(s["say"], b): hiccup(f"a caption covers #{b['id']} ('{s['say']['t'][:40]}')", fatal=False)
+                    if hit(s["card"], b): hiccup(f"the job card overlaps #{b['id']}", fatal=False)
             return s
         def T(n=1, draw=False):  # step the world n frames of 50 ms, watching for hiccups every 4 frames
             while n > 0:
@@ -241,10 +245,12 @@ try:
                 hiccup("hang: tapped the pipe end and nothing happened (only the outside of the pipe near the end counts)", fatal=False)
                 x, y, ok = proj(0, PY_ + PR_, .01); tap(x, y + 8); T(20)
             shot("hang_aimed")
-            # crank: thumb circles till Kurt says snug, then let go
-            cx, cy, r = W * .5, H * .62, 55; ts("touchStart", cx, cy - r, 2); a = 0.0
+            # crank: thumb circles round the spinner nut (the green ring) till Kurt says snug, then let go
+            c = E("__F.spots().crank"); cx, cy, r = c["x"], c["y"], 45
+            if not (0 < cx < W and 0 < cy < H): hiccup("hang: the spinner nut isn't on screen to turn")
+            ts("touchStart", cx, cy - r, 2); a = 0.0
             for i in range(200):
-                a += 2 * math.pi / 16 * wob(); ts("touchMove", cx + math.sin(a) * r, cy - math.cos(a) * r, 2); T(1)
+                a += 2 * math.pi / 16 * wob(); ts("touchMove", cx + math.sin(a) * r * wob(), cy - math.cos(a) * r * wob(), 2); T(1)
                 if "Let go" in ((look()["card"] or {}).get("t") or ""): break
             ts("touchEnd", i=2); T(40)
         def signal():
@@ -287,7 +293,35 @@ try:
                 if job_done(name): return
                 T(20)
             hiccup(f"{name}: never finished")
-        def fit(): fallback("fit", "__F.bot('fit',1)", 200)
+        def circle_at(x, y, turns, r=42):  # thumb circles clockwise round a point on screen
+            ts("touchStart", x, y - r, 2); a = 0.0; n = max(1, int(abs(turns) * 14)); sg = 1 if turns > 0 else -1
+            for k in range(n): a += sg * 2 * math.pi / 14 * wob(); ts("touchMove", x + math.sin(a) * r, y - math.cos(a) * r, 2); T(1)
+            ts("touchEnd", i=2); T(3)
+        def fit():
+            T(20)
+            for _ in range(4):  # pull the lever down over the top till it locks
+                sp = E("__F.spots()")
+                if sp["shutDone"] or sp["ph"] != "shut": break
+                P, U = sp["pivot"], sp["up"]; R = math.hypot(U["x"] - P["x"], U["y"] - P["y"]); a0 = math.atan2(U["x"] - P["x"], -(U["y"] - P["y"]))
+                if R < 20: hiccup("fit: the lever is too small on screen to pull", fatal=False); R = 40
+                ts("touchStart", P["x"] + math.sin(a0) * R, P["y"] - math.cos(a0) * R, 2); T(2)
+                for k in range(1, 25):
+                    a = a0 - 1.45 * k / 24 * wob(); ts("touchMove", P["x"] + math.sin(a) * R, P["y"] - math.cos(a) * R, 2); T(1)
+                ts("touchEnd", i=2); T(20)
+                if k and _ == 0: shot("fit_lever")
+            T(40)
+            for _ in range(60):  # the hi-lo: tap the screw over the high side, run it down, watch the gauge
+                if job_done("fit"): return
+                sp = E("__F.spots()")
+                if sp["ph"] != "hilo": T(20); continue
+                if sp["worst"]["mm"] < 1.4:
+                    shot("fit_flush"); tap_el("#tdone"); T(40); continue
+                at = sp["worst"]["at"]; sc = min(sp["screws"], key=lambda q: abs(math.atan2(math.sin(q["a"] - at), math.cos(q["a"] - at))))
+                if sp["sel"] != sc["i"]: tap(sc["tap"]["x"], sc["tap"]["y"]); T(10); continue
+                if sc["v"] <= .05:  # flush there: the next screw toward the high side
+                    T(5); continue
+                circle_at(sc["hub"]["x"], sc["hub"]["y"], min(1.0, sc["v"] / .5 + .1))
+            hiccup("fit: still not finished after 60 goes at the screws")
         def gap(): fallback("gap", "__F.bot('gap',1)", 200)
         def preheat():
             T(16); rest_second_thumb(True); g = E("__H.ring()")  # the clock ring on screen round the joint
@@ -328,6 +362,9 @@ try:
                 if s["wb"]: T(rng.randint(6, 16)); say(f"   taps '{s['wb']['t']}'"); tap_el("#wbtn"); T(4); continue
                 if ph in ("stub", "final") and g["stub"]:
                     T(rng.randint(6, 14)); sp = E("__W.spots().stub")
+                    for _w in range(8):  # a moment for the view to settle
+                        if sp and sp[2] and 0 < sp[0] < W and 0 < sp[1] < H: break
+                        T(5); sp = E("__W.spots().stub")
                     if not sp or not sp[2] or not (0 < sp[0] < W and 0 < sp[1] < H): hiccup(f"{name}: Griff's hot stub isn't on screen to tap", fatal=False); T(20); continue
                     tap(sp[0], sp[1]); continue
                 if ph == "feather":
@@ -365,7 +402,7 @@ try:
         def brush(): drag_root("brush", "!!PLAY.job.brush1")
         # the card's title -> what a person does once the job's in their hands
         JOBS = [("DRY THE FROST OFF", "thaw", frost), ("BUFF THE BEVEL", "buff", buff), ("TOUCH UP THE BEVEL", "buff", lambda: rim_job("touchup", 0, "!PLAY.job.buff.wantTouch", "__B.G.ph")), ("PUT THE LAND ON", "land", land),
-                ("HANG THE CLAMP", "hang", hang), ("SIGNAL THE JOINT IN", "lineup", signal), ("CRANK IT SHUT", "fit", fit),
+                ("HANG THE CLAMP", "hang", hang), ("SIGNAL THE JOINT IN", "lineup", signal), ("LOCK IT", "fit", fit),
                 ("WEDGE THE GAP", "gap", gap), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps),
                 ("HELP GRIFF ON THE ROOT", "root", lambda: helper("root")), ("GRIND THE ROOT", "rootgrind", grind),
                 ("HOT PASS", "hot", None), ("WIRE-BRUSH", "brush1", brush)]
