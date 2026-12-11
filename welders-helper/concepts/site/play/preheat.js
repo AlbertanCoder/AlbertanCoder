@@ -73,12 +73,35 @@ function clampUp(){if(PLAY.job.clamp||(PLAY.JOBS&&PLAY.JOBS.includes('gap')&&!PL
  if(window.CREW_JOBS&&CREW_JOBS.clampUp)CREW_JOBS.clampUp(ln);else PLAY.say(ln,7)}// the crew's spacer gets his word in first (play/crew_jobs.js)
 // ---------- the job
 PLAY.ACTS.unshift({label:()=>'Preheat the joint',can:()=>built&&!!PLAY.job.clamp&&!PLAY.job.preheat&&!PLAY.tool&&!S.busy&&S.x>.2&&S.x<2.6&&S.z>-1.3&&S.z<1.6,run:()=>enter()});// anywhere on your side of the joint, including where you stood to signal (2.1, 1.0)
-const STANCE={x:.6,z:-.5};// you kneel past the gap on the near side; the camera looks past you at the flame
+// you stand back from the joint on the near side, the gap in front of you and to your left; the torch's length sets how far
+// (play/torch.js moves you). The camera rides behind your left shoulder, so your own body stays right of the joint.
+const STANCE={x:1.15,z:-.4};
 const LO=new THREE.PerspectiveCamera(),g0={p:new THREE.Vector3(),q:new THREE.Quaternion()},g1={p:new THREE.Vector3(),q:new THREE.Quaternion()};
 const portrait=()=>innerWidth/innerHeight<1;
-function frame(){const P=portrait();g1.p.set(P?1.0:.95,P?1.3:1.1,P?1.1:.85);LO.position.copy(g1.p);LO.lookAt(0,PY-.02,0);g1.q.copy(LO.quaternion)}
-function enter(){G.on=true;G.dir=1;G.glide=0;G.touched=false;g0.p.copy(cam.position);g0.q.copy(cam.quaternion);frame();
- PLAY.tool=TOOL;S.x=STANCE.x;S.z=STANCE.z;S.yaw=Math.atan2(STANCE.x,STANCE.z);S.pitch=-.3;TORCH.show(true);
+const BODY={root0:new THREE.Vector3(STANCE.x,0,STANCE.z),yaw0:Math.PI/2,lat:-.35,// facing the pipe square, a step to the right of the gap: the wand comes in at an angle and the flame washes along the pipe
+ face:new THREE.Vector3(),// (the joint, a touch past the gap: set on enter, scene.js loads after this)
+ keep:R=>{if(R.x<.85)R.x=.85;const bx=R.x-1.85,bz=R.z+.9,bd=Math.hypot(bx,bz);if(bd<.5){R.x=1.85+bx/bd*.5;R.z=-.9+bz/bd*.5}},// off the pipe, and not in the bottle
+ limit:(d,aim,stand)=>{const r=_cr.set(aim.x,aim.y-PY,0).normalize(),dn=d.dot(r);if(dn<.25)d.addScaledVector(r,.25-dn).normalize();// the bell stays outside the steel
+  if(d.y>.94)d.y=.94;if(d.y<-.94)d.y=-.94;if(aim.y+d.y*stand<.12)d.y=(.12-aim.y)/stand;d.normalize()}};// never straight up or down, never in the snow
+// the camera behind your left shoulder, out to the side and up enough that the line to the joint clears your body (held upright: higher and
+// further back, looking down past your shoulder)
+const CAMP={l:{side:.95,back:.6,up:.4,fov:34},p:{side:.7,back:.85,up:.75,fov:50}};
+const _ce=new THREE.Vector3(),_cl=new THREE.Vector3();
+function frame(dt){const P=portrait();BODY.kneel=kneelOf(G.bph);TORCH.camAt(Object.assign(BODY,CAMP[P?'p':'l']),_ce);
+ _cl.set(0,PY-(P?.07:.03),.0);if(G.aim)_cl.lerp(G.aim,.3);
+ if(!G.camI||dt==null){G.camI=true;G.ce=_ce.clone();G.cl=_cl.clone()}else{const f=1-Math.exp(-dt*3);G.ce.lerp(_ce,f);G.cl.lerp(_cl,f)}
+ LO.position.copy(G.ce);LO.lookAt(G.cl);g1.p.copy(G.ce);g1.q.copy(LO.quaternion)}
+// the clock zones, by where your own bell is: standing and leaning over for 10:30 to 2, a half squat for 2 to 4, one knee down for 4 to 7:30
+const sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+const kneelOf=ph=>.5*sm((ph-.85)/.4)+.5*sm((ph-1.95)/.4);
+// your bell goes from 10:30 over the top, round your side, to 7:30 underneath. Past that the flame curls round the pipe to where your thumb
+// is (on 12" pipe a tiger torch's flame does), and the bell waits at the side it came from till your thumb comes back round.
+const LIM0=-Math.PI/4,LIM1=Math.PI*1.25;
+function bellStep(dt){const u=LIM0+(((G.ph-LIM0)%(2*Math.PI))+2*Math.PI)%(2*Math.PI),inR=u<=LIM1;if(G.bph==null)G.bph=inR?u:(u-LIM1<LIM0+2*Math.PI-u?LIM1:LIM0);
+ const want=inR?u:(Math.abs(G.bph-LIM1)<Math.abs(G.bph-LIM0)?LIM1:LIM0),mx=9*dt;G.bph+=clamp(want-G.bph,-mx,mx);
+ G.wrap=!inR&&Math.abs(G.bph-want)<.05?{ph0:G.bph,ph1:want===LIM1?u:u-2*Math.PI}:null}
+function enter(){G.on=true;G.dir=1;G.glide=0;G.touched=false;G.bph=null;G.aim=null;G.camI=false;BODY.face.set(0,PY,.1);G.s0={x:S.x,z:S.z,yaw:S.yaw,pitch:S.pitch};g0.p.copy(cam.position);g0.q.copy(cam.quaternion);bellStep(0);frame();
+ PLAY.tool=TOOL;S.x=STANCE.x;S.z=STANCE.z;S.yaw=BODY.yaw0;S.pitch=-.3;TORCH.show(true);
  $('camb').style.display='none';$('tback').style.display='block';const d=$('tdone');doneLabel=d.textContent;d.textContent='Temp stick';d.style.display='none';
  if(!G.t)PLAY.say('Griff: Keep it moving. Both sides of the gap, a hand-width back.',4)}
 function leave(){G.dir=-1;G.glide=1;G.touch=false;G.pid=null;$('tback').style.display='none';const d=$('tdone');d.style.display='none';d.textContent=doneLabel;showPanel(false)}
@@ -117,13 +140,13 @@ addEventListener('DOMContentLoaded',()=>{
 function circleStep(){const dx=G.sx-G.rx,dy=G.ry-G.sy;if(Math.hypot(dx,dy)<6)return;G.rx=G.sx;G.ry=G.sy;const h=Math.atan2(dx,dy);
  if(G.rh!=null){const dh=wrapA(h-G.rh);if(Math.abs(dh)<1.3)G.target=G.ph+clamp(G.target-G.ph+dh,-1.5,1.5)}G.rh=h}
 const ease=f=>f<.5?2*f*f:1-2*(1-f)*(1-f);
-const TOOL={body:true,
+const TOOL={body:true,crouch:false,// your own body poses itself round the torch (play/torch.js)
  ptr(type,e){if(type==='lost'){G.pid=null;G.touch=false;return}
   if(type==='down'){G.touched=true;if(G.pid!=null||G.dir<0)return;G.pid=e.pointerId;G.sx=G.rx=e.clientX;G.sy=G.ry=e.clientY;G.rh=null;G.touch=true;G.target=G.ph;return}
   if(e.pointerId!==G.pid)return;G.sx=e.clientX;G.sy=e.clientY;if(type==='up'){G.pid=null;G.touch=false}else circleStep()},
- cam(dt){G.glide=clamp(G.glide+G.dir*dt/.7,0,1);const f=ease(G.glide);if(G.dir>0)frame();cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
-  const P=portrait(),fb=P?78:62,fz=lerp(fb,P?64:46,f);if(Math.abs(cam.fov-fz)>.01){cam.fov=fz;cam.updateProjectionMatrix()}
-  if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;TORCH.show(false);$('camb').style.display=''}}};
+ cam(dt){G.glide=clamp(G.glide+G.dir*dt/.7,0,1);const f=ease(G.glide);if(G.dir>0)frame(dt);cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
+  const P=portrait(),fb=P?78:62,fz=lerp(fb,CAMP[P?'p':'l'].fov,f);if(Math.abs(cam.fov-fz)>.01){cam.fov=fz;cam.updateProjectionMatrix()}
+  if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;TORCH.show(false);$('camb').style.display='';if(G.s0)Object.assign(S,G.s0)}}};// back where you were standing, where the camera's gone back to
 // ---------- every frame
 function stepPreheat(dt,t){if(!built)return;
  if(!PLAY.job.clamp&&PLAY.job.lineup&&!PLAY.job.runOff){clampT=(clampT??4)-dt;if(clampT<=0)clampUp()}
@@ -136,9 +159,10 @@ function stepPreheat(dt,t){if(!built)return;
  const d=G.target-G.ph,mx=W_MAX*dt;G.ph+=G.touch||G.bot?clamp(d,-mx,mx):0;G.ph=wrapA(G.ph);G.target=G.ph+wrapA(G.target-G.ph);
  const lit=live;
  // where the flame hits: the pipe at angle ph, swept a hand-width either side of the gap
- const rad=_a.set(Math.sin(G.ph),Math.cos(G.ph),0).clone(),zs=.07*Math.sin(t*1.7),aim=new THREE.Vector3(rad.x*PR,PY+rad.y*PR,zs);
- // the torch stands off the steel along the outward line, tipped toward where you are, and your hands slide along the wand (play/torch.js)
- TORCH.pose(aim,rad,lit,dt);
+ // (your bell goes only so far round; play/torch.js works the wand and your body from there)
+ bellStep(dt);const zs=.07*Math.sin(t*4.5),rad=_a.set(Math.sin(G.bph),Math.cos(G.bph),0).clone(),aim=new THREE.Vector3(rad.x*PR,PY+rad.y*PR,zs);G.aim=aim;
+ BODY.kneel=kneelOf(G.bph);BODY.lean=G.bph<0?.3*sm(-G.bph/.6):0;BODY.wrap=G.wrap&&{c:_cu.set(0,PY,0),r:PR,z:zs,ph0:G.wrap.ph0,ph1:G.wrap.ph1};
+ TORCH.pose(aim,rad,lit,dt,BODY);
  // the steel warms under the flame (both sides of the gap get it as the flame sweeps); where it's still under 50 °C the flame's water
  // condenses on it: the wet patch grows a hand-width round the flame
  if(lit){const hot=HB.warm(dt,G.ph,(k,wg)=>{if(G.heat[k]<H50){SW.w[k]=Math.min(1,SW.w[k]+dt*WET*wg);SW.d[k]=Math.max(0,SW.d[k]-dt*WET*wg)}});
@@ -155,6 +179,6 @@ function bot(dt){G.target=G.ph+1.1*dt*6;if(G.pct>=1&&!G.stick&&!G.result)tempSti
 const st0=PLAY.start;PLAY.start=function(){build();st0();
  if(PLAY.before('preheat')){PLAY.job.clamp=true;G.result=PLAY.job.preheat={time:0,overheats:0,skipped:true,line:''}}// ?at= a later job: it's up to temp
 STEPS.push((dt,t)=>{HB.guard(CREW_CAP);stepPreheat(dt,t);HB.mark()})};
-window.__H={G,enter,leave,finish,tempStick,clampUp,clamp:()=>CLAMP,bot:m=>{G.bot=m},TEMP,GOOD,NB,HOT,CREW_CAP,sweat:SW,
+window.__H={G,camp:CAMP,enter,leave,finish,tempStick,clampUp,clamp:()=>CLAMP,bot:m=>{G.bot=m},TEMP,GOOD,NB,HOT,CREW_CAP,sweat:SW,
  addHeat:(k,amt,cap)=>HB.add(k,amt,Math.min(cap??CREW_CAP,CREW_CAP))};// for the crew: add heat to bin k, never past GOOD+0.1
 })();

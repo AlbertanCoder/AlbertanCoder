@@ -18,7 +18,10 @@ let RB=.158;const H0=.0028,W0=.0045;// the root ribbon: its base down in the gro
 const G={ph:'idle',side:1,u:0,rodT:0,rodLen:.33,rodN:0,t:0,stopT:0,stops:[],faults:[],clampAt:null,clampLate:0,clampOff:false,
  want:130,calls:0,call:null,callAt:null,notice:null,hot:0,said:{},bot:null,botT:0,cool:0,result:null,amps0:null,rodFaults:{},flash:0};
 let T=THREE,built=false,BEAD=[],GLOW_=[],ARCL=null,CORE=null,HAZE=null,CRATER=null,STING=null,RODM=null,STUB=null,HELD=null,CAN=null,BUCKET=null,GR=null,CL=null;
-let griff=null,wb=null,cue=null,tip=null,fade=null;
+let griff=null,wb=null,cue=null,tip=null,fade=null,BMAT=null;
+// the pass Griff's running. The root by default; WELD.runPass(cfg) runs a later pass (the hot pass: play/hotpass.js) through the same
+// routine: its own ribbons, speed (rods a side), heat, and no feathering, clamp or amps call unless it asks for them.
+const ROOTP={name:'root',beads:BEAD,glows:GLOW_,rods:2.5,heat:1,feather:true,clamp:true,call:true,hump:true};let PASS=ROOTP;
 const portrait=()=>innerWidth/innerHeight<1;
 const sideSign=()=>G.side===1?1:-1;
 const phAt=(side,u)=>side===1?-A0+u*SPAN:A0-u*SPAN;// side 1 runs 12 -> 3 -> 6 (ph up), side 2 runs 12 -> 9 -> 6 (ph down)
@@ -28,17 +31,19 @@ const overall=()=>G.side===1?G.u/2:.5+G.u/2;
 // ---------- the bead: one ribbon per side, samples along the groove (outer loop) so drawRange grows it as Griff goes
 const ripTex=()=>canvasTex(64,16,(d,w,h)=>{for(let x=0;x<w;x++){const k=.5+.5*Math.cos(x/w*TAU),v=Math.round(120+k*90);d.fillStyle=`rgb(${v},${v+3},${v+8})`;d.fillRect(x,0,1,h)}
  d.fillStyle='rgba(30,28,26,.5)';d.fillRect(0,0,w,3);d.fillRect(0,h-3,w,3)});
-function beadGeo(side){const M=7,pos=new Float32Array((N+1)*M*3),col=new Float32Array((N+1)*M*3),uv=new Float32Array((N+1)*M*2),idx=[];
- for(let i=0;i<=N;i++){const ph=phAt(side,i/N);for(let k=0;k<M;k++){const th=k/(M-1)*Math.PI,r=RB+H0*Math.sin(th),z=-W0*Math.cos(th),o=(i*M+k);
+// o: {r,h,w} for a later pass's ribbon (its base radius, crown, half-width); the root's by default
+function beadGeo(side,o={}){const M=7,pos=new Float32Array((N+1)*M*3),col=new Float32Array((N+1)*M*3),uv=new Float32Array((N+1)*M*2),idx=[],rb=o.r??RB,h0=o.h??H0,w0=o.w??W0;
+ for(let i=0;i<=N;i++){const ph=phAt(side,i/N);for(let k=0;k<M;k++){const th=k/(M-1)*Math.PI,r=rb+h0*Math.sin(th),z=-w0*Math.cos(th),o=(i*M+k);
    pos[o*3]=Math.sin(ph)*r;pos[o*3+1]=PY+Math.cos(ph)*r;pos[o*3+2]=z;uv[o*2]=i/N*SPAN*PR/.0055;uv[o*2+1]=k/(M-1);
    const toe=k<2||k>M-3,c=toe?.2:.5;col[o*3]=c;col[o*3+1]=c*.97;col[o*3+2]=c*.93}}// dark slag lines along the toes: the wagon tracks
- for(let i=0;i<N;i++)for(let k=0;k<M-1;k++){const a=i*M+k,b=a+1,c=a+M,d=c+1;idx.push(a,c,b,b,c,d)}
+ // side 1 runs the other way round the pipe: wind its triangles the other way so both ribbons face out (side 1 was culled from outside)
+ for(let i=0;i<N;i++)for(let k=0;k<M-1;k++){const a=i*M+k,b=a+1,c=a+M,d=c+1;if(side===1)idx.push(a,b,c,b,d,c);else idx.push(a,c,b,b,c,d)}
  const g=new T.BufferGeometry(),P=new T.BufferAttribute(pos,3),I=new T.BufferAttribute(new Uint16Array(idx),1);
  g.setAttribute('position',P);g.setAttribute('color',new T.BufferAttribute(col,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(I);g.computeVertexNormals();g.setDrawRange(0,0);
  const gg=new T.BufferGeometry();gg.setAttribute('position',P);gg.setAttribute('color',new T.BufferAttribute(new Float32Array((N+1)*M*3),3));gg.setIndex(I);gg.setDrawRange(0,0);
  return{g,gg,M,side}}
 // how far along a side the bead reaches (0..1), and the hot tail behind the arc (b: 0..1 brightness)
-function setBead(side,u,hot){const B=BEAD[side-1],L=GLOW_[side-1],n=Math.round(clamp(u,0,1)*N);B.mesh.visible=n>0;B.g.setDrawRange(0,n*36);
+function setBead(side,u,hot){const B=PASS.beads[side-1],L=PASS.glows[side-1],n=Math.round(clamp(u,0,1)*N);B.mesh.visible=n>0;B.g.setDrawRange(0,n*36);
  const tailN=24,i0=Math.max(0,n-tailN),c=B.gg.attributes.color,M=B.M;L.visible=n>0&&hot>.01;B.gg.setDrawRange(i0*36,(n-i0)*36);
  if(L.visible){for(let i=i0;i<=Math.min(N,n);i++){const b=Math.exp(-(n-i)/7)*hot;for(let k=0;k<M;k++){const e=.55+.45*Math.sin(k/(M-1)*Math.PI),o=(i*M+k)*3;c.array[o]=2.6*b*e;c.array[o+1]=.85*b*e*e;c.array[o+2]=.18*b*e*e}}c.needsUpdate=true}}
 // a stop leaves a little hump (the crater's lip): the grind takes it down
@@ -80,7 +85,7 @@ function kit(){const mat=new T.MeshStandardMaterial({vertexColors:true,roughness
  for(const m of[STING,RODM,HELD,STUB,CAN,BUCKET]){m.visible=false;scene.add(m)}}
 // ---------- build at load: every light and material now, so the loading warm-up compiles them (the arc light starts at zero)
 function build(){T=THREE;RB=PR-.0034;const rt=ripTex();rt.wrapS=T.RepeatWrapping;
- const bm=new T.MeshStandardMaterial({vertexColors:true,map:rt,roughness:.42,metalness:.55}),gm=new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false});
+ const bm=BMAT=new T.MeshStandardMaterial({vertexColors:true,map:rt,roughness:.5,metalness:.3}),gm=new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false});
  for(const s of[1,2]){const B=beadGeo(s);B.mesh=new T.Mesh(B.g,bm);B.mesh.visible=false;BEAD.push(B);scene.add(B.mesh);const L=new T.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;GLOW_.push(L);scene.add(L)}
  ARCL=new T.PointLight(0xd6e6ff,0,4.5,2);ARCL.position.set(.3,PY+.3,-.2);scene.add(ARCL);
  CORE=glowSprite([30,30,36],.05,V(0,PY+PR,0));HAZE=glowSprite([2,2.4,3.6],.5,V(0,PY+PR,0));CRATER=glowSprite([3,1,.2],.04,V(0,PY+PR,0));for(const s of[CORE,HAZE,CRATER])s.visible=false;
@@ -142,22 +147,22 @@ function circle(x,y){const[cx,cy]=scr(G.crater);const a=Math.atan2(x-cx,cy-y),c=
  if(c.a!=null){let d=a-c.a;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;if(Math.abs(d)<1.2){G.fa+=Math.abs(d);G.wob=(G.wob||0)+d}}c.a=a}
 // ---------- the rod change, step by step
 function stop(end){const s=sideSign(),ph=phAt(G.side,G.u),cr=onPipe(ph,PR+.001);G.crater=cr;G.stopT=G.t;G.stopPh=ph;G.stopSide=G.side;G.stopU=G.u;G.caught=false;G.stubOut=true;
- G.fa=0;G.handed=false;G.held=false;G.drag=false;G.cool=1;hump(G.side,G.u);G.rodLen=.055;G.ph=end==='final'?'final':'stub';G.phT=0;
+ G.fa=0;G.handed=false;G.held=false;G.drag=false;G.cool=1;if(PASS.hump)hump(G.side,G.u);G.rodLen=.055;G.ph=end==='final'?'final':'stub';G.phT=0;
  G.stubTip=V(0,0,0);tipSay(TOUCH?'Tap the hot stub to catch it':'Click the hot stub to catch it');arcOff()}
 function catchStub(){G.caught=true;G.stubOut=false;G.fly={p:G.stubTip.clone(),f:0};G.rodLen=0;
  G.stubCaughtT=G.t-G.stopT;if(G.ph==='final'){G.phT=0;return}
- later(.45,()=>{if(G.ph!=='stub')return;G.ph='feather';G.phT=0;G.fa=0;tipSay(TOUCH?'Circle your finger round the stop to feather it':'Drag the mouse round the stop to feather it')},450)}
+ later(.45,()=>{if(G.ph!=='stub')return;if(!PASS.feather){G.feather=1;G.ph='rod';G.phT=0;tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove');return}G.ph='feather';G.phT=0;G.fa=0;tipSay(TOUCH?'Circle your finger round the stop to feather it':'Drag the mouse round the stop to feather it')},450)}
 function featherDone(){const f=clamp(G.fa/(3*TAU),0,1);G.feather=f;G.ph='rod';G.phT=0;GR.visible=false;window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false);
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove')}
 function handRod(){if(G.handed)return;G.handed=true;G.held=false;G.drag=false;G.rodLen=.33;G.rodN++;G.rodT=0;G.rodMax=rnd(28,32);tipSay(null);
  if(G.first){G.first=false;G.ph='strike';G.phT=0;return}
- const took=G.t-G.stopT,late=took>12,f=G.feather??0,clock=clockOf(G.stopPh);G.stops.push({clock,feather:+f.toFixed(2),late,secs:+took.toFixed(1)});
- if(late)G.faults.push({clock,kind:'tie',why:'late'});else if(f<.67)G.faults.push({clock,kind:'tie',why:'feather'});
+ const took=G.t-G.stopT,late=took>12,f=G.feather??0,clock=clockOf(G.stopPh);G.stops.push({clock,feather:+f.toFixed(2),late,secs:+took.toFixed(1),ph:+G.stopPh.toFixed(3)});
+ if(late)G.faults.push({clock,kind:'tie',why:'late'});else if(PASS.feather&&f<.67)G.faults.push({clock,kind:'tie',why:'feather'});
  if(late)PLAY.say(pick([`Griff: Took your time. That stop's gone cold at ${clock}.`,"Griff: Hurry up fuck. Stop's cold."]),3.5);
- else if(f<.67)PLAY.say(`Griff: You barely touched that stop at ${clock}. Feather it right next time.`,3.5);
+ else if(PASS.feather&&f<.67)PLAY.say(`Griff: You barely touched that stop at ${clock}. Feather it right next time.`,3.5);
  else PLAY.say(pick(["Griff: Good.","Griff: There we go.","Griff: Dialed."]),2);
  G.feather=null;
- if(G.side===1&&G.u>=1){if(G.clampOff)toSide2();else{G.ph='clamp';G.phT=0;G.yell=0;PLAY.say("Griff: That's half. Pull the clamp.",4)}}else{G.ph='strike';G.phT=0}}
+ if(G.side===1&&G.u>=1){if(G.clampOff||!PASS.clamp)toSide2();else{G.ph='clamp';G.phT=0;G.yell=0;PLAY.say("Griff: That's half. Pull the clamp.",4)}}else{G.ph='strike';G.phT=0}}
 function knockClamp(){if(G.clampOff)return;G.clampOff=true;G.clampAt=+overall().toFixed(2);clampAway(0);
  if(G.side===1&&G.u<1){const c=clockOf(phAt(1,G.u));G.faults.push({clock:c,kind:'crack',why:'clamp early'});PLAY.say("Griff: Not yet! I'm not halfway! You'll crack my root pulling that early!",4.5)}
  else{G.clampLate=+G.phT.toFixed(1);PLAY.say(G.phT>8?"Griff: About time. Hurry up fuck.":"Kurt: Clamp's off. Keep 'er lit.",3);later(.9,()=>{if(G.ph==='clamp')toSide2()})}}
@@ -173,13 +178,23 @@ function upNext(){let e=document.getElementById('endcard');if(!e){e=document.cre
   <div style="margin-top:10px;color:#aab3c5;font-size:14px">Up next: grind the root before the hot pass catches you (4.5 inch grinder, 1/8 wheel, five minutes). That part's still being built.</div></div>
   <button id="endagain" class="uiB main">Play again</button><button id="endstay" class="uiB">Keep looking around</button></div>`;
  e.style.display='flex';e.querySelector('#endagain').onclick=()=>location.reload();e.querySelector('#endstay').onclick=()=>{e.style.display='none'}}
-function finish(){G.ph='done';arcOff();tipSay(null);wbtn(null);const f=G.faults,ties=f.filter(x=>x.kind==='tie').map(x=>x.clock),cr=f.some(x=>x.kind==='crack'),hot=f.filter(x=>x.kind==='bt').map(x=>x.clock),cold=f.filter(x=>x.kind==='lof').map(x=>x.clock);
+function finish(){if(PASS!==ROOTP){passEnd();return}G.ph='done';arcOff();tipSay(null);wbtn(null);const f=G.faults,ties=f.filter(x=>x.kind==='tie').map(x=>x.clock),cr=f.some(x=>x.kind==='crack'),hot=f.filter(x=>x.kind==='bt').map(x=>x.clock),cold=f.filter(x=>x.kind==='lof').map(x=>x.clock);
  const list=a=>[...new Set(a)].slice(0,3).map(c=>c+" o'clock").join(', ').replace(/, ([^,]*)$/,' and $1');
  let line;if(!f.length)line="Griff: Root's in. Fucking dialed. Now grind it.";
  else{const bits=[];if(ties.length)bits.push(`stops went cold at ${list(ties)}`);if(cr)bits.push('you pulled my clamp early');if(hot.length)bits.push(`too hot at ${list(hot)}`);if(cold.length)bits.push(`too cold at ${list(cold)}`);
   line=`Griff: Root's in. ${bits.join(', ').replace(/^./,c=>c.toUpperCase())}. X-ray'll tell us. Grind it.`}
  const r={stops:G.stops,clampAt:G.clampAt,clampLate:G.clampLate,faults:G.faults,time:Math.round(G.t),line};G.result=r;
  later(1.2,()=>{PLAY.job.root=r;leave();PLAY.say(r.line,7);later(7,()=>{if(!PLAY.job.rootgrind&&!(window.__RG&&__RG.live))upNext()})})}
+// a later pass is done: its job gets the stops and faults (and decides what they mean)
+function passEnd(){G.ph='done';arcOff();tipSay(null);wbtn(null);const P_=PASS,r={stops:G.stops,faults:G.faults,time:Math.round(G.t)};later(1.2,()=>{leave();if(P_.done)P_.done(r)})}
+// Griff runs a later pass with you on rods (play/hotpass.js): cfg {name, beads:[side1,side2], glows:[..], rods (a side), heat, want (amps), done(result)}.
+// The same rod changes as the root; no feathering, clamp or amps call unless cfg turns them on.
+function runPass(cfg){PASS=Object.assign({feather:false,clamp:false,call:false,hump:false,heat:1,rods:2.5},cfg);griff=crewG();
+ Object.assign(G,{ph:'rod',side:1,u:0,rodN:0,t:0,stopT:0,rodLen:0,first:true,held:false,grab:false,handed:false,stubOut:false,caught:false,want:cfg.want||(window.AMPS?AMPS.amps:130),
+  stops:[],faults:[],rodFaults:{},clampOff:true,called:true,callDone:true,call:null,callAt:null,notice:null,cool:0,leaving:false,rodCalled:false,swapped:false,offT:0,fly:null,
+  crater:null,stopSide:null,stopU:null,phT:0,waitR:4,feather:null,handsOff:false});
+ for(const s of[1,2])setBead(s,0,0);PLAY.tool=TOOL;$('camb').style.display='none';helperTo('hands');griffTo(1,'crouch');
+ tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove (or click the can, then his glove)')}
 function leave(){G.leaving=true;G.lt=0;GR.visible=HELD.visible=false;for(const m of[CAN])m.visible=true;cue.style.display='none'}
 // ---------- the arc
 let arcOn=false;function arcOff(){arcOn=false;CORE.visible=HAZE.visible=false;ARCL.intensity=0;window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',false)}
@@ -208,32 +223,32 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
  if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'){CAN.visible=true;placeCan(1);G.nag=(G.nag??12)-dt;if(G.nag<=0&&!PLAY.tool){G.nag=28;PLAY.say(pick(["Griff: I'm hooded up and waiting. Get over here with a rod.","Griff: Rod can's on the pipe. Come hand me a rod."]),5)}}
  if(G.fly){G.fly.f+=dt/.55;const f=Math.min(1,G.fly.f),b=V(sideSign()*1.15,.2,-.55);STUB.visible=true;STUB.position.lerpVectors(G.fly.p,b,f);STUB.position.y+=Math.sin(f*Math.PI)*.18;STUB.rotation.set(f*9,f*4,0);if(f>=1){G.fly=null;STUB.visible=false}}
  if(G.cool>0){G.cool=Math.max(0,G.cool-dt/8)}
- if(G.ph==='idle'||G.ph==='done'&&!G.leaving){arcOff();if(G.ph==='done'&&BEAD[0].mesh.visible&&G.cool>0)setBead(G.side,1,0);return}
+ if(G.ph==='idle'||G.ph==='done'&&!G.leaving){arcOff();if(G.ph==='done'&&PASS.beads[0].mesh.visible&&G.cool>0)setBead(G.side,1,0);return}
  if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
  G.t+=dt;G.phT=(G.phT||0)+dt;const s=sideSign();STING.visible=true;BUCKET.visible=true;BUCKET.position.set(s*1.15,0,-.55);placeCan(s);
  if(G.bot!=null)bot(dt);
  const ph=phAt(G.side,G.u);
  // ---- welding
  if(G.ph==='strike'){poseWeld(arcPoint(_a),ph);if(G.phT>.7){strike();G.ph='weld';G.phT=0;const am=window.AMPS?AMPS.amps:G.want;if(G.rodN===1&&Math.abs(am-G.want)>2)later(1.5,()=>PLAY.say(`Griff: That's not ${G.want}. ${am<G.want?'Freezing up':'Way too hot'}. Whatever, I'm running it.`,4))}}
- else if(G.ph==='weld'){G.rodT+=dt;G.u=Math.min(1,G.u+dt/(2.5*ROD));const ap=arcPoint(_a);poseWeld(ap,ph);
+ else if(G.ph==='weld'){G.rodT+=dt;G.u=Math.min(1,G.u+dt/(PASS.rods*ROD));const ap=arcPoint(_a);poseWeld(ap,ph);
   if(griff)griff.lookAt(ap);
   if(!G.rodCalled&&G.rodT>G.rodMax-5&&G.u<.97){G.rodCalled=true;PLAY.say(pick(["Griff: Rod!","Griff: Rod, bud!","Griff: Gimme a rod!"]),2.5)}
   // amps: once a root he calls a change; wrong amps for a while on a rod is a fault at that clock
   if(!G.called){G.called=true;G.callU=rnd(.45,.75);G.callSide=Math.random()<.5?1:2}
-  if(!G.callDone&&G.side===G.callSide&&G.u>=G.callU&&!G.call&&G.rodT>2&&G.rodT<G.rodMax-7){G.callDone=true;G.calls=1;const ask=Math.random()<.5?2:-2;G.want+=ask;ampsCall(ask)}
+  if(PASS.call&&!G.callDone&&G.side===G.callSide&&G.u>=G.callU&&!G.call&&G.rodT>2&&G.rodT<G.rodMax-7){G.callDone=true;G.calls=1;const ask=Math.random()<.5?2:-2;G.want+=ask;ampsCall(ask)}
   if(G.callAt!=null&&G.t>=G.callAt&&!G.call){G.callAt=null;const ask=G.nextAsk||2;G.nextAsk=null;ampsCall(ask)}
   if(G.call&&!(window.AMPS&&AMPS.on())){G.call.t+=dt;if(G.call.t>10&&!G.call.y1){G.call.y1=1;PLAY.say(`Griff: ${G.call.ask>0?'UP':'DOWN'} ${Math.abs(G.call.ask)}! Are you deaf?!`,3)}if(G.call.t>24){const a=G.call.ask;G.call=null;wbtn(null);G.faults.push({clock:clockOf(ph),kind:a>0?'lof':'bt',why:'amps call missed'});PLAY.say("Griff: Forget it. I'll run it like this.",3)}}
   if(G.notice&&!(window.AMPS&&AMPS.on())){G.notice.t-=dt;if(G.notice.t<=0)noticed()}
   const off=(window.AMPS?AMPS.amps:130)-G.want,key=G.side+':'+G.rodN;G.offT=Math.abs(off)>=3?(G.offT||0)+dt:0;
   if(G.offT>4&&!G.rodFaults[key]){G.rodFaults[key]=1;G.faults.push({clock:clockOf(ph),kind:off>0?'bt':'lof',why:`${off>0?'+':''}${off} A`});if(!G.call)PLAY.say(off>0?"Griff: I'm blowing through! Too hot!":"Griff: It's freezing up! Too cold!",3)}
   // the clamp: from about a third of the way, you can knock it off (too early cracks the root)
-  if(G.side===1&&!G.clampOff&&overall()>.3&&!G.call)wbtn('Knock the clamp off',knockClamp);else if(!G.call&&(G.clampOff||G.side===2))wbtn(null);
+  if(PASS.clamp&&G.side===1&&!G.clampOff&&overall()>.3&&!G.call)wbtn('Knock the clamp off',knockClamp);else if(!G.call&&(G.clampOff||G.side===2))wbtn(null);
   if(G.u>=1){G.rodCalled=false;stop(G.side===2?'final':null)}else if(G.rodT>=G.rodMax){G.rodCalled=false;stop()}
   // the arc itself: light, core, haze, sparks, the hot tail, the sound
   if(arcOn){const k=(.75+.25*Math.sin(t*37)*Math.sin(t*13.1)+(Math.random()-.5)*.35)*(1+G.flash*4);G.flash=Math.max(0,G.flash-dt);_n.set(Math.sin(ph),Math.cos(ph),0);
-   ARCL.position.copy(ap).addScaledVector(_n,.06);ARCL.intensity=(window.LOW_GFX?5:7)*k;CORE.visible=HAZE.visible=true;CORE.position.copy(ap).addScaledVector(_n,.004);HAZE.position.copy(CORE.position);
+   ARCL.position.copy(ap).addScaledVector(_n,.06);ARCL.intensity=(window.LOW_GFX?5:7)*k*Math.sqrt(PASS.heat);CORE.visible=HAZE.visible=true;CORE.position.copy(ap).addScaledVector(_n,.004);HAZE.position.copy(CORE.position);
    CORE.scale.setScalar(.035+.025*k);CORE.material.color.setRGB(26*k,26*k,32*k);HAZE.scale.setScalar(.3+.2*k);HAZE.material.color.setRGB(1.6*k,2*k,3.2*k);
-   if(Math.random()<.7)emit(ap,_e.copy(_n).multiplyScalar(.6).add(_c.set(0,-.4,-.25)),.7,2.2,1+(Math.random()*3|0));
+   if(Math.random()<.7*Math.min(1.4,PASS.heat))emit(ap,_e.copy(_n).multiplyScalar(.6).add(_c.set(0,-.4,-.25)),.7,2.2*Math.sqrt(PASS.heat),Math.round((1+(Math.random()*3|0))*PASS.heat));
    if(griff&&griff.lens)griff.lens.emissiveIntensity=.35*k;
    window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',true,1,94,ap);engine(true)}
   setBead(G.side,G.u,1)}
@@ -322,7 +337,8 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
  if(ph==='weld'){if(G.call&&!AMPS.on()&&G.call.t>(good?.8:3))openCall();if(!good&&!G.clampOff&&overall()>.38)knockClamp();return}
  if(ph==='clamp'&&G.phT>(good?1:9))knockClamp()}
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
-window.WELD={G,upNext,BEAD,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE};
+window.WELD={G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
+ beadGeo,beadMat:()=>BMAT,runPass,pass:()=>PASS,ROOTP,ROD,arcOn:()=>arcOn,arcPoint,later};
 window.__W={G,enter,finish,knockClamp,catchStub,handRod,stop,
- bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m)},amps:window.AMPS};
+ bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m);for(const k of['__RG','__HP','__BR'])if(window[k])window[k].bot(m)},amps:window.AMPS,jobs:(window.__W&&__W.jobs)||{}};
 })();

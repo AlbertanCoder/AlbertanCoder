@@ -212,6 +212,10 @@ try:
         # ---------- 5. the welding: set Griff's amps at the truck, then help him run the root (rods, stubs, feathering, the clamp off at half)
         T(60); bot_job("amps", None, "__W.bot(1);AMPS.open('set')", n=120); shot("5_amps")
         bot_job("root", None, "__W.bot(1);__W.enter()", n=400); shot("6_root")
+        # ---------- 6. grind the root inside the 5 minutes, Griff's hot pass, wire-brush the slag
+        bot_job("rootgrind", None, "__RG.bot(1)", n=400); shot("7_rootgrind")
+        bot_job("hot", None, "__HP.bot(1)", n=500); shot("8_hot")
+        bot_job("brush1", None, "__BR.bot(1)", n=300); shot("9_brush")
         T(200)
         ok(pg.evaluate("(()=>{const e=document.getElementById('endcard');return!!e&&e.style.display==='flex'})()"), "the end screen comes up")
         shot("5_end")

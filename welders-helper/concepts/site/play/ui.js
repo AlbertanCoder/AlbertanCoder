@@ -65,6 +65,7 @@ const css=document.createElement('style');css.textContent=`
 #uiJob.done{border-left-color:#4ee27a}#uiJob.done .k{color:#7cf29a}
 #uiBanner{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%) scale(.85);opacity:0;pointer-events:none;text-align:center;transition:opacity .35s,transform .35s}
 #uiBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#uiBanner.top{top:calc(env(safe-area-inset-top,0px) + 118px)}#uiBanner.top.show{transform:translate(-50%,0) scale(.7)}#uiBanner.top:not(.show){transform:translate(-50%,0) scale(.6)}
 #uiBanner .k{display:inline-flex;align-items:center;gap:8px;font:900 15px var(--ui-font);letter-spacing:.2em;color:#04140a;background:#4ee27a;border-radius:6px;padding:5px 14px;transform:skewX(-8deg)}
 #uiBanner .t{font:900 italic clamp(30px,7vh,48px)/1 var(--ui-font);text-transform:uppercase;margin-top:8px;color:#fff1c9;text-shadow:0 3px 0 #000,0 0 24px rgba(255,140,40,.6)}
 #uiBanner .s{font:800 17px var(--ui-font);letter-spacing:.08em;text-transform:uppercase;color:#ffd9a0;margin-top:6px;text-shadow:0 2px 8px rgba(0,0,0,.9)}
@@ -138,7 +139,7 @@ const st_=(o,k)=>o&&o.G&&o.G[k];
 const JOBDEF={
  thaw:{t:'Dry the frost off',has:()=>!!window.__T,on:()=>st_(window.__T,'on'),s:()=>RIM()+'Torch it till it\'s dry all round.',bar:()=>__T.G.pct,walk:'Walk to the open pipe end with the torch. Follow the orange arrow.',ban:r=>`${r.time??''}${r.time!=null?' s · ':''}dry all round`},
  buff:{t:'Buff the bevel',has:()=>!!window.__B,on:()=>st_(window.__B,'on'),s:()=>RIM()+'Slow and steady.'+(__B.G.pct>.9?' Tap Done when it\'s bright.':''),bar:()=>__B.G.pct,walk:'Walk to the open pipe end. Follow the orange arrow.',
-  ban:r=>r.misses&&(r.misses.length||r.flats.length)?null:`${r.clean}% bright · ${r.time} s`,redo:r=>r.misses&&(r.misses.length||r.flats.length)?'Touch up the bevel':null},
+  ban:r=>r.clean==null||(r.misses&&(r.misses.length||r.flats.length))?null:`${r.clean}% bright · ${r.time} s`,redo:r=>r.misses&&(r.misses.length||r.flats.length)?'Touch up the bevel':null},
  land:{t:'Put the land on',has:()=>!!window.__LD,on:()=>st_(window.__LD,'on'),s:()=>__LD.G.phase==='file'||__LD.G.file?(TOUCH?'Swipe along the inside edge over each burr.':'Drag along the inside edge over each burr.'):RIM()+'Grind it flat to a penny land all round.',bar:()=>__LD.G.pct,walk:'Back to the open pipe end.',ban:r=>`${r.thin&&r.thin.length?'thin at '+r.thin.join(', '):'penny land all round'}`},
  hang:{t:'Hang the clamp',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='hang',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'The clamp\'s on the skid by the joint.',ban:r=>'clamp hung, hand-tight'},
  lineup:{t:'Signal the joint in',has:()=>!!window.__L,on:()=>st_(window.__L,'on'),s:()=>TOUCH?'Hold the arrows to signal. Stop early, let it settle.':'W A S D or arrows to signal, Space stops. Stop early, let it settle.',walk:'Stand by the joint, out of the boom\'s way.',
@@ -152,6 +153,11 @@ JOBDEF.root={t:'Help Griff on the root',has:()=>!!window.__W,on:()=>{const p=__W
  s:()=>({rod:'Catch his stub, then hand him a rod, butt first.',feather:(TOUCH?'Circle your finger':'Drag round')+' on the stop to feather it.',clamp:'Halfway: knock the clamp off. Tap it.',switch:'Over to the other side.'})[__W.G.ph]||'Watch the puddle. Be ready when he calls "Rod!"',
  walk:'Back to the joint. Griff\'s ready to strike.',ban:r=>r.faults&&r.faults.length?`${r.faults.length} spot${r.faults.length>1?'s':''} for the X-ray to find`:'clean root, both sides'};
 for(const n of['rootgrind','hot','brush1','fill','brush2','cap','buffcap','mark'])JOBDEF[n]={t:n,has:()=>!!(window.__W&&__W.jobs&&__W.jobs[n]),on:()=>__W.jobs[n].on(),s:()=>__W.jobs[n].hint(),bar:()=>__W.jobs[n].bar&&__W.jobs[n].bar(),walk:'',ban:r=>r.line?'':''};
+const SPOTS=(a,ok,bad)=>a&&a.length?`${bad} at ${a.slice(0,4).join(', ')} o'clock`:ok;
+JOBDEF.rootgrind.ban=r=>SPOTS([...(r.tracksLeft||[]),...(r.humpsLeft||[])],(r.thin&&r.thin.length?'ground thin at '+r.thin.join(', '):'tracks open, stops down'),'left');
+JOBDEF.hot.ban=r=>(r.late?'late start · ':'')+SPOTS(r.faults&&r.faults.map(f=>f.clock),'clean hot pass','trouble');
+JOBDEF.brush1.ban=r=>SPOTS(r.slagLeft,'slag off all round','slag left');
+
 // the welding jobs describe themselves (play/weld.js: __W.jobs[name]={title,on(),hint(),bar(),walk}); fill in titles as they load
 function jdef(n){const d=JOBDEF[n];if(window.__W&&__W.jobs&&__W.jobs[n]){const w=__W.jobs[n];d.t=w.title||d.t;d.walk=w.walk||d.walk}return d}
 function tracker(){const list=(PLAY.JOBS||[]).filter(n=>JOBDEF[n]&&JOBDEF[n].has()),cur=PLAY._bl;
@@ -167,8 +173,8 @@ function tracker(){const list=(PLAY.JOBS||[]).filter(n=>JOBDEF[n]&&JOBDEF[n].has
  const bb=job.querySelector('.bar');bb.style.display=bar==null?'none':'block';if(bar!=null)bb.firstChild.style.width=Math.round(Math.min(1,bar)*100)+'%'}
 // ---------- "job complete" banners
 let banT=null;const seen={};
-function bannerShow(t,s){banner.innerHTML=`<div class="k">${I.check} JOB COMPLETE</div><div class="t">${t}</div><div class="s">${s}</div>`;banner.classList.add('show');clearTimeout(banT);banT=setTimeout(()=>banner.classList.remove('show'),3200)}
-const DONE_T={amps:'Amps set',root:'Root in',thaw:'Frost off',buff:'Bevel buffed',land:'Land on',hang:'Clamp hung',lineup:'Joint lined up',fit:'Clamp shut',gap:'Gap set',preheat:'Joint preheated'};
+function bannerShow(t,s){banner.innerHTML=`<div class="k">${I.check} JOB COMPLETE</div><div class="t">${t}</div><div class="s">${s}</div>`;const busy=(PLAY.JOBS||[]).some(n=>{const d=JOBDEF[n];try{return d&&d.has()&&d.on()}catch(e){return false}});banner.classList.toggle('top',busy);banner.classList.add('show');clearTimeout(banT);banT=setTimeout(()=>banner.classList.remove('show'),busy?1800:3200)}
+const DONE_T={amps:'Amps set',root:'Root in',rootgrind:'Root ground',hot:'Hot pass in',brush1:'Slag off',thaw:'Frost off',buff:'Bevel buffed',land:'Land on',hang:'Clamp hung',lineup:'Joint lined up',fit:'Clamp shut',gap:'Gap set',preheat:'Joint preheated'};
 function watchJobs(){for(const n of PLAY.JOBS||[]){const r=PLAY.job[n];if(!r||r===seen[n])continue;seen[n]=r;if(r.skipped||!JOBDEF[n])continue;
  let sub=null;try{sub=JOBDEF[n].ban(r)}catch(e){}if(sub===null)continue;bannerShow(DONE_T[n]||(window.__W&&__W.jobs&&__W.jobs[n]&&__W.jobs[n].done)||jdef(n).t,sub||'')}}
 // ---------- Griff's captions get a name tag
