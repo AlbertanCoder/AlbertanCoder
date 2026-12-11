@@ -91,7 +91,8 @@ function build(){T=THREE;RB=PR-.0034;const rt=ripTex();rt.wrapS=T.RepeatWrapping
  CORE=glowSprite([30,30,36],.05,V(0,PY+PR,0));HAZE=glowSprite([2,2.4,3.6],.5,V(0,PY+PR,0));CRATER=glowSprite([3,1,.2],.04,V(0,PY+PR,0));for(const s of[CORE,HAZE,CRATER])s.visible=false;
  sparks();kit();
  GR=window.TOOLS?TOOLS.grinder({size:4.5,disc:'wheel',side:'left'}):new T.Group();GR.visible=false;scene.add(GR);
- CL=window.__F&&__F.clamp&&__F.clamp();// fitup.js's chain clamp, the one hung on the jointgriff=window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff;
+ CL=window.__F&&__F.clamp&&__F.clamp();// fitup.js's clamp, the one hung on the joint
+ griff=window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff;
  if(PLAY.before('root'))skip();built=true;STEPS.push(step)}
 // started at a later job: the root's in, the clamp's off and lying on the snow
 function skip(){for(const s of[1,2])setBead(s,1,0);later(0,()=>clampAway(1));/* fitup.js builds (and hangs its clamp) after this file */G.ph='done';PLAY.job.root={skipped:true,stops:[],clampAt:.5,faults:[],line:''};G.result=PLAY.job.root}
@@ -297,11 +298,11 @@ function stepFeather(dt,t){const ph=G.stopPh,s=sideSign();GR.visible=true;
  if(G.fa>=3*TAU)featherDone();else if(G.phT>8.5){PLAY.say("Griff: Leave it! Gimme a rod!",2.5);featherDone()}}
 // the camera: beside Griff watching the arc, or down on your hands for the helper moments
 const _cp=V(0,0,0),_cl=V(0,0,0),_cq=new THREE.Quaternion(),LO=new THREE.PerspectiveCamera();
-function fit(pts,back,fov){const c=V(0,0,0);for(const p of pts)c.add(p);c.multiplyScalar(1/pts.length);let r=.05;for(const p of pts)r=Math.max(r,p.distanceTo(c));
- const asp=innerWidth/innerHeight,vh=fov*Math.PI/180,hh=2*Math.atan(Math.tan(vh/2)*asp),d=r/Math.sin(Math.min(vh,hh)/2)*1.08;_cp.copy(c).addScaledVector(back,Math.max(.32,d));_cl.copy(c)}
+function fit(pts,back,fov,m=1.08,near=.32){const c=V(0,0,0);for(const p of pts)c.add(p);c.multiplyScalar(1/pts.length);let r=.05;for(const p of pts)r=Math.max(r,p.distanceTo(c));
+ const asp=innerWidth/innerHeight,vh=fov*Math.PI/180,hh=2*Math.atan(Math.tan(vh/2)*asp),d=r/Math.sin(Math.min(vh,hh)/2)*m;_cp.copy(c).addScaledVector(back,Math.max(near,d));_cl.copy(c)}
 function rootCam(dt,t){const s=sideSign(),P=portrait();let fov=P?72:50,hands=false;
  if(G.ph==='feather'&&G.crater){hands=true;fov=P?66:44;_n.set(Math.sin(G.stopPh),Math.cos(G.stopPh),0);_cl.copy(G.crater);_cp.copy(G.crater).addScaledVector(_e.set(Math.cos(G.stopPh),-Math.sin(G.stopPh),0).multiplyScalar(s*.35).addScaledVector(_n,.15).add(_c.set(0,.55,-.8)).normalize(),P?.95:.8)}
- else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());fit(pts,_e.set(s*.32,.38,-.87).normalize(),fov)}
+ else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());const B=G.camB||[-.4,.7,.6];fit(pts,_e.set(s*B[0],B[1],B[2]).normalize(),fov,G.camM||(P?1.45:1.2),G.camN||(P?.62:.45))}// from across the joint and above: the stub, can and glove show against the snow, clear of Griff's arm (audit finding 16)
  else{const s2=G.side===2;_cp.set(s*(s2?(P?.3:.22):(P?.7:.55)),P?1.4:(s2?1.22:1.1),P?-1.45:-1.15);/* side 2 looks over his far shoulder */_cl.set(s*.12,PY+(P?-.05:.02),.02);if(G.ph==='weld')_cl.lerp(arcPoint(_a),.3)}
  if(_cp.y<.22)_cp.y=.22;
  const k=1-Math.exp(-dt*(G.cut?30:3.2));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);LO.lookAt(_cl);cam.quaternion.slerp(LO.quaternion,k);

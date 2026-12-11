@@ -121,12 +121,13 @@ function upNext(){let e=$('endcard');if(!e){e=document.createElement('div');e.id
 const LO=new THREE.PerspectiveCamera(),g0={p:V(0,0,0),q:new THREE.Quaternion()},g1={p:V(0,0,0),q:new THREE.Quaternion()},CPT=V(0,0,0);
 const _a=V(0,0,0),_b=V(0,0,0),_e=V(0,0,0),_n=V(0,0,0),_t=V(0,0,0),_z=V(0,0,0),_l=V(0,0,0),_p=V(0,0,0),_m=new THREE.Matrix4();
 const portrait=()=>innerWidth/innerHeight<1,ease=f=>f<.5?2*f*f:1-2*(1-f)*(1-f);
+const CAMK={p:{n:.3,t:.3,z:.1,lt:.1,ln:0},l:{n:.26,t:.28,z:.1,lt:.09,ln:0}};// back along the groove: the root runs up the screen into the wheel, which stays up out of the middle (audit finding 15)// eye off the bead (out, along the groove, across the joint) and where it looks
 function frame(){const P=portrait(),ph=G.phc,s=Math.sin(ph),c=Math.cos(ph);CPT.set(s*PR,PY+c*PR,0);_n.set(s,c,0);_t.set(c,-s,0);
  // bent over the joint, about 27 cm off the bead and looking down about 40 degrees at the wheel: the pipe's curve, both pipe ends, the
  // grinder in your gloves and the bead running away round the pipe. You look from the wheel's open face (the gear head, the motor and your
  // hands are on the far side of it); the view turns with the pipe. The root itself is only 4 mm wide, so the close-up (lens()) shows it.
- _l.copy(CPT).addScaledVector(_t,P?.03:.035).addScaledVector(_n,P?.035:.03);
- g1.p.copy(CPT).addScaledVector(_n,P?.2:.17).addScaledVector(_t,P?.17:.18).add(_z.set(0,0,P?.12:.11));
+ const K=G.camK&&G.camK[P?'p':'l']||CAMK[P?'p':'l'];_l.copy(CPT).addScaledVector(_t,K.lt).addScaledVector(_n,K.ln);
+ g1.p.copy(CPT).addScaledVector(_n,K.n).addScaledVector(_t,K.t).add(_z.set(0,0,K.z));
  LO.position.copy(g1.p);LO.up.copy(_n);LO.lookAt(_l);g1.q.copy(LO.quaternion)}
 // ---------- the close-up: a second, narrow camera square over the root just ahead of the wheel, drawn into a framed box after the main
 // picture (same lights and materials, nothing new; only what's in its narrow view is drawn, and no shadow update)

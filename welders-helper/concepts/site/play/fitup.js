@@ -55,7 +55,7 @@ const SND={
  rattle:()=>{for(let i=0;i<6;i++)setTimeout(()=>ping([[1500+Math.random()*1200,.3,1]],.05,.035,3200),i*55)},
  stub:k=>k==='good'?ping([[2100,.3,1]],.05,.03,0):k==='loose'?[0,60,120].forEach(d=>setTimeout(()=>ping([[1700,.3,1]],.03,.025,0),d)):ping([[900,.3,1]],.03,.03,2000)};
 // ---------- the pieces (all made while loading, inside PLAY.start: nothing new after the warm-up)
-let ARROW,CL,LOOP,SCR,BLOCKP,CRANK,KNOB,NUT,LEVER,WEDGE,HAM,STUB,DRV,SPK,SKIDM,RB=0,built=false;const GL={},SLV={};
+const HALF={};let ARROW,CL,LOOP,SCR,BLOCKP,CRANK,KNOB,NUT,LEVER,WEDGE,HAM,STUB,DRV,SPK,SKIDM,RB=0,built=false;const GL={},SLV={};
 const SPN=48,SPP=new Float32Array(SPN*6),SPC=new Float32Array(SPN*6),SPS=[];
 function chainTex(){const t=canvasTex(256,32,(d,w,h)=>{d.clearRect(0,0,w,h);// 1/2" roller chain from the side: plates, then the pins showing through
  for(let i=0;i<8;i++){const x=i*32;d.fillStyle=i%2?'#3c3f43':'#4a4d52';d.beginPath();d.ellipse(x+16,16,15,10,0,0,7);d.fill();d.fillStyle='#8e9398';for(const p of[x+5,x+27]){d.beginPath();d.arc(p,16,4.5,0,7);d.fill()}}});
@@ -72,24 +72,39 @@ function build(){const T=THREE;RB=PR+.03;
  const red=new T.MeshStandardMaterial({color:0xa3271c,roughness:.55,metalness:.35}),stl=new T.MeshStandardMaterial({color:0xa4a9ae,roughness:.32,metalness:.9}),
   dk=new T.MeshStandardMaterial({color:0x5e6267,roughness:.42,metalness:.85});
  const mg=a=>T.BufferGeometryUtils.mergeBufferGeometries(a),at=(g,a,r,z)=>g.applyMatrix4(new T.Matrix4().makeRotationZ(-a).setPosition(Math.sin(a)*r,Math.cos(a)*r,z));
- CL=new T.Group();CL.name='chainClamp';LOOP=new T.Group();CL.add(LOOP);
- // jack bars along the pipe, a lug at each end for the two chains; the main block at 12 o'clock takes the crank screw
- const bars=[];for(let i=0;i<NBAR;i++){const a=barA(i);bars.push(at(new T.BoxGeometry(.024,.016,.22),a,RB,0));for(const z of[-.075,.075])bars.push(at(new T.BoxGeometry(.03,.014,.022),a,RB+.012,z))}
- bars.push(at(new T.BoxGeometry(.075,.03,.17),0,PR+.05,0),at(new T.BoxGeometry(.02,.03,.03),0,PR+.078,0).translate(-.045,0,0));
- LOOP.add(new T.Mesh(mg(bars),red));
- const ch=[];for(const z of[-.075,.075]){const g=new T.CylinderGeometry(PR+.037,PR+.037,.013,96,1,true);g.rotateX(HP);g.translate(0,0,z);ch.push(g)}
- LOOP.add(new T.Mesh(mg(ch),new T.MeshStandardMaterial({map:chainTex(),alphaTest:.5,side:T.DoubleSide,roughness:.45,metalness:.85})));
+ CL=new T.Group();CL.name='cageClamp';LOOP=new T.Group();CL.add(LOOP);
+ // the hand-lever cage clamp (audit finding 21; Sawyer/Tipton style, research/ref): two halves hinged at 6 o'clock, each two flat steel rings
+ // (one each side of the weld) joined by shoes that sit on the pipe; at 12 a swing eye-bolt drops into a slotted lug and a spinner nut snugs
+ // it; a long lever pulls it shut and locks over centre; a carry handle at 10:30. The jack screws ride in the shoes.
+ const HZ=RB+.022,arc=(a0,a1,r0,r1,w,z)=>{const g=new T.LatheGeometry([new T.Vector2(r0,-w/2),new T.Vector2(r1,-w/2),new T.Vector2(r1,w/2),new T.Vector2(r0,w/2),new T.Vector2(r0,-w/2)],24,a0,a1-a0);g.rotateX(-HP);g.translate(0,0,z);return g};
+ const half=sd=>{const g=new T.Group();g.position.set(0,-HZ,0);LOOP.add(g);const red_=[],stl_=[],a0=sd>0?.02:Math.PI+.02,a1=sd>0?Math.PI-.02:TAU-.02;
+  for(const z of[-.092,.092])red_.push(arc(a0,a1,RB-.006,RB+.02,.016,z));// the twin flat rings
+  for(let i=0;i<NBAR;i++){const a=barA(i);if((Math.sin(a)>0)!==(sd>0))continue;red_.push(at(new T.BoxGeometry(.032,.014,.2),a,RB,0));// a shoe
+   for(const z of[-.045,.045])red_.push(at(new T.BoxGeometry(.026,.018,.022),a,RB+.012,z))}// the boss each jack screw runs through
+  for(const z of(sd>0?[-.075,.025]:[-.025,.075]))stl_.push(new T.CylinderGeometry(.011,.011,.046,12).rotateX(HP).translate(0,-HZ,z));// hinge knuckles
+  if(sd>0){red_.push(at(new T.BoxGeometry(.012,.04,.05),.13,RB+.03,0).translate(.006,0,0),at(new T.BoxGeometry(.012,.04,.05),.13,RB+.03,0).translate(-.006,0,0));// the slotted lug
+   red_.push(at(new T.BoxGeometry(.02,.024,.03),.36,RB+.02,.07))}// the lever's pivot block
+  else{red_.push(at(new T.BoxGeometry(.03,.026,.04),-.13,RB+.024,0));// the eye-bolt's pivot block
+   const hp=a=>V(Math.sin(a)*(RB+.075),Math.cos(a)*(RB+.075),0);// carry handle: two posts and a grip, at 10:30
+   for(const z of[-.06,.06])red_.push(at(new T.BoxGeometry(.016,.07,.014),-.8,RB+.045,z));const gr=new T.CylinderGeometry(.011,.011,.14,12).rotateX(HP);gr.translate(hp(-.8).x,hp(-.8).y,0);stl_.push(gr)}
+  for(const q of red_)q.translate(0,HZ,0);for(const q of stl_)q.translate(0,HZ,0);
+  g.add(new T.Mesh(mg(red_),red));if(stl_.length)g.add(new T.Mesh(mg(stl_),dk));return g};
+ HALF.a=half(1);HALF.b=half(-1);
+ const pin=new T.Mesh(new T.CylinderGeometry(.005,.005,.2,8).rotateX(HP),stl);pin.position.set(0,-HZ,0);LOOP.add(pin);
  // the jack screws: one draw call, each placed every frame (the joint-side ones ride on the new joint)
  const sg=mg([new T.CylinderGeometry(.0055,.0055,.06,8).translate(0,.03,0),new T.CylinderGeometry(.0105,.0105,.011,6).translate(0,.066,0),new T.CylinderGeometry(.009,.009,.004,10).translate(0,.002,0)]);
  SCR=new T.InstancedMesh(sg,stl,NBAR*2);SCR.instanceMatrix.setUsage(T.DynamicDrawUsage);SCR.frustumCulled=false;LOOP.add(SCR);
- // the crank: a screw across the top of the block, a hex nut that walks along it, the crank arm and knob going round
- const cs=new T.Mesh(new T.CylinderGeometry(.008,.008,.16,10).rotateZ(HP),stl);cs.position.set(.03,PR+.078,0);LOOP.add(cs);
- NUT=new T.Mesh(new T.CylinderGeometry(.015,.015,.016,6).rotateZ(HP),dk);NUT.position.set(.08,PR+.078,0);LOOP.add(NUT);
- CRANK=new T.Group();CRANK.position.set(.11,PR+.078,0);LOOP.add(CRANK);
+ // the eye-bolt (on the left half) across the top into the lug, the spinner nut that snugs it, its spinner handle going round
+ const B_=HALF.b,o=V(0,HZ,0);const cs=new T.Mesh(new T.CylinderGeometry(.0075,.0075,.16,10).rotateZ(HP),stl);cs.position.set(.03,PR+.078,0).add(o);B_.add(cs);
+ const eye=new T.Mesh(new T.TorusGeometry(.013,.005,8,16).rotateY(HP),stl);eye.position.set(-.052,PR+.078,0).add(o);B_.add(eye);
+ NUT=new T.Mesh(new T.CylinderGeometry(.015,.015,.016,6).rotateZ(HP),dk);NUT.position.set(.08,PR+.078,0);B_.add(NUT);NUT.userData.o=o;
+ CRANK=new T.Group();CRANK.position.set(.11,PR+.078,0).add(o);B_.add(CRANK);
  const arm=new T.Mesh(new T.BoxGeometry(.009,.085,.016).translate(0,.04,0),dk);CRANK.add(arm);
  KNOB=new T.Mesh(new T.CylinderGeometry(.011,.011,.05,10).rotateZ(HP).translate(.026,.08,0),new T.MeshStandardMaterial({color:0x1c1d1f,roughness:.8}));CRANK.add(KNOB);
- LEVER=new T.Group();LEVER.position.set(-.03,PR+.066,.07);LOOP.add(LEVER);LEVER.add(new T.Mesh(new T.BoxGeometry(.012,.11,.01).translate(0,.055,0),red));
- BLOCKP=new T.Object3D();BLOCKP.position.set(-.005,PR+.07,.045);LOOP.add(BLOCKP);// where your other hand steadies it
+ // the lever (on the right half): a long bar with a rubber grip, up when open, pulled down over the top to lock
+ LEVER=new T.Group();LEVER.position.set(Math.sin(.36)*(RB+.03),Math.cos(.36)*(RB+.03),.07).add(o);HALF.a.add(LEVER);
+ LEVER.add(new T.Mesh(new T.BoxGeometry(.014,.26,.012).translate(0,.13,0),red));LEVER.add(new T.Mesh(new T.CylinderGeometry(.012,.012,.08,10).translate(0,.23,0),new T.MeshStandardMaterial({color:0x1c1d1f,roughness:.85})));
+ BLOCKP=new T.Object3D();BLOCKP.position.set(Math.sin(-.8)*(RB+.075),Math.cos(-.8)*(RB+.075)+HZ,0);HALF.b.add(BLOCKP);// your other hand on the carry handle
  scene.add(CL);
  // the skid it waits on: two layers of crossed 4x6s
  const tb=[];for(const z of[-.28,.28])tb.push(new T.BoxGeometry(.9,.1,.14).translate(0,.05,z));for(const x of[-.28,.28])tb.push(new T.BoxGeometry(.14,.1,.9).translate(x,.15,0));
@@ -146,9 +161,11 @@ function hitEnd(x,y){RC.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},c
  const t=-o.z/d.z;if(t<=0)return null;const q=o.clone().addScaledVector(d,t);return Math.hypot(q.x,q.y-PY)<PR+.05?q:null}
 function hitHang(x,y){let h=hitPipe(x,y,PR+.02);const e=hitEnd(x,y);if(e&&(!h||h.z>.09||h.z<-.06))h=new THREE.Vector3(e.x,e.y,0);return h}
 // ---------- the clamp, every frame: on the skid, carried, held up to the pipe, or hung; chain slack, crank, lever, screws
-function clampVis(dt){const slack=G.placed?1-Math.min(1,G.crank/SNUG):1,s=1+.14*slack,hang=G.carry||G.placed||(G.on&&G.job==='hang');
- LOOP.scale.set(s,s,1);LOOP.position.set(0,hang?-(s-1)*(PR+.022):0,0);// a slack loop hangs off its top
- const turns=G.crank+G.shut;CRANK.rotation.x=-turns*TAU;NUT.position.x=.09-Math.min(.1,turns*.0055);
+function clampVis(dt){const slack=G.placed?1-Math.min(1,G.crank/SNUG):1;
+ // open on its hinge while it's carried or held up; set on the pipe it closes, a hair loose till the nut's snug
+ const want=G.placed?.035*slack:(G.carry||(G.on&&G.job==='hang'))?1:.04;G.open=(G.open??want)+(want-(G.open??want))*(1-Math.exp(-dt*8));
+ HALF.a.rotation.z=-G.open*.75;HALF.b.rotation.z=G.open*.75;SCR.visible=G.open<.06;
+ const turns=G.crank+G.shut;CRANK.rotation.x=-turns*TAU;NUT.position.x=.09-Math.min(.1,turns*.0055);NUT.position.y=PR+.078+NUT.userData.o.y;
  G.lever+=((G.shutDone?1:0)-G.lever)*(1-Math.exp(-dt*10));LEVER.rotation.z=G.lever*1.35;
  if(G.placed)CL.position.set(0,PY,G.hz),CL.quaternion.identity();
  else if(G.on&&G.job==='hang'){CL.position.copy(cam.localToWorld(_v.set(.1,-.13,-.55)));CL.quaternion.identity()}// held up in front of you
