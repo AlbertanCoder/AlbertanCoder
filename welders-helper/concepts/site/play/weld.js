@@ -1,6 +1,6 @@
 'use strict';
 // play/weld.js: Step 7 to 9, Griff's root. Griff runs the 6010 root himself, downhill: hood down, he strikes just past 12 on your
-// side and drags down to 6 (side 1), then goes round and runs the far side (side 2), tying in at 6 and 12. A rod burns about 30 s.
+// side and drags down to 6 (side 1), then goes round and runs the far side (side 2), tying in at 6 and 12. A rod burns about 15 s (game time; halved 2026-12-11 so the root isn't a 3-minute watch).
 // You're his helper, and the root only goes in as well as you help it:
 //  - Rod change (2 or 3 a side): he calls "Rod!", breaks the arc and holds the stinger up. Tap the hot stub to catch it (it goes in the
 //    stub bucket), feather the crater with the grinder (circle your finger on the stop, three times round), then hand him a fresh rod
@@ -13,7 +13,7 @@
 // PLAY.job.root = {stops:[{clock,feather,late}], clampAt, faults:[{clock,kind,why}], line}. window.WELD shares the bead with the grind.
 (function(){
 const PLAY=window.PLAY,S=PLAY.state,$=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
-const A0=.07,SPAN=Math.PI+2*A0,N=150,ROD=30,RATE=SPAN/(2.5*ROD);// a side is 12 to 6 plus a tie-in past each; about 2.5 rods a side
+const A0=.07,SPAN=Math.PI+2*A0,N=150,ROD=15,/* Griff (the real one, 2026-12-11): "taking too long to weld the 12 inch": 30 s a rod made the root ~3 min and the hot pass ~2 */RATE=SPAN/(2.5*ROD);// a side is 12 to 6 plus a tie-in past each; about 2.5 rods a side
 let RB=.158;const H0=.0028,W0=.0045;// the root ribbon: its base down in the groove, crown height, half-width across the gap
 const G={ph:'idle',side:1,u:0,rodT:0,rodLen:.33,rodN:0,t:0,stopT:0,stops:[],faults:[],clampAt:null,clampLate:0,clampOff:false,
  want:130,calls:0,call:null,callAt:null,notice:null,hot:0,said:{},bot:null,botT:0,cool:0,result:null,amps0:null,rodFaults:{},flash:0};
@@ -126,7 +126,7 @@ function poseWeld(tipP,ph){const s=sideSign();G.phNow=ph;_n.set(Math.sin(ph),Mat
 const _lw=V(0,0,0);
 function stance(ph,tip){if(!griff||G.handsOff)return;const c=Math.cos(ph),top=G.top?c>.5:c>.66;
  if(top!==G.top){G.top=top;griff.setMode(top?'idle':'crouch');G.lnA=0}
- if(tip&&griff.bones.Head){const hd=griff.bones.Head.getWorldPosition(V(0,0,0)).distanceTo(tip);G.lnA=Math.max(-.5,Math.min(.15,(G.lnA||0)+(hd<.36?-.015:hd>.5?.005:0)))}
+ if(tip&&griff.bones.Head){const H=griff.bones.Head.getWorldPosition(V(0,0,0)),hd=H.distanceTo(tip),hh=H.distanceTo(griff.bones.hand_r.getWorldPosition(V(0,0,0)));G.lnA=Math.max(-.5,Math.min(.15,(G.lnA||0)+(hd<.36||hh<.22?-.015:hd>.5&&hh>.28?.005:0)))}/* his head backs off the rod tip and his own stinger hand */
  const low=Math.max(0,-c);/* from about 4 o'clock down he sinks lower and leans in, to look at the puddle from beside and below */
  griff.drop&&griff.drop(top?0:.13*Math.min(1,low/.5)+.12*Math.max(0,(low-.6)/.4))/* round 2: down under the weld at the bottom, looking up at it */;
  griff.lean&&griff.lean(Math.max(0,(top?.42:.08+.3*Math.min(1,low/.6))+(G.lnA||0)));
@@ -176,7 +176,7 @@ function catchStub(){G.caught=true;G.stubOut=false;G.fly={p:G.stubTip.clone(),f:
  later(.45,()=>{if(G.ph!=='stub')return;if(!PASS.feather){G.feather=1;G.ph='rod';G.phT=0;tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove');return}G.ph='feather';G.phT=0;G.fa=0;tipSay(TOUCH?'Circle your finger round the stop to feather it':'Drag the mouse round the stop to feather it')},450)}
 function featherDone(){const f=clamp(G.fa/(3*TAU),0,1);G.feather=f;G.ph='rod';G.phT=0;GR.visible=false;window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false);
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove')}
-function handRod(){if(G.handed)return;G.handed=true;G.held=false;G.drag=false;G.rodLen=.33;G.rodN++;G.rodT=0;G.rodMax=rnd(28,32);tipSay(null);
+function handRod(){if(G.handed)return;G.handed=true;G.held=false;G.drag=false;G.rodLen=.33;G.rodN++;G.rodT=0;G.rodMax=rnd(14,16);tipSay(null);
  if(G.first){G.first=false;G.ph='strike';G.phT=0;return}
  const took=G.t-G.stopT,late=took>12,f=G.feather??0,clock=clockOf(G.stopPh);G.stops.push({clock,feather:+f.toFixed(2),late,secs:+took.toFixed(1),ph:+G.stopPh.toFixed(3)});
  if(late)G.faults.push({clock,kind:'tie',why:'late'});else if(PASS.feather&&f<.67)G.faults.push({clock,kind:'tie',why:'feather'});

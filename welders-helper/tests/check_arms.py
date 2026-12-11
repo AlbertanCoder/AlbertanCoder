@@ -38,11 +38,11 @@ ARMS = """(()=>{const V=()=>new THREE.Vector3(),o=[];const ppl=[...((window.CREW
  for(const P of ppl){const B=P.bones;if(!B||!B.upperarm_r||(P.root&&!P.root.visible))continue;const id=P===PLAY.me?'me':((P.w&&P.w.id)||'?');
   for(const sd of['l','r']){const s=B['upperarm_'+sd].getWorldPosition(V()),e=B['lowerarm_'+sd].getWorldPosition(V()),h=B['hand_'+sd].getWorldPosition(V());
    const bend=e.clone().sub(s).angleTo(h.clone().sub(e))*180/Math.PI,sp=B.spine_03?B.spine_03.getWorldPosition(V()):s.clone(),side=s.clone().sub(sp);side.y=0;
-   const eo=e.clone().sub(s);eo.y=0;const out=side.lengthSq()>1e-8&&eo.lengthSq()>1e-8?eo.normalize().dot(side.normalize()):0;
+   const eo=e.clone().sub(s);eo.y=0;const eoH=eo.length(),out=side.lengthSq()>1e-8&&eo.lengthSq()>1e-8?eo.normalize().dot(side.normalize()):0;
    const hd=(P.sock&&P.sock.Head||B.Head).getWorldPosition(V()),seg=(a,b)=>{const ab=b.clone().sub(a),t=Math.max(0,Math.min(1,hd.clone().sub(a).dot(ab)/(ab.lengthSq()||1)));return a.clone().addScaledVector(ab,t).distanceTo(hd)};
    const tip=B['middle_03_'+sd]?B['middle_03_'+sd].getWorldPosition(V()):h,head=Math.min(seg(e,h),seg(h,tip));
    const SG=P.stinger||(P.w&&P.w.id==='griff'&&window.__W&&__W.sting&&__W.sting().visible?__W.sting():null),st=SG&&sd==='r'?seg(SG.localToWorld(new THREE.Vector3(0,0,0)),SG.localToWorld(new THREE.Vector3(0,0,.3))):99;
-   o.push({id,sd,bend:Math.round(bend),up:Math.round((e.y-s.y)*100),handUp:Math.round((h.y-s.y)*100),out:+out.toFixed(2),head:Math.round(head*100),sting:Math.round(st*100)})}}return o})()"""
+   o.push({id,sd,bend:Math.round(bend),up:Math.round((e.y-s.y)*100),handUp:Math.round((h.y-s.y)*100),out:+out.toFixed(2),eoH:Math.round(eoH*100),head:Math.round(head*100),sting:Math.round(st*100)})}}return o})()"""
 WHO = """(n=>{const P=((window.CREW_S&&CREW_S.people)||[]).find(p=>p.w&&new RegExp(n,'i').test(p.w.id));if(!P)return null;
  const h=(P.sock&&P.sock.Head||P.bones.Head).getWorldPosition(new THREE.Vector3());return[h.x,h.y,h.z,P.root.rotation.y]})"""
 rows, shots, fails = [], [], []
@@ -51,7 +51,7 @@ def flags(a):
     f = []
     if a["bend"] < 12: f.append("locked straight")
     if a["up"] > 4 and a["handUp"] < 0: f.append("elbow winged up")
-    if a["out"] < -.55: f.append("elbow folded across the chest")
+    if a["out"] < -.55 and a.get("eoH", 99) > 6: f.append("elbow folded across the chest")  # an upper arm hanging straight down has no sideways direction
     if a["head"] < 16: f.append("hand or forearm in the head")
     if a.get("sting", 99) < 13: f.append("stinger in the head")
     return f

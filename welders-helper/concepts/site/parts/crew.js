@@ -351,21 +351,49 @@ function rotW(b,axis,ang){if(!b||!ang)return;setWorldQ(b,Q().setFromAxisAngle(ax
 function rotTo(b,from,to,f=1){const q=Q().setFromUnitVectors(from.normalize(),to.normalize());if(f<1)q.slerp(Q(),1-f);setWorldQ(b,q.multiply(wq(b)))}
 // arms (audit 2): the elbow hangs down and a little out from the body, the way a person's does, instead of wherever it was last;
 // a far reach brings the shoulder forward (up to ~17 degrees) before the arm goes straight. Legs keep the old knee rule.
-const ARM_OUT=.45,SHRUG=.3;
+const ARM_OUT=.45,SHRUG=.3,ARM_TW=1.48;
+// how far the upper arm is turned on its own axis (radians, signed), measured from the arm hanging at the side with the elbow crease
+// forward (the way a shoulder's turning range is defined): u = upper arm direction, n = the bend's hinge (u x forearm)
+function armTwist(a,u,n){const d=a.userData,cq=wq(d.chest),up=d.cUp.clone().applyQuaternion(cq),fw=d.cFw.clone().applyQuaternion(cq),uN=up.negate(),h=new T.Vector3().crossVectors(uN,fw);
+ if(u.dot(uN)<-.97)return 0;h.applyQuaternion(Q().setFromUnitVectors(uN,u));h.addScaledVector(u,-h.dot(u));const m=n.clone().addScaledVector(u,-n.dot(u));
+ if(h.lengthSq()<1e-8||m.lengthSq()<1e-8)return 0;return Math.atan2(u.dot(new T.Vector3().crossVectors(h,m)),h.dot(m))}
 function ik2(a,b,c,target,elbow){const arm=/^upperarm/.test(a.name);
  if(arm&&a.parent&&/^clavicle/.test(a.parent.name)){const cl=a.parent,A0=wp(a),la0=A0.distanceTo(wp(b))+wp(b).distanceTo(wp(c)),r=target.distanceTo(A0)/la0;
   if(r>.86){const Cp=wp(cl),f0=A0.clone().sub(Cp),t0=target.clone().sub(Cp),ang=f0.angleTo(t0);
    if(ang>1e-3)rotTo(cl,f0,t0,Math.min(1,SHRUG*Math.min(1,(r-.86)/.14)/ang))}}
  const A=wp(a),Bp=wp(b),C=wp(c),la=A.distanceTo(Bp),lb=Bp.distanceTo(C);
- const at=target.clone().sub(A),d=Math.min(at.length(),(la+lb)*.999),dir=at.normalize();
+ // a real elbow stops folding at about 145 deg (a knee, kneeling, about 160): a target closer than that is left just out of reach;
+ // and an arm never locks dead straight (a soft bend of ~20 deg stays; the lean makes up the last centimetre)
+ const at=target.clone().sub(A),mf=arm?2.53:2.8,d=Math.max(Math.min(at.length(),(la+lb)*(arm?.985:.999)),Math.sqrt(la*la+lb*lb-2*la*lb*Math.cos(Math.PI-mf))),dir=at.normalize();
+ target=A.clone().addScaledVector(dir,d);
  let pole=Bp.clone().sub(A);
  if(arm){const sp=a.parent&&a.parent.parent?wp(a.parent.parent):null,out=sp?A.clone().sub(sp):new T.Vector3();out.y=0;
   const p2=elbow?elbow.clone():new T.Vector3(0,-1,0).addScaledVector(out.lengthSq()>1e-8?out.normalize():out,ARM_OUT);
   p2.addScaledVector(dir,-p2.dot(dir));if(p2.lengthSq()>1e-4)pole=p2}
  pole.addScaledVector(dir,-pole.dot(dir));if(pole.lengthSq()<1e-8)return;pole.normalize();
  const an=Math.acos(Math.max(-1,Math.min(1,(la*la+d*d-lb*lb)/(2*la*d))));
+ // a shoulder turns the upper arm only so far (about 85 deg in or out from hanging at the side): if this elbow spot would need more,
+ // swing the elbow round the shoulder-to-hand line, nearest first, until it doesn't
+ if(arm&&a.userData.cUp&&an>.004){const tryP=p=>{const E=A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(p,Math.sin(an)*la),u=E.clone().sub(A).normalize();
+   return Math.abs(armTwist(a,u,new T.Vector3().crossVectors(u,target.clone().sub(E))))};
+  if(tryP(pole)>ARM_TW){let best=pole,bv=1e9;for(const k of[1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,8,-8,10,-10,12]){const p=pole.clone().applyAxisAngle(dir,k*.26),v=tryP(p);if(v<=ARM_TW){best=p;break}if(v<bv){bv=v;best=p}}pole=best}}
  const knee=A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(pole,Math.sin(an)*la);
- rotTo(a,Bp.clone().sub(A),knee.sub(A));const B2=wp(b);rotTo(b,wp(c).sub(B2),target.clone().sub(B2))}
+ rotTo(a,Bp.clone().sub(A),knee.clone().sub(A));
+ // a real elbow or knee only folds one way: turn the upper arm (thigh) on its own axis until its built-in hinge (see hinges()) lies
+ // square to the bend, so the forearm (shin) folds the way the joint does, never sideways or backwards against the crease
+ const hg=a.userData.hinge;if(hg){const ax=knee.clone().sub(A).normalize(),want=new T.Vector3().crossVectors(ax,target.clone().sub(knee));
+  if(want.lengthSq()>1e-6){const hw=hg.clone().applyQuaternion(wq(a));hw.addScaledVector(ax,-hw.dot(ax));want.addScaledVector(ax,-want.dot(ax));
+   if(hw.lengthSq()>1e-8&&want.lengthSq()>1e-8){const tw=Math.atan2(ax.dot(new T.Vector3().crossVectors(hw,want)),hw.dot(want));setWorldQ(a,Q().setFromAxisAngle(ax,tw).multiply(wq(a)))}}}
+ const B2=wp(b);rotTo(b,wp(c).sub(B2),target.clone().sub(B2))}
+// each arm's and leg's hinge, from the rig's own rest pose (its bind pose): elbows fold the forearm forward, knees fold the shin back.
+// Stored on the upper arm / thigh bone in its own frame, for ik2's twist.
+function hinges(P){const sk=P.body&&P.body.skeleton;if(!sk)return;const bq={},bp={};
+ sk.bones.forEach((b,i)=>{const p=new T.Vector3(),q=Q(),s=new T.Vector3();new T.Matrix4().copy(sk.boneInverses[i]).invert().decompose(p,q,s);bq[b.name]=q;bp[b.name]=p});
+ if(!bp.Head||!bp.pelvis||!bp.ball_l||!bp.foot_l)return;const up=bp.Head.clone().sub(bp.pelvis).normalize(),fw=bp.ball_l.clone().sub(bp.foot_l);if(bp.ball_r&&bp.foot_r)fw.add(bp.ball_r.clone().sub(bp.foot_r));fw.addScaledVector(up,-fw.dot(up)).normalize();
+ for(const[a,b,f]of[['upperarm_l','lowerarm_l',1],['upperarm_r','lowerarm_r',1],['thigh_l','calf_l',-1],['thigh_r','calf_r',-1]]){if(!bp[a]||!bp[b]||!P.bones[a])continue;
+  const u=bp[b].clone().sub(bp[a]).normalize(),ud=P.bones[a].userData;ud.hinge=new T.Vector3().crossVectors(u,fw.clone().multiplyScalar(f)).normalize().applyQuaternion(bq[a].clone().invert());
+  if(f>0&&bq.spine_03){const ci=bq.spine_03.clone().invert();ud.chest=P.bones.spine_03;ud.cUp=up.clone().applyQuaternion(ci);ud.cFw=fw.clone().applyQuaternion(ci)}}
+ if(bq.spine_03){const ci=bq.spine_03.clone().invert();P.faceN=fw.clone().applyQuaternion(ci);P.upN=up.clone().applyQuaternion(ci)}}
 
 // ---------- gloves: cuffs on the wrists (built in the hand socket, aimed up the forearm), leather with a seam and grime toward the end
 function cuffs(P,w){const bg=P.body.geometry,BP=bg.attributes.position,BNm=bg.attributes.normal,PF=bg.attributes.puff,BN=P.body.skeleton.bones,v=new T.Vector3();
@@ -392,7 +420,7 @@ async function makePerson(gltf,w,i){
  root.traverse(o=>{if(o.isBone)P.bones[o.name]=o});root.updateMatrixWorld(true);
  for(const n of['Head','hand_r','hand_l','lowerarm_r','lowerarm_l']){const b=P.bones[n],s=new T.Object3D();s.quaternion.copy(wq(b).invert());b.add(s);P.sock[n]=s}
  root.updateMatrixWorld(true);
- dress(root,w,P);headgear(P,w);cuffs(P,w);mergeByMat(P.hg);for(const c of P.hg.children)if(c.isGroup)mergeByMat(c);
+ dress(root,w,P);hinges(P);headgear(P,w);cuffs(P,w);mergeByMat(P.hg);for(const c of P.hg.children)if(c.isGroup)mergeByMat(c);
  root.scale.setScalar(w.scale||.96);scene.add(root);
  const pose=w.pose&&S.poses[w.pose];P.pose=pose;
  const clipName=pose?pose.clip:(w.clip||'Idle_Loop');P.act=sampler(P,S.clips[clipName]);P.t0=pose?pose.t:(w.t0||0);P.dur=S.clips[clipName].duration;
@@ -449,8 +477,10 @@ function onTheArc(P){const g=P.stinger;if(!g)return;const B=P.bones;
  for(let it=0;it<3;it++){const tip=g.localToWorld(new T.Vector3(0,0,0)),hand=wp(B.hand_r),hq=wq(B.hand_r);
   let q=Q();if(it===0){const rd=g.localToWorld(new T.Vector3(0,0,1)).sub(tip).normalize(),want=rd.clone();want.y=Math.max(want.y,.16);q.setFromUnitVectors(rd,want.normalize())}
   const off=tip.clone().sub(hand).applyQuaternion(q),ht=target.clone().sub(off);
-  ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,ht);setWorldQ(B.hand_r,q.multiply(hq));
-  if(g.localToWorld(new T.Vector3()).distanceTo(target)<.002)break}}
+  ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,ht);setWorldQ(B.hand_r,q.multiply(hq));P._stHt=ht;
+  if(g.localToWorld(new T.Vector3()).distanceTo(target)<.002)break}
+ // a long reach with the stinger leans him in from the hips next frame, instead of locking the arm straight (anatomy check)
+ if(P._stHt){const s0=wp(B.upperarm_r),L=s0.distanceTo(wp(B.lowerarm_r))+wp(B.lowerarm_r).distanceTo(wp(B.hand_r));P.stR=clampN((P._stHt.distanceTo(s0)/L-.85)*2.2,0,.45)}}
 
 // clips are sampled straight onto the bones every frame (the mixer skips writes when a value hasn't changed, which would let the layers below pile up)
 function sampler(P,clip){return clip.tracks.map(tr=>{const[n,prop]=tr.name.split('.'),o=P.bones[n];return o&&{o,q:prop==='quaternion',v:o[prop],ip:tr.createInterpolant()}}).filter(Boolean)}
@@ -498,7 +528,7 @@ function jobFrame(P,dt){const D=P.drv,r=P.root;let tw=0,moved=0;
  r.updateMatrixWorld(true);
  if(md==='sit'&&D.sitAt&&!D.sitFix&&D.fade>=1){r.position.add(D.sitAt.clone().sub(wp(P.sock.Head)));r.updateMatrixWorld(true);D.sitFix=true}
  // stopped (and settled into the stance): pin the feet where they are now
- const mv=D.wg>.01||D.fade<1||D.path.length>0;if((D.moving&&!mv)||D.repin){D.repin=false;for(const f of P.feet||[]){f.p=wp(f.ft);f.q=wq(f.ft)}}D.moving=mv}
+ const mv=D.wg>.01||D.path.length>0;/* a stance change on the spot keeps the feet planted (the hips dropped while they were free: feet in the snow) */if((D.moving&&!mv)||D.repin){D.repin=false;for(const f of P.feet||[]){f.p=wp(f.ft);f.q=wq(f.ft)}}D.moving=mv}
 // a hand to a point (eased on and off): the pipe, a clamp, a lever, the torch wand
 // eyes on the work (audit 2, Shad: "he should always be looking at the weld"): after the body and arms are posed, the upper
 // chest, neck and head turn the face straight at P.drv.gaze, within what a neck can do measured from the chest (not the feet),
@@ -510,21 +540,39 @@ function gaze(P){const D=P.drv,B=P.bones,eye=P.sock.Head.localToWorld(new T.Vect
  _gc.copy(wq(B.spine_03));const l=_gz.clone().applyQuaternion(_gc.clone().invert());
  const fw=new T.Vector3(0,0,1).applyQuaternion(wq(P.sock.Head)).applyQuaternion(_gc.clone().invert());// the chest-frame axes the face uses
  let yaw=Math.atan2(l.x,l.z),pit=Math.asin(Math.max(-1,Math.min(1,l.y)));
- const y0=Math.atan2(fw.x,fw.z),p0=Math.asin(Math.max(-1,Math.min(1,fw.y)));
- const dy=Math.max(-1.3,Math.min(1.3,yaw-y0)),dp=Math.max(-1.4,Math.min(1.2,pit-p0));
+ const fN=P.faceN||fw,y0=Math.atan2(fN.x,fN.z),p0=Math.asin(Math.max(-1,Math.min(1,fN.y)));
+ // a neck turns about 75 deg each way, bends the chin down about 70 and tips back about 60, measured from looking straight ahead
+ const dy=Math.max(-1.15,Math.min(1.15,wrapA(yaw-y0))),dp=Math.max(-1.1,Math.min(.95,pit-p0));
  const want=new T.Vector3(Math.sin(y0+dy)*Math.cos(p0+dp),Math.sin(p0+dp),Math.cos(y0+dy)*Math.cos(p0+dp)).applyQuaternion(_gc);
  D.gw=D.gw?D.gw.lerp(want,1-Math.exp(-(P.dtl||.033)*8)).normalize():want.clone();
  const fwd=()=>new T.Vector3(0,0,1).applyQuaternion(wq(P.sock.Head));
  rotTo(B.spine_03,fwd(),D.gw.clone(),.15);rotTo(B.neck_01,fwd(),D.gw.clone(),.5);rotTo(B.Head,fwd(),D.gw.clone(),1);
  // turning the head moved the eyes: one more small correction from where they are now (head only, at most ~20 deg)
  const e2=P.sock.Head.localToWorld(new T.Vector3(0,.07,.09)),d2=D.gaze.clone().sub(e2).normalize(),f2=fwd(),a2=f2.angleTo(d2);
- if(a2>.01)rotTo(B.Head,f2,d2,Math.min(1,.35/a2))}
-function handsFrame(P){const D=P.drv,B=P.bones,k=1-Math.exp(-(P.dtl||.033)*5);
+ if(a2>.01)rotTo(B.Head,f2,d2,Math.min(1,.12/a2))}
+function leanFrame(P){const D=P.drv,B=P.bones,k=1-Math.exp(-(P.dtl||.033)*5);
  // a far reach leans the body in first (audit 2: arms were locking straight): up to ~0.45 rad more, toward a target in front
  let want=0;const fw=charAxis(P,0,0,1);for(const sd of['r','l']){const h=D.hands[sd];if(!h.on)continue;const u=B['upperarm_'+sd],s0=wp(u),L=s0.distanceTo(wp(B['lowerarm_'+sd]))+wp(B['lowerarm_'+sd]).distanceTo(wp(B['hand_'+sd])),to=h.t.clone().sub(s0);
   if(to.dot(fw)>0)want=Math.max(want,clampN((to.length()/L-.85)*2.2,0,.45))}
+ if(P.stinger&&P.stR)want=Math.max(want,P.stR);
  D.autoL=(D.autoL||0)+(want-(D.autoL||0))*k;
- D.lean+=(D.leanT-D.lean)*k;const ln=D.lean+D.autoL;if(Math.abs(ln)>.005){const ax=charAxis(P,1,0,0);rotW(B.spine_01,ax,ln*.55);rotW(B.spine_02,ax,ln*.45)}
+ D.lean+=(D.leanT-D.lean)*k;const ln=D.lean+D.autoL;
+ // a person bends over a pipe at the hips with a fairly flat back, not by curling the spine (anatomy check: the back curled up to
+ // ~75 deg past standing and the head sank under the shoulders)
+ if(Math.abs(ln)>.005){const ax=charAxis(P,1,0,0);rotW(B.pelvis,ax,ln*.5);rotW(B.thigh_l,ax,-ln*.5);rotW(B.thigh_r,ax,-ln*.5);rotW(B.spine_01,ax,ln*.3);rotW(B.spine_02,ax,ln*.2)}}
+// last word on the head (anatomy check): whatever turned it (idle looks, the gaze, the animation), the head stays inside what a neck
+// can do measured from the chest: turn 72 deg each way, chin down 69, tip back 60, tilt 31
+const _nq=new THREE.Quaternion(),_nm=new THREE.Matrix4();
+function neckLimit(P){const B=P.bones;if(!P.faceN||!P.upN||!B.Head||!B.spine_03||!P.sock.Head)return;const cq=wq(B.spine_03),ci=cq.clone().invert(),sq=wq(P.sock.Head);
+ const f=new T.Vector3(0,0,1).applyQuaternion(sq).applyQuaternion(ci),u=new T.Vector3(0,1,0).applyQuaternion(sq).applyQuaternion(ci),fN=P.faceN,uN=P.upN,rN=new T.Vector3().crossVectors(uN,fN).normalize();
+ const yaw=Math.atan2(f.dot(rN),f.dot(fN)),pit=Math.asin(clampN(f.dot(uN),-1,1)),y2=clampN(yaw,-1.25,1.25),p2=clampN(pit,-1.2,1.05),moved=y2!==yaw||p2!==pit;
+ const f2=moved?fN.clone().multiplyScalar(Math.cos(y2)*Math.cos(p2)).addScaledVector(rN,Math.sin(y2)*Math.cos(p2)).addScaledVector(uN,Math.sin(p2)).normalize():f.clone();
+ const u0=uN.clone().addScaledVector(f2,-uN.dot(f2));if(u0.lengthSq()<1e-6)return;u0.normalize();
+ const uc=u.clone().addScaledVector(f2,-u.dot(f2));if(uc.lengthSq()<1e-8)return;uc.normalize();
+ const roll=Math.atan2(f2.dot(new T.Vector3().crossVectors(u0,uc)),u0.dot(uc)),r2=clampN(roll,-.55,.55);if(!moved&&r2===roll)return;
+ const u2=u0.applyAxisAngle(f2,r2);_nm.makeBasis(new T.Vector3().crossVectors(u2,f2),u2,f2);_nq.setFromRotationMatrix(_nm);
+ setWorldQ(B.Head,cq.multiply(_nq).multiply(P.sock.Head.quaternion.clone().invert()))}
+function handsFrame(P){const D=P.drv,B=P.bones,k=1-Math.exp(-(P.dtl||.033)*5);
  for(const sd of['r','l']){const h=D.hands[sd];h.w+=((h.on?1:0)-h.w)*k;if(h.w<.01){relax(P,sd);continue}
   ik2(B['upperarm_'+sd],B['lowerarm_'+sd],B['hand_'+sd],wp(B['hand_'+sd]).lerp(h.t,sm(h.w)))}}
 
@@ -559,9 +607,11 @@ function lifeFrame(P,t){const DB=DBG();if(DB.includes('nolife'))return;const B=P
  if(w.signal)signal(P,t);
  if(!DB.includes('nolook'))look(P,t);
  if(P.drv){const D=P.drv;D.drop+=(D.dropT-D.drop)*(1-Math.exp(-(P.dtl||.033)*4));if(D.drop>.002){const pel=B.pelvis,wpl=wp(pel);wpl.y-=D.drop;pel.position.copy(pel.parent.worldToLocal(wpl));pel.updateMatrixWorld(true)}}
+ if(P.drv)leanFrame(P);
  if(still&&!DB.includes('noik'))for(const f of P.feet){ik2(f.th,f.ca,f.ft,f.p);setWorldQ(f.ft,f.q)}
  if(P.drv)handsFrame(P);else if(!P.w.loop&&!P.pose&&!P.me){relax(P,'l');relax(P,'r')}
  if(P.drv&&P.drv.gaze)gaze(P);
+ neckLimit(P);
  if(P.stinger&&!DB.includes('noarc'))onTheArc(P)}
 
 // spotter: right arm out, forearm up, finger circling (hoist), then arm down, look, repeat
