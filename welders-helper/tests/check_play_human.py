@@ -10,14 +10,14 @@ The hiccup detector (the plan's rules) stops the run at the first hiccup, with a
 Steps still being rebuilt (the clamp's hi-lo screws, the gap) are played by the game's own auto-player and the run is then marked
 NOT CLEAN: it can't count toward the 10 clean runs until those steps are hand-played too.
 
-Usage (from welders-helper/): python -I tests/check_play_human.py [--mode=upright|phone|desktop] [--seed=N] [--style=careful|sloppy|
+Usage (from welders-helper/): python -I tests/check_play_human.py [--mode=upright|phone|android|desktop] [--seed=N] [--style=careful|sloppy|
   twothumbs|backout|straytaps|mix] [--url=...] [--stop=<job title>]   -> concepts/site/out/human_<mode>_<seed>/ (pictures + sheet.png)"""
 import sys, pathlib, threading, functools, http.server, socketserver, time, math, json, random
 from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding="utf-8")
 root = pathlib.Path(__file__).resolve().parent.parent / "concepts"
 opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); MODE = opt.get("mode", "upright"); SEED = int(opt.get("seed", "1"))
-W, H = {"phone": (844, 390), "upright": (390, 844)}.get(MODE, (1280, 720)); TOUCH = MODE in ("phone", "upright")
+W, H = {"phone": (844, 390), "upright": (390, 844), "android": (412, 915)}.get(MODE, (1280, 720)); TOUCH = MODE in ("phone", "upright", "android")
 rng = random.Random(SEED)
 STYLES = ["careful", "sloppy", "twothumbs", "backout", "straytaps"]
 STYLE = opt.get("style", "mix"); STYLE = STYLES[(SEED - 1) % len(STYLES)] if STYLE == "mix" else STYLE
@@ -167,6 +167,8 @@ try:
             last = None; blocked = 0
             for leg in range(max_legs):
                 s = look()
+                if s["act"] and s["act"]["t"].upper().startswith("STEP OVER"):  # the pipe's in the way: step over it like a person would, then keep walking
+                    say("  stepping over the pipe"); press_act(); T(40); continue
                 if s["act"]: return True
                 tgt = find_pointer()
                 if not tgt:

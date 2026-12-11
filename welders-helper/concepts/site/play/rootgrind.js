@@ -121,7 +121,7 @@ function upNext(){let e=$('endcard');if(!e){e=document.createElement('div');e.id
 const LO=new THREE.PerspectiveCamera(),g0={p:V(0,0,0),q:new THREE.Quaternion()},g1={p:V(0,0,0),q:new THREE.Quaternion()},CPT=V(0,0,0);
 const _a=V(0,0,0),_b=V(0,0,0),_e=V(0,0,0),_n=V(0,0,0),_t=V(0,0,0),_z=V(0,0,0),_l=V(0,0,0),_p=V(0,0,0),_m=new THREE.Matrix4();
 const portrait=()=>innerWidth/innerHeight<1,ease=f=>f<.5?2*f*f:1-2*(1-f)*(1-f);
-const CAMK={p:{n:.3,t:.3,z:.1,lt:.1,ln:0},l:{n:.26,t:.28,z:.1,lt:.09,ln:0}};// back along the groove: the root runs up the screen into the wheel, which stays up out of the middle (audit finding 15)// eye off the bead (out, along the groove, across the joint) and where it looks
+const CAMK={p:{n:.68,t:.34,z:.48,lt:.05,ln:-.05},l:{n:.56,t:.3,z:.4,lt:.03,ln:.07}};/* Shad 11 Dec (photo of a view full of grinder): well back, ahead of the wheel and off to one side, so the whole joint shows with the grinder small on it and the root running into the wheel */// back along the groove: the root runs up the screen into the wheel, which stays up out of the middle (audit finding 15)// eye off the bead (out, along the groove, across the joint) and where it looks
 function frame(){const P=portrait(),ph=G.phc,s=Math.sin(ph),c=Math.cos(ph);CPT.set(s*PR,PY+c*PR,0);_n.set(s,c,0);_t.set(c,-s,0);
  // bent over the joint, about 27 cm off the bead and looking down about 40 degrees at the wheel: the pipe's curve, both pipe ends, the
  // grinder in your gloves and the bead running away round the pipe. You look from the wheel's open face (the gear head, the motor and your

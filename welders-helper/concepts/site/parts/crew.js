@@ -638,7 +638,22 @@ P.walkA=sampler(P,S.clips.Walk_Loop);P.idleA=sampler(P,S.clips.Idle_Loop);
  P.crouchA=sampler(P,S.clips.Crouch_Idle_Loop);P.cdur=S.clips.Crouch_Idle_Loop.duration;P.ct=rr(0,2);
  P.grip=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],new T.Quaternion(...q)]).filter(e=>e[0]);// a full grip, for tool handles
  PLAY.me=P;PLAY.bodyFx={ik2,rotTo,setWorldQ,rotW,wp,wq,charAxis}}
-function meFrame(P,dt){const m=PLAY.state;P.root.position.set(m.x,m.y,m.z);P.root.rotation.set(0,m.yaw+Math.PI,0);
+// hands and forearms only (audit 2, Shad: "your own arms in job views: hands and forearms only"): in a job view your body draws only
+// what's within a forearm of your wrists; the shoulders and upper arms, which a wide (sideways) view used to show as a big sleeve, aren't drawn
+const ME_U=window.__ME_U={meHL:{value:new THREE.Vector3()},meHR:{value:new THREE.Vector3()},meCut:{value:0}};
+function meCutMats(P){const swap=new Map();P.root.traverse(o=>{if(!o.isMesh)return;
+ const wrap=m=>{if(!m||m.userData.meCut)return m;const c=m.clone(),ob=m.onBeforeCompile,ck=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey?m.customProgramCacheKey.bind(m):null;
+  c.onBeforeCompile=(sh,r)=>{if(ob)ob.call(c,sh,r);Object.assign(sh.uniforms,ME_U);
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMeW;').replace('#include <project_vertex>','#include <project_vertex>\nvMeW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMeW;uniform vec3 meHL;uniform vec3 meHR;uniform float meCut;')
+    .replace('void main() {','void main() {\n if(meCut>0.0){float dd=min(distance(vMeW,meHL),distance(vMeW,meHR));if(dd>meCut)discard;}')};
+  c.customProgramCacheKey=()=>(ck?ck():'')+'|meCut';c.userData=Object.assign({},m.userData,{meCut:1});swap.set(m,c);return c};
+ o.material=Array.isArray(o.material)?o.material.map(wrap):wrap(o.material);
+ const ob2=o.onBeforeRender;o.onBeforeRender=function(){if(ob2)ob2.apply(this,arguments);P.bones.hand_l.getWorldPosition(ME_U.meHL.value);P.bones.hand_r.getWorldPosition(ME_U.meHR.value)}});
+ // the buff job's see-through copies, if it already made them, are now these
+ const M=window.__B&&__B.G&&__B.G.mats;if(M)for(let i=0;i<M.length;i++)if(swap.has(M[i]))M[i]=swap.get(M[i])}
+function meFrame(P,dt){if(!P.meCutOn){P.meCutOn=true;meCutMats(P)}
+ ME_U.meCut.value=PLAY.tool&&PLAY.tool.body&&!PLAY.tool.wholeBody?(PLAY.tool.meCut||.3):0;const m=PLAY.state;P.root.position.set(m.x,m.y,m.z);P.root.rotation.set(0,m.yaw+Math.PI,0);
  const tl=PLAY.tool&&PLAY.tool.body&&PLAY.tool.crouch!==false;// a job that puts you down on your hunkers, hands on a tool
  if(tl){P.ct=(P.ct+dt)%P.cdur;sample(P.crouchA,P.ct,1);for(const[b,q]of P.grip)b.quaternion.multiply(q)}
  else{P.it=(P.it+dt)%P.idur;sample(P.idleA,P.it,1);const g=Math.min(1,m.speed/1.1);P.wt=(P.wt+dt*Math.max(m.speed,.0001)/P.wsp*(g>0?1:0))%P.wdur;if(g>.01)sample(P.walkA,P.wt,g);

@@ -175,7 +175,7 @@ function tracker(){const list=(PLAY.JOBS||[]).filter(n=>JOBDEF[n]&&JOBDEF[n].has
  const bb=job.querySelector('.bar');bb.style.display=bar==null?'none':'block';if(bar!=null)bb.firstChild.style.width=Math.round(Math.min(1,bar)*100)+'%'}
 // ---------- "job complete" banners
 let banT=null;const seen={};
-function bannerShow(t,s){banner.innerHTML=`<div class="k">${I.check} JOB COMPLETE</div><div class="t">${t}</div><div class="s">${s}</div>`;const busy=(PLAY.JOBS||[]).some(n=>{const d=JOBDEF[n];try{return d&&d.has()&&d.on()}catch(e){return false}});banner.classList.toggle('top',true);banner.classList.add('show');clearTimeout(banT);banT=setTimeout(()=>banner.classList.remove('show'),busy?1800:2400)}
+function bannerShow(t,s){banner.style.display='';banner.innerHTML=`<div class="k">${I.check} JOB COMPLETE</div><div class="t">${t}</div><div class="s">${s}</div>`;const busy=(PLAY.JOBS||[]).some(n=>{const d=JOBDEF[n];try{return d&&d.has()&&d.on()}catch(e){return false}});banner.classList.toggle('top',true);banner.classList.add('show');clearTimeout(banT);banT=setTimeout(()=>banner.classList.remove('show'),busy?1800:2400)}
 const DONE_T={amps:'Amps set',root:'Root in',rootgrind:'Root ground',hot:'Hot pass in',brush1:'Slag off',thaw:'Frost off',buff:'Bevel buffed',land:'Land on',hang:'Clamp hung',lineup:'Joint lined up',fit:'Clamp shut',gap:'Gap set',preheat:'Joint preheated'};
 function watchJobs(){for(const n of PLAY.JOBS||[]){const r=PLAY.job[n];if(!r||r===seen[n])continue;seen[n]=r;if(r.skipped||!JOBDEF[n])continue;
  let sub=null;try{sub=JOBDEF[n].ban(r)}catch(e){}if(sub===null)continue;bannerShow(DONE_T[n]||(window.__W&&__W.jobs&&__W.jobs[n]&&__W.jobs[n].done)||jdef(n).t,sub||'')}}
@@ -203,15 +203,28 @@ const st0=PLAY.start;PLAY.start=function(){st0();apply();setTimeout(()=>STEPS.pu
 // Griff's weld button, the signal pad, the amps panel), never over the middle of the work; a caption from before a job opened clears
 const LOW=['act','wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','tpanel','tdone','hint'];
 const RIGHT=['fpanel','ldpanel','lpanel','hpanel','rgpanel','tpanel','bpanel','wtip'];
-function placeSay(){if(job&&innerHeight>innerWidth){const jb=job.getBoundingClientRect().bottom;// held upright, the job panels sit just under the card, whatever its height
+function placeSay(){
+ /* audit 2 (sideways, buff: a two-line card ran into Done): the Done button sits just under the card, whatever the card's height */
+ {const td=document.getElementById('tdone');if(td&&job&&td.style.display!=='none'){const jb=job.getBoundingClientRect().bottom;if(jb>0)td.style.setProperty('top',Math.round(jb+10)+'px','important')}}
+ if(job&&innerHeight>innerWidth){const jb=job.getBoundingClientRect().bottom;// held upright, the job panels sit just under the card, whatever its height
   for(const id of RIGHT){const b=document.getElementById(id);if(b&&b.style.display!=='none'&&jb>0)b.style.top=Math.round(jb+10)+'px'}}
- const e=document.getElementById('say');if(!e)return;let top=innerHeight;const w=Math.min(560,innerWidth*.84),x0=(innerWidth-w)/2,x1=x0+w;
+ const e=document.getElementById('say');if(!e)return;let top=innerHeight;const w=Math.min(560,innerWidth*.84);let x0=(innerWidth-w)/2,x1=x0+w;
+ /* audit 2 (sideways): slide the caption into the gap between panels hugging the bottom-left and bottom-right edges (the gap meter, the
+    orange button) rather than lifting it over the work; it's only lifted if it doesn't fit between them */
+ if(innerWidth>innerHeight){const w0=e.getBoundingClientRect().width;let L=0,Rr=innerWidth,sh=0;
+  if(w0>40){for(const id of LOW){const b=document.getElementById(id);if(!b||b.style.display==='none')continue;const cs=getComputedStyle(b);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.05)continue;
+    const r=b.getBoundingClientRect();if(r.width<2||r.bottom<innerHeight*.5)continue;if(r.left<innerWidth*.25)L=Math.max(L,r.right);else if(r.right>innerWidth*.75)Rr=Math.min(Rr,r.left)}
+   const c0=innerWidth/2;let c=c0;if(c-w0/2<L+12)c=L+12+w0/2;if(c+w0/2>Rr-12)c=Rr-12-w0/2;if(c-w0/2>=L+12&&c+w0/2<=Rr-12)sh=Math.round(c-c0)}
+  e.style.marginLeft=sh?sh+'px':''}else if(e.style.marginLeft)e.style.marginLeft='';
+ {const er=e.getBoundingClientRect();if(er.width>40){x0=er.left-10;x1=er.right+10}}/* audit 2 (sideways frost): test against the caption's real width, so a panel at the edge doesn't lift it over the work */
  for(const id of LOW){const b=document.getElementById(id);if(!b||b.style.display==='none')continue;const cs=getComputedStyle(b);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.05)continue;
   const r=b.getBoundingClientRect();if(r.width>2&&r.top>innerHeight*.35&&r.right>x0&&r.left<x1)top=Math.min(top,r.top)}
  e.style.top='auto';e.style.bottom=top<innerHeight?(innerHeight-top+10)+'px':'max(16px,calc(env(safe-area-inset-bottom) + 8px))';
  if(PLAY.tool!==lastTool){if(PLAY.tool&&performance.now()-sayAt>600)e.style.opacity=0;lastTool=PLAY.tool}}
 STEPS.push(()=>{if(!job)return;tracker();watchJobs();
- const B=window.__B&&__B.G,L=window.__L&&__L.G,inJob=!!PLAY.tool;document.body.classList.toggle('injob',inJob);job.style.display=UI.screen?'none':'block';pauseB.style.display=UI.screen?'none':'grid';
+ const B=window.__B&&__B.G,L=window.__L&&__L.G,inJob=!!PLAY.tool;document.body.classList.toggle('injob',inJob);
+ /* audit 2: the last job's banner goes the moment the next job's view opens, so it never sits over that job's panels or the work */
+ if(inJob&&!UI.wasInJob&&banner.classList.contains('show')){clearTimeout(banT);banner.classList.remove('show');banner.style.display='none'}UI.wasInJob=inJob;/* gone at once, no fade over the new job */job.style.display=UI.screen?'none':'block';pauseB.style.display=UI.screen?'none':'grid';
  ghost.style.display=TOUCH&&!inJob&&!UI.screen&&!(document.getElementById('ring').style.display==='block')?'flex':'none';
  const h=document.getElementById('hint');if(h)h.style.display=h.dataset.job?'block':'none'});
 })();

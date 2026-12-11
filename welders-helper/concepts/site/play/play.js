@@ -45,10 +45,12 @@ function collide(){for(let k=0;k<2;k++)for(const b of BOX){const cx=Math.max(b[0
  S.x=Math.max(BOUND[0],Math.min(BOUND[1],S.x));S.z=Math.max(BOUND[2],Math.min(BOUND[3],S.z))}
 // ---------- things in reach: the context button shows the nearest one
 const ACTS=[
- {label:'Step over the pipe',last:true,can:()=>Math.abs(S.x)<1.3&&(S.z>1.95||S.z<-.5)&&!S.busy,run:()=>{// over the welded string or past the hanging joint, never under the load
+ {label:'Step over the pipe',last:true,can:()=>Math.abs(S.x)<1.3&&(S.z>1.95||S.z<-.5)&&!S.busy&&across(),run:()=>{// over the welded string or past the hanging joint, never under the load
    const to=S.x>0?-.75:.75,from=S.x;busy(1.3,f=>{S.x=from+(to-from)*ease(f);S.y=Math.sin(f*Math.PI)*.3})}},
 ];
 let curAct=null;
+// audit 2 (sideways run stepped back and forth 39 times): only offer the step-over when where you're headed is on the other side of the pipe
+function across(){const g=window.GUIDE&&GUIDE.cur,t=g&&(g.stand||g.arrow);return !t||Math.abs(t.x)<.3||Math.sign(t.x)!==Math.sign(S.x)}
 const ease=f=>f<.5?2*f*f:1-2*(1-f)*(1-f);
 function busy(dur,fn){S.busy={t:0,dur,fn}}
 // ---------- input

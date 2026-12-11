@@ -112,7 +112,7 @@ function enter(){griff=crewG();G.ph='rod';G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 // where Griff and you are: Griff crouched at the joint on the side he's running, facing it; you beside him
 function griffTo(side,mode){if(!griff)return;mode=mode||'idle';G.top=mode==='idle'?true:mode==='crouch'?false:null;G.lnA=0;griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);const s=side===1?1:-1;griff.place(s*.6,s*.28,-s*Math.PI/2)/* his head beside the joint along the pipe, out of the stinger's path */;griff.setMode(mode||'crouch');if(griff.drv)griff.drv.fade=1;/* he's just been moved round to this side: no slow blend from the old stance */griff.reach('l',V(s*.16,PY+PR+.012,s*.26))}
-function helperTo(v){const s=sideSign();S.x=s*.75;S.z=-1.0;S.yaw=Math.atan2(S.x-s*.1,S.z);S.pitch=-.3}
+function helperTo(v){const s=sideSign();S.x=s*.75;S.z=-s*1.0;/* Shad 11 Dec: on the far side you stood behind his back; now you face him across the joint on both sides */S.yaw=Math.atan2(S.x-s*.1,S.z);S.pitch=-.3}
 // first person: your body kneels just behind the camera, facing where you look (your arms reach into view for the helper moments)
 function helperAt(cp,cl){let hx=cl.x-cp.x,hz=cl.z-cp.z;const l=Math.hypot(hx,hz)||1;hx/=l;hz/=l;let x=cp.x-hx*.3,z=cp.z-hz*.3;if(Math.abs(x)<.45)x=(x<0?-1:1)*.45;S.x=x;S.z=z;S.yaw=Math.atan2(-hx,-hz);S.pitch=-.3}
 // ---------- Griff's stinger: welding (tip on the arc) or held up for a rod change (the stub pointing at you)
@@ -133,7 +133,8 @@ function stance(ph,tip){if(!griff||G.handsOff)return;const c=Math.cos(ph),top=G.
  if(top)griff.reach('l',V(sideSign()*.16,PY+PR+.012,sideSign()*.26));/* standing: flat on the pipe at his own left, not across his body */
  else griff.reach('l',null)}/* crouched: his free arm rests on his knee, clear of his face */
 function poseChange(){const s=sideSign();
- if(G.ph==='feather')_h.set(s*.42,1.0,-s*.06);/* he stands back, hood up, stinger down by his right hip while you feather */
+ if(G.ph==='feather'){_h.set(s*.52,.92,s*.1);if(griff){griff.lean&&griff.lean(0);griff.drop&&griff.drop(0)}/* he straightens up, hood up, stinger down by his right hip on his own end of the joint while you feather */
+  _d.set(0,1,0);_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
  else{const up=G.top!==false;_h.set(s*.4,up?1.02:.8,-s*.1);/* stinger held at his chest for the next rod: standing over the top, crouched further round; same stance as his weld */
   if(griff){griff.lean&&griff.lean(up?.15:0);if(!up)griff.reach('l',null)}}
  _d.set(s*.35,-.3,s).normalize();_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
@@ -152,7 +153,7 @@ const CANM=()=>CAN.localToWorld(V(0,0,.21)),GLOVE=()=>griff?griff.bones.hand_r.g
 const _ray=new THREE.Raycaster(),_pl=new THREE.Plane();
 function fingerAt(e,depthPt){const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);_ray.setFromCamera(ndc,cam);
  cam.getWorldDirection(_n);_pl.setFromNormalAndCoplanarPoint(_n,depthPt);const o=V(0,0,0);return _ray.ray.intersectPlane(_pl,o)?o:depthPt.clone()}
-const TOOL={body:true,crouch:true,ptr(type,e){if(type==='lost'){G.pid=null;G.drag=false;return}const ph=G.ph,R=Math.max(56,innerWidth*.07);
+const TOOL={body:true,crouch:true,meCut:.24/* only your gloves and wrists in the close helper views */,ptr(type,e){if(type==='lost'){G.pid=null;G.drag=false;return}const ph=G.ph,R=Math.max(56,innerWidth*.07);
  if(type==='down'){if(G.pid!=null)return;G.pid=e.pointerId;G.sx=e.clientX;G.sy=e.clientY;
   if(ph==='stub'||ph==='final'){if(G.stubOut&&!G.caught&&near(e,G.stubTip,R*1.2))catchStub()}
   else if(ph==='feather'){G.circ={a:null}}
@@ -246,7 +247,7 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
  if(G.cool>0){G.cool=Math.max(0,G.cool-dt/8)}
  if(G.ph==='idle'||G.ph==='done'&&!G.leaving){arcOff();if(G.ph==='done'&&PASS.beads[0].mesh.visible&&G.cool>0)setBead(G.side,1,0);return}
  if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.gazeAt&&griff.gazeAt(null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
- G.t+=dt;G.phT=(G.phT||0)+dt;const s=sideSign();STING.visible=true;BUCKET.visible=true;BUCKET.position.set(s*1.15,0,-.55);placeCan(s);
+ G.t+=dt;G.phT=(G.phT||0)+dt;const s=sideSign();STING.visible=true;BUCKET.visible=true;BUCKET.position.set(s*1.15,0,-s*.55);placeCan(s);
  if(G.bot!=null)bot(dt);
  const ph=phAt(G.side,G.u);
  // ---- welding
@@ -262,8 +263,8 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
   if(G.notice&&!(window.AMPS&&AMPS.on())){G.notice.t-=dt;if(G.notice.t<=0)noticed()}
   const off=(window.AMPS?AMPS.amps:130)-G.want,key=G.side+':'+G.rodN;G.offT=Math.abs(off)>=3?(G.offT||0)+dt:0;
   if(G.offT>4&&!G.rodFaults[key]){G.rodFaults[key]=1;G.faults.push({clock:clockOf(ph),kind:off>0?'bt':'lof',why:`${off>0?'+':''}${off} A`});if(!G.call)PLAY.say(off>0?"Griff: I'm blowing through! Too hot!":"Griff: It's freezing up! Too cold!",3)}
-  // the clamp: from about a third of the way, you can knock it off (too early cracks the root)
-  if(PASS.clamp&&G.side===1&&!G.clampOff&&overall()>.3&&!G.call)wbtn('Knock the clamp off',knockClamp);else if(!G.call&&(G.clampOff||G.side===2))wbtn(null);
+  // the clamp: the button comes up only when Griff calls for it at half (Shad 11 Dec: offered from a third of the way, every tap was "too early")
+  if(!G.call)wbtn(null);
   if(G.u>=1){G.rodCalled=false;stop(G.side===2?'final':null)}else if(G.rodT>=G.rodMax){G.rodCalled=false;stop()}
   // the arc itself: light, core, haze, sparks, the hot tail, the sound
   if(arcOn){const k=(.75+.25*Math.sin(t*37)*Math.sin(t*13.1)+(Math.random()-.5)*.35)*(1+G.flash*4);G.flash=Math.max(0,G.flash-dt);_n.set(Math.sin(ph),Math.cos(ph),0);
@@ -294,14 +295,14 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
  // ---- the clamp, then Griff goes round to the far side
  if(G.ph==='clamp'){poseChange();if(!G.clampOff)wbtn('Knock the clamp off',knockClamp);else wbtn(null);if(G.phT-G.yell>7){G.yell=G.phT;PLAY.say(pick(["Griff: CLAMP! Get it off, I'm waiting!","Griff: Pull the clamp! Hurry up fuck!"]),3)}}
  if(G.ph==='switch'){wbtn(null);const f=G.phT;fade.style.opacity=f<.6?f/.6:f<1.2?1:Math.max(0,1-(f-1.2)/.6);
-  if(f>=.6&&!G.swapped){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);griffTo(2,'idle');helperTo('watch');G.ph2=true}
+  if(f>=.6&&!G.swapped){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);griffTo(2,'idle');helperTo('watch');G.ph2=true;window.CREW_JOBS&&CREW_JOBS.side2&&CREW_JOBS.side2()/* the crew clear your end of the joint */}
   poseWeld(arcPoint(_a),phAt(G.side,G.u));if(f>=1.8){fade.style.opacity=0;G.ph='strike';G.phT=0}}
  // ---- cues on screen
  if(G.ph!=='weld'&&G.ph!=='clamp')wbtn(null);
  stepCue(t)}
 function handTo(p){const P=PLAY.me,F=PLAY.bodyFx;if(!P||!F)return;const B=P.bones;F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,p);P.root.updateMatrixWorld(true)}
 function engine(on){const L=window.SITE_SOUND&&SITE_SOUND.live,n=L&&L.nodes&&L.nodes.welder;if(!n||!L.ctx)return;n.s.playbackRate.setTargetAtTime(on?1:.72,L.ctx.currentTime,on?.25:.6)}
-function placeCan(s){CAN.position.set(s*.03,PY+PR+.046,-.62);CAN.rotation.set(0,0,0);CAN.visible=true}
+function placeCan(s){CAN.position.set(s*.03,PY+PR+.046,-s*.62);CAN.rotation.set(0,0,0);CAN.visible=true}
 // feathering: the grinder's thin wheel rides the groove on the stop, rocking a little with your finger
 function stepFeather(dt,t){const ph=G.stopPh,s=sideSign();GR.visible=true;
  const rock=Math.sin(G.fa*1.0)*.012,phr=ph+rock/PR;_n.set(Math.sin(phr),Math.cos(phr),0);const dc=onPipe(phr,PR-.004+(GR.userData.discR||.06),_a);
@@ -322,17 +323,24 @@ function fit(pts,back,fov,m=1.08,near=.32){const c=V(0,0,0);for(const p of pts)c
 // the helper moments: look from the first of these directions whose sight lines to the stub, glove and can clear Griff's head and body
 // (he works both sides of the joint, so no one direction always does: audit hiccup 2026-12-11, his hood hid the stub). Chosen once per
 // moment so the view doesn't hop about.
-const DIRS=[[-.4,.7,.6],[.32,.65,-.7],[.4,.7,.6],[-.32,.65,-.7],[0,1,.15]],_o1=V(0,0,0),_o2=V(0,0,0);
-function blocked(eye,pts){if(!griff||!griff.bones)return false;const B=griff.bones,ob=[[B.Head,.16],[B.spine_03,.24],[B.pelvis,.22]];
+const FDIRS=[[.7,.4,.8,0],[.5,.75,.6,0],[.9,.25,.45,.2],[.3,.9,.35,-.2]];/* feather views: out from the pipe, up, toward your end, sideways */
+const DIRS=[[.45,.62,-.7],[.12,.8,-.6],[.7,.38,-.62],[-.3,.66,-.7],[0,1,-.12]]/* Shad 11 Dec: the old first pick looked from behind Griff, through his arms */,_o1=V(0,0,0),_o2=V(0,0,0);
+function blocked(eye,pts){if(!griff||!griff.bones)return false;const B=griff.bones,ob=[[B.Head,.16],[B.spine_03,.24],[B.pelvis,.22],[B.upperarm_r,.09],[B.lowerarm_r,.08],[B.upperarm_l,.09],[B.lowerarm_l,.08],[B.hand_l,.08]];
+ for(const[b,r]of ob){if(b&&b.getWorldPosition(_o1).distanceTo(eye)<r+.12)return true}/* the camera itself inside him */
  for(const q of pts)for(const[b,r]of ob){if(!b)continue;b.getWorldPosition(_o1);const d=_o2.copy(q).sub(eye),L=d.length();if(L<1e-4)continue;d.multiplyScalar(1/L);
   const k=Math.max(0,Math.min(L,_o1.clone().sub(eye).dot(d)));if(_o1.distanceTo(eye.clone().addScaledVector(d,k))<r&&k<L-.05)return true}return false}
 function clearDir(pts,s,P){const key=G.ph+':'+G.rodN+':'+G.side;if(G.dirKey===key&&G.dirPick)return G.dirPick;
- let pick=DIRS[0];for(const D of DIRS){_e.set(s*D[0],D[1],D[2]).normalize();fit(pts,_e,P?70:50,P?1.45:1.2,P?.62:.45);if(!blocked(_cp.clone(),pts)){pick=D;break}}
+ let pick=DIRS[0];for(const D of DIRS){_e.set(s*D[0],D[1],s*D[2]).normalize();fit(pts,_e,P?70:50,P?1.45:1.2,P?.62:.45);if(!blocked(_cp.clone(),pts)){pick=D;break}}
  G.dirKey=key;G.dirPick=pick;G.cut=true;return pick}
 function rootCam(dt,t){const s=sideSign(),P=portrait();let fov=P?72:50,hands=false;
- if(G.ph==='feather'&&G.crater){hands=true;fov=P?66:44;_n.set(Math.sin(G.stopPh),Math.cos(G.stopPh),0);_cl.copy(G.crater);_cp.copy(G.crater).addScaledVector(_e.set(Math.cos(G.stopPh),-Math.sin(G.stopPh),0).multiplyScalar(s*.35).addScaledVector(_n,.15).add(_c.set(0,.55,-.8)).normalize(),P?.95:.8)}
- else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());const B=G.camB||clearDir(pts,s,P);fit(pts,_e.set(s*B[0],B[1],B[2]).normalize(),fov,G.camM||(P?1.45:1.2),G.camN||(P?.62:.45))}// from across the joint and above: the stub, can and glove show against the snow, clear of Griff's arm (audit finding 16)
- else{const s2=G.side===2;_cp.set(s*(s2?(P?.3:.22):(P?.7:.55)),P?1.4:(s2?1.22:1.1),P?-1.45:-1.15);/* side 2 looks over his far shoulder */_cl.set(s*.12,PY+(P?-.05:.02),.02);if(G.ph==='weld')_cl.lerp(arcPoint(_a),.3)}
+ if(G.ph==='feather'&&G.crater){hands=true;fov=P?50:38;_n.set(Math.sin(G.stopPh),Math.cos(G.stopPh),0);const D=P?1.05:.9/* back far enough that your forearms stay low in the view */,k0=G.side+':'+G.rodN+':'+G.stopU,key=k0+(G.phT>.8?':up':'');
+  if(G.fKey!==key){G.cut=!G.fKey||!G.fKey.startsWith(k0);G.fKey=key;const was=G.fDir;G.fDir=null;/* picked again once Griff has stood up *//* Shad 11 Dec: the camera sat inside Griff's arm; now it looks at the stop from your end of the joint */
+   for(const[a,b,c,x]of FDIRS){_e.copy(_n).multiplyScalar(a).add(_c.set(s*x,b,-s*c)).normalize();const eye=G.crater.clone().addScaledVector(_e,D);eye.y=Math.max(eye.y,.26);
+    if(!blocked(eye,[G.crater])){G.fDir=_e.clone();break}}
+   if(!G.fDir)G.fDir=was||_e.copy(_n).multiplyScalar(.7).add(_c.set(0,.4,-s*.8)).normalize().clone()}
+  _cl.copy(G.crater);_cp.copy(G.crater).addScaledVector(G.fDir,D);_cp.y=Math.max(_cp.y,.26)}
+ else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());const B=G.camB||clearDir(pts,s,P);fit(pts,_e.set(s*B[0],B[1],s*B[2]).normalize(),fov,G.camM||(P?1.45:1.2),G.camN||(P?.62:.45))}// from across the joint and above: the stub, can and glove show against the snow, clear of Griff's arm (audit finding 16)
+ else{_cp.set(s*(P?.7:.55),P?1.4:1.1,-s*(P?1.45:1.15));/* the same view on both sides: side 2 is side 1 turned half round the joint */_cl.set(s*.12,PY+(P?-.05:.02),s*.02);if(G.ph==='weld')_cl.lerp(arcPoint(_a),.3)}
  if(_cp.y<.22)_cp.y=.22;
  const k=1-Math.exp(-dt*(G.cut?30:3.2));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);LO.lookAt(_cl);cam.quaternion.slerp(LO.quaternion,k);
  if(Math.abs(cam.fov-fov)>.01){cam.fov+=(fov-cam.fov)*k;cam.updateProjectionMatrix()}
