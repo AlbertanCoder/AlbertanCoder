@@ -293,7 +293,7 @@ function swing(){if(G.wAt==null)return;const dx=PT.x-PT.x0,dy=PT.y-PT.y0,dist=Ma
  // where the swing passes closest to the wedge head
  const sx=PT.x-PT.x0,sy=PT.y-PT.y0,l2=sx*sx+sy*sy||1,k=cl(((H.x-PT.x0)*sx+(H.y-PT.y0)*sy)/l2,0,1),sd=Math.hypot(PT.x0+sx*k-H.x,PT.y0+sy*k-H.y);
  const s=dist<12?.45:cl(dist/dur/1400,.3,1),R=Math.max(46,innerHeight*.1);
- if(sd<R){const along=Math.abs(dx*ix+dy*iy)/(il*(dist||1));blow(dist<12||along>.6?'drive':'side',s)}
+ if(sd<R){const along=(dx*ix+dy*iy)/(il*(dist||1));blow(dist<12||along>.45?'drive':Math.abs(along)<.6?'side':'drive',s)}/* along the wedge into the gap drives it; across it knocks it back (audit: 'swipe down' only worked for some wedge angles) */
  else{const h=hitPipe(PT.x0,PT.y0)||hitPipe(PT.x,PT.y);if(h&&Math.abs(h.z)<.14)blow('bevel',s,h);else G.ham={t:0,kind:'miss'}}}
 function stubDrag(){const ph=G.stub.ph,a=scr(seam(ph-.06)),b=scr(seam(ph+.06)),tx=b.x-a.x,ty=b.y-a.y,L=Math.hypot(tx,ty)||1,mv=((PT.x-PT.lx)*tx+(PT.y-PT.ly)*ty)/L;
  PT.lx=PT.x;PT.ly=PT.y;G.stub.ph=wrapA(ph+cl(mv/L*.12,-.25,.25))}
@@ -331,7 +331,7 @@ function hint(){const ph=G.ph,mouse=!TOUCH;
  if(ph==='shut')return G.shutDone?'Locked. Shoes are biting.':(mouse?'Drag the lever down over the top till it locks.':'Pull the lever down over the top with your thumb till it locks.');
  if(ph==='hilo'){const w=worst();return G.sel<0?`Worst ${w.w.toFixed(1)} mm at ${clockOf(w.at)}. Tap the screw over the high side.`:(mouse?'Drag circles: clockwise runs it down, back the other way.':'Circle clockwise to run it down; the other way backs it off.')}
  if(ph==='wedge')return mouse?'Click the tight spot on the gap to set a wedge.':'Tap the tight spot on the gap to set a wedge.';
- if(ph==='hammer')return G.w<.05?(mouse?'Drag down across the wedge to hit it.':'Swipe down on the wedge to drive it.'):gapAt(G.wAt)>GHI?'Too open: swipe sideways on the wedge to knock it back.':'Drive it till the gap reads green, then Rod stub.';
+ if(ph==='hammer')return G.w<.05?(mouse?'Drag from the green ring along the wedge, into the gap, to drive it.':'Swipe from the green ring along the wedge, into the gap, to drive it.'):gapAt(G.wAt)>GHI?(mouse?'Too open: drag across the wedge to knock it back.':'Too open: swipe across the wedge to knock it back.'):'Drive it till the gap reads green, then Rod stub.';
  if(ph==='stub')return mouse?'Drag along the gap to slide the stub round.':'Slide your finger along the gap to run the stub round.';
  return''}
 function uiVis(t){const live=G.on&&G.dir>0&&G.glide>=1,ph=G.ph,pan=live&&(G.job==='fit'||G.job==='gap')&&ph!=='fin'&&!(G.job==='fit'&&ph==='shut');showUI(live);
@@ -410,7 +410,8 @@ const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.er
  if(PLAY.before&&PLAY.before('fit')){initFit();G.d.x=G.d.y=0;G.ov.a=.3;G.shut=BITE;G.shutDone=true;G.lever=1;JT.on=true;JT.f=1;PLAY.job.fit={skipped:true,hilo:by12(ph=>Math.abs(hiloAt(ph))),worst:.3,line:''}}
  if(PLAY.before&&PLAY.before('gap')){G.wAt=slotOf(G.gp.t);G.w=1;G.pull=1;PLAY.job.gap={skipped:true,byClock:by12(gapAt),line:''};G.needClampUp=true}};
 window.__F={spots:()=>{const pv=LEVER.getWorldPosition(V(0,0,0)),up=LEVER.parent.localToWorld(LEVER.position.clone().add(V(0,.26,0))),w=worst();// screen points, for the human-like test
- return{pivot:scr(pv),up:scr(up),crank:scr(CRANK.getWorldPosition(V(0,0,0))),worst:{mm:w.w,at:w.at},sel:G.sel,ph:G.ph,shutDone:!!G.shutDone,
+ const sp_=G.stub&&G.stub.ph!=null?G.stub.ph:0;
+ return{gap:{tight:G.gp?G.gp.t:0,tightPt:G.gp?scr(seam(G.gp.t,PR+.01)):null,tip:WEDGE.visible?scr(WEDGE.localToWorld(V(0,.12,0))):null,wAt:G.wAt,g:G.wAt!=null?gapAt(G.wAt):null,head:WEDGE.visible?scr(WEDGE.localToWorld(V(0,.21,0))):null,stubA:scr(seam(sp_-.06)),stubB:scr(seam(sp_+.06))},pivot:scr(pv),up:scr(up),crank:scr(CRANK.getWorldPosition(V(0,0,0))),worst:{mm:w.w,at:w.at},sel:G.sel,ph:G.ph,shutDone:!!G.shutDone,
   screws:Array.from({length:NBAR},(_,i)=>{const a=barA(i),rr=PR+(G.d.x*Math.sin(a)+G.d.y*Math.cos(a))/1000+.07,q=scr(LOOP.localToWorld(V(Math.sin(a)*rr,Math.cos(a)*rr,-.045))),h=scr(LOOP.localToWorld(V(Math.sin(a)*(RB+.04),Math.cos(a)*(RB+.04),-.045)));return{i,a,tap:q,hub:h,v:hiloAt(a)}})}},G,enterHang:()=>{if(!G.carry&&!G.placed)pick();enter('hang')},enterFit:()=>enter('fit'),enterGap:()=>enter('gap'),enter,leave,pick,place,crankBy,shutBy,select,applyScrew,setWedge,blow,startStub,doneBtn,
  hiloAt,gapAt,worst,clamp:()=>CL,status:()=>({job:G.on?G.job:(!PLAY.job.hang?'hang':!PLAY.job.fit?'fit':'gap'),phase:G.ph,hint:hint(),bar:G.ph==='crank'?Math.min(1,G.crank/SNUG):G.ph==='shut'?G.shut/BITE:G.ph==='stub'?G.stub.seen.filter(Boolean).length/12:null}),
  bot:(name,good)=>{G.bot={job:name,good:!!good};if(name==='hang'){if(!G.carry&&!G.placed)pick();enter('hang')}else if(name==='fit')enter('fit');else if(name==='gap'&&!(G.on&&G.job==='gap'))enter('gap')},

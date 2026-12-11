@@ -146,7 +146,8 @@ try:
         # ---------- 4. hot pass: Griff wants 180 at the welder, then rods
         T(80); E(f"__P.put({sx},{sz})"); T(30)
         job_button("Set the amps: 180"); got = dial_to(180)
-        ok(abs(got - 180) <= 1, f"hot pass amps dialled by hand to {got}")
+        if got is None: notes.append("amps read back as nothing: " + json.dumps(E("({on:AMPS.on(),A:Object.fromEntries(Object.entries(AMPS.A).filter(([k,v])=>typeof v!=='object'))})"))[:300])
+        ok(got is not None and abs(got - 180) <= 1, f"hot pass amps dialled by hand to {got}")
         E("__P.put(.85,-.55,Math.PI/2)"); T(40)
         job_button("Help Griff on the hot pass"); T(40); shot("6_hot")
         okh = helper_loop("!!PLAY.job.hot", "hot")

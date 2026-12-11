@@ -63,6 +63,8 @@ const css=document.createElement('style');css.textContent=`
 #uiJob .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden;display:none}
 #uiJob .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--hot),#ffe2a8);transition:width .25s}
 #uiJob.done{border-left-color:#4ee27a}#uiJob.done .k{color:#7cf29a}
+/* info panels never take a touch meant for the work under them (audit: the clamp panel swallowed hammer swipes) */
+#fpanel,#fpanel *,#fchip,#lpanel,#lpanel *,#tpanel,#tpanel *,#ldpanel,#ldpanel *,#hpanel,#hpanel *,#rgpanel,#rgpanel *,#rglens,#wtip,#wcue,#hring,#guidePtr,#say,#uiBanner{pointer-events:none!important}
 #uiBanner{position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%) scale(.85);opacity:0;pointer-events:none;text-align:center;transition:opacity .35s,transform .35s}
 #uiBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #uiBanner.top{top:calc(env(safe-area-inset-top,0px) + 118px)}#uiBanner.top.show{transform:translate(-50%,0) scale(.7)}#uiBanner.top:not(.show){transform:translate(-50%,0) scale(.6)}

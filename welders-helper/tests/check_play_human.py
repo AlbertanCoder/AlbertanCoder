@@ -58,7 +58,9 @@ try:
           const ptr=[...document.querySelectorAll('[data-guide]')].filter(e=>getComputedStyle(e).display!=='none').map(e=>({x:+e.dataset.x,z:+e.dataset.z}));
           const panel=!!(window.AMPS&&AMPS.on())||!!(document.getElementById('sigpad')&&getComputedStyle(document.getElementById('sigpad')).display!=='none');
           const low=['wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','tpanel','tdone','hint','wtip','hring'].map(id=>{const b=t(id);return b&&{id,r:b.r}}).filter(Boolean);
-          return{low,card:t('uiJob'),act:t('act'),say:t('say'),ban:t('uiBanner'),done:t('tdone'),back:t('tback'),wb:t('wbtn'),end:t('endcard'),
+          const grab=['fpanel','fchip','lpanel','tpanel','ldpanel','hpanel','rgpanel','rglens','wtip','wcue','hring','guidePtr','say','uiBanner'].filter(id=>{const e=document.getElementById(id);if(!t(id))return false;
+            return getComputedStyle(e).pointerEvents!=='none'||[...e.querySelectorAll('*')].some(c=>getComputedStyle(c).pointerEvents!=='none')});
+          return{grab,low,card:t('uiJob'),act:t('act'),say:t('say'),ban:t('uiBanner'),done:t('tdone'),back:t('tback'),wb:t('wbtn'),end:t('endcard'),
             tool:!!PLAY.tool,panel,cones,rings,ptr,x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,paused:!!PLAY.paused,title:UI&&UI.screen}})()"""
         def look(): return E(SCREEN)
         def shot(name):
@@ -89,6 +91,7 @@ try:
             if k != D.get("ovk"):  # report each overlap once
                 D["ovk"] = k
                 if hit(s["ban"], s["act"]): hiccup("the banner covers the orange button", fatal=False)
+                for g in s["grab"]: hiccup(f"#{g} is showing and would swallow a touch on the work under it", fatal=False)
                 if hit(s["say"], s["act"]): hiccup("a caption covers the orange button", fatal=False)
                 if hit(s["ban"], s["say"]): hiccup(f"the banner covers the caption ('{s['say']['t'][:50]}')", fatal=False)
                 for b in s["low"]:
@@ -322,7 +325,35 @@ try:
                     T(5); continue
                 circle_at(sc["hub"]["x"], sc["hub"]["y"], min(1.0, sc["v"] / .5 + .1))
             hiccup("fit: still not finished after 60 goes at the screws")
-        def gap(): fallback("gap", "__F.bot('gap',1)", 200)
+        def gap():
+            T(20)
+            for _ in range(120):
+                if job_done("gap"): return
+                sp = E("__F.spots()"); g = sp["gap"]; ph = sp["ph"]
+                if ph == "wedge":  # tap the tight spot on the gap (Kurt and the gauge say where)
+                    q = g["tightPt"]
+                    if not (q and q["z"] < 1 and 0 < q["x"] < W and 0 < q["y"] < H): hiccup("gap: the tight spot isn't on screen to tap"); 
+                    tap(q["x"], q["y"]); T(20); shot("gap_wedge"); continue
+                if ph == "hammer":
+                    if g["g"] is not None and 1.5 <= g["g"] <= 2.3 and look()["done"]: tap_el("#tdone"); T(20); continue  # green: Rod stub
+                    h = g["head"]
+                    if not h: T(10); continue
+                    tp = g["tip"]; ux, uy = tp["x"] - h["x"], tp["y"] - h["y"]; L = math.hypot(ux, uy) or 1; ux, uy = ux / L, uy / L
+                    if g["g"] is not None and g["g"] > 2.3:  # too open: swipe across the wedge to knock it back
+                        x0, y0, x1, y1 = h["x"] + uy * 70, h["y"] - ux * 70, h["x"] - uy * 70, h["y"] + ux * 70
+                    else:  # from the green ring along the wedge, into the gap
+                        j = rng.uniform(-.15, .15) if STYLE == "sloppy" else 0; vx, vy = ux - uy * j, uy + ux * j
+                        x0, y0, x1, y1 = h["x"] - vx * 50, h["y"] - vy * 50, h["x"] + vx * 110, h["y"] + vy * 110
+                    ts("touchStart", x0, y0, 2)
+                    for k in range(1, 4): ts("touchMove", x0 + (x1 - x0) * k / 3, y0 + (y1 - y0) * k / 3, 2)
+                    ts("touchEnd", i=2); T(12); continue
+                if ph == "stub":  # slide your finger along the gap to run the stub round
+                    a_, b_ = g["stubA"], g["stubB"]; tx, ty = b_["x"] - a_["x"], b_["y"] - a_["y"]; L = math.hypot(tx, ty) or 1
+                    x, y = min(W - 30, max(30, (a_["x"] + b_["x"]) / 2)), min(H - 30, max(30, (a_["y"] + b_["y"]) / 2)); ts("touchStart", x, y, 2)
+                    for k in range(1, 9): ts("touchMove", x + tx / L * 9 * k, y + ty / L * 9 * k, 2); T(1)
+                    ts("touchEnd", i=2); T(2); continue
+                T(10)
+            hiccup("gap: still not finished after 120 goes")
         def preheat():
             T(16); rest_second_thumb(True); g = E("__H.ring()")  # the clock ring on screen round the joint
             if not g: hiccup("preheat: no clock ring on screen to put your thumb on")
