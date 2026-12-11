@@ -104,7 +104,7 @@ function enter(){G.on=true;G.dir=1;G.glide=0;G.touched=false;G.bph=null;G.aim=nu
  PLAY.tool=TOOL;S.x=STANCE.x;S.z=STANCE.z;S.yaw=BODY.yaw0;S.pitch=-.3;TORCH.show(true);
  $('camb').style.display='none';$('tback').style.display='block';const d=$('tdone');doneLabel=d.textContent;d.textContent='Temp stick';d.style.display='none';
  if(!G.t)PLAY.say('Griff: Keep it moving. Both sides of the gap, a hand-width back.',4)}
-function leave(){drawRing(false);G.dir=-1;G.glide=1;G.touch=false;G.pid=null;$('tback').style.display='none';const d=$('tdone');d.style.display='none';d.textContent=doneLabel;showPanel(false)}
+function leave(){drawRing(false);G.rcFix=null;G.dir=-1;G.glide=1;G.touch=false;G.pid=null;$('tback').style.display='none';const d=$('tdone');d.style.display='none';d.textContent=doneLabel;showPanel(false)}
 function finish(){const r={time:Math.round(G.t),overheats:G.overs};r.line=r.overheats?`Griff: She's up to temp. You cooked it in ${r.overheats>1?'a couple of spots':'one spot'}, though. Keep that flame moving.`:"Griff: Stick melted at all four. That's 250 all the way round. Hand me a rod.";
  G.result=r;PLAY.job.preheat=r;leave();setTimeout(()=>PLAY.say(r.line,7),700);G.endT=6}
 // the 250 °F temp stick: touched at 12, 3, 6 and 9; it melts (tip goes shiny green) where the steel is hot enough, and only leaves a
@@ -127,7 +127,8 @@ function ringGeo(){const v=_rg.set(0,PY,0).project(cam),W=innerWidth,H=innerHeig
  const cx=Math.min(W-r-16,Math.max(r+16,(v.x+1)/2*W)),cy=Math.min(H-r-150,Math.max(r+120,(1-v.y)/2*H));return{x:cx,y:cy,r}}
 const _rg=new THREE.Vector3();
 function drawRing(on){if(!ring)return;if(!on){if(ring.style.display!=='none')ring.style.display='none';return}
- const g=G.rc=ringGeo(),S2=(g.r+22)*2;if(ring.width!==S2*RS){ring.width=ring.height=S2*RS;ring.style.width=ring.style.height=S2+'px'}
+ if(!G.rcFix||G.rcFix.W!==innerWidth||G.rcFix.H!==innerHeight)G.rcFix=Object.assign(ringGeo(),{W:innerWidth,H:innerHeight});// pinned for the job: a dial that wanders slides out from under your thumb
+ const g=G.rc=G.rcFix,S2=(g.r+22)*2;if(ring.width!==S2*RS){ring.width=ring.height=S2*RS;ring.style.width=ring.style.height=S2+'px'}
  ring.style.display='block';ring.style.left=(g.x-S2/2)+'px';ring.style.top=(g.y-S2/2)+'px';
  const c=rctx,C=S2/2;c.setTransform(RS,0,0,RS,0,0);c.clearRect(0,0,S2,S2);
  c.lineWidth=7;for(let k=0;k<NB;k++){const h=G.heat[k],a0=phOfBin(k)-Math.PI/NB,a1=a0+2*Math.PI/NB;
@@ -161,7 +162,7 @@ function circleStep(){const dx=G.sx-G.rx,dy=G.ry-G.sy;if(Math.hypot(dx,dy)<6)ret
 const ease=f=>f<.5?2*f*f:1-2*(1-f)*(1-f);
 const TOOL={body:true,crouch:false,// your own body poses itself round the torch (play/torch.js)
  ptr(type,e){if(type==='lost'){G.pid=null;G.touch=false;return}
-  if(type==='down'){G.touched=true;if(G.pid!=null||G.dir<0)return;G.pid=e.pointerId;G.sx=G.rx=e.clientX;G.sy=G.ry=e.clientY;G.rh=null;G.touch=true;G.target=G.ph;thumbAim();return}
+  if(type==='down'){G.touched=true;if(G.pid!=null||G.dir<0)return;G.pid=e.pointerId;G.sx=G.rx=e.clientX;G.sy=G.ry=e.clientY;G.rh=null;G.touch=true;G.target=G.ph;thumbAim();G.ph=wrapA(G.target);G.target=G.ph;return}// a fresh touch puts the flame right there
   if(e.pointerId!==G.pid)return;G.sx=e.clientX;G.sy=e.clientY;if(type==='up'){G.pid=null;G.touch=false}else thumbAim()},
  cam(dt){G.glide=clamp(G.glide+G.dir*dt/.7,0,1);const f=ease(G.glide);if(G.dir>0)frame(dt);cam.position.lerpVectors(g0.p,g1.p,f);cam.quaternion.copy(g0.q).slerp(g1.q,f);
   const P=portrait(),fb=P?78:62,fz=lerp(fb,CAMP[P?'p':'l'].fov,f);if(Math.abs(cam.fov-fz)>.01){cam.fov=fz;cam.updateProjectionMatrix()}

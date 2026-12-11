@@ -104,6 +104,7 @@ try:
                     v = pts.pop(i); cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": v[0], "y": v[1], "id": i}]}); return
                 pts[i] = (x, y)
                 cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": v[0], "y": v[1], "id": k} for k, v in pts.items()]})
+                E("new Promise(r=>requestAnimationFrame(()=>r(0)))")  # the browser hands touches over on its next frame, as on a phone
             elif i in (5, 2):
                 if kind == "touchStart": pg.mouse.move(x, y); pg.mouse.down()
                 elif kind == "touchMove": pg.mouse.move(x, y)
@@ -386,6 +387,8 @@ try:
             if fn is None:  # the hot pass: amps first, then rods
                 fn = amps if "WELDER" in ((s["card"] or {}).get("t") or "").upper() or E("__HP.H.ph") == "amps" else (lambda: helper("hot"))
             say(f"-- {ct} ({clock[0]:.0f} s): card says: {(s['card'] or {}).get('t','')[:120]}")
+            if s["tool"]:  # the last job's tool may still be easing out of your hands: give it a moment
+                T(40); s = look()
             if s["tool"]:  # still in your hands from last time round: carry on
                 fn(); T(30); continue
             if not s["act"]: walk_until_button(ct)

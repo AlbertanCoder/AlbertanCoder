@@ -13,7 +13,7 @@
 // PLAY.job.brush1 = {slagLeft:[clocks], time, line}. After it, an honest "up next" card (fill passes aren't built yet).
 (function(){
 const PLAY=window.PLAY,S=PLAY.state,$=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
-const NB=96,LIMIT=300,HURRY=240,HW=2,W_MAX=2.6;// bins round the joint (about 11 mm each on 12"); the wheel's bite either side in bins; fastest it follows (rad/s)
+const NB=96,LIMIT=300,HURRY=240,HW=2,W_MAX=9;// bins round the joint (about 11 mm each on 12"); the wheel's bite either side in bins; fastest it follows (rad/s: keeps up with a quick thumb)
 const RATE=.62,THIN_DWELL=.5,THIN_MOVE=.04,BRUSH=1.1;// per second right under the wheel: grind, thinning when you sit on clean metal, slag off
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 const G={on:false,mode:'grind',dir:1,glide:0,ph:.3,target:.3,phc:.3,c:0,w:0,spin:0,touch:false,pid:null,lx:0,ly:0,touched:false,t:0,tb:0,pct:0,
@@ -198,7 +198,8 @@ function step(dt,t){if(!built)return;WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT
  const live=G.dir>0&&G.glide>=1,brush=G.mode==='brush';if(live){if(brush)G.tb+=dt;else G.t+=dt}
  if(G.bot!=null&&live)bot(dt);else G.botOn=false;
  // the wheel chases your finger along the groove, with weight
- const press=(G.touch||G.botOn)&&live,d=Math.max(-1.2,Math.min(1.2,G.target-G.ph));G.target=G.ph+d;const st=press?Math.max(-W_MAX*dt,Math.min(W_MAX*dt,d)):0;G.ph+=st;
+ const press=(G.touch||G.botOn)&&live,d=Math.max(-.3,Math.min(.3,G.target-G.ph));// no lead to run on after your thumb stops (audit: it ran on up to 1.8 s)
+ G.target=G.ph+d;const st=press?Math.max(-W_MAX*dt,Math.min(W_MAX*dt,d)):0;G.ph+=st;
  G.w+=(Math.abs(st)/Math.max(dt,1e-4)-G.w)*(1-Math.exp(-dt*8));
  G.c+=((press?1:0)-G.c)*(1-Math.exp(-dt*(press?9:6)));G.spin+=((press?1:0)-G.spin)*(1-Math.exp(-dt*(press?6:1.5)));
  const cp=pose(dt).clone();hands(dt,cp);

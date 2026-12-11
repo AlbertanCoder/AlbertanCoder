@@ -194,7 +194,8 @@ try:
         T(120); ok(bool(pg.evaluate("PLAY.job.clamp")), "the clamp's on and the gap's set")
         ok(st()["cur"] == "Preheat the joint", f"the job button says Preheat the joint (got {st()['cur']})")
         job_button(); T(25)
-        cx, cy, rr = W * .62, H * .55, min(W, H) * .16; R.press(cx + rr, cy); a = 0.0
+        g = pg.evaluate("__H.ring()") or {"x": W * .5, "y": H * .5, "r": min(W, H) * .3}  # the clock ring drawn round the joint
+        cx, cy, rr = g["x"], g["y"], g["r"]; R.press(cx + rr, cy); a = 0.0
         for i in range(2400):
             if pg.evaluate("!!PLAY.job.preheat"): break
             if pg.evaluate("getComputedStyle(document.getElementById('tdone')).display==='block'&&!__H.G.stick"):

@@ -139,8 +139,9 @@ const TOOL={body:true,crouch:true,ptr(type,e){if(type==='lost'){G.pid=null;G.dra
   else if(ph==='rod'&&!G.handed){if(!G.held&&near(e,CANM(),R*1.2)){G.held=true;G.drag=true;G.hp=CANM()}else if(G.held&&near(e,GLOVE(),R*1.3))handRod();else if(G.held){G.drag=true}}
   return}
  if(e.pointerId!==G.pid)return;
- if(type==='move'){if(ph==='feather'&&G.circ)circle(e.clientX,e.clientY);if(ph==='rod'&&G.drag&&G.held)G.hp=fingerAt(e,GLOVE())}
- if(type==='up'){G.pid=null;if(ph==='rod'&&G.drag&&G.held){G.drag=false;if(near(e,GLOVE(),R*1.4))handRod()}G.circ=null}},
+ if(type==='move'){if(ph==='feather'){if(!G.circ)G.circ={a:null};circle(e.clientX,e.clientY)}// a thumb still down from the stub counts too
+  if(ph==='rod'&&G.drag&&G.held)G.hp=fingerAt(e,GLOVE())}
+ if(type==='up'){G.pid=null;if(ph==='rod'&&G.drag&&G.held){G.drag=false;if(near(e,GLOVE(),R*1.4))handRod();else G.hp=CANM()}G.circ=null}},// let go short of his glove: the rod goes back by the can, still yours to tap to his glove
  cam(dt,t){rootCam(dt,t)}};
 // circling round the crater on screen: each full turn of your finger round it is one feather pass
 function circle(x,y){const[cx,cy]=scr(G.crater);const a=Math.atan2(x-cx,cy-y),c=G.circ;if(Math.hypot(x-cx,y-cy)<10)return;
@@ -324,7 +325,7 @@ addEventListener('DOMContentLoaded',()=>{
 #wcue{position:fixed;z-index:3;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #4ee27a;display:none;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.5)}
 #wtip{position:fixed;z-index:3;display:none;pointer-events:none;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 4px);max-width:min(380px,40vw);text-align:right;padding:6px 12px;border-radius:12px;background:rgba(10,12,16,.66);color:#f2efe8;font:700 14px/1.3 system-ui,sans-serif}
 #wfade{position:fixed;inset:0;z-index:3;background:#05070a;opacity:0;pointer-events:none}
-@media (orientation:portrait){#wtip{top:calc(max(10px,env(safe-area-inset-top)) + 96px);max-width:70vw}#wbtn{right:50%;transform:translateX(50%)}}`;document.head.appendChild(css);
+@media (orientation:portrait){#wtip{top:calc(max(10px,env(safe-area-inset-top)) + 130px);max-width:80vw}#wbtn{right:50%;transform:translateX(50%)}}`;document.head.appendChild(css);
  wb=document.createElement('button');wb.id='wbtn';document.body.appendChild(wb);wb.addEventListener('click',e=>{e.stopPropagation();if(wbFn)wbFn()});
  for(const ev of['pointerdown','pointerup'])wb.addEventListener(ev,e=>e.stopPropagation());
  cue=document.createElement('div');cue.id='wcue';document.body.appendChild(cue);tip=document.createElement('div');tip.id='wtip';document.body.appendChild(tip);

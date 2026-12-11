@@ -83,11 +83,12 @@ addEventListener('DOMContentLoaded',()=>{
  box=document.createElement('div');box.id='apanel';box.innerHTML='<div class="q"></div><div class="r"></div><canvas width="480" height="480"></canvas><div class="row"><button class="dn" aria-label="Down one amp">−</button><button class="set">Set</button><button class="up" aria-label="Up one amp">+</button></div>';
  document.body.appendChild(box);cv=box.querySelector('canvas');cx=cv.getContext('2d');rd=box.querySelector('.r');ask=box.querySelector('.q');
  for(const ev of['pointerdown','pointerup','touchstart'])box.addEventListener(ev,e=>e.stopPropagation());
- const angAt=e=>{const r=cv.getBoundingClientRect();return Math.atan2(e.clientX-(r.left+r.width/2),(r.top+r.height/2)-e.clientY)};
+ const angAt=e=>{const r=cv.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=(r.top+r.height/2)-e.clientY;return Math.hypot(x,y)<r.width*.12?null:Math.atan2(x,y)};// near the middle the angle jumps about: ignored (audit: dial dead zone)
  cv.addEventListener('pointerdown',e=>{if(!A.on||A.dir<0)return;e.preventDefault();cv.setPointerCapture(e.pointerId);A.pid=e.pointerId;A.la=angAt(e);A.acc=0});
- cv.addEventListener('pointermove',e=>{if(e.pointerId!==A.pid)return;const a=angAt(e);let d=a-A.la;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;A.la=a;A.acc+=d;
+ 
+ cv.addEventListener('pointermove',e=>{if(e.pointerId!==A.pid)return;const a=angAt(e);if(a==null)return;if(A.la==null){A.la=a;return}let d=a-A.la;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;A.la=a;A.acc+=d;
   const n=Math.trunc(A.acc/STEP);if(n){A.acc-=n*STEP;bump(n)}});
- const up=e=>{if(e.pointerId===A.pid)A.pid=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+ const up=e=>{if(e.pointerId===A.pid)A.pid=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);
  cv.addEventListener('wheel',e=>{if(!A.on)return;e.preventDefault();bump(e.deltaY<0?1:-1)},{passive:false});
  box.querySelector('.dn').addEventListener('click',e=>{e.stopPropagation();bump(-1)});box.querySelector('.up').addEventListener('click',e=>{e.stopPropagation();bump(1)});
  box.querySelector('.set').addEventListener('click',e=>{e.stopPropagation();close()});

@@ -173,14 +173,14 @@ function tracker(){const list=(PLAY.JOBS||[]).filter(n=>JOBDEF[n]&&JOBDEF[n].has
  const bb=job.querySelector('.bar');bb.style.display=bar==null?'none':'block';if(bar!=null)bb.firstChild.style.width=Math.round(Math.min(1,bar)*100)+'%'}
 // ---------- "job complete" banners
 let banT=null;const seen={};
-function bannerShow(t,s){banner.innerHTML=`<div class="k">${I.check} JOB COMPLETE</div><div class="t">${t}</div><div class="s">${s}</div>`;const busy=(PLAY.JOBS||[]).some(n=>{const d=JOBDEF[n];try{return d&&d.has()&&d.on()}catch(e){return false}});banner.classList.toggle('top',busy);banner.classList.add('show');clearTimeout(banT);banT=setTimeout(()=>banner.classList.remove('show'),busy?1800:3200)}
+function bannerShow(t,s){banner.innerHTML=`<div class="k">${I.check} JOB COMPLETE</div><div class="t">${t}</div><div class="s">${s}</div>`;const busy=(PLAY.JOBS||[]).some(n=>{const d=JOBDEF[n];try{return d&&d.has()&&d.on()}catch(e){return false}});banner.classList.toggle('top',true);banner.classList.add('show');clearTimeout(banT);banT=setTimeout(()=>banner.classList.remove('show'),busy?1800:2400)}
 const DONE_T={amps:'Amps set',root:'Root in',rootgrind:'Root ground',hot:'Hot pass in',brush1:'Slag off',thaw:'Frost off',buff:'Bevel buffed',land:'Land on',hang:'Clamp hung',lineup:'Joint lined up',fit:'Clamp shut',gap:'Gap set',preheat:'Joint preheated'};
 function watchJobs(){for(const n of PLAY.JOBS||[]){const r=PLAY.job[n];if(!r||r===seen[n])continue;seen[n]=r;if(r.skipped||!JOBDEF[n])continue;
  let sub=null;try{sub=JOBDEF[n].ban(r)}catch(e){}if(sub===null)continue;bannerShow(DONE_T[n]||(window.__W&&__W.jobs&&__W.jobs[n]&&__W.jobs[n].done)||jdef(n).t,sub||'')}}
 // ---------- Griff's captions get a name tag
-const say0=PLAY.say;
+let sayAt=0,lastTool=null;const say0=PLAY.say;
 PLAY.say=function(text,secs=4){if(UI.screen==='title'&&!PLAY._started){(UI.held=UI.held||[]).push([text,secs]);return}
- say0(text,secs);const e=document.getElementById('say'),m=/^(.*?)\b(Griff|Dylan|Operator):\s*(.*)$/.exec(text);if(e&&m){e.textContent='';if(m[1])e.appendChild(document.createTextNode(m[1]));
+ say0(text,secs);sayAt=performance.now();const e=document.getElementById('say'),m=/^(.*?)\b(Griff|Dylan|Operator):\s*(.*)$/.exec(text);if(e&&m){e.textContent='';if(m[1])e.appendChild(document.createTextNode(m[1]));
   const w=document.createElement('span');w.className='who';w.textContent=m[2].toUpperCase();e.appendChild(w);e.appendChild(document.createTextNode(m[3]))}};
 // ---------- build, and keep it in step every frame
 addEventListener('DOMContentLoaded',()=>{
@@ -197,7 +197,14 @@ addEventListener('DOMContentLoaded',()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!UI.screen&&PLAY._started)showPause()});
  apply();showTitle()});
 const st0=PLAY.start;PLAY.start=function(){st0();apply()};
-STEPS.push(()=>{if(!job)return;tracker();watchJobs();
+// one message strip (audit findings 17-19): the caption always sits just above whatever's at the bottom of the screen (the orange button,
+// Griff's weld button, the signal pad, the amps panel), never over the middle of the work; a caption from before a job opened clears
+function placeSay(){const e=document.getElementById('say');if(!e)return;let top=innerHeight;
+ for(const id of['act','wbtn','sigpad','apanel']){const b=document.getElementById(id);if(!b||b.style.display==='none')continue;const cs=getComputedStyle(b);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.05)continue;
+  const r=b.getBoundingClientRect();if(r.width>2&&r.top>innerHeight*.35)top=Math.min(top,r.top)}
+ e.style.top='auto';e.style.bottom=top<innerHeight?(innerHeight-top+10)+'px':'max(16px,calc(env(safe-area-inset-bottom) + 8px))';
+ if(PLAY.tool!==lastTool){if(PLAY.tool&&performance.now()-sayAt>600)e.style.opacity=0;lastTool=PLAY.tool}}
+STEPS.push(()=>{if(!job)return;tracker();watchJobs();placeSay();
  const B=window.__B&&__B.G,L=window.__L&&__L.G,inJob=!!PLAY.tool;document.body.classList.toggle('injob',inJob);job.style.display=UI.screen?'none':'block';pauseB.style.display=UI.screen?'none':'grid';
  ghost.style.display=TOUCH&&!inJob&&!UI.screen&&!(document.getElementById('ring').style.display==='block')?'flex':'none';
  const h=document.getElementById('hint');if(h)h.style.display=h.dataset.job?'block':'none'});
