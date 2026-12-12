@@ -94,7 +94,7 @@ addEventListener('DOMContentLoaded',()=>{
  addEventListener('blur',letGo);document.addEventListener('visibilitychange',()=>{if(document.hidden)letGo()});
 });
 let hintT=null;function hideHint(){if(hintT)return;hintT=setTimeout(()=>{const h=$('hint');if(h)h.style.opacity=0},2500)}
-function flipCam(){S.fp=!S.fp;$('camb').title=S.fp?'Third person':'First person'}
+function flipCam(){if(PLAY.tool&&PLAY.tool.flip&&PLAY.tool.flip())return;/* a job can use the eye button itself (welding as Griff: through his hood) */S.fp=!S.fp;$('camb').title=S.fp?'Third person':'First person'}
 function doAct(){if(curAct&&curAct.can()&&!PLAY.tool)curAct.run()}
 const lbl=a=>typeof a.label==='function'?a.label():a.label;
 // Griff and the crew talk in a caption at the bottom

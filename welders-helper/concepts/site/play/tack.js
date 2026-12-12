@@ -30,9 +30,9 @@ const atJoint=()=>Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6;
 PLAY.ACTS.unshift({label:()=>PLAY.welder()?'Tack it':'Help Griff tack it',can:()=>built&&PLAY.JOBS.includes('tack')&&PLAY.ready('tack')&&!PLAY.job.tack&&TK.ph==='idle'&&!PLAY.tool&&!S.busy&&atJoint(),run:()=>start()});
 function start(){if(TK.ph!=='idle')return;TK.ph='weld';const W=window.WELD;
  W.runPass({name:'tack',beads:TB,glows:TG,rods:2.5,heat:1,want:window.AMPS?AMPS.WANT:130,tacks:WINS,done:end});if(TK.bot!=null)W.G.bot=TK.bot;
- PLAY.say(pick(W.G.me?["Griff: Tack 'er. Four, an inch each. 1:30 and 4:30, then the other side.","Griff: Your tacks, bud. An inch apiece, four of 'em."]:["Griff: Four tacks, then you pull the clamp. Rod.","Griff: Let's tack 'er. Rod, butt first."]),4)}
-function end(r){TK.ph='done';show();const W=window.WELD,n=W.G.tacks||4,me=W.G.me,at=[...new Set(r.faults.map(f=>f.clock))].slice(0,2).join(' and ');
- const line=r.faults.length?(me?`Griff: Your tacks are ugly at ${at}. They'll hold. Pull your clamp.`:`Griff: Tacked, but they're ugly at ${at}. Pull the clamp.`):pick(me?["Griff: Good tacks. Pull your clamp, bud.","Griff: Four tacks, dialled. Get that clamp off."]:["Griff: That's tacked. Pull the clamp.","Griff: Four tacks. She's not going anywhere. Pull your clamp."]);
+ PLAY.say(pick(W.G.gm?["Helper: Rods are warm. Four tacks, Griff.","Helper: Can's full. Tack 'er, Griff."]:["Griff: Four tacks, then you pull the clamp. Rod.","Griff: Let's tack 'er. Rod, butt first."]),4)}
+function end(r){TK.ph='done';show();const W=window.WELD,n=W.G.tacks||4,me=W.G.gm,at=[...new Set(r.faults.map(f=>f.clock))].slice(0,2).join(' and ');
+ const line=r.faults.length?(me?`Helper: Bit ugly at ${at}, Griff. They'll hold. Clamp's next.`:`Griff: Tacked, but they're ugly at ${at}. Pull the clamp.`):pick(me?["Helper: Four tacks, Griff. Clamp's next.","Helper: Tacked. She's not going anywhere."]:["Griff: That's tacked. Pull the clamp.","Griff: Four tacks. She's not going anywhere. Pull your clamp."]);
  PLAY.job.tack={tacks:n,faults:r.faults,time:r.time,line};PLAY.say(line,4)}
 window.__TK={TK,WINS,start,on:()=>TK.ph==='weld',bot:m=>{TK.bot=m;if(window.WELD&&TK.ph==='weld')WELD.G.bot=m}};
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('tack',e)}};

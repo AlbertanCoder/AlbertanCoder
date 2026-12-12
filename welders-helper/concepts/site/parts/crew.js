@@ -41,7 +41,7 @@ const ME_GRIFF=()=>!!(window.PLAY&&PLAY.welder&&PLAY.welder());// who's under yo
 const WHO=WHO_.concat(window.PLAY?JOB_:[]).filter(w=>!(window.PLAY&&w.id==='spotter')&&!(window.LOW_GFX&&/^(walker|talk1|talk2|rusty|tanner)$/.test(w.id)))
  .map(w=>w.id==='griff'&&window.GRIFF_WAIT?Object.assign({},w,{pose:null,clip:'Idle_Loop',t0:.9,at:GRIFF_WAIT.at,ry:GRIFF_WAIT.ry,look:'helper',job:1}):w)
  /* the welder role (Shad 12 Dec): you're Griff, and the helper's a crew hand the game runs, waiting by the joint he's prepped */
- .map(w=>w.id==='helper'&&ME_GRIFF()?Object.assign({},w,{pose:null,clip:'Idle_Loop',t0:.4,at:[.95,.7],ry:Math.atan2(-.95,-.7),look:null,job:1}):w);
+ .map(w=>w.id==='helper'&&ME_GRIFF()?Object.assign({},w,{pose:null,clip:'Idle_Loop',t0:.4,at:[.8,-1.05],ry:Math.atan2(.1-.8,1.05),look:null,job:1})/* on his own side of the joint, by the rod can: Griff's spot is the other side */:w);
 
 // the eye slot of the balaclava, in head-socket metres (x his left, y up, z forward; origin at the head bone in the bind pose)
 const SLOT={y:.1,w:.061,h:.027};

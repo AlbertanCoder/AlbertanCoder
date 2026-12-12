@@ -31,7 +31,7 @@ try:
         ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=TOUCH, is_mobile=TOUCH)
         pg = ctx.new_page(); cdp = ctx.new_cdp_session(pg)
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
-        pg.goto(url + ("&" if "?" in url else "?") + "manual=1&ui=1" + ("&role=welder" if "--role=welder" in sys.argv else "")); pg.wait_for_function("window.ready===true", timeout=300000)
+        pg.goto(url + ("&" if "?" in url else "?") + "manual=1&ui=1" + ("&role=welder" if "--role=welder" in sys.argv else "") + ("&clamp=notack" if "--role=welder" in sys.argv and "--clamp=notack" in sys.argv else "")); pg.wait_for_function("window.ready===true", timeout=300000)
         pg.evaluate("window.__ev=[];for(const t of['pointerdown','pointerup','pointercancel','click'])addEventListener(t,e=>{__ev.push(t+':'+(e.target.id||e.target.tagName)+':'+e.pointerId);if(__ev.length>40)__ev.shift()},true)")
         T = lambda n=1, draw=False: pg.evaluate(f"tick(.05,{n},{'true' if draw else 'false'})&&0")
         st = lambda: pg.evaluate("({x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,cur:__P.cur(),tool:!!PLAY.tool})")
@@ -71,6 +71,15 @@ try:
         else: pg.locator("#uiTitle .uiB.main").click()
         T(2); ok(pg.evaluate("UI.screen") is None and not pg.evaluate("PLAY.paused"), "Play starts the shift")
         T(10); shot("0_start")
+        WELDER = "--role=welder" in sys.argv
+        CLAMP = "notack" if "--clamp=notack" in sys.argv else "tack"
+        if WELDER:  # you're Griff (Shad 12 Dec): the helper's prepped and clamped the joint before you get there
+            ok(pg.evaluate("PLAY.me===CREW_S.byId.griff"), "you're Griff")
+            ok(pg.evaluate("!!CREW_S.byId.helper.drv&&!CREW_S.byId.helper.me"), "the helper is a crew hand the game runs")
+            pre = pg.evaluate("['thaw','buff','land','lineup','hang','fit','hilo','preheat'].filter(n=>!PLAY.job[n])")
+            ok(not pre, f"the prep's done before you get there (still to do: {pre})")
+            card = pg.evaluate("(document.getElementById('uiJob')||{}).textContent||''")
+            ok("Set your amps" in card, f"your first job is your amps (card {card[:50]!r})")
         route = [(2.6, .65), (1.0, .65), (.85, -.55)]
         GAIN = [None]
         def drag_look(px):
@@ -103,9 +112,10 @@ try:
                     pg.keyboard.down("KeyW"); T(n); pg.keyboard.up("KeyW")
                 T(4)
             return False
-        okw = all(walk_to(*wp) for wp in route); s = st()
-        if opt.get("stop") == "walk": print(json.dumps(s)); raise SystemExit
-        ok(okw, f"walked from the truck into the hoarding to the pipe end ({s['x']:.2f},{s['z']:.2f})")
+        if not WELDER:
+            okw = all(walk_to(*wp) for wp in route); s = st()
+            if opt.get("stop") == "walk": print(json.dumps(s)); raise SystemExit
+            ok(okw, f"walked from the truck into the hoarding to the pipe end ({s['x']:.2f},{s['z']:.2f})")
         def bot_job(name, label, start_js, n=60):  # the new prep jobs: the job button offers it, then the job's own test bot plays it well
             if label: ok(st()["cur"] == label, f"the job button says {label} (got {st()['cur']})")
             pg.evaluate(start_js)
@@ -113,107 +123,108 @@ try:
                 if pg.evaluate(f"!!PLAY.job.{name}"): break
                 T(40)
             res = pg.evaluate(f"PLAY.job.{name}"); ok(bool(res), f"{name} gets done ({json.dumps(res)[:160]})"); T(60); return res
-        T(4)
-        # ---------- 1b. dry the frost off (the torch follows your finger; the job's bot sweeps steadily)
-        job_button(); T(20); bot_job("thaw", None, "__T.bot(1)")
-        pg.evaluate("__T.bot(null)"); T(20)
-        ok(st()["cur"] == "Buff the bevel", f"the job button says Buff the bevel (got {st()['cur']})")
-        shot("1_at_end")
-        # ---------- 2. buff: slide a finger round the pipe end's rim, with the odd pause like a real thumb, until it's bright, then lift
-        passed = False
-        for attempt in range(4):
-            job_button(); T(20)
-            if not st()["tool"]: ok(False, "the grinder comes into your hands"); print("   events:", pg.evaluate("__ev.slice(-14)"), "act:", pg.evaluate("(()=>{const e=document.getElementById('act');const r=e.getBoundingClientRect();return[e.style.display,e.textContent,r.x,r.y,document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).id]})()")); break
-            T(14)  # let the view settle on the pipe end, then slide a finger round its rim (the disc sits under the finger)
-            cx, cy = pg.evaluate("(()=>{const v=new THREE.Vector3(0,PY,0).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]})()"); rad = min(W, H) * .22
-            a = 0.0; R.press(cx + rad * math.cos(a), cy + rad * math.sin(a)); T(3)
-            for i in range(900):
-                a += .11
-                if i % 70 == 69: T(10)  # a thumb stops for half a second now and then
-                wob = 1 + .12 * math.sin(i * .37); R.move(cx + rad * wob * math.cos(a), cy + rad * wob * math.sin(a)); T(1)
-                if i % 20 == 0 and pg.evaluate("__B.G.pct") > .985: break
-            if attempt == 0:
-                shot("2_buffing"); pv = pg.evaluate("(()=>{const b=document.querySelector('#uiJob .bar');return b&&getComputedStyle(b).display!=='none'?document.querySelector('#uiJob .bar i').style.width:''})()")
-                ok(bool(pv) and pv != "0%", f"the job card's bar shows how bright it is ({pv})")
-            R.lift(); T(60)
-            res = pg.evaluate("PLAY.job.buff")
-            print("   buff try", attempt + 1, json.dumps(res), flush=True)
-            if res and not res["misses"] and not res["flats"]: passed = True; break
-            T(20)
-        ok(passed, "Griff passes the buffed end")
-        T(40); shot("3_buffed")
-        # ---------- 2b. put the land on and file the burrs
-        bot_job("land", "Put the land on", "__LD.bot(1)"); shot("3b_land")
-        # ---------- 3. bring the joint in: hold the signal pad's buttons (keys on a computer), reading the target panel like a player would
-        ok(st()["cur"] == "Signal the joint in", f"the job button says Signal the joint in (got {st()['cur']})")
-        job_button(); T(25)
-        gest, ga = None, 0.0; wait = 0.0; shotted = False
-        KEYS = {"hoist": "ArrowUp", "lower": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "stop": "Space"}
-        def screen_of(w):  # the pad is in screen terms; the joint's x is the world's
-            return w if w not in ("left", "right") else pg.evaluate(f"__L.worldSide('{w}')==='{w}'?'{w}':'{'left' if w == 'right' else 'right'}'")
-        def hold(s):
-            if TOUCH:
-                r = pg.evaluate(f"(()=>{{const e=document.querySelector('#sigpad [data-s={s}]').getBoundingClientRect();return[e.x+e.width/2,e.y+e.height/2]}})()")
-                R.press(r[0], r[1])
-            else: pg.keyboard.down(KEYS[s])
-        def let_go(s):
-            if TOUCH: R.lift()
-            else: pg.keyboard.up(KEYS[s])
-        held = None
-        for i in range(2400):
-            L = pg.evaluate("({ex:__L.G.ex||0,ey:__L.G.ey||0,vx:__L.L.vx,vy:__L.L.vy,sig:__L.G.sig,stopT:__L.G.stopT||0,done:!!__L.G.result})")
-            if L["done"]: break
-            ex, ey, vx, vy = L["ex"], L["ey"], L["vx"], L["vy"]; px, py = ex + vx * 1.6, ey + vy * 1.2
-            want = None
-            if abs(py) > .025: want = "lower" if py > 0 else "hoist"
-            elif abs(px) > .025: want = "right" if px < 0 else "left"
-            elif abs(vx) > .02: want = "stop"
-            if math.hypot(ex, ey) < .022 and abs(vx) < .03 and abs(vy) < .03: want = None  # there: hands off, let it settle
-            if want == "stop" and L["sig"] == "stop" and L["stopT"] > .3: want = None
-            close = (want in ("hoist", "lower") and abs(ey) < .1) or (want in ("left", "right") and abs(ex) < .15)
-            wait -= .05
-            if close:
-                if gest == want and ga > max(.1, min(.6, 6 * (abs(ey) if want in ("hoist", "lower") else abs(ex)))): want = None; wait = 1.4  # short taps close in
-                elif gest != want and wait > 0: want = None
-            if want != gest:
-                if held: let_go(held); held = None
-                gest, ga = want, 0.0
-                if want: held = screen_of(want); hold(held)
-            if want: ga += .05
-            T(1)
-            if not shotted and gest in ("left", "right") and ga > 1: shot("4_signalling"); shotted = True
-        if held: let_go(held)
-        res = pg.evaluate("PLAY.job.lineup")
-        ok(bool(res), f"the joint gets lined up ({json.dumps(res)})")
-        # ---------- 4. clamp-up and preheat: circle the thumb (drag the mouse) to sweep the flame round, then tap Temp stick
-        T(40)
-        # ---------- 3b. pick a clamp off the skid and set it over the joint; lock it and wedge the gap (rod stub check); take out the hi-lo
-        CLAMP = "notack" if "--clamp=notack" in sys.argv else "tack"
-        card = pg.evaluate("(document.getElementById('uiJob')||{}).textContent||''")
-        ok("Set the clamp" in card, f"the job card says Set the clamp (got {card[:60]!r})")
-        bot_job("hang", None, f"__F.bot('hang',1,'{CLAMP}')"); shot("4a_clamp_on")
-        ok(pg.evaluate("PLAY.job.hang.kind") == CLAMP, f"the {CLAMP} clamp went on")
-        bot_job("fit", None, "__F.bot('fit',1)"); shot("4b_fit")
-        bot_job("hilo", None, f"__F.bot('hilo',1,'{'jack' if CLAMP == 'notack' else 'hilo'}')"); shot("4c_hilo")
-        T(120); ok(bool(pg.evaluate("PLAY.job.clamp")), "the clamp's on and the gap's set")
-        ok(st()["cur"] == "Preheat the joint", f"the job button says Preheat the joint (got {st()['cur']})")
-        job_button(); T(25)
-        g = pg.evaluate("__H.ring()") or {"x": W * .5, "y": H * .5, "r": min(W, H) * .3}  # the clock ring drawn round the joint
-        cx, cy, rr = g["x"], g["y"], g["r"]; R.press(cx + rr, cy); a = 0.0
-        for i in range(2400):
-            if pg.evaluate("!!PLAY.job.preheat"): break
-            if pg.evaluate("getComputedStyle(document.getElementById('tdone')).display==='block'&&!__H.G.stick"):
-                R.lift(); shot("4b_preheated")
+        if not WELDER:  # the helper role: the prep is yours
+            T(4)
+            # ---------- 1b. dry the frost off (the torch follows your finger; the job's bot sweeps steadily)
+            job_button(); T(20); bot_job("thaw", None, "__T.bot(1)")
+            pg.evaluate("__T.bot(null)"); T(20)
+            ok(st()["cur"] == "Buff the bevel", f"the job button says Buff the bevel (got {st()['cur']})")
+            shot("1_at_end")
+            # ---------- 2. buff: slide a finger round the pipe end's rim, with the odd pause like a real thumb, until it's bright, then lift
+            passed = False
+            for attempt in range(4):
+                job_button(); T(20)
+                if not st()["tool"]: ok(False, "the grinder comes into your hands"); print("   events:", pg.evaluate("__ev.slice(-14)"), "act:", pg.evaluate("(()=>{const e=document.getElementById('act');const r=e.getBoundingClientRect();return[e.style.display,e.textContent,r.x,r.y,document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).id]})()")); break
+                T(14)  # let the view settle on the pipe end, then slide a finger round its rim (the disc sits under the finger)
+                cx, cy = pg.evaluate("(()=>{const v=new THREE.Vector3(0,PY,0).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]})()"); rad = min(W, H) * .22
+                a = 0.0; R.press(cx + rad * math.cos(a), cy + rad * math.sin(a)); T(3)
+                for i in range(900):
+                    a += .11
+                    if i % 70 == 69: T(10)  # a thumb stops for half a second now and then
+                    wob = 1 + .12 * math.sin(i * .37); R.move(cx + rad * wob * math.cos(a), cy + rad * wob * math.sin(a)); T(1)
+                    if i % 20 == 0 and pg.evaluate("__B.G.pct") > .985: break
+                if attempt == 0:
+                    shot("2_buffing"); pv = pg.evaluate("(()=>{const b=document.querySelector('#uiJob .bar');return b&&getComputedStyle(b).display!=='none'?document.querySelector('#uiJob .bar i').style.width:''})()")
+                    ok(bool(pv) and pv != "0%", f"the job card's bar shows how bright it is ({pv})")
+                R.lift(); T(60)
+                res = pg.evaluate("PLAY.job.buff")
+                print("   buff try", attempt + 1, json.dumps(res), flush=True)
+                if res and not res["misses"] and not res["flats"]: passed = True; break
+                T(20)
+            ok(passed, "Griff passes the buffed end")
+            T(40); shot("3_buffed")
+            # ---------- 2b. put the land on and file the burrs
+            bot_job("land", "Put the land on", "__LD.bot(1)"); shot("3b_land")
+            # ---------- 3. bring the joint in: hold the signal pad's buttons (keys on a computer), reading the target panel like a player would
+            ok(st()["cur"] == "Signal the joint in", f"the job button says Signal the joint in (got {st()['cur']})")
+            job_button(); T(25)
+            gest, ga = None, 0.0; wait = 0.0; shotted = False
+            KEYS = {"hoist": "ArrowUp", "lower": "ArrowDown", "left": "ArrowLeft", "right": "ArrowRight", "stop": "Space"}
+            def screen_of(w):  # the pad is in screen terms; the joint's x is the world's
+                return w if w not in ("left", "right") else pg.evaluate(f"__L.worldSide('{w}')==='{w}'?'{w}':'{'left' if w == 'right' else 'right'}'")
+            def hold(s):
                 if TOUCH:
-                    bx = pg.evaluate("(()=>{const r=document.getElementById('tdone').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()"); pg.touchscreen.tap(bx[0], bx[1])
-                else: pg.locator("#tdone").click()
-                T(80); continue
-            if not R.down: R.press(cx + rr * math.cos(a), cy + rr * math.sin(a))
-            a += .3; R.move(cx + rr * math.cos(a), cy + rr * math.sin(a)); T(1)
-            if i == 200: shot("4a_preheating")
-        R.lift(); res = pg.evaluate("PLAY.job.preheat")
-        ok(bool(res), f"the joint gets preheated and the temp stick melts all round ({json.dumps(res)})")
-        T(160, True)
+                    r = pg.evaluate(f"(()=>{{const e=document.querySelector('#sigpad [data-s={s}]').getBoundingClientRect();return[e.x+e.width/2,e.y+e.height/2]}})()")
+                    R.press(r[0], r[1])
+                else: pg.keyboard.down(KEYS[s])
+            def let_go(s):
+                if TOUCH: R.lift()
+                else: pg.keyboard.up(KEYS[s])
+            held = None
+            for i in range(2400):
+                L = pg.evaluate("({ex:__L.G.ex||0,ey:__L.G.ey||0,vx:__L.L.vx,vy:__L.L.vy,sig:__L.G.sig,stopT:__L.G.stopT||0,done:!!__L.G.result})")
+                if L["done"]: break
+                ex, ey, vx, vy = L["ex"], L["ey"], L["vx"], L["vy"]; px, py = ex + vx * 1.6, ey + vy * 1.2
+                want = None
+                if abs(py) > .025: want = "lower" if py > 0 else "hoist"
+                elif abs(px) > .025: want = "right" if px < 0 else "left"
+                elif abs(vx) > .02: want = "stop"
+                if math.hypot(ex, ey) < .022 and abs(vx) < .03 and abs(vy) < .03: want = None  # there: hands off, let it settle
+                if want == "stop" and L["sig"] == "stop" and L["stopT"] > .3: want = None
+                close = (want in ("hoist", "lower") and abs(ey) < .1) or (want in ("left", "right") and abs(ex) < .15)
+                wait -= .05
+                if close:
+                    if gest == want and ga > max(.1, min(.6, 6 * (abs(ey) if want in ("hoist", "lower") else abs(ex)))): want = None; wait = 1.4  # short taps close in
+                    elif gest != want and wait > 0: want = None
+                if want != gest:
+                    if held: let_go(held); held = None
+                    gest, ga = want, 0.0
+                    if want: held = screen_of(want); hold(held)
+                if want: ga += .05
+                T(1)
+                if not shotted and gest in ("left", "right") and ga > 1: shot("4_signalling"); shotted = True
+            if held: let_go(held)
+            res = pg.evaluate("PLAY.job.lineup")
+            ok(bool(res), f"the joint gets lined up ({json.dumps(res)})")
+            # ---------- 4. clamp-up and preheat: circle the thumb (drag the mouse) to sweep the flame round, then tap Temp stick
+            T(40)
+            # ---------- 3b. pick a clamp off the skid and set it over the joint; lock it and wedge the gap (rod stub check); take out the hi-lo
+            CLAMP = "notack" if "--clamp=notack" in sys.argv else "tack"
+            card = pg.evaluate("(document.getElementById('uiJob')||{}).textContent||''")
+            ok("Set the clamp" in card, f"the job card says Set the clamp (got {card[:60]!r})")
+            bot_job("hang", None, f"__F.bot('hang',1,'{CLAMP}')"); shot("4a_clamp_on")
+            ok(pg.evaluate("PLAY.job.hang.kind") == CLAMP, f"the {CLAMP} clamp went on")
+            bot_job("fit", None, "__F.bot('fit',1)"); shot("4b_fit")
+            bot_job("hilo", None, f"__F.bot('hilo',1,'{'jack' if CLAMP == 'notack' else 'hilo'}')"); shot("4c_hilo")
+            T(120); ok(bool(pg.evaluate("PLAY.job.clamp")), "the clamp's on and the gap's set")
+            ok(st()["cur"] == "Preheat the joint", f"the job button says Preheat the joint (got {st()['cur']})")
+            job_button(); T(25)
+            g = pg.evaluate("__H.ring()") or {"x": W * .5, "y": H * .5, "r": min(W, H) * .3}  # the clock ring drawn round the joint
+            cx, cy, rr = g["x"], g["y"], g["r"]; R.press(cx + rr, cy); a = 0.0
+            for i in range(2400):
+                if pg.evaluate("!!PLAY.job.preheat"): break
+                if pg.evaluate("getComputedStyle(document.getElementById('tdone')).display==='block'&&!__H.G.stick"):
+                    R.lift(); shot("4b_preheated")
+                    if TOUCH:
+                        bx = pg.evaluate("(()=>{const r=document.getElementById('tdone').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()"); pg.touchscreen.tap(bx[0], bx[1])
+                    else: pg.locator("#tdone").click()
+                    T(80); continue
+                if not R.down: R.press(cx + rr * math.cos(a), cy + rr * math.sin(a))
+                a += .3; R.move(cx + rr * math.cos(a), cy + rr * math.sin(a)); T(1)
+                if i == 200: shot("4a_preheating")
+            R.lift(); res = pg.evaluate("PLAY.job.preheat")
+            ok(bool(res), f"the joint gets preheated and the temp stick melts all round ({json.dumps(res)})")
+            T(160, True)
         # ---------- 5. the welding: set Griff's amps at the truck; tack clamp: four tacks, pull the clamp, then the root. No-tack: the root
         # with the clamp on, then pull it
         T(60); bot_job("amps", None, "__W.bot(1);AMPS.open('set')", n=120); shot("5_amps")
@@ -231,6 +242,8 @@ try:
         else:
             ok(not pg.evaluate("PLAY.JOBS.includes('tack')"), "no tacks with the no-tack clamp")
         bot_job("root", None, "__W.bot(1);__W.enter()", n=400); shot("6_root")
+        if WELDER:
+            ok(pg.evaluate("!!PLAY.job.root&&__W.G.gm===true&&CREW_S.byId.griff.me===true"), "the root was welded as Griff and you get him back after")
         if CLAMP == "notack":
             ok(pg.evaluate("__F.G.placed"), "the no-tack clamp stayed on through the root")
             ok(not pg.evaluate("PLAY.ready('rootgrind')"), "the grind waits for the clamp to come off")
