@@ -9,6 +9,8 @@ const PLAY=window.PLAY,TOUCH=matchMedia('(pointer:coarse)').matches;
 const UI=window.UI={on:true,screen:'title'};
 // ---------- settings, kept on this device
 const SET=Object.assign({sound:true,look:1,third:false,fps:false},(()=>{try{return JSON.parse(localStorage.getItem('wh-settings')||'{}')}catch(e){return{}}})());
+const GAPS={'1/16':1.6,'3/32':2.4,'1/8':3.2};// the root gap you set it to, in mm
+PLAY.gapMM=()=>GAPS[SET.gap]||1.6;PLAY.gapName=()=>(GAPS[SET.gap]?SET.gap:'1/16')+'"';
 function save(){try{localStorage.setItem('wh-settings',JSON.stringify(SET))}catch(e){}}
 function apply(){PLAY.lookMul=SET.look;document.body.classList.toggle('comic',!!(window.LOOK&&LOOK.n));if(window.SITE_SOUND&&SITE_SOUND.setVol)SITE_SOUND.setVol(SET.sound?1:0);
  const S=PLAY.state;if(S&&S.fp===SET.third&&PLAY.flipCam)PLAY.flipCam();document.body.classList.toggle('showfps',SET.fps)}
@@ -193,6 +195,11 @@ function settings(box,done){const rows=div('','uiPanel');
   const r=div('<span>High graphics<br><small style="font-weight:500;color:#9aa3ad">Glow, shadows, the whole crew. Restarts the game.</small></span>','uiRow'),b=document.createElement('button');b.className='uiTog';
   const hi=window.GFX!=='low';b.classList.toggle('on',hi);b.textContent=hi?'On':'Off';
   b.addEventListener('click',e=>{e.stopPropagation();SET.gfx=hi?'low':'high';save();location.reload()});r.appendChild(b);rows.appendChild(r)}
+ {// root gap: what Kurt and Griff call a good gap (play/fitup.js reads PLAY.gapMM()); saved as wh-settings.gap
+  const r=div('<span>Root gap</span>','uiRow'),w=div('','uiSeg'),bs=[];const paint=()=>{for(const b of bs)b.classList.toggle('on',b.dataset.k===(SET.gap||'1/16'))};
+  for(const k of Object.keys(GAPS)){const b=document.createElement('button');b.className='uiTog';b.textContent=k+'"';b.dataset.k=k;bs.push(b);w.appendChild(b);
+   b.addEventListener('click',e=>{e.stopPropagation();SET.gap=k;save();paint()})}
+  paint();r.appendChild(w);rows.appendChild(r)}
  card(box,[div('Settings','uiH'),rows,btn('Back',done)])}
 // ---------- the job tracker: what to do next, from where the game is. The order is PLAY.JOBS (play/play.js); a job only counts
 // once its file is loaded (has:), so the card says "Job N of M" for what's actually playable today.
@@ -261,7 +268,7 @@ addEventListener('DOMContentLoaded',()=>{
 const st0=PLAY.start;PLAY.start=function(){st0();apply();setTimeout(()=>STEPS.push(placeSay),0)};// placed last in each frame, after every job has shown or hidden its buttons
 // one message strip (audit findings 17-19): the caption always sits just above whatever's at the bottom of the screen (the orange button,
 // Griff's weld button, the signal pad, the amps panel), never over the middle of the work; a caption from before a job opened clears
-const LOW=['act','wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','tpanel','tdone','hint'];
+const LOW=['tstrip','act','wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','tpanel','tdone','hint'];
 const RIGHT=['fpanel','ldpanel','lpanel','hpanel','rgpanel','tpanel','bpanel','wtip'];
 function placeSay(){
  /* audit 2 (sideways, buff: a two-line card ran into Done): the Done button sits just under the card, whatever the card's height */
@@ -287,4 +294,36 @@ STEPS.push(()=>{if(!job)return;tracker();watchJobs();
  if(inJob&&!UI.wasInJob&&banner.classList.contains('show')){clearTimeout(banT);banner.classList.remove('show');banner.style.display='none'}UI.wasInJob=inJob;/* gone at once, no fade over the new job */job.style.display=UI.screen?'none':'block';pauseB.style.display=UI.screen?'none':'grid';
  ghost.style.display=TOUCH&&!inJob&&!UI.screen&&!(document.getElementById('ring').style.display==='block')?'flex':'none';
  const h=document.getElementById('hint');if(h)h.style.display=h.dataset.job?'block':'none'});
+// ---------- the tool strip (line-up gear, Shad 12 Dec): six pictures along the bottom while you work at the joint; tap one to hold it.
+// Any of them can be picked, so the wrong one can be too (play/fitup.js decides what it does). PLAY.strip.show(sel, onPick, keys?), .hide(), .sel
+const STRIP=[['spacing','Spacing wedge'],['hilo','Hi-lo wedge'],['jack','Jack screw'],['drill','4 lb hammer'],['peen','Ball-peen'],['chip','Chipping hammer']];
+function toolIcon(k){const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),S='#2c2f33',F='#c9cdd1',W='#b0844f',B='#2457a6',ln=(w,col)=>{g.lineWidth=w;g.strokeStyle=col;g.lineCap='round';g.lineJoin='round'};
+ const poly=(pts,fill)=>{g.beginPath();pts.forEach(([x,y],i)=>g[i?'lineTo':'moveTo'](x,y));g.closePath();g.fillStyle=fill;g.fill();ln(3,'#0d0f12');g.stroke()};
+ g.translate(48,48);
+ if(k==='drill'){g.rotate(-.5);poly([[-5,-6],[5,-6],[6,40],[-6,40]],W);poly([[-30,-24],[30,-24],[34,-18],[34,-2],[30,4],[-30,4],[-34,-2],[-34,-18]],S);poly([[30,-22],[35,-17],[35,-3],[30,2]],F)}
+ else if(k==='peen'){g.rotate(-.5);poly([[-4,-6],[4,-6],[5,42],[-5,42]],W);poly([[-26,-17],[-14,-14],[18,-17],[28,-20],[30,-12],[30,-2],[28,6],[18,3],[-14,0],[-26,3]],S);g.beginPath();g.arc(-28,-7,9,0,7);g.fillStyle=F;g.fill();ln(3,'#0d0f12');g.stroke()}
+ else if(k==='chip'){g.rotate(-.5);poly([[-4,-4],[4,-4],[4,22],[-4,22]],'#c8a12a');poly([[-6,20],[6,20],[6,44],[-6,44]],'#1b1c1d');poly([[-40,-10],[-8,-15],[8,-15],[38,-12],[38,-8],[8,-3],[-8,-3]],S)}
+ else if(k==='spacing'){g.rotate(.35);poly([[-1,40],[-7,-12],[-7,-36],[7,-36],[7,-12],[1,40]],S);g.beginPath();g.ellipse(0,-37,11,5,0,0,7);g.fillStyle=F;g.fill();ln(3,'#0d0f12');g.stroke()}
+ else if(k==='hilo'){g.rotate(.35);poly([[-2,40],[-4,26],[-8,24],[-8,8],[-12,6],[-12,-10],[-16,-12],[-16,-34],[8,-34],[8,40]],S);poly([[-17,-40],[9,-40],[9,-34],[-17,-34]],F)}
+ else if(k==='jack'){poly([[-36,-34],[36,-34],[36,-26],[-36,-26]],S);poly([[-5,-26],[5,-26],[5,14],[-5,14]],F);poly([[-14,-6],[14,-6],[14,8],[-14,8]],B);poly([[-8,14],[8,14],[3,42],[-3,42]],S)}
+ return c}
+const strip=document.createElement('div');strip.id='tstrip';const sCss=document.createElement('style');sCss.textContent=`
+#tstrip{position:fixed;z-index:6;display:none;gap:5px;left:50%;transform:translateX(-50%);bottom:max(8px,calc(env(safe-area-inset-bottom) + 4px));touch-action:none}
+#tstrip button{width:62px;padding:4px 2px 3px;display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:12px;background:rgba(11,18,38,.8);border:2px solid rgba(255,177,59,.35);color:#f2efe8;
+ font:800 10px/1.05 system-ui,sans-serif;letter-spacing:.01em;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#tstrip button canvas{width:44px;height:44px;pointer-events:none}#tstrip button span{pointer-events:none;min-height:21px;display:flex;align-items:center}
+#tstrip button.on{background:linear-gradient(180deg,#ffb13b,#ff7a12);border-color:#fff;color:#170800}
+#tstrip button.off{opacity:.35}
+body.comic #tstrip button{background:#fffdf3;border:3px solid #000;border-radius:8px;color:#000;box-shadow:3px 3px 0 #000}
+body.comic #tstrip button.on{background:#ffd23f;border-color:#000}
+@media (orientation:portrait){#tstrip button{width:min(60px,15vw)}body.strip-on #fchip{bottom:max(108px,calc(env(safe-area-inset-bottom) + 98px))!important}}
+@media (orientation:landscape){#tstrip{left:auto;transform:none;right:max(12px,env(safe-area-inset-right))}}`;/* sideways: bottom right, clear of the gauge ring bottom left (the crew's line lifts over it: LOW in the caption placer) */document.head.appendChild(sCss);
+const sBtn={};for(const[k,label]of STRIP){const b=document.createElement('button');b.dataset.k=k;b.appendChild(toolIcon(k));const t=document.createElement('span');t.textContent=label;b.appendChild(t);
+ b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();if(b.classList.contains('off'))return;PLAY.strip.set(k,true)});sBtn[k]=b;strip.appendChild(b)}
+document.body.appendChild(strip);
+PLAY.strip={sel:null,cb:null,on:false,
+ show(sel,onPick,keys){this.cb=onPick||null;this.on=true;strip.style.display='flex';document.body.classList.add('strip-on');for(const[k]of STRIP)sBtn[k].classList.toggle('off',!!keys&&!keys.includes(k));this.set(sel||null,false)},
+ hide(){this.on=false;this.cb=null;strip.style.display='none';document.body.classList.remove('strip-on')},
+ set(k,user){this.sel=k;for(const[n]of STRIP)sBtn[n].classList.toggle('on',n===k);if(user&&this.cb)this.cb(k);if(user&&window.SITE_SOUND&&SITE_SOUND.click)try{SITE_SOUND.click()}catch(e){}},
+ spot(k){const b=sBtn[k];if(!b)return null;const r=b.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height}}};
 })();
