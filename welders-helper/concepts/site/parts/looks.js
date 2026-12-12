@@ -30,8 +30,9 @@ vec3 flat_(vec2 px){vec3 c0=A(px),s=c0;float w=1.;for(int i=0;i<14;i++){if(lq>.5
 float light(vec2 px){vec2 uv=px/res,o=vec2(1.,0.)/res;float l=(texture2D(tA,uv).a*2.+texture2D(tA,uv+o).a+texture2D(tA,uv-o).a)*.5;return 1.-exp(-l*ls);}
 /* outlines: where the surface turns (normals), where one thing stands in front of another (depth), and where one flat colour meets another;
    fainter with distance, the way a hand drawing loses detail toward the horizon */
-float edge(vec2 px,float w){vec2 uv=px/res;vec3 n0=texture2D(tN,uv).rgb;float d0=lin(texture2D(tD,uv).r);vec3 a0=sqrt(max(A(px),vec3(0.)));float en=0.,ed=0.,ec=0.;
- for(int i=0;i<8;i++){if(lq>.5&&mod(float(i),2.)>.5)continue;float a=float(i)*.7854;vec2 o=vec2(cos(a),sin(a))*w;en=max(en,length(texture2D(tN,(px+o)/res).rgb-n0));float d=lin(Dr(px+o));ed=max(ed,abs(d-d0)/max(min(d,d0),.05));
+float lkBv;/* under 1 where the line touches a pipe end's bevel (its normals pass writes .5 there): the line inside the groove is drawn lighter */
+float edge(vec2 px,float w){vec2 uv=px/res;vec4 t0=texture2D(tN,uv);vec3 n0=t0.rgb;lkBv=t0.a;float d0=lin(texture2D(tD,uv).r);vec3 a0=sqrt(max(A(px),vec3(0.)));float en=0.,ed=0.,ec=0.;
+ for(int i=0;i<8;i++){if(lq>.5&&mod(float(i),2.)>.5)continue;float a=float(i)*.7854;vec2 o=vec2(cos(a),sin(a))*w;vec4 tn=texture2D(tN,(px+o)/res);en=max(en,length(tn.rgb-n0));lkBv=min(lkBv,tn.a);float d=lin(Dr(px+o));ed=max(ed,abs(d-d0)/max(min(d,d0),.05));
   ec=max(ec,length(sqrt(max(A(px+o),vec3(0.)))-a0));}
  float near=1.-.85*smoothstep(14.,70.,d0);
  return clamp(max(max(smoothstep(.35,.75,en)*near,smoothstep(.04,.12,ed)*(.35+.65*near)),smoothstep(.2,.38,ec)*.85*near),0.,1.);}
@@ -45,7 +46,7 @@ void main(){vec2 px=gl_FragCoord.xy/dp,pw=wob(px,2.2);vec3 al=flat_(px);float Ln
   k*=mix(vec3(1.),mix(vec3(.42,.48,.72),vec3(.16,.19,.34),deep),sh*nt);vec2 q=mat2(.707,-.707,.707,.707)*px/5.;float dt=length(fract(q)-.5),r=sqrt(sh*.55+deep*.3)*.5;
   col=mix(k,k*.45,(1.-smoothstep(r-.06,r+.06,dt))*sh);
   vec3 sk=mix(mix(vec3(.55,.8,.98),vec3(.3,.58,.92),vy),mix(vec3(.09,.11,.22),vec3(.03,.04,.11),vy),nt);float r2=.42*smoothstep(.55,1.,vy);sk=mix(sk,sk*.78,(1.-smoothstep(r2-.06,r2+.06,dt))*step(.01,r2));
-  col=mix(col,sk,sky);col=mix(col,mix(sk,col,.4),far*gnd);col=mix(col,vec3(0.),smoothstep(.16,.4,edge(pw,1.9))*(1.-.5*far));
+  col=mix(col,sk,sky);col=mix(col,mix(sk,col,.4),far*gnd);col=mix(col,vec3(0.),smoothstep(.16,.4,edge(pw,1.9))*(1.-.5*far)*mix(.35,1.,step(.75,lkBv)));
   col=mix(col,vec3(1.,.82,.1),smoothstep(.1,.14,gv));col=mix(col,vec3(1.,1.,.88),smoothstep(.42,.5,gv));col=mix(col,vec3(0.),gring);}
  gl_FragColor=vec4(col,1.);}`;
 function build(){const T=THREE;
@@ -76,9 +77,22 @@ function aMat(m){const T=THREE;if(m._lookA)return m._lookA;const c=m.clone(),ob=
  c.customProgramCacheKey=()=>k+'|lookA'+bias;m._lookA=c;return c}
 // the normals pass: plain normal colours; cut-out cards (spruce, the safety fence) keep their cut-out shape, so a tree draws as a tree
 const NM={},NRM='gl_FragColor=vec4(normalize(normal)*.5+.5,1.);',FLAT='gl_FragColor=vec4(.5,.5,1.,1.);';
-function nMat(m){const T=THREE;if(m.alphaTest>0&&(m.map||m.alphaMap)){if(!m._lookN){const c=m.clone(),ob=m.onBeforeCompile,k=m.customProgramCacheKey?m.customProgramCacheKey():'',lit=m.isMeshStandardMaterial||m.isMeshPhongMaterial;
+function nMat(m){const T=THREE;if(m.lookN)return m.lookN;/* a material can bring its own (the pipe ends' bevels: L.bevelN) */if(m.alphaTest>0&&(m.map||m.alphaMap)){if(!m._lookN){const c=m.clone(),ob=m.onBeforeCompile,k=m.customProgramCacheKey?m.customProgramCacheKey():'',lit=m.isMeshStandardMaterial||m.isMeshPhongMaterial;
    c.onBeforeCompile=(sh,r)=>{if(ob)ob.call(c,sh,r);sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n'+(lit?NRM:FLAT))};c.customProgramCacheKey=()=>k+'|lookN';m._lookN=c}return m._lookN}
  return NM[m.side]||(NM[m.side]=new T.MeshNormalMaterial({side:m.side}))}
+/* the pipe ends' bevels (Shad, 12 Dec: "welder never weld with that much gap"): the joint is real size, 7.6 mm across the V and about
+   1.5 mm at the root, but every turn of the surface drew a heavy black line, four of them in a groove a thumb wide, so the V read as an open
+   slot. For the pipe ends' bevel materials (m.lookN), the normals pass: the bevel faces lean halfway out to the pipe's own outward direction,
+   so the lines at the bevel's edges go faint; and the bevel and the land (between the bore and the outside of the pipe) write .5 where every
+   other surface writes 1, so any line that touches them is drawn lighter (lkBv in the outlines). The root gap stays dark: it's the black bore
+   seen through it. */
+L.bevelN=side=>{const T=THREE,k='bev'+side;if(NM[k])return NM[k];const m=new T.MeshNormalMaterial({side}),r0=PR-.00635;
+ m.onBeforeCompile=sh=>{sh.uniforms.lkPY={value:PY};sh.uniforms.lkR={value:new T.Vector4(r0+.0008,r0+.0016,r0+.0002,PR-.0001)};
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 lkW;').replace('#include <project_vertex>','#include <project_vertex>\nlkW=(modelMatrix*vec4(transformed,1.)).xyz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <packing>','#include <packing>\n#undef OPAQUE\nvarying vec3 lkW;uniform float lkPY;uniform vec4 lkR;float lkF=1.;').replace('#include <normal_fragment_begin>',
+   '#include <normal_fragment_begin>\n{vec2 rp=lkW.xy-vec2(0.,lkPY);float rr=length(rp);vec3 rad=normalize((viewMatrix*vec4(rp/max(rr,1e-5),0.,0.)).xyz);normal=normalize(mix(normal,rad,.55*smoothstep(lkR.x,lkR.y,rr)));lkF=rr>lkR.z&&rr<lkR.w?.5:1.;}')
+   .replace('gl_FragColor = vec4( packNormalToRGB( normal ), opacity );','gl_FragColor=vec4(packNormalToRGB(normal),lkF);')};
+ m.customProgramCacheKey=()=>'lookBevN';return NM[k]=m};
 const hid=[],swp=[],glo=[],GL=7;
 // Slow phones: if the comic look runs under 24 frames a second for about 6 s, it steps down by itself, only ever down, once per level:
 // 1, the drawing passes at two-thirds size with 6-tap colour smoothing and 4-tap outlines; 2, no cast shadows (the shadow map is drawn

@@ -118,7 +118,9 @@ const wrong=k=>{G.wrong[k]=(G.wrong[k]||0)+1};
 const JT={on:false,f:0,p0:V(0,0,0),q0:new THREE.Quaternion()};
 const _m=new THREE.Matrix4(),_mi=new THREE.Matrix4(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_v=V(0,0,0),_w=V(0,0,0),_u=V(0,0,0),_s=V(1,1,1),_o=new THREE.Object3D();
 function startJoint(){const J=window.NEXTJ;if(!J)return;J.updateMatrixWorld(true);J.matrixWorld.decompose(JT.p0,JT.q0,_s);JT.on=true}
-function jointVis(){const J=window.NEXTJ;if(!JT.on||!J||!J.parent)return;JT.f=G.shutDone?1:sm(G.lev);
+function jointVis(){const J=window.NEXTJ;if(!JT.on||!J||!J.parent)return;JT.f=G.shutDone||PLAY.job.tack||PLAY.job.bays?1:sm(G.lev);
+ /* once it's tacked (or the bays are in) the weld holds the joint where the clamp set it: pulling the clamp used to slide it back out to where it
+    hung, and in the welder role you ran the root across a 32 mm gap (Shad, 12 Dec: "welder never weld with that much gap") */
  const{c0,c1,s1}=gapCoef();
  // the end face tips so the gap round it is c0 + c1 cos + s1 sin (mm), and shifts by the hi-lo
  _q.setFromUnitVectors(_w.set(0,0,1),_v.set(s1/(1000*PR),c1/(1000*PR),1).normalize());

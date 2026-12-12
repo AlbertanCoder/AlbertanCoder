@@ -26,6 +26,8 @@ while True:
         else: time.sleep(2)
 fails = []; errs = []
 def ok(c, msg): print(("ok  " if c else "FAIL"), msg, flush=True); c or fails.append(msg)
+# the root gap (mm) at 12 and at 6 o'clock: where the next joint's end sits, from the string's end
+GAP_JS = "(()=>{const J=NEXTJ;J.updateMatrixWorld(true);return [PY+PR,PY-PR].map(y=>+(-new THREE.Vector3(0,y,NEXTJ_Z0).applyMatrix4(J.matrixWorld).z*1000).toFixed(1))})()"
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
@@ -249,6 +251,7 @@ try:
             ok(tk.get("tacks") == 4, f"four tacks ({tk.get('tacks')})")
             ok(not pg.evaluate("PLAY.ready('root')"), "the root waits for the clamp to come off")
             bot_job("unclamp", None, "0" if WELDER else "__F.bot('unclamp',1)", n=60); T(60); shot("5c_clamp_off")
+            gp = pg.evaluate(GAP_JS); ok(max(gp) < 4, f"the joint stays where the clamp set it once the clamp is off (gap {gp} mm at 12 and 6)")
             ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
             if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
         else:
@@ -259,6 +262,7 @@ try:
             ok(pg.evaluate("__F.G.placed"), "the clamp stays on for the bays")
             ok(not pg.evaluate("PLAY.ready('root')"), "the rest of the root waits for the clamp to come off")
             bot_job("unclamp", None, "0" if WELDER else "__F.bot('unclamp',1)", n=60); T(60); shot("5c_clamp_off")
+            gp = pg.evaluate(GAP_JS); ok(max(gp) < 4, f"the joint stays where the clamp set it once the clamp is off (gap {gp} mm at 12 and 6)")
             ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
             if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
             ok(pg.evaluate("WELD.ROOTP.tacks===__TK.FIN"), "the root finishes the pieces that were under the bars")
