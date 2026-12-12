@@ -52,17 +52,42 @@ function hump(side,u){const B=BEAD[side-1],P=B.g.attributes.position,M=B.M,ic=Ma
   for(let k=0;k<M;k++){const th=k/(M-1)*Math.PI,r=RB+(H0+.0016*w)*Math.sin(th);P.setXYZ(i*M+k,Math.sin(ph)*r,PY+Math.cos(ph)*r,P.getZ(i*M+k))}}
  P.needsUpdate=true;B.g.computeVertexNormals()}
 // ---------- sparks: streaks, white-hot to orange, bounce once off the snow (as play/buff.js)
-const SN=window.LOW_GFX?160:320,SP=new Float32Array(SN*6),SC=new Float32Array(SN*6),SPK=[];let spI=0,SPARKS=null;
+const SN=window.LOW_GFX?240:560,SP=new Float32Array(SN*6),SC=new Float32Array(SN*6),SPK=[];let spI=0,SPARKS=null;
 function sparks(){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(SP,3));g.setAttribute('color',new T.BufferAttribute(SC,3));
  SPARKS=new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false}));SPARKS.frustumCulled=false;scene.add(SPARKS);
- for(let i=0;i<SN;i++)SPK.push({p:V(0,0,0),v:V(0,0,0),life:1,max:0,b:0})}
+ for(let i=0;i<SN;i++)SPK.push({p:V(0,0,0),v:V(0,0,0),life:1,max:0,b:0,g:0})}
 const _r=V(0,0,0);
-function emit(p,dir,spread,speed,n){for(let k=0;k<n;k++){const s=SPK[spI=(spI+1)%SN];s.p.copy(p);s.v.copy(dir).add(_r.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(spread)).normalize().multiplyScalar(speed*rnd(.4,1.2));s.life=0;s.max=rnd(.2,.65);s.b=0}}
-function stepSparks(dt){let any=false;for(let i=0;i<SN;i++){const s=SPK[i],o=i*6;if(s.life>=s.max){if(SP[o+1]!==0){SP.fill(0,o,o+6);SC.fill(0,o,o+6);any=true}continue}any=true;
-  s.life+=dt;s.v.y-=9.8*dt;s.v.multiplyScalar(1-.6*dt);s.p.addScaledVector(s.v,dt);if(s.p.y<.01&&s.v.y<0){if(s.b)s.life=s.max;s.p.y=.01;s.v.y*=-.25;s.v.x*=.5;s.v.z*=.5;s.b=1}
-  const k=1-s.life/s.max,sp=s.v.length()||1,len=.02+sp*.018;SP[o]=s.p.x;SP[o+1]=s.p.y;SP[o+2]=s.p.z;SP[o+3]=s.p.x-s.v.x/sp*len;SP[o+4]=s.p.y-s.v.y/sp*len;SP[o+5]=s.p.z-s.v.z/sp*len;
-  const h=k*1.6;SC[o]=7*h;SC[o+1]=(2.2+3*k)*h;SC[o+2]=(.5+2.2*k*k)*h;SC[o+3]=2.2*h;SC[o+4]=.6*h;SC[o+5]=.08*h}
+function emit(p,dir,spread,speed,n){for(let k=0;k<n;k++){const s=SPK[spI=(spI+1)%SN];s.p.copy(p);s.v.copy(dir).add(_r.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(spread)).normalize().multiplyScalar(speed*rnd(.4,1.2));s.life=0;s.max=rnd(.25,.9);s.b=0;s.g=0}}
+function stepSparks(dt){let any=false;const cm=!!(window.LOOK&&LOOK.n);for(let i=0;i<SN;i++){const s=SPK[i],o=i*6;if(s.life>=s.max){if(SP[o+1]!==0){SP.fill(0,o,o+6);SC.fill(0,o,o+6);any=true}continue}any=true;
+  s.life+=dt;s.v.y-=9.8*dt;s.v.multiplyScalar(1-.6*dt);s.p.addScaledVector(s.v,dt);
+   /* Shad's photos: the spray skips along the pipe (up to three times), then off the snow once and dies */
+   {const rx=s.p.x,ry=s.p.y-PY,rr=Math.hypot(rx,ry);if(rr<PR+.002&&rr>.02&&Math.abs(s.p.z)<6){const nx=rx/rr,ny=ry/rr,vn=s.v.x*nx+s.v.y*ny;if(vn<0){s.v.x-=1.55*vn*nx;s.v.y-=1.55*vn*ny;s.v.multiplyScalar(.6);if(++s.b>3)s.life=s.max}s.p.x=nx*(PR+.002);s.p.y=PY+ny*(PR+.002)}}
+   if(s.p.y<.01&&s.v.y<0){if(s.g)s.life=s.max;s.p.y=.01;s.v.y*=-.3;s.v.x*=.5;s.v.z*=.5;s.g=1}
+  const k=1-s.life/s.max,sp=s.v.length()||1,len=.03+sp*.024;SP[o]=s.p.x;SP[o+1]=s.p.y;SP[o+2]=s.p.z;SP[o+3]=s.p.x-s.v.x/sp*len;SP[o+4]=s.p.y-s.v.y/sp*len;SP[o+5]=s.p.z-s.v.z/sp*len;
+  if(cm){const w=k>.85?.62:.36;SC[o]=w;SC[o+1]=.8*w;SC[o+2]=.2*w;SC[o+3]=.3;SC[o+4]=.24;SC[o+5]=.06}/* the comic look paints glow over .26 flat yellow and over .5 white (under .24 it inks a black ring): yellow streaks, white when fresh */
+  else{const h=.35+.65*k;SC[o]=3.2*h;SC[o+1]=(1.1+1.3*k)*h;SC[o+2]=(.15+.9*k*k*k)*h;SC[o+3]=1.5*h;SC[o+4]=.38*h;SC[o+5]=.04*h}}/* orange-yellow heads, orange tails, white-hot only when fresh (brighter than this the tone curve washes them white) */
  if(any){SPARKS.geometry.attributes.position.needsUpdate=true;SPARKS.geometry.attributes.color.needsUpdate=true}}
+// smoke (Shad's photos): grey-blue wisps curling up off the arc round his hood and drifting off. One Points draw, made while loading.
+const SMN=window.LOW_GFX?36:80,SMP=new Float32Array(SMN*3),SMC=new Float32Array(SMN*4),SMK=[];let smI=0,SMOKE=null,smAny=true;
+function smoke(){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(SMP,3));g.setAttribute('color',new T.BufferAttribute(SMC,4));
+ SMOKE=new T.Points(g,new T.PointsMaterial({size:window.LOW_GFX?.24:.2,map:GLOW,vertexColors:true,transparent:true,depthWrite:false,sizeAttenuation:true}));SMOKE.frustumCulled=false;SMOKE.renderOrder=2;scene.add(SMOKE);
+ for(let i=0;i<SMN;i++){SMK.push({p:V(0,-9,0),v:V(0,0,0),life:1,max:0,ph:0});SMP[i*3+1]=-9}}
+function puff(p){const s=SMK[smI=(smI+1)%SMN];s.p.copy(p);s.v.set(rnd(-.03,.03),rnd(.16,.28),rnd(-.03,.03));s.life=0;s.max=rnd(2,3.2);s.ph=rnd(0,TAU);smAny=true}
+function stepSmoke(dt,t){if(!SMOKE||!smAny)return;let any=false;const lit=arcOn?ARCL.intensity/7:0,L=ARCL.position,dim=DAY?1:.55,C=cam.position;
+ for(let i=0;i<SMN;i++){const s=SMK[i],o=i*4;if(s.life>=s.max){if(SMP[i*3+1]>-8){SMP[i*3+1]=-9;SMC[o+3]=0;any=true}continue}any=true;s.life+=dt;const f=s.life/s.max;
+  s.v.x+=Math.sin(t*1.9+s.ph)*.16*dt;s.v.z+=Math.cos(t*1.4+s.ph*1.3)*.16*dt;s.v.y+=.04*dt;if(s.p.y>PY+PR+.2){s.v.x+=.14*dt;s.v.z+=.2*dt}s.v.multiplyScalar(1-.25*dt);s.p.addScaledVector(s.v,dt);/* curls as it rises; once it's up round his hood the breeze takes it off sideways */
+  const d2=s.p.distanceToSquared(L),b=lit/(1+d2*40);SMP[i*3]=s.p.x;SMP[i*3+1]=s.p.y;SMP[i*3+2]=s.p.z;
+  SMC[o]=(.5+.3*b)*dim+.1*b;SMC[o+1]=(.55+.36*b)*dim+.14*b;SMC[o+2]=(.66+.5*b)*dim+.2*b;SMC[o+3]=.8*Math.min(1,f*4)*(1-f)*Math.max(0,Math.min(1,(s.p.distanceTo(C)-.2)/.35))}/* and thins out right in front of the eye (through the hood it drifts past the lens) *//* (the soft dot is mostly a third opaque or less, so it's still there as it clears his hood) */
+ smAny=any;SMOKE.geometry.attributes.position.needsUpdate=true;SMOKE.geometry.attributes.color.needsUpdate=true}
+// the comic look draws nothing see-through, so there the smoke is a few solid grey-blue puffs it outlines like cartoon clouds: they swell as they
+// rise and shrink away. Not through the hood (they'd pass right over the lens). Made while loading, one shared shape and colour
+const CLN=window.LOW_GFX?5:8,CLK=[];let clI=0,clAny=false;
+function clouds(){const bs=[[0,0,0,1],[.75,.15,.1,.7],[-.7,.1,-.1,.75],[.1,.55,0,.65]].map(([x,y,z,r])=>new T.IcosahedronGeometry(r,1).translate(x,y,z)),g=THREE.BufferGeometryUtils.mergeBufferGeometries(bs);bs.forEach(b=>b.dispose());const m=new T.MeshStandardMaterial({color:0xa3aec0,roughness:1});/* four lumps: a cartoon cloud, not a ball */for(let i=0;i<CLN;i++){const o=new T.Mesh(g,m);o.visible=false;o.castShadow=o.receiveShadow=false;scene.add(o);CLK.push({o,p:V(0,0,0),v:V(0,0,0),life:1,max:0,ph:0})}}
+function cloud(p){const c=CLK[clI=(clI+1)%CLN];c.p.copy(p);c.v.set(rnd(-.03,.03),rnd(.14,.22),rnd(-.03,.03));c.life=0;c.max=rnd(1.3,2.1);c.ph=rnd(0,TAU);clAny=true}
+function stepClouds(dt,t){if(!clAny)return;const show=!!(window.LOOK&&LOOK.n)&&!(G.gm&&G.lens);let any=false;
+ for(const c of CLK){if(c.life>=c.max){c.o.visible=false;continue}any=true;c.life+=dt;const f=Math.min(1,c.life/c.max);
+  c.v.x+=Math.sin(t*1.7+c.ph)*.14*dt+(c.p.y>PY+PR+.2?.14:.03)*dt;c.v.z+=Math.cos(t*1.3+c.ph)*.14*dt+(c.p.y>PY+PR+.2?.2:0)*dt;c.v.multiplyScalar(1-.2*dt);c.p.addScaledVector(c.v,dt);
+  c.o.visible=show&&f<1;c.o.position.copy(c.p);c.o.rotation.set(c.ph+t*.4,c.ph*1.7,0);c.o.scale.setScalar((.01+.04*f)*(f<.75?1:Math.max(0,(1-f)/.25)))}clAny=any}
 // ---------- the kit: stinger (jaw and handle, the rod in it), a stub, the rod in your hand, rod can, stub bucket. One mesh each,
 // coloured by vertex so the stinger and the can are one draw call apiece.
 function painted(parts){const gs=[];for(const[geo,hex,m]of parts){const g=(geo.index?geo.toNonIndexed():geo);if(m)g.applyMatrix4(m);const c=new T.Color(hex),n=g.attributes.position.count,a=new Float32Array(n*3);
@@ -89,7 +114,7 @@ function build(){T=THREE;RB=PR-.0034;const rt=ripTex();rt.wrapS=T.RepeatWrapping
  for(const s of[1,2]){const B=beadGeo(s);B.mesh=new T.Mesh(B.g,bm);B.mesh.visible=false;BEAD.push(B);scene.add(B.mesh);const L=new T.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;GLOW_.push(L);scene.add(L)}
  ARCL=new T.PointLight(0xd6e6ff,0,4.5,2);ARCL.position.set(.3,PY+.3,-.2);scene.add(ARCL);
  CORE=glowSprite([30,30,36],.05,V(0,PY+PR,0));HAZE=glowSprite([2,2.4,3.6],.5,V(0,PY+PR,0));CRATER=glowSprite([3,1,.2],.04,V(0,PY+PR,0));for(const s of[CORE,HAZE,CRATER])s.visible=false;
- sparks();kit();
+ sparks();smoke();clouds();kit();
  GR=window.TOOLS?TOOLS.grinder({size:4.5,disc:'wheel',side:'left'}):new T.Group();GR.visible=false;scene.add(GR);
  CL=window.__F&&__F.clamp&&__F.clamp();// fitup.js's clamp, the one hung on the joint
  griff=window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff;
@@ -155,9 +180,14 @@ function freeHand(ph){if(!griff)return;/* Shad's Q4: flat on the pipe over the t
  const arc=(G.ph==='weld'||G.ph==='strike'&&!(STN[G.st||'stand'].back&&(!G.nod||G.leanIn)))&&ph!=null;/* kneeling: his hand stays on his thigh until he's nodded and leaned in */if(!arc&&G.nx&&G.nxS<3){griff.reach('l',null,{k:2});return}/* let go a little slower: he's straightening up at the same time *//* getting up and moving over: hand off */
  /* squatting or kneeling: on his stinger wrist from the strike (both hands set before the arc), and between rods resting on his left thigh
     (up in both stances), the way a hand squats. Holding that wrist between rods too, his arm locked straight across under his face */
- if((G.st||'stand')!=='stand'){if(arc)griff.reach('l',null,{arm:'r',k:3,v:.35,f:G.st==='kneel'?.12:.22});
-  else griff.reach('l',null,{bone:'thigh_l',to:'calf_l',f:.6,up:.07,k:3,v:.35});return}/* squatting or kneeling: on his left thigh short of the knee (bent over, his head comes down near the knee itself; kneeling he's sat back between rods, and from there it's a short way to his wrist, not round the pipe) */
- const s=sideSign(),a=Math.max(FHA,Math.min(1.35,Math.abs(ph??phAt(G.side,G.u))-.7));/* slid down the pipe a little above the arc: a long hot-pass rod has him standing to 4 o'clock */_ln.set(s*Math.sin(a),Math.cos(a),0);_lw.set(0,PY,griff.root.position.z+s*FHZ).addScaledVector(_ln,PR+.012);griff.reach('l',_lw,{flat:_ln,k:3,v:.35})}/* standing: flat on the pipe at his own left, not across his body */
+ if((G.st||'stand')!=='stand'&&!arc){griff.reach('l',null,{bone:'thigh_l',to:'calf_l',f:.6,up:.07,k:3,v:.35});return}/* between rods, squatting or kneeling: on his left thigh short of the knee */
+ brace(ph)}
+/* Shad's photos (12 Dec): at every clock his left glove is braced on the pipe beside the joint, a little above the arc on his own side (over
+   the top his forearm lies along the pipe), or on the clamp's near ring when a clamp is on. BRA: how far above the arc (rad); BRZ: out from the joint */
+const BRA={stand:.5,squat:.5,kneel:.55},BRZ={stand:.16,squat:.13,kneel:.13};
+function brace(ph){const s=sideSign(),st=G.st||'stand',a=Math.max(.35,Math.min(2.7,Math.abs(ph??phAt(G.side,G.u))-BRA[st])),F=window.__F,c=F&&F.G&&F.G.placed&&F.clamp&&F.clamp();
+ _ln.set(s*Math.sin(a),Math.cos(a),0);if(c)_lw.set(0,PY,c.position.z+s*.07).addScaledVector(_ln,PR+.04);else _lw.set(0,PY,s*BRZ[st]).addScaledVector(_ln,PR-.008);/* (the palm settles 2 to 5 cm above the point it is given: on the ring its top is 6 cm off the pipe) */
+ griff.reach('l',_lw,{flat:_ln,k:3,v:.35})}
 function stance(ph,tip){if(!griff||G.handsOff)return;const st=G.st||'stand',c=Math.cos(ph),low=Math.max(0,-c);
  G.lnA=0;/* pose fix: the old head back-off nudge built up over every rod (bent over the stinger his head is always near his hand) and pulled him off the handle; the stance spots keep his head clear */
  stanceBody(st,ph);freeHand(ph)}
@@ -166,8 +196,19 @@ function stance(ph,tip){if(!griff||G.handsOff)return;const st=G.st||'stand',c=Ma
 const SQH=.2;/* how far a half squat stands him up from the clip's full one */const KR=low=>Math.max(0,Math.min(1,(low-.66)/.3));/* the kneel's sink and sit-up: 4:25 to 5:30 */
 function stanceBody(st,ph){const c=Math.cos(ph),low=Math.max(0,-c);
  griff.drop&&griff.drop(st==='stand'?STN.stand.drop*Math.max(0,Math.min(1.6,(.5-c)/.5)):st==='squat'&&c>0?-SQH*Math.min(1,c/.26):STN[st].drop*(st==='kneel'?KR(low):Math.min(1,low/.5)));/* squatting above 3 o'clock he's in a half squat, sinking to the full one by 3 (down on his heels at 2:30 his head was 15 cm over the joint and his hands under his hood) *//* kneeling he sinks from 4:25 to 5:30, with the lean: before that his left elbow needs the room */
- const e=STN[st],out=e.back&&!arcOn&&!G.nod?e.back:0;griff.lean&&griff.lean(out+e.lean+((e.lean2??e.lean)-e.lean)*(st==='kneel'?KR(low):Math.max(0,Math.min(1,(low-.5)/.37))));/* the clip is already bent over him; a negative lean sits him up to look down at the arc, easing to lean2 from 4 to 5 o'clock as it goes under */
+ const e=STN[st],out=e.back&&!arcOn&&!G.nod?e.back:0;griff.lean&&griff.lean(out+e.lean+((e.lean2??e.lean)-e.lean)*(st==='kneel'?KR(low):Math.max(0,Math.min(1,(low-.5)/.37)))+hoodTrim(st,out));/* the clip is already bent over him; a negative lean sits him up to look down at the arc, easing to lean2 from 4 to 5 o'clock as it goes under */
  griff.autoMax&&griff.autoMax(st==='stand'?.45:AUTOM)}
+/* Shad's photos: his hood comes right down over the arc, 20 to 30 cm off it. Each stance's lean gets it near; from the strike on, a trim on the
+   lean holds the hood's nearest point at about 27 cm (23 kneeling, where leaning back strains his stinger arm), kept per stance and per 15 degrees round the joint (both sides alike: 7 o'clock starts where 5 o'clock left off), from rod to rod.
+   It's measured where the hood sits when down, so it settles while he's still nodding it shut */
+const HT={stand:.12,squat:.04,kneel:-.3},HTT={stand:.27,squat:.27,kneel:.235},HTB={stand:[],squat:[],kneel:[]},_hv=V(0,0,0),_ha=V(0,0,0),_hm=new THREE.Matrix4();let HSM=null;
+function hoodNear(){const hs=griff.hoodG&&griff.hoodG.children[0],m=hs&&hs.children[0];if(!m||!m.geometry)return null;const ps=m.geometry.attributes.position;
+ if(!HSM||HSM.m!==m){HSM={m,ix:[]};for(let i=0;i<ps.count;i+=13)HSM.ix.push(i)}arcPoint(_ha);_hm.multiplyMatrices(griff.hoodG.parent.matrixWorld,m.matrix);/* down, the hood's two pivots cancel */let d=9;for(const i of HSM.ix){_hv.fromBufferAttribute(ps,i).applyMatrix4(_hm);const e=_hv.distanceToSquared(_ha);if(e<d)d=e}return Math.sqrt(d)}
+function hoodTrim(st,out){if(!(st in HT))return 0;const b=HTB[st],x=Math.min(Math.PI-1e-6,Math.abs(phAt(G.side,G.u)))/Math.PI*12,i=Math.floor(x),f=x-i,v0=b[i]??htNear(b,i,HT[st]),v1=b[i+1]??v0;
+ if((G.ph==='weld'||G.ph==='strike'&&griff.drv&&Math.abs(griff.drv.leanT-griff.drv.lean)<.08)&&!out&&!G.nx&&griff.hoodG&&griff.hoodG.parent){/* at the strike, only once his body has caught up with its lean, or the trim runs ahead and he nods his hood into the pipe */
+  const d=hoodNear();if(d!=null){const e=(d-HTT[st])*WDT*5;b[i]=Math.max(-.6,Math.min(.4,v0+e*(1-f)));b[i+1]=Math.max(-.6,Math.min(.4,v1+e*f))}}
+ return v0+(v1-v0)*f}
+function htNear(b,i,v){for(let d=1;d<=12;d++){if(b[i-d]!=null)return b[i-d];if(b[i+d]!=null)return b[i+d]}return v}
 /* the next rod's stance: he stands up if he's down, shuffles sideways to its spot, then settles into it (0.9 s) */
 function goStance(){if(!griff||!G.nx)return;const nx=G.nx,sp=spotOf(nx,G.side),D=griff.drv;G.nxT=(G.nxT||0)+WDT;
  if(G.nxS===0){const far=Math.hypot(griff.root.position.x-sp.x,griff.root.position.z-sp.z)>.04,low=D&&D.mode!=='idle'&&nx!=='stand';freeHand();
@@ -343,7 +384,10 @@ function runPass(cfg){PASS=Object.assign({feather:false,clamp:false,call:false,h
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove (or click the can, then his glove)')}
 function leave(){G.leaving=true;G.lt=0;GR.visible=HELD.visible=false;for(const m of[CAN])m.visible=true;cue.style.display='none'}
 // ---------- the arc
-let arcOn=false;function arcOff(){arcOn=false;CORE.visible=HAZE.visible=false;ARCL.intensity=0;window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',false)}
+// the arc's warm light on Griff's hood and clothes (no new light: a little warm glow on his hood shell and his clothes while it burns)
+let warmK=0;function warm(k){if(!griff||!k&&!warmK)return;warmK=k;const hs=griff.hoodG&&griff.hoodG.children[0],hm=hs&&hs.children[0]&&hs.children[0].material,bm=griff.body&&griff.body.material;
+ if(hm&&hm.emissive)hm.emissive.setRGB(.3*k,.12*k,.035*k);if(bm&&bm.emissive)bm.emissive.setRGB(.07*k,.03*k,.009*k)}
+let arcOn=false;function arcOff(){arcOn=false;CORE.visible=HAZE.visible=CRATER.visible=false;ARCL.intensity=0;warm(0);window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',false)}
 function strike(){arcOn=true;G.flash=.25;shot('arc_strike.mp3',92,arcPoint(V()))}
 // a one-off sound (the strike) through the site's mixer
 const SB={};function shot(file,db,pos){const L=window.SITE_SOUND&&SITE_SOUND.live,c=L&&L.ctx;if(!c||c.state!=='running'||!L.master)return;
@@ -362,7 +406,7 @@ function noticed(){const n=G.notice;G.notice=null;if(!n)return;
  else PLAY.say("Griff: That's it. Dialed.",2.5)}
 // ---------- every frame
 const _a=V(0,0,0),_b=V(0,0,0),_c=V(0,0,0),_e=V(0,0,0);
-function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepClampOff(dt);hood(dt);griffHood(dt);if(CB&&CB.visible&&CB.userData.f<1){const f=CB.userData.f=Math.min(1,CB.userData.f+dt/.35);CB.position.y=.003+.42*(1-f*f);CB.rotation.x=.5*(1-f)}
+function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepSmoke(dt,t);stepClouds(dt,t);stepClampOff(dt);hood(dt);griffHood(dt);if(CB&&CB.visible&&CB.userData.f<1){const f=CB.userData.f=Math.min(1,CB.userData.f+dt/.35);CB.position.y=.003+.42*(1-f*f);CB.rotation.x=.5*(1-f)}
  // Griff walks up to the joint once the amps are set; he waits there crouched until you come help
  if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'&&griff&&!G.walked&&!PLAY.welder()){G.walked=true;const s=1;griff.setMode('idle');griff.go([[s*1.0,.5],[s*.6,s*.28]],-s*Math.PI/2);G.walkWait=true}
  if(G.walkWait&&griff&&!griff.busy()){G.walkWait=false;if(G.ph==='idle'){griff.setMode(STN[G.st||'stand'].mode);griff.lookAt(V(0,PY,0))}}
@@ -397,14 +441,17 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
   if(!G.call)wbtn(null);
   if(G.u>=1){G.rodCalled=false;stop(G.side===2?'final':null)}else if(G.rodT>=G.rodMax){G.rodCalled=false;stop()}
   // the arc itself: light, core, haze, sparks, the hot tail, the sound
-  if(arcOn){const k=(.75+.25*Math.sin(t*37)*Math.sin(t*13.1)+(Math.random()-.5)*.35)*(1+G.flash*4);G.flash=Math.max(0,G.flash-dt);_n.set(Math.sin(ph),Math.cos(ph),0);
-   ARCL.position.copy(ap).addScaledVector(_n,.06);ARCL.intensity=(window.LOW_GFX?5:7)*k*Math.sqrt(PASS.heat);CORE.visible=HAZE.visible=true;CORE.position.copy(ap).addScaledVector(_n,.004);HAZE.position.copy(CORE.position);
-   const gl=G.gm&&G.lens,hb=1+11*HOOD,hz=gl?1:1+3*HOOD;/* through the hood the arc still burns white (Griff's hood is right over it: a small haze, or it fills the lens) */CORE.scale.setScalar(.035+.025*k);CORE.material.color.setRGB(26*k*hb,26*k*hb,32*k*hb);HAZE.scale.setScalar(gl?.1+.05*k:.3+.2*k);HAZE.material.color.setRGB(1.6*k*hz,2*k*hz,3.2*k*hz);
-   if(Math.random()<.7*Math.min(1.4,PASS.heat))emit(ap,_e.copy(_n).multiplyScalar(.6).add(_c.set(0,-.4,-.25)),.7,2.2*Math.sqrt(PASS.heat),Math.round((1+(Math.random()*3|0))*PASS.heat));
-   if(griff&&griff.lens)griff.lens.emissiveIntensity=.35*k;
+  if(arcOn){const fl=Math.random(),k=(.62+.16*Math.sin(t*37)*Math.sin(t*13.1)+.4*fl*fl+(fl>.94?.45:0))*(1+G.flash*4);/* a stick arc crackles: hard, uneven, with pops */G.flash=Math.max(0,G.flash-dt);_n.set(Math.sin(ph),Math.cos(ph),0);
+   ARCL.position.copy(ap).addScaledVector(_n,.06);ARCL.intensity=(window.LOW_GFX?5.5:7.5)*k*Math.sqrt(PASS.heat);ARCL.color.setRGB(.78,.87,1);/* blue-white on the pipe and the joint */CORE.visible=HAZE.visible=true;CORE.position.copy(ap).addScaledVector(_n,.004);HAZE.position.copy(CORE.position);
+   const gl=G.gm&&G.lens,hb=1+11*HOOD,hz=gl?1:1+3*HOOD;/* through the hood the arc still burns white (Griff's hood is right over it: a small haze, or it fills the lens) */const cm=!!(window.LOOK&&LOOK.n);/* the comic look paints every glow over .1 as a flat yellow and white burst: there the haze is kept small and dim, a thin yellow ring round the white */
+   CORE.scale.setScalar((gl&&cm?.5:1)*(.02+.016*k));CORE.material.color.setRGB(20*k*hb,25*k*hb,36*k*hb);HAZE.scale.setScalar(cm?(gl?.05+.03*k:.07+.04*k):gl?.1+.05*k:.16+.12*k);if(cm)HAZE.material.color.setRGB(.35*k,.45*k,.6*k);else HAZE.material.color.setRGB(1.2*k*hz,1.7*k*hz,3.4*k*hz);/* Shad's photos: a small blue-white arc with a blue bloom, not a big yellow glow */
+    CRATER.visible=!cm;CRATER.position.copy(ap).addScaledVector(_n,.002);CRATER.scale.setScalar(.024+.01*k);CRATER.material.color.setRGB(3.2*k,1.25*k,.22*k);/* the puddle's orange under it */
+   {const ns=dt*(window.LOW_GFX?70:130)*Math.min(1.4,PASS.heat)*(.6+.5*k),nn=Math.floor(ns)+(Math.random()<ns%1?1:0);if(nn)emit(ap,_e.copy(_n).multiplyScalar(.65).add(_c.set(0,-.25,-.2)),.85,2.4*Math.sqrt(PASS.heat),nn)}/* a steady spray, whatever the frame rate */
+    if(Math.random()<dt*(window.LOW_GFX?9:16))puff(ap);if(cm&&!gl&&Math.random()<dt*3.2)cloud(ap);
+   if(griff&&griff.lens)griff.lens.emissiveIntensity=.35*k;warm(k);
    window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',true,1,94,ap);engine(true)}
   setBead(G.side,G.u,1+6*HOOD)}/* through your hood the hot tail is about all you see */
- else{if(griff&&griff.lens)griff.lens.emissiveIntensity=0;engine(false)}
+ else{if(griff&&griff.lens)griff.lens.emissiveIntensity=0;warm(0);engine(false)}
  if(G.side===2&&G.ph!=='switch')setBead(1,1,0);
  // ---- a stop: catch the stub, feather the crater, hand a rod
  if(G.ph==='stub'||G.ph==='final'||G.ph==='feather'||G.ph==='rod'||G.ph==='clamp'){
@@ -559,7 +606,7 @@ function gmCam(dt,t){const g=griff,P=portrait();if(!g||!g.bones){rootCam(dt,t);r
 function griffHood(dt){if(!griff||!griff.hood)return;if(G.ph==='idle'||G.ph==='done'||G.leaving){G.nod=0;griff.hood(1);return}
  if(G.ph!=='strike')G.nod=0;/* a nod left over from a strike that never happened can't hold the next one up */
  if(arcOn){G.gOff=0;griff.hood(0);return}G.gOff=(G.gOff??9)+dt;if(G.ph==='strike'&&G.nod)return;
- const bk=STN[G.st||'stand'].back;if(bk?G.gOff>.25&&Math.abs(griff.drv.leanT-griff.drv.lean)<.25:G.gOff>.45)griff.hood(1)}/* kneeling: once he's sat back out from under */
+ const bk=STN[G.st||'stand'].back;if(bk?G.gOff>.25&&(Math.abs(griff.drv.leanT-griff.drv.lean)<.25||G.gOff>.55):G.gOff>.45)griff.hood(1)}/* kneeling: once he's sat back out from under, or by .55 s (a stance change on top of sitting back takes longer) */
 // the hood: down as you strike (the screen drops to a dark green lens; the arc, the puddle and the hot bead still burn through), up a second after the arc breaks
 function hood(dt){const down=(G.gm&&G.lens&&G.ph!=='switch')&&G.ph!=='idle'&&G.ph!=='done'&&!G.leaving&&(arcOn||G.ph==='strike');G.hoodT=down?0:(G.hoodT??9)+dt;const ht=G.hoodT<1?1:0;
  HOOD+=(ht-HOOD)*(1-Math.exp(-dt*(ht?18:7)));if(HOOD<.003)HOOD=0;if(HOOD&&typeof fin!=='undefined'&&fin)fin.uniforms.exp.value*=1-.95*HOOD;

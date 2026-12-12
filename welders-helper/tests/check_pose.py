@@ -5,7 +5,9 @@ Plays the root and the hot pass (the test helper does your jobs) and measures Gr
              is on and never negative; side lean across the joint 10 deg at most
   grip       his palm on the stinger handle: within 3 cm of the handle, between the jaws and the lead end; wrist bent 60 deg at most
   elbow      folds 145 deg at most, on its own hinge (off-hinge 35 deg at most)
-  free hand  standing (the rods over the top): flat on the pipe, palm within 3 cm; squatting or kneeling (sides and bottom): holding his stinger forearm, within 3 cm
+  free hand  Shad's photos (12 Dec): his left glove braced on the pipe beside the joint at every clock (palm within 3 cm of the pipe, or of
+             the clamp's ring when a clamp is on, and within 25 cm of the joint along the pipe)
+  hood dist  the hood comes down over the arc: its nearest point 20 to 35 cm from the arc while welding
   stance     one per rod, picked when the rod starts: the one whose reach covers most of where it will run (stand 12 to 3:30, squat 2:30 to 4:45, kneel 3:30 to 6:20): Shad's stand (11-1), squat (2-4), one knee down (5-6) as reaches;
              no change while the arc is on; kneeling, the knee joint within 6 cm of the cardboard (the knee rests on the top of the shin, about 5 cm below the joint)
   hood       down whenever the arc is on; up again within 1 s of it going off (the strike's nod excepted)
@@ -14,18 +16,19 @@ Plays the root and the hot pass (the test helper does your jobs) and measures Gr
   fade       no screen fade (the side change is walked, in view)
   pipe       no hand, forearm, head, chest, hood shell, thigh or shin inside the pipe
 
-Usage (from welders-helper/): python -I tests/check_pose.py [--label=after] [--jobs=root,hot] [--photos] [--look=0|1]
+Usage (from welders-helper/): python -I tests/check_pose.py [--label=after] [--jobs=root,hot] [--photos] [--look=0|1] [--clamp=notack: the root with the no-tack clamp on]
   -> concepts/site/out/pose_check/<label>.json (+ photos at the top, side and bottom: front, side and hands views, with --photos)
 Exit code 1 if any mark is missed."""
 import pathlib, threading, functools, http.server, socketserver, sys, json, math, time
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import cdn_cache
 ARGS = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--"))
 LABEL = ARGS.get("label", "after"); JOBS = (ARGS.get("jobs") or "root,hot").split(","); PHOTOS = "photos" in ARGS
 root = pathlib.Path(__file__).resolve().parent.parent / "concepts"; OUT = root / "site" / "out" / "pose_check"; OUT.mkdir(parents=True, exist_ok=True)
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 socketserver.ThreadingTCPServer.daemon_threads = True; srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
-BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=3&shift=day" + (f"&look={ARGS['look']}" if ARGS.get("look") else "")  # --look=0 realistic, 1 comic (the game's default)
+BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=3&shift=day" + (f"&look={ARGS['look']}" if ARGS.get("look") else "") + ("&clamp=notack" if ARGS.get("clamp") == "notack" else "")  # --look=0 realistic, 1 comic (the game's default)
 # one sample: everything measured on Griff this frame
 M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Quaternion(),D=180/Math.PI,G=__W.G,g=CREW_S.byId.griff,B=g.bones,wp=b=>b.getWorldPosition(V()),wq=b=>b.getWorldQuaternion(Qt());
  const sk=g.body.skeleton;if(!g._bind){g._bind={};sk.bones.forEach((b,i)=>{const p=V(),q=Qt(),s=V();new T.Matrix4().copy(sk.boneInverses[i]).invert().decompose(p,q,s);g._bind[b.name]={p,q}})}const bd=g._bind;
@@ -40,14 +43,15 @@ M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Q
   el[k]=[Math.round(bend),bend<20||nn.lengthSq()<1e-12?0:Math.round(hw.angleTo(nn.normalize())*D)];
   const Mi=wp(B['middle_01_'+k]),b0=bd['hand_'+k].p.clone().sub(bd['lowerarm_'+k].p).angleTo(bd['middle_01_'+k].p.clone().sub(bd['hand_'+k].p));wr[k]=Math.round(Math.abs(C.clone().sub(K).angleTo(Mi.clone().sub(C))-b0)*D)}
  const face=V(0,0,1).applyQuaternion(wq(g.sock.Head)),H=wp(B.Head),look=Math.acos(Math.max(-1,Math.min(1,face.dot(tip.clone().sub(H).normalize()))))*D;
- const inP=['hand_l','hand_r','Head','spine_03'].filter(k=>{const p=wp(B[k]);return Math.abs(p.z)<6&&pd(p)<-.01});let hg=null;if(g.hoodG){const hs=g.hoodG.children[0],m=hs&&hs.children[0];if(m&&m.geometry){m.updateMatrixWorld(true);const ps=m.geometry.attributes.position,q=new THREE.Vector3();for(let i=0;i<ps.count;i+=3){q.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld);if(Math.abs(q.z)<6){const d=pd(q);if(hg==null||d<hg)hg=d}}if(hg!=null&&hg<-.005)inP.push('hood')}}
+ const inP=['hand_l','hand_r','Head','spine_03'].filter(k=>{const p=wp(B[k]);return Math.abs(p.z)<6&&pd(p)<-.01});let hg=null,ha=null;
+ const F=window.__F,CLp=F&&F.G.placed&&F.clamp&&F.clamp()?F.clamp().position:null;let ring=null;if(CLp){const rr=Math.hypot(pl.x-CLp.x,pl.y-CLp.y),RO=PR+.0145+.045;ring=9;for(const zr of[-.07,.07]){const dz=Math.abs(pl.z-(CLp.z+zr));ring=Math.min(ring,Math.hypot(Math.max(0,dz-.006),Math.max(0,rr-RO-.012)))}ring=+ring.toFixed(3)}if(g.hoodG){const hs=g.hoodG.children[0],m=hs&&hs.children[0];if(m&&m.geometry){m.updateMatrixWorld(true);const ps=m.geometry.attributes.position,q=new THREE.Vector3();for(let i=0;i<ps.count;i+=3){q.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld);if(Math.abs(q.z)<6){const d=pd(q);if(hg==null||d<hg)hg=d;const da=q.distanceTo(tip);if(ha==null||da<ha)ha=da}}if(hg!=null&&hg<-.005)inP.push('hood')}}
  for(const k of['l','r']){const p=wp(B['lowerarm_'+k]).add(wp(B['hand_'+k])).multiplyScalar(.5);if(Math.abs(p.z)<6&&pd(p)<-.01)inP.push('forearm_'+k)}
  for(const k of['l','r'])for(const[n,a,b]of[['thigh',B['thigh_'+k],B['calf_'+k]],['shin',B['calf_'+k],B['foot_'+k]]]){const A=wp(a),C=wp(b);for(let i=1;i<=3;i++){const p=A.clone().lerp(C,i/4);if(Math.abs(p.z)<6&&pd(p)<-.01){inP.push(n+'_'+k);break}}}/* step 5: his legs, climbing over */
  const knee=Math.min(wp(B.calf_l).y,wp(B.calf_r).y),cb=window.__CB?__CB():null;
  return{ph:G.ph,side:G.side,u:+G.u.toFixed(3),clock:WELD.clockOf(ph),deg:Math.round(((ph*D)%360+360)%360),arc:WELD.arcOn(),drag:Math.round(drag),lean:Math.round(lean),
   grip:{perp:+(perp-.015).toFixed(3),along:+along.toFixed(3)},wrist:wr.r,wristL:wr.l,elbow:el.r,elbowL:el.l,
   free:{go:g.drv&&g.drv.hands.l.s?+g.drv.hands.l.s.distanceTo(g.drv.hands.l.t).toFixed(3):0,pipe:+(pd(pl)-.012).toFixed(3),arm:+(seg(pl,wp(B.lowerarm_r),wp(B.hand_r))-.04).toFixed(3)},mode:g.drv?g.drv.mode:null,hood:g.hoodA!=null?+g.hoodA.toFixed(2):0,
-  look:Math.round(look),inPipe:inP,knee:+knee.toFixed(3),cb:cb!=null?+cb.toFixed(3):null,hoodGap:hg!=null?+hg.toFixed(3):null}})()"""
+  look:Math.round(look),inPipe:inP,hoodArc:ha!=null?+ha.toFixed(3):null,ring,freeZ:+Math.abs(pl.z-(CLp?CLp.z:0)).toFixed(3),knee:+knee.toFixed(3),cb:cb!=null?+cb.toFixed(3):null,hoodGap:hg!=null?+hg.toFixed(3):null}})()"""
 # every frame: the worst jump since the last frame, with his whole-body move taken out
 POP = r"""(()=>{const g=CREW_S.byId.griff,B=g.bones,V=()=>new THREE.Vector3(),ks=['hand_r','hand_l','Head','lowerarm_r','lowerarm_l'],r=g.root.position.clone();
  const cur=Object.fromEntries(ks.map(k=>[k,B[k].getWorldPosition(V())]));const st=__W.sting().position.clone();const L=window.__pp;window.__pp={cur,r,st};
@@ -76,7 +80,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         for job in JOBS:
-            pg = b.new_context(viewport={"width": 700, "height": 700}).new_page(); errs = []
+            ctx = b.new_context(viewport={"width": 700, "height": 700}); cdn_cache.use(ctx); pg = ctx.new_page(); errs = []
             pg.on("console", lambda m: m.type == "error" and errs.append(m.text)); pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.goto(BASE + f"&at={job}"); pg.wait_for_function("window.ready===true", timeout=300000); E = pg.evaluate
             pg.locator("#uiTitle .uiB.main").click(); E("tick(.05,40,false)&&0"); E("__P.put(.85,-.55,Math.PI/2)"); E("tick(.05,40,false)&&0")
@@ -129,10 +133,11 @@ for job, rows in res["samples"].items():
             if r["wrist"] > 60: miss("wrist", r, f"{r['wrist']} deg")
             if r["elbow"][0] > 145 or r["elbow"][1] > 35: miss("elbow", r, f"bend {r['elbow'][0]}, off its hinge {r['elbow'][1]}")
             st = MODE.get(r["mode"], r["mode"])
-            top = st == "stand"  # Shad's Q4: flat on the pipe over the top (the standing rods), his stinger wrist at the sides and bottom (squatting, kneeling)
+            brace = min(r["free"]["pipe"], r["ring"] if r.get("ring") is not None else 9)  # Shad's photos: braced on the pipe (or the clamp ring) at every clock
             if r["free"].get("go", 0) > .03: pass  # gliding to its new hold (a miss again if it never gets there)
-            elif top and r["free"]["pipe"] > .03: miss("free hand", r, f"standing, palm {r['free']['pipe']*100:.0f} cm off the pipe")
-            elif not top and r["free"]["arm"] > .03: miss("free hand", r, f"low, palm {r['free']['arm']*100:.0f} cm off his stinger forearm")
+            elif brace > .03: miss("free hand", r, f"{st}, palm {brace*100:.0f} cm off the pipe{' and ring' if r.get('ring') is not None else ''}")
+            elif r.get("freeZ", 0) > .25: miss("free hand", r, f"{st}, palm {r['freeZ']*100:.0f} cm along the pipe from the joint")
+            if r.get("hoodArc") is not None and not (.20 <= r["hoodArc"] <= .35): miss("hood distance", r, f"{st}, hood {r['hoodArc']*100:.0f} cm from the arc")
             if st == "kneel" and (r["cb"] is None or r["knee"] - r["cb"] > .06): miss("kneel", r, f"knee {r['knee']*100:.0f} cm up, cardboard {r['cb']}")
             if r["hood"] > .1: miss("hood", r, f"up ({r['hood']}) with the arc on")
             if r["look"] > 45: miss("facing", r, f"face {r['look']} deg off the arc")
@@ -160,7 +165,8 @@ for job, rows in res["samples"].items():
     for (sd, c), rs in sorted(by.items()):
         rg = lambda f: f"{min(f(x) for x in rs)}..{max(f(x) for x in rs)}"
         print(f" s{sd} {c:>2}h drag {rg(lambda x: x['drag']):>9} lean {rg(lambda x: x['lean']):>7} grip {max(x['grip']['perp'] for x in rs)*100:3.0f}cm wrist {max(x['wrist'] for x in rs):3}"
-              f" elbow {max(x['elbow'][0] for x in rs):3}/{max(x['elbow'][1] for x in rs):2} face {rg(lambda x: x['look']):>7} stance {sorted(set(MODE.get(x['mode'], x['mode']) for x in rs))}")
+              f" elbow {max(x['elbow'][0] for x in rs):3}/{max(x['elbow'][1] for x in rs):2} face {rg(lambda x: x['look']):>7} hood {rg(lambda x: round((x.get('hoodArc') or 0)*100)):>7}cm"
+              f" brace {max(min(x['free']['pipe'], x['ring'] if x.get('ring') is not None else 9) for x in rs)*100:3.0f}cm z{max(x.get('freeZ', 0) for x in rs)*100:3.0f} stance {sorted(set(MODE.get(x['mode'], x['mode']) for x in rs))}")
 print()
 for k, v in fails.items(): print(f"MISS {k}: {len(v)}  e.g. {v[0]}")
 print(("PASS" if not fails else "FAIL") + f": {LABEL} -> {OUT / (LABEL + '.json')}")

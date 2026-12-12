@@ -8,6 +8,7 @@ Usage (from welders-helper/): python -I tests/check_play_perf.py [--size=844x390
 Writes concepts/site/out/perf_<label>.json and prints a summary; with --max-* it passes or fails on them."""
 import sys, pathlib, threading, functools, http.server, socketserver, time, json
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import cdn_cache
 sys.stdout.reconfigure(encoding="utf-8")
 root = pathlib.Path(__file__).resolve().parent.parent / "concepts"; out = root / "site" / "out"; out.mkdir(exist_ok=True)
 opt = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--"))
@@ -30,7 +31,7 @@ def frame_cost(pg, secs=5):
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-        ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=True, is_mobile=True)
+        ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=True, is_mobile=True); cdn_cache.use(ctx)
         pg = ctx.new_page(); cdp = ctx.new_cdp_session(pg)
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:200]))
         net = {"bytes": 0, "requests": 0}
