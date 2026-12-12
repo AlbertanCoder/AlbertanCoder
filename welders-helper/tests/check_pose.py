@@ -16,7 +16,7 @@ Plays the root and the hot pass (the test helper does your jobs) and measures Gr
   fade       no screen fade (the side change is walked, in view)
   pipe       no hand, forearm, head, chest, hood shell, thigh or shin inside the pipe
 
-Usage (from welders-helper/): python -I tests/check_pose.py [--label=after] [--jobs=root,hot] [--photos] [--look=0|1] [--clamp=notack: the root with the no-tack clamp on]
+Usage (from welders-helper/): python -I tests/check_pose.py [--label=after] [--jobs=root,hot] [--photos] [--look=0|1] [--clamp=notack: the root with the no-tack clamp on] [--role=welder: you're Griff, the root run by the thumb bot (play/runrod.js)]
   -> concepts/site/out/pose_check/<label>.json (+ photos at the top, side and bottom: front, side and hands views, with --photos)
 Exit code 1 if any mark is missed."""
 import pathlib, threading, functools, http.server, socketserver, sys, json, math, time
@@ -28,7 +28,7 @@ root = pathlib.Path(__file__).resolve().parent.parent / "concepts"; OUT = root /
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 socketserver.ThreadingTCPServer.daemon_threads = True; srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
-BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=3&shift=day" + (f"&look={ARGS['look']}" if ARGS.get("look") else "") + ("&clamp=notack" if ARGS.get("clamp") == "notack" else "")  # --look=0 realistic, 1 comic (the game's default)
+BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=3&shift=day" + (f"&look={ARGS['look']}" if ARGS.get("look") else "") + ("&clamp=notack" if ARGS.get("clamp") == "notack" else "") + ("&role=welder" if ARGS.get("role") == "welder" else "")  # --look=0 realistic, 1 comic (the game's default)
 # one sample: everything measured on Griff this frame
 M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Quaternion(),D=180/Math.PI,G=__W.G,g=CREW_S.byId.griff,B=g.bones,wp=b=>b.getWorldPosition(V()),wq=b=>b.getWorldQuaternion(Qt());
  const sk=g.body.skeleton;if(!g._bind){g._bind={};sk.bones.forEach((b,i)=>{const p=V(),q=Qt(),s=V();new T.Matrix4().copy(sk.boneInverses[i]).invert().decompose(p,q,s);g._bind[b.name]={p,q}})}const bd=g._bind;
@@ -83,9 +83,10 @@ try:
             ctx = b.new_context(viewport={"width": 700, "height": 700}); cdn_cache.use(ctx); pg = ctx.new_page(); errs = []
             pg.on("console", lambda m: m.type == "error" and errs.append(m.text)); pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.goto(BASE + f"&at={job}"); pg.wait_for_function("window.ready===true", timeout=300000); E = pg.evaluate
-            pg.locator("#uiTitle .uiB.main").click(); E("tick(.05,40,false)&&0"); E("__P.put(.85,-.55,Math.PI/2)"); E("tick(.05,40,false)&&0")
-            if job == "root": E("__P.act()"); E("tick(.05,20,false)&&0"); E("__W.G.bot=1")
-            else: E("AMPS.amps=180;__HP.H.ph='ready';__HP.start()"); E("tick(.05,20,false)&&0"); E("__HP.bot(1)")
+            pg.locator("#uiTitle .uiB.main").click(); E("tick(.05,40,false)&&0")
+            if ARGS.get("role") == "welder" and job == "root": E("__W.bot(1);" + ("RUNROD.active=()=>false;" if "nothumb" in ARGS else "") + "__W.enter()"); E("tick(.05,20,false)&&0")  # the thumb bot runs the rod (--nothumb: Griff's own travel, for a baseline)
+            elif job == "root": E("__P.put(.85,-.55,Math.PI/2)"); E("tick(.05,40,false)&&0"); E("__P.act()"); E("tick(.05,20,false)&&0"); E("__W.G.bot=1")
+            else: E("__P.put(.85,-.55,Math.PI/2)"); E("tick(.05,40,false)&&0"); E("AMPS.amps=180;__HP.H.ph='ready';__HP.start()"); E("tick(.05,20,false)&&0"); E("__HP.bot(1)")
             took, rows, rod, last = set(), [], 0, None
             for f in range(14000):
                 E("tick(.05,1,false)&&0"); pp = E(POP); ph = pp.get("ph")

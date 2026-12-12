@@ -10,6 +10,7 @@ const UI=window.UI={on:true,screen:'title'};
 // ---------- settings, kept on this device
 const SET=Object.assign({sound:true,look:1,third:false,fps:false},(()=>{try{return JSON.parse(localStorage.getItem('wh-settings')||'{}')}catch(e){return{}}})());
 const GAPS={'1/16':1.6,'3/32':2.4,'1/8':3.2};// the root gap you set it to, in mm
+PLAY.level=()=>{const q=new URLSearchParams(location.search).get('level');return q==='journeyman'||q==='apprentice'?q:SET.level==='journeyman'?'journeyman':'apprentice'};/* Settings > Welding; ?level= for tests */
 PLAY.gapMM=()=>GAPS[SET.gap]||1.6;PLAY.gapName=()=>(GAPS[SET.gap]?SET.gap:'1/16')+'"';
 function save(){try{localStorage.setItem('wh-settings',JSON.stringify(SET))}catch(e){}}
 function apply(){PLAY.lookMul=SET.look;document.body.classList.toggle('comic',!!(window.LOOK&&LOOK.n));if(window.SITE_SOUND&&SITE_SOUND.setVol)SITE_SOUND.setVol(SET.sound?1:0);
@@ -195,6 +196,12 @@ function settings(box,done){const rows=div('','uiPanel');
   for(const[k,t]of[['comic','Comic book'],['real','Realistic']]){const b=document.createElement('button');b.className='uiTog';b.textContent=t;b.dataset.k=k;bs.push(b);w.appendChild(b);
    b.addEventListener('click',e=>{e.stopPropagation();SET.art=k;save();if(window.LOOK)LOOK.set(k==='comic'?1:0);apply();paint()})}
   paint();r.appendChild(w);rows.appendChild(r)}
+ {// welding (Shad 12 Dec): Apprentice (wider windows, the HOT/COLD meter, your helper calls it) or Journeyman (real tolerances, read the puddle)
+  const r=div('<span>Welding<br><small style="font-weight:500;color:#9aa3ad">Journeyman: real tolerances, no meter.</small></span>','uiRow'),w=div('','uiSeg'),bs=[];
+  const paint=()=>{for(const b of bs)b.classList.toggle('on',b.dataset.k===PLAY.level())};
+  for(const[k,t]of[['apprentice','Apprentice'],['journeyman','Journeyman']]){const b=document.createElement('button');b.className='uiTog';b.textContent=t;b.dataset.k=k;bs.push(b);w.appendChild(b);
+   b.addEventListener('click',e=>{e.stopPropagation();SET.level=k;save();paint()})}
+  paint();r.appendChild(w);rows.appendChild(r)}
  {// graphics: light (phones) or the full look; changing it restarts the page
   const r=div('<span>High graphics<br><small style="font-weight:500;color:#9aa3ad">Glow, shadows, the whole crew. Restarts the game.</small></span>','uiRow'),b=document.createElement('button');b.className='uiTog';
   const hi=window.GFX!=='low';b.classList.toggle('on',hi);b.textContent=hi?'On':'Off';
@@ -231,7 +238,7 @@ JOBDEF.tack={get t(){return PLAY.welder()?'Tack it':'Help Griff tack it'},has:()
 JOBDEF.bays={get t(){return PLAY.welder()?'Root between the bars':'Help Griff root the bays'},has:()=>!!window.__TK&&PLAY.JOBS.includes('bays'),on:()=>__TK.on(),s:()=>JOBDEF.root.s(),walk:'Back to the joint. Root goes in between the clamp bars first.',
  ban:r=>`${r.bays||4} bays rooted`+(r.faults&&r.faults.length?` · rough at ${[...new Set(r.faults.map(f=>f.clock))].slice(0,2).join(', ')} o'clock`:', all good')};
 JOBDEF.root={get t(){return PLAY.welder()?'Run the root':'Help Griff on the root'},has:()=>!!window.__W,on:()=>{const p=__W.G.ph;return p!=='idle'&&p!=='done'},
- s:()=>__W.G.gm?({rod:'Your helper\'s bringing you a rod.',strike:'Hood down.',stub:'Your helper\'s knocking your stub out.',final:'Your helper\'s knocking your stub out.',feather:'Your helper\'s feathering your stop.',switch:'Over to the far side.'}[__W.G.ph]||'Watch your puddle. The eye button flips to over your shoulder.'):({stub:'Catch his hot stub when he holds it out. Tap it.',final:'Catch his hot stub when he holds it out. Tap it.',rod:'Hand him a rod, butt first: drag it from the can to his glove.',feather:(TOUCH?'Circle your finger':'Drag round')+' on the stop to feather it.',clamp:'Halfway: knock the clamp off. Tap it.',switch:'Over to the other side.'})[__W.G.ph]||'Watch the puddle. Be ready when he calls "Rod!"',
+ s:()=>__W.G.gm?((window.WELD&&WELD.TH&&WELD.TH())?({strike:'Thumb on the green ring, then drag it down the joint. Not too slow, not too fast.',lift:'Arc\'s out. Thumb back on your crater, quick.',weld:PLAY.level&&PLAY.level()==='journeyman'?'Read the puddle. Lift your thumb to stop.':'Keep the meter green. Lift your thumb to stop.'}[__W.G.ph]):null)||({rod:'Your helper\'s bringing you a rod.',strike:'Hood down.',stub:'Your helper\'s knocking your stub out.',final:'Your helper\'s knocking your stub out.',feather:'Your helper\'s feathering your stop.',switch:'Over to the far side.'}[__W.G.ph]||'Watch your puddle. The eye button flips to over your shoulder.'):({stub:'Catch his hot stub when he holds it out. Tap it.',final:'Catch his hot stub when he holds it out. Tap it.',rod:'Hand him a rod, butt first: drag it from the can to his glove.',feather:(TOUCH?'Circle your finger':'Drag round')+' on the stop to feather it.',clamp:'Halfway: knock the clamp off. Tap it.',switch:'Over to the other side.'})[__W.G.ph]||'Watch the puddle. Be ready when he calls "Rod!"',
  walk:'Back to the joint. Griff\'s ready to strike.',ban:r=>r.faults&&r.faults.length?`${r.faults.length} spot${r.faults.length>1?'s':''} for the X-ray to find`:'clean root, both sides'};
 for(const n of['rootgrind','hot','brush1','fill','brush2','cap','buffcap','mark'])JOBDEF[n]={t:n,has:()=>!!(window.__W&&__W.jobs&&__W.jobs[n]),on:()=>__W.jobs[n].on(),s:()=>__W.jobs[n].hint(),bar:()=>__W.jobs[n].bar&&__W.jobs[n].bar(),walk:'',ban:r=>r.line?'':''};
 const SPOTS=(a,ok,bad)=>a&&a.length?`${bad} at ${a.slice(0,4).join(', ')} o'clock`:ok;

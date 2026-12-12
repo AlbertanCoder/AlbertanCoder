@@ -1,0 +1,88 @@
+"""The root by thumb, in the welder role (play/runrod.js). Shad, 12 Dec: "you run the rod with your finger, if you're too slow or
+don't use technique you'll blow the root". The thumb bot gives the same touches a thumb does (down on the green ring, drag along the
+joint, lift), at six levels of technique, on both Settings levels (Apprentice, Journeyman), and the root has to come out the way a
+welder would expect:
+  good   : a clean root at both levels, the rod tip a thumb's width (LEAD px) ahead of the thumb
+  lazy   : 0.6 of the right pace: fine for an apprentice, blows through for a journeyman
+  slow   : 0.45 of the pace: burn-throughs (bt, "too slow") at both
+  fast   : 2.3 times the pace: lack of fusion (lof, "too fast") at both
+  wander : 3.5 mm off the centre of the gap: lof, "wandered onto the bevel"
+  late   : lifts mid-rod and waits 7.5 s: one cold tie-in (tie, "crater went cold"), nothing else
+Also: the green ring shows before the strike; the HOT/COLD meter shows for the apprentice only; the hood is clear until the arc lights
+(you have to see where to put your thumb) and dark under the arc. Every fault lands in PLAY.job.root.faults (the end card, the hot
+pass and Dylan read it there).
+Usage (from welders-helper/): python -I tests/check_runrod.py [--only=good,slow] [--levels=apprentice,journeyman]
+ -> concepts/site/out/runrod/ (the ring, mid-root and side 2 pictures for each run)"""
+import sys, pathlib, threading, functools, http.server, socketserver, time, json
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import cdn_cache
+sys.stdout.reconfigure(encoding="utf-8")
+root = pathlib.Path(__file__).resolve().parent.parent / "concepts"; OUT = root / "site" / "out" / "runrod"; OUT.mkdir(parents=True, exist_ok=True)
+opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--"))
+ONLY = opt.get("only", "good,lazy,slow,fast,wander,late").split(","); LEVELS = opt.get("levels", "apprentice,journeyman").split(",")
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+socketserver.ThreadingTCPServer.daemon_threads = True
+srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at=root&shift=day&role=welder"
+fails = []
+def ok(c, msg): print(("ok  " if c else "FAIL"), msg, flush=True); c or fails.append(msg)
+ST = """(()=>{const G=__W.G,R=RUNROD.RR,sp=G.ph==='weld'&&R.pid!=null?RUNROD.spots():null,cs=id=>getComputedStyle(document.getElementById(id)).display;
+ return{ph:G.ph,side:G.side,u:G.u,t:G.t,down:R.down,hood:__W.hood(),arc:WELD.arcOn(),faults:G.faults.map(f=>f.kind+'@'+f.clock+':'+f.why),
+  lead:sp?Math.hypot(sp.tip[0]-R.tx,sp.tip[1]-R.ty):null,meter:cs('rrM'),ring:cs('rrR'),
+  root:PLAY.job.root?PLAY.job.root.faults.map(f=>f.kind+'@'+f.clock+':'+f.why):null}})()"""
+def run(p, mode, level):
+    errs = []
+    b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); cdn_cache.use(ctx); pg = ctx.new_page()
+    pg.on("console", lambda m: m.type == "error" and errs.append(m.text)); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(URL + f"&level={level}"); pg.wait_for_function("window.ready===true", timeout=300000); E = pg.evaluate
+    shot = lambda n: (E("tick(.05,1,true)&&0"), pg.screenshot(path=str(OUT / f"{level}_{mode}_{n}.png")))
+    pg.locator("#uiTitle .uiB.main").tap(); E("tick(.05,10,false)&&0")
+    E("__W.bot(1);RUNROD.bot('off');__W.enter()")  # the bot held back until the ring's up, for its picture
+    ring = clear = False
+    for i in range(800):
+        E("tick(.05,1,false)&&0"); s = E(ST)
+        if s["ph"] == "strike" and s["ring"] == "block": ring = True; clear = s["hood"] < .1; shot("ring"); break
+    E(f"RUNROD.bot('{mode}')")
+    leads, hoods, meter, ring2, shots, t0 = [], [], False, False, set(), time.time()
+    while True:
+        E("tick(.05,2,false)&&0"); s = E(ST)
+        if s["ph"] == "lift" and s["ring"] == "block": ring2 = True
+        if s["ph"] == "weld" and s["down"]:
+            meter = meter or s["meter"] == "block"
+            if s["arc"]: hoods.append(s["hood"])
+            if s["lead"] is not None and s["u"] > .02: leads.append(s["lead"])
+            for name, side, u in (("mid", 1, .3), ("side2", 2, .5)):
+                if name not in shots and s["side"] == side and s["u"] > u: shots.add(name); shot(name)
+        if s["root"] is not None: break
+        if s["t"] > 900 or time.time() - t0 > 1500: print("   stuck at", json.dumps({k: s[k] for k in ("ph", "side", "u", "t")})); break
+    s = E(ST); b.close(); return s, leads, hoods, ring, clear, ring2, meter, errs
+with sync_playwright() as p:
+    for level in LEVELS:
+        for mode in ONLY:
+            s, leads, hoods, ring, clear, ring2, meter, errs = run(p, mode, level)
+            f = s["faults"]; kinds = [x.split("@")[0] for x in f]; tag = f"{level} {mode}"
+            print(f"-- {tag}: {s['ph']} side {s['side']} u {s['u']:.2f} t {s['t']:.0f} s | {len(f)} faults {sorted(set(kinds))}")
+            ok(not errs, f"{tag}: no console errors {errs[:3]}")
+            ok(ring, f"{tag}: the green ring showed where to strike"); ok(clear, f"{tag}: the hood clear before the strike (you can see where to put your thumb)")
+            ok(meter == (level == "apprentice"), f"{tag}: the meter {'showed' if level == 'apprentice' else 'stayed off'} while welding")
+            ok(bool(hoods) and sum(h > .9 for h in hoods) / len(hoods) > .9, f"{tag}: hood dark under the arc ({sum(h > .9 for h in hoods)} of {len(hoods)})")
+            ok(s["root"] is not None and sorted(s["root"]) == sorted(f), f"{tag}: the root finished and kept every fault")
+            if f: ok(all(c in range(1, 13) for c in (int(x.split("@")[1].split(":")[0]) for x in f)), f"{tag}: fault clocks are clock hours")
+            if mode == "good":
+                ok(not f, f"{tag}: a clean root")
+                ok(bool(leads) and max(abs(l - 56) for l in leads) < 12, f"{tag}: tip 56 px ahead of the thumb (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
+                ok(100 < s["t"] < 260, f"{tag}: root time {s['t']:.0f} s")
+            elif mode == "lazy":
+                if level == "apprentice": ok(not f, f"{tag}: a bit slow is still a clean root for an apprentice")
+                else: ok(f and set(kinds) == {"bt"}, f"{tag}: a bit slow blows through for a journeyman")
+            elif mode == "slow": ok(f and set(kinds) == {"bt"} and all("too slow" in x for x in f), f"{tag}: burn-throughs only")
+            elif mode == "fast": ok(f and set(kinds) == {"lof"} and all("too fast" in x for x in f), f"{tag}: lack of fusion only")
+            elif mode == "wander": ok(any("wandered" in x for x in f) and set(kinds) <= {"lof", "bt"}, f"{tag}: wandered onto the bevel")
+            elif mode == "late":
+                ok(kinds == ["tie"] and "went cold" in f[0], f"{tag}: one cold tie-in, nothing else")
+                if level == "apprentice": ok(ring2, f"{tag}: the ring came back while the arc was out")
+srv.shutdown()
+print("PASS" if not fails else f"FAIL: {len(fails)}: {fails}")
+sys.exit(1 if fails else 0)
