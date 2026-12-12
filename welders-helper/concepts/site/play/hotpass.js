@@ -62,7 +62,7 @@ function step(dt){if(!built||H.ph==='done')return;const W=window.WELD,RG=window.
  if(H.bot!=null&&!PLAY.tool){if(H.ph==='amps'&&window.AMPS){AMPS.A.bot=H.bot;amps()}else if(H.ph==='ready')start()}
  if(H.ph!=='weld')return;const G=W.G;
  if(!H.struck&&G.ph==='weld'){H.struck=true;H.hotAt=RG?RG.clock():0;
-  if(H.hotAt>LIMIT){PLAY.say("Griff: That's way past five minutes. Root's sat there cooling. Fuck.",4);window.DYLAN&&DYLAN.strike('slow')}}
+  if(H.hotAt>LIMIT){PLAY.say(W.G.gm?"Helper: That's way past five minutes, Griff. Root's sat there cooling.":"Griff: That's way past five minutes. Root's sat there cooling. Fuck.",4);window.DYLAN&&DYLAN.strike('slow')}}
  // a spot ground paper thin: the hot pass blows through it (Griff hollers, a burst out the back)
  if(G.ph==='weld'&&RG&&RG.thinAt){const ph=W.phAt(G.side,G.u),c=RG.thinAt(ph);if(c&&!H.thin[c]){H.thin[c]=1;PLAY.say(`Griff: Fuck! It's thin at ${c}, I'm blowing through!`,3);
   const p=W.arcPoint(new THREE.Vector3());W.emit(p,new THREE.Vector3(Math.sin(ph),Math.cos(ph),-.3),1,3,40)}}}
