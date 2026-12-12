@@ -23,6 +23,7 @@ function spot(n){const F=window.__F;
  if(n==='fit'||n==='hilo'||n==='preheat')return{...JOINT,stand:{x:.85,z:.35}};
  if(n==='amps')return welder();
  if(n==='hot'&&window.__HP&&__HP.H.ph==='amps')return welder();
+ if((n==='rootgrind'||n==='brush1')&&PLAY.welder&&PLAY.welder())return null;// the welder role: your helper's job, nowhere for you to go
  if(n==='tack'||n==='unclamp'||n==='root'||n==='rootgrind'||n==='hot'||n==='brush1')return JOINT;
  return null}
 function build(){const T=THREE,mat=new T.MeshBasicMaterial({color:0xff8a2a,fog:false,transparent:true,opacity:.9,depthWrite:false});

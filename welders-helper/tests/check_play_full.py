@@ -250,9 +250,22 @@ try:
             bot_job("unclamp", None, "__F.bot('unclamp',1)", n=60); T(60); shot("6b_clamp_off")
             ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
         # ---------- 6. grind the root inside the 5 minutes, Griff's hot pass, wire-brush the slag
-        bot_job("rootgrind", None, "__RG.bot(1)", n=400); shot("7_rootgrind")
+        def helper_does(job, mode, word):  # the welder role: your helper does it on his own, nothing comes into your hands
+            for i in range(600):
+                if pg.evaluate(f"!!(__RG.G.cw&&__RG.G.cw.drive&&__RG.G.mode==='{mode}')") or pg.evaluate(f"!!PLAY.job.{job}"): break
+                T(10)
+            busy = pg.evaluate(f"!!(__RG.G.cw&&__RG.G.cw.drive&&__RG.G.mode==='{mode}')&&!PLAY.tool&&getComputedStyle(document.getElementById('rgpanel')).display==='none'")
+            card = pg.evaluate("(document.getElementById('uiJob')||{}).textContent||''")
+            ok(busy and word in card, f"your helper {word} it, nothing in your hands (card {card[:60]!r})"); shot(f"7a_helper_{mode}")
+            r = bot_job(job, None, "0", n=600); ok(r.get("by") == "helper", f"{job} was the helper's ({r.get('line')!r})")
+            ok(pg.evaluate("CREW_S.byId.griff.me===true&&!__RG.G.on"), "you're still Griff, the grinder never in your hands")
+        if WELDER: helper_does("rootgrind", "grind", "grinding")
+        else: bot_job("rootgrind", None, "__RG.bot(1)", n=400)
+        shot("7_rootgrind")
         bot_job("hot", None, "__HP.bot(1)", n=500); shot("8_hot")
-        bot_job("brush1", None, "__BR.bot(1)", n=300); shot("9_brush")
+        if WELDER: helper_does("brush1", "brush", "brushing")
+        else: bot_job("brush1", None, "__BR.bot(1)", n=300)
+        shot("9_brush")
         T(200)
         ok(pg.evaluate("(()=>{const e=document.getElementById('endcard');return!!e&&e.style.display==='flex'})()"), "the end screen comes up")
         shot("5_end")
