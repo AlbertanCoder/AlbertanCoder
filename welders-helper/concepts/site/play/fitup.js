@@ -41,9 +41,13 @@ const ZJ=-.07;// the joint-side ring (the hi-lo wedge and jack screw go under it
 const G={job:null,ph:null,on:false,dir:1,glide:0,t:0,t0:{},kind:null,carry:false,placed:false,hz:0,tries:0,open:0,lev:1,shutDone:false,biteT:0,
  d:{x:0,y:0},ov:{a:.35,p:0},gp:{gm:1.3,ga:.7,t:HP},w:0,wAt:null,wk:'spacing',pull:0,pulling:false,blows:0,misses:0,hard:0,wrong:{},overSaid:false,
  hw:null,hiBlows:0,turns:0,doneT:0,setT:0,stubFails:0,stub:{ph:HP,seen:new Array(12).fill(null)},
- camPh:HP,said:{},anim:null,ham:null,endT:0,bot:null,inited:false,needClampUp:false};
+ camPh:HP,said:{},anim:null,ham:null,endT:0,bot:null,inited:false,needClampUp:false,baked:[]};// baked: wedges knocked out (the locked clamp holds what they set) and hard-blow jolts
 const hiloAt=ph=>G.d.x*Math.sin(ph)+G.d.y*Math.cos(ph)+G.ov.a*Math.cos(2*(ph-G.ov.p));// + the joint sits high there
-const gapAt=ph=>G.gp.gm-G.gp.ga*Math.cos(ph-G.gp.t)+(G.wAt==null?0:G.w*(G.wk==='hilo'?2.6:1)*(.45+.55*Math.cos(ph-G.wAt)));// a wedge opens it there (the thick hi-lo wedge far more)
+function gapCoef(){let c0=G.gp.gm,c1=-G.gp.ga*Math.cos(G.gp.t),s1=-G.gp.ga*Math.sin(G.gp.t);// gap(ph) = c0 + c1 cos ph + s1 sin ph (mm)
+ const add=(a,w)=>{c0+=.45*w;c1+=.55*w*Math.cos(a);s1+=.55*w*Math.sin(a)};// a wedge opens it most at its clock, a little all round
+ for(const b of G.baked)add(b.a,b.w);if(G.wAt!=null)add(G.wAt,G.w*(G.wk==='hilo'?2.6:1));return{c0,c1,s1}}// the fat hi-lo wedge opens it far more
+const gapAt=ph=>{const g=gapCoef();return g.c0+g.c1*Math.cos(ph)+g.s1*Math.sin(ph)};
+const tightest=()=>{let v=9,at=0;for(let i=0;i<48;i++){const ph=i*TAU/48,g=gapAt(ph);if(g<v){v=g;at=ph}}return{v,at}};
 const by12=f=>Array.from({length:12},(_,i)=>+f(i*TAU/12).toFixed(1));
 function worst(){let w=0,at=0;for(let i=0;i<48;i++){const ph=i*TAU/48,v=Math.abs(hiloAt(ph));if(v>w){w=v;at=ph}}return{w,at}}
 function highest(){let v=-9,at=0;for(let i=0;i<48;i++){const ph=i*TAU/48,h=hiloAt(ph);if(h>v){v=h;at=ph}}return{v,at}}// where the joint sits highest: the side to push
@@ -111,7 +115,7 @@ const JT={on:false,f:0,p0:V(0,0,0),q0:new THREE.Quaternion()};
 const _m=new THREE.Matrix4(),_mi=new THREE.Matrix4(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_v=V(0,0,0),_w=V(0,0,0),_u=V(0,0,0),_s=V(1,1,1),_o=new THREE.Object3D();
 function startJoint(){const J=window.NEXTJ;if(!J)return;J.updateMatrixWorld(true);J.matrixWorld.decompose(JT.p0,JT.q0,_s);JT.on=true}
 function jointVis(){const J=window.NEXTJ;if(!JT.on||!J||!J.parent)return;JT.f=G.shutDone?1:sm(G.lev);
- const wv=G.wAt==null?0:G.w*(G.wk==='hilo'?2.6:1),wa=G.wAt||0,ga=G.gp.ga,tt=G.gp.t,c0=G.gp.gm+.45*wv,c1=-ga*Math.cos(tt)+.55*wv*Math.cos(wa),s1=-ga*Math.sin(tt)+.55*wv*Math.sin(wa);
+ const{c0,c1,s1}=gapCoef();
  // the end face tips so the gap round it is c0 + c1 cos + s1 sin (mm), and shifts by the hi-lo
  _q.setFromUnitVectors(_w.set(0,0,1),_v.set(s1/(1000*PR),c1/(1000*PR),1).normalize());
  const z0=window.NEXTJ_Z0||0,pT=_u.set(0,-PY,-z0).applyQuaternion(_q).add(_w.set(G.d.x/1000,PY+G.d.y/1000,-c0/1000));
@@ -227,7 +231,7 @@ function introGap(){if(G.wAt!=null)return;const tt=G.gp.t;sayOnce('gapin',`Kurt:
 function setWedge(ph,k){if(k==='jack'){wrong('jackGap');say("Kurt: A jack screw won't go in the gap, bud. Spacing wedge.",3.5);return}
  const a=gapSlot(ph);if(G.wAt!=null&&Math.abs(wrapA(a-G.wAt))<.01&&G.wk===k)return;const moved=G.wAt!=null;G.wAt=a;G.wk=k;G.w=0;G.pull=0;G.overSaid=false;G.ph='hammer';SND.back(.4);
  if(k==='hilo'){wrong('hiloGap')}
- if(Math.abs(wrapA(a-G.gp.t))>Math.PI/3)say("Kurt: That's the open side. Set it where she's tight.",3.5);else if(!moved)say("Kurt: Good. Now give 'er a few taps. 4-pounder to drive it, ball-peen to trim.",3.5)}
+ if(Math.abs(wrapA(a-tightest().at))>Math.PI/3)say("Kurt: That's the open side. Set it where she's tight.",3.5);else if(!moved)say("Kurt: Good. Now give 'er a few taps. 4-pounder to drive it, ball-peen to trim.",3.5)}
 function blow(kind,s,at){const k=tool()||'drill',m=HK[k]??1;G.ham={t:0,kind,at:at||null};const a=G.wAt;
  if(kind==='drive'){let dw=(.08+.32*s)*m;if(k==='drill'&&s>.85){dw+=.3;G.hard++;sayOnce('hard',"Kurt: Easy! Tap 'er, don't kill 'er.",3)}G.w=Math.min(3.2,G.w+dw);G.blows++;const g=gapAt(a);(g<GLO()+.1?SND.tink:SND.thunk)(s);
   if(G.wk==='hilo'&&!G.said.hilogap){G.said.hilogap=1;say("Kurt: That's a hi-lo wedge, bud! Way too fat for the gap. You've blown 'er wide open.",4.5)}
@@ -242,6 +246,7 @@ function stubRead(){const s=G.stub,k=((Math.round(s.ph/(TAU/12))%12)+12)%12;if(M
   G.stubFails++;say(`Kurt: ${tight.length?'Tight at '+cs(tight):''}${tight.length&&loose.length?', loose at ':loose.length?'Loose at ':''}${loose.length?cs(loose):''}. ${loose.length&&!tight.length?'Back that wedge off a touch.':"Give 'er another tap."}`,4);G.ph='hammer'}}
 function knockOut(s){if(G.pulling)return;G.pulling=true;G.pull=0;SND.back(s);G.ham={t:0,kind:'side',at:null}}
 function finishFit(){const r={kind:G.kind,target:gapT(),byClock:by12(gapAt),blows:G.blows,misses:G.misses,hard:G.hard,wedge:G.wk,wedgeAt:clockOf(G.wAt),time:Math.round(G.t-G.t0.fit)};
+ G.baked.push({a:G.wAt,w:G.w*(G.wk==='hilo'?2.6:1),k:G.wk});G.wAt=null;G.w=0;G.pull=0;G.pulling=false;// it's out: the locked clamp holds the gap it set
  const bad=r.byClock.some(g=>gapKind(g)!=='good');r.line=bad?"Kurt: Gap's off in spots. Griff'll have something to say.":G.misses?`Kurt: Locked, ${gapName()} gap all round. Watch where that hammer lands, though.`:`Kurt: Locked, ${gapName()} gap all round.`;
  PLAY.job.fit=r;say(r.line,4);G.ph='fin';G.endT=2.2}
 // --- hilo: the hi-lo wedge, the jack screw, the hammer on the pipe
@@ -252,10 +257,11 @@ function push(a,mm){const before=hiloAt(a);G.d.x-=mm*Math.sin(a);G.d.y-=mm*Math.
  if(mm>0&&before<-.3){wrong('lowSide');sayOnce('low'+clockOf(a),"Kurt: Other side. That's your low side; you're making it worse.",3.5)}
  if(mm>0&&before>.2&&hiloAt(a)<-.6)sayOnce('past'+clockOf(a),"Kurt: Too much! You've pushed 'er past. She's low there now.",3.5)}
 function hiBlow(kind,s){const k=tool(),m=HK[k]??1,a=G.hw.a;G.ham={t:0,kind,at:null};G.hiBlows++;
- if(kind==='drive'){let mm=(.25+.6*s)*m;if(k==='drill'&&s>.85){mm+=.6;G.hard++;sayOnce('hardhi',"Kurt: Easy on 'er!",2.5)}G.hw.dep+=mm;push(a,mm);(Math.abs(hiloAt(a))<.6?SND.thunk:SND.tink)(s)}
+ if(kind==='drive'){let mm=(.25+.6*s)*m;if(k==='drill'&&s>.85){mm+=.6;G.hard++;jolt(a);sayOnce('hardhi',"Kurt: Easy on 'er!",2.5)}G.hw.dep+=mm;push(a,mm);(Math.abs(hiloAt(a))<.6?SND.thunk:SND.tink)(s)}
  else{const mm=Math.min(G.hw.dep,(.2+.3*s)*Math.max(m,.4));G.hw.dep-=mm;push(a,-mm);SND.back(s)}}
-function tapLine(at,s){const k=tool(),m=HK[k]??1,a=clockAt(at);let mm=(.3+.7*s)*m;if(k==='drill'&&s>.85){mm+=.5;G.hard++}G.hiBlows++;G.ham={t:0,kind:'drive',at};SND.thud(s);push(a,mm);
+function tapLine(at,s){const k=tool(),m=HK[k]??1,a=clockAt(at);let mm=(.3+.7*s)*m;if(k==='drill'&&s>.85){mm+=.5;G.hard++;jolt(a)}G.hiBlows++;G.ham={t:0,kind:'drive',at};SND.thud(s);push(a,mm);
  sayOnce('tapline',"Kurt: That's it, knock 'er into line. Easy blows.",3)}
+function jolt(a){G.baked.push({a,w:-.5,k:'jolt'})}// a hard blow with the 4-pounder knocks the gap tight there: Griff will find it
 function jackBy(turn){if(!G.hw||G.hw.k!=='jack')return;const mm=Math.max(-G.hw.dep,KH*turn);if(Math.abs(mm)<1e-5)return;G.hw.dep+=mm;push(G.hw.a,mm);G.turns+=Math.abs(turn);
  if(Math.floor(G.hw.dep*4)!==Math.floor((G.hw.dep-mm)*4))SND.click(0)}
 function finishHilo(){const w=worst(),ok=w.w<HOK;
@@ -264,12 +270,34 @@ function finishHilo(){const w=worst(),ok=w.w<HOK;
   hard:G.hard,wrong:Object.assign({},G.wrong),line,time:Math.round(G.t-(G.t0.hilo||0))};
  say(line,4.5);G.ph='fin';G.endT=2.2;G.needClampUp=true}
 function doneBtn(){if(G.ph==='hilo'&&worst().w<HMAX)finishHilo();else if(G.ph==='hammer'&&G.wAt!=null)startStub();else if(G.ph==='stub')G.ph='hammer'}
+// ---------- Griff's check: once his amps are set he reads your fit-up at every clock before he strikes. Out the first time: he calls it and
+// that job opens again (nothing after his amps till it's fixed). Out the second time: he welds it, and each bad clock goes into the root's
+// faults (play/weld.js) and onto the end card. PLAY.job.fitup = {ok, checks, faults:[{clock, kind 'lof'|'bt'|'hilo', why}], card}
+const CHK={n:0,on:false,t:0,done:false,reopen:[]};
+const jobIx=n=>PLAY.JOBS.indexOf(n);
+PLAY.wait=n=>!CHK.done&&jobIx(n)>jobIx('amps')&&(CHK.on||CHK.reopen.some(h=>!PLAY.job[h]));// play.js ready(): hold the welding till it's checked
+function fitBad(){const tight=[],loose=[],hl=[];for(let i=0;i<12;i++){const ph=i*TAU/12,c=i||12,k=gapKind(gapAt(ph));if(k==='tight')tight.push(c);else if(k==='loose')loose.push(c);if(Math.abs(hiloAt(ph))>=HOK)hl.push(c)}
+ return{tight,loose,hl,bad:tight.length+loose.length+hl.length>0}}
+const clist=a=>a.slice(0,3).join(' and ');
+function checkStep(dt){if(CHK.done)return;
+ if(!CHK.on){if(PLAY.job.amps&&PLAY.job.fit&&PLAY.job.hilo&&!PLAY.tool&&!G.on){CHK.on=true;CHK.t=0;say(CHK.n?"Griff: Let's see it again.":"Griff: Hang on. Let me look at your fit-up before I strike.",3)}return}
+ CHK.t+=dt;if(CHK.t<3.5)return;CHK.on=false;const f=fitBad();
+ if(!f.bad){CHK.done=true;PLAY.job.fitup={ok:true,checks:CHK.n+1,faults:[],card:CHK.n?'fixed after Griff sent you back':'Griff passed it first look'};
+  say(CHK.n?"Griff: That's better. Now we weld.":`Griff: ${gapName()} gap, no hi-lo to speak of. That's a fit-up. Let's weld.`,3.5);return}
+ const bits=[],card=[];if(f.tight.length){bits.push(`gap's tight at ${clist(f.tight)}`);card.push(`tight at ${clist(f.tight)}`)}
+ if(f.loose.length){bits.push(`gap's wide open at ${clist(f.loose)}`);card.push(`open at ${clist(f.loose)}`)}if(f.hl.length){bits.push(`I've got hi-lo at ${clist(f.hl)}`);card.push(`hi-lo at ${clist(f.hl)}`)}
+ const said=bits.join(', ').replace(/^./,c=>c.toUpperCase());
+ if(CHK.n===0){CHK.n=1;const re=[];if(f.tight.length||f.loose.length)re.push('fit');if(f.hl.length)re.push('hilo');CHK.reopen=re;for(const j of re)delete PLAY.job[j];
+  say(`Griff: Whoa. ${said}. ${re.length>1?'Fix the gap, then the hi-lo.':re[0]==='fit'?'Fix that gap.':'Take it out.'} I'm not striking on that.`,5);return}
+ CHK.done=true;const faults=[];for(const c of f.tight)faults.push({clock:c,kind:'lof',why:'tight gap'});for(const c of f.loose)faults.push({clock:c,kind:'bt',why:'open gap'});
+ for(const c of f.hl)faults.push({clock:c,kind:'hilo',why:'hi-lo'});
+ PLAY.job.fitup={ok:false,checks:2,faults,card:'welded as it was: '+card.join(', ')};say(`Griff: Still no good. ${said}. Fine, I'll weld it. That's on you when the X-ray comes back.`,5)}
 // ---------- the camera: close on your hands at the clamp; for the wedges and the stub it swings round the joint to where you're working
 const LO=new THREE.PerspectiveCamera(),g0={p:V(0,0,0),q:new THREE.Quaternion()},g1={p:V(0,0,0),q:new THREE.Quaternion()};
 const portrait=()=>innerWidth<innerHeight;
 // where the camera sits for the work at the joint: off = how far round from the work (radians), r = out from the axis, z = along the pipe
 const CAM={gap:{off:.6,r:[.75,.6],z:[.3,.25],la:.2,lz:0},hilo:{off:.9,r:[.6,.5],z:[-.7,-.6],la:.1,lz:-.2}},hi_=()=>G.job==='hilo';
-function focus(){if(G.ph==='hilo')return G.hw?G.hw.a:worst().at;if(G.ph==='stub')return G.stub.ph;if(G.wAt!=null)return G.wAt;return G.gp.t}
+function focus(){if(G.ph==='hilo')return G.hw?G.hw.a:highest().at;if(G.ph==='stub')return G.stub.ph;if(G.wAt!=null)return G.wAt;return tightest().at}
 function camTarget(dt){const P=portrait();
  if(G.job==='pick'){// over the skid: upright, looking down its length (one clamp above the other); sideways, across it (side by side)
   const u=V(Math.cos(.4),0,-Math.sin(.4)),v=V(Math.sin(.4),0,Math.cos(.4));
@@ -337,7 +365,7 @@ function drawPanel(){const c=pctx,W=256,C=128;c.clearRect(0,0,W,W);const ph=G.ph
  if(ph==='stub'){const[x,y]=pt(G.stub.ph,90);c.fillStyle='#fff';c.beginPath();c.arc(x,y,10,0,7);c.fill()}
  let big,small;if(hl){const w=worst();if(G.hw){big=hiloAt(G.hw.a).toFixed(1);small='mm at '+clockHalf(G.hw.a)}else{big=w.w.toFixed(1);small='mm hi-lo'}}
  else if(ph==='stub'){big=G.stub.seen.filter(Boolean).length+'/12';small='checked'}
- else{const a=G.wAt!=null?G.wAt:G.gp.t;big=gapAt(a).toFixed(1);small='mm gap at '+clockOf(a)}
+ else{const a=G.wAt!=null?G.wAt:tightest().at;big=gapAt(a).toFixed(1);small='mm gap at '+clockOf(a)}
  c.fillStyle='#f3efe6';c.font='900 40px system-ui,sans-serif';c.fillText(big,C,C-8);c.font='700 17px system-ui,sans-serif';c.fillStyle='#c6cfe2';c.fillText(small,C,C+24)}
 function hint(){const ph=G.ph,mouse=!TOUCH,k=tool(),T_=mouse?'Click':'Tap',SW=mouse?'Drag':'Swipe';
  if(!G.on){if(PLAY.job.hang||!PLAY.ready('hang'))return'';return G.placed?'It\'s on. Set it over the joint.':G.carry?'Carry it to the joint.':'Pick a clamp off the skid.'}
@@ -391,6 +419,7 @@ function step(dt,t){if(!built)return;
  if(G.biteT>0){G.biteT-=dt;if(G.biteT<=0&&G.ph==='shut'){G.ph='wedge';introGap();PLAY.strip.show(null,picked)}}
  if(G.ph==='hilo'&&live){if(worst().w<HOK&&PT.id==null){G.doneT+=dt;if(G.doneT>.8)finishHilo()}else G.doneT=0}
  if(G.ph==='stub'&&live)stubRead();
+ checkStep(dt);
  if(G.pulling&&G.ph==='pull'){G.pull=Math.min(1,G.pull+dt/.7);if(G.pull>=1){G.pulling=false;finishFit()}}
  if(G.endT>0){G.endT-=dt;if(G.endT<=0)leave()}
  if(G.bot&&G.bot.job==='hang'&&G.carry&&!G.on&&!PLAY.tool)enter('hang');// the test helper walks it straight to the joint
@@ -412,7 +441,7 @@ function bot(dt){const b=G.bot,good=b.good;b.w=(b.w||0)-dt;const ph=G.ph,str=k=>
  else if(ph==='aim'){if(!good&&!b.miss){b.miss=1;place(.12);b.w=1}else{place(0);b.w=.5}}
  else if(ph==='aim2'){G.anim={t:0,dur:.45,...curPoseAnim()};G.tries++;G.hz=0;G.ph='set';G.setT=0;b.w=.5}
  else if(ph==='shut')leverBy(dt*1.4);
- else if(ph==='wedge'){str('spacing');b.w=.3;if(PLAY.strip.sel==='spacing'){setWedge(G.gp.t,'spacing');b.w=.4}}
+ else if(ph==='wedge'){str('spacing');b.w=.3;if(PLAY.strip.sel==='spacing'){setWedge(tightest().at,'spacing');b.w=.4}}
  else if(ph==='hammer'){const g=gapAt(G.wAt),T_=gapT();b.w=.35;
   if(!good&&!b.bev){str('drill');b.bev=1;blowBevel(.6,seam(G.wAt+.25,PR+.002));return}
   if(!good&&!b.od){str('drill');if(g<GHI()+.2)blow('drive',.95);else b.od=1;return}
@@ -424,6 +453,7 @@ function bot(dt){const b=G.bot,good=b.good;b.w=(b.w||0)-dt;const ph=G.ph,str=k=>
   if(!good&&!b.sp){b.sp=1;str('spacing');b.w=.8;return}// the usual mistakes: the spacing wedge, then the low side
   if(!good&&!b.low){str(k);b.w=.4;if(PLAY.strip.sel===k){setHw(k,highest().at+Math.PI);b.low=1}return}
   if(!good&&b.low===1){b.low=2;b.w=.5;if(k==='jack')jackBy(1);else{str('drill');hiBlow('drive',.5)}return}
+  if(!good&&b.low===2&&w.w>=HOK&&w.w<HMAX&&b.ge==null){b.ge=1;finishHilo();return}// calls it good enough: Griff's check catches it
   const hs=highest();
   if(!G.hw||Math.abs(wrapA(G.hw.a-slotOf(hs.at)))>.01&&hiloAt(G.hw.a)<.5){str(k);b.w=.3;if(PLAY.strip.sel===k){setHw(k,hs.at);b.w=.4}return}
   const v=hiloAt(G.hw.a),tap=()=>{str('drill');tapLine(seam(hs.at,jr(hs.at),-.15),.4);b.w=.4};
@@ -435,16 +465,17 @@ function bot(dt){const b=G.bot,good=b.good;b.w=(b.w||0)-dt;const ph=G.ph,str=k=>
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('fitup',e);return}STEPS.push(step);
  const k0=Q.get('clamp')==='notack'?'notack':'tack';
  if(PLAY.before&&PLAY.before('hang')){CG=CAGE[k0];CL=CG.root;G.kind=k0;PLAY.job.clampKind=k0;G.placed=true;G.carry=false;G.hz=0;G.lev=0;G.levV=0;PLAY.job.hang={skipped:true,kind:k0}}
- if(PLAY.before&&PLAY.before('fit')){initFit();G.lev=1;G.levV=1;G.shutDone=true;G.d.x*=.5;G.d.y*=.5;G.ov.a*=.5;JT.on=true;JT.f=1;G.wAt=gapSlot(G.gp.t);G.wk='spacing';G.w=1;G.pull=1;
+ if(PLAY.before&&PLAY.before('fit')){initFit();G.lev=1;G.levV=1;G.shutDone=true;G.d.x*=.5;G.d.y*=.5;G.ov.a*=.5;JT.on=true;JT.f=1;G.baked.push({a:gapSlot(G.gp.t),w:1,k:'spacing'});
   PLAY.job.fit={skipped:true,kind:k0,byClock:by12(gapAt),line:''}}
+ if(PLAY.before&&PLAY.before('amps'))CHK.done=true;// started past his check
  if(PLAY.before&&PLAY.before('hilo')){G.d.x=G.d.y=0;G.ov.a=.3;const a=slotOf(G.ov.p);G.hw={k:'hilo',a,dep:1.5};PLAY.job.hilo={skipped:true,hilo:by12(ph=>Math.abs(hiloAt(ph))),worst:.3,line:''};G.needClampUp=true}};
 window.__F={G,CAM,parts:()=>({HAMS,SPW,HLW,JKW,STUB,GL}),spots:()=>{const w=worst(),sp_=G.stub&&G.stub.ph!=null?G.stub.ph:0,W=wTarget();// screen points, for the human-like test
  const o={skid:{tack:CAGE.tack?scr(CAGE.tack.root.getWorldPosition(V(0,0,0))):null,notack:CAGE.notack?scr(CAGE.notack.root.getWorldPosition(V(0,0,0))):null},joint:scr(seam(.5,PR+.02,0)),
-  gap:{tight:G.gp?G.gp.t:0,tightPt:G.gp?scr(seam(G.gp.t,PR+.01)):null,wAt:G.wAt,g:G.wAt!=null?gapAt(G.wAt):null,head:W?scr(W.head):null,inn:W?scr(W.inn):null,stubA:scr(seam(sp_-.06)),stubB:scr(seam(sp_+.06))},
+  gap:{tight:tightest().at,tightPt:scr(seam(gapSlot(tightest().at),PR+.01)),wAt:G.wAt,g:G.wAt!=null?gapAt(G.wAt):null,head:W?scr(W.head):null,inn:W?scr(W.inn):null,stubA:scr(seam(sp_-.06)),stubB:scr(seam(sp_+.06))},
   worst:{mm:w.w,at:w.at},high:(()=>{const h=highest(),s_=slotOf(h.at);return{v:h.v,at:h.at,slot:s_,pt:scr(seam(s_,jr(s_)+.01,ZJ-.03)),tapPt:scr(seam(h.at,jr(h.at),-.16))}})(),hw:G.hw?{k:G.hw.k,a:G.hw.a,v:hiloAt(G.hw.a)}:null,jackHub:hubOf()?scr(hubOf()):null,
   ph:G.ph,shutDone:!!G.shutDone,lev:G.lev,tool:tool()};
  if(CL&&CG){const sp=CG.spots();o.pivot=scr(cageW(sp.leverPivot));o.up=scr(leverEnd(0));o.down=scr(leverEnd(1));o.lever=scr(leverEnd(G.lev))}return o},
- enter,leave,pick,place,leverBy,setWedge,blow,setHw,hiBlow,tapLine,jackBy,startStub,doneBtn,knockOut,hiloAt,gapAt,worst,clamp:()=>CL,cage:()=>CG,cages:CAGE,
+ CHK,fitBad,enter,leave,pick,place,leverBy,setWedge,blow,setHw,hiBlow,tapLine,jackBy,startStub,doneBtn,knockOut,hiloAt,gapAt,worst,clamp:()=>CL,cage:()=>CG,cages:CAGE,
  status:()=>({job:G.on?(G.job==='pick'?'hang':G.job):(!PLAY.job.hang?'hang':!PLAY.job.fit?'fit':'hilo'),phase:G.ph,hint:hint(),bar:G.ph==='shut'?G.lev:G.ph==='stub'?G.stub.seen.filter(Boolean).length/12:null}),
  bot:(name,good,kind)=>{G.bot={job:name,good:!!good,kind};if(name==='hang'){if(!G.carry&&!G.placed){enter('pick');return}enter('hang')}else if(name==='fit')enter('fit');else if(name==='hilo')enter('hilo')},
  seed:()=>seed};

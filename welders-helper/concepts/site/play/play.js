@@ -21,7 +21,7 @@ PLAY.at=new URLSearchParams(location.search).get('at');
 // your role on the welding jobs: 'helper' (Griff welds, you help) or 'welder' (you run the rod, Griff helps). Picked on the title screen.
 PLAY.role=window.ROLE==='welder'?'welder':'helper';PLAY.welder=()=>PLAY.role==='welder';
 PLAY.before=n=>!!PLAY.at&&PLAY.JOBS.indexOf(n)>=0&&PLAY.JOBS.indexOf(n)<PLAY.JOBS.indexOf(PLAY.at);// skip this job (done before the start point)
-PLAY.ready=n=>{const i=PLAY.JOBS.indexOf(n);return i<=0||!!PLAY.job[PLAY.JOBS[i-1]]};// the job before n is done// tool: a job in your hands takes the camera and the right thumb (play/buff.js)
+PLAY.ready=n=>{const i=PLAY.JOBS.indexOf(n);if(PLAY.wait&&PLAY.wait(n))return false;return i<=0||!!PLAY.job[PLAY.JOBS[i-1]]};/* PLAY.wait: a job sent back holds the ones after it (fitup.js, Griff's check) */// the job before n is done// tool: a job in your hands takes the camera and the right thumb (play/buff.js)
 const Q=new URLSearchParams(location.search);
 const S={x:5.4,y:0,z:3.4,yaw:1.0,pitch:-.06,speed:0,vx:0,vz:0,fp:!Q.has('tp'),dist:0,headHidden:true,busy:null,exp:1};// yaw 0 looks down -z
 const IN={mx:0,my:0,keys:{}};

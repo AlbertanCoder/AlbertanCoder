@@ -110,6 +110,7 @@ let WT=0;const TM=[],later=(s,fn)=>TM.push([WT+s,fn]);// game-time timers (the t
 function upNext(){let e=$('endcard');if(!e){e=document.createElement('div');e.id='endcard';e.className='ui';document.body.appendChild(e)}
  const rg=PLAY.job.rootgrind||{},h=PLAY.job.hot||{},b=PLAY.job.brush1||{},row=(a,v)=>`<div class="uiRow"><span>${a}</span><b>${v}</b></div>`,cl=a=>a&&a.length?a.join(', '):'';
  e.innerHTML=`<div class="uiCard"><div class="uiLogo" style="font-size:clamp(24px,5vh,38px)">Hot pass is in</div><div class="uiPanel">
+  ${PLAY.job.fitup?row('Fit-up',PLAY.job.fitup.card):''}
   ${rg.skipped?'':row('Root ground',(rg.tracksLeft&&rg.tracksLeft.length?'tracks left at '+cl(rg.tracksLeft):'tracks open')+(rg.thin&&rg.thin.length?' · thin at '+cl(rg.thin):'')+(rg.time!=null?` · ${rg.time} s`:''))}
   ${h.skipped?'':row('Hot pass',(h.startedAt!=null?`struck at ${fmt(h.startedAt)}${h.late?' (late)':''}`:'')+(h.amps!=null?` · ${h.amps} A`:'')+` · ${h.faults&&h.faults.length?h.faults.length+' spot'+(h.faults.length>1?'s':'')+' for the X-ray':'clean'}`)}
   ${row('Brushed',b.slagLeft&&b.slagLeft.length?'slag left at '+cl(b.slagLeft):'bright all round')}

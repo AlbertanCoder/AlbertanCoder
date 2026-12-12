@@ -216,6 +216,10 @@ try:
         T(160, True)
         # ---------- 5. the welding: set Griff's amps at the truck, then help him run the root (rods, stubs, feathering, the clamp off at half)
         T(60); bot_job("amps", None, "__W.bot(1);AMPS.open('set')", n=120); shot("5_amps")
+        for i in range(60):  # Griff looks the fit-up over before he strikes
+            if pg.evaluate("__F.CHK.done"): break
+            T(10)
+        fu = pg.evaluate("PLAY.job.fitup"); ok(bool(fu and fu["ok"]), f"Griff passes the fit-up ({json.dumps(fu)})")
         bot_job("root", None, "__W.bot(1);__W.enter()", n=400); shot("6_root")
         # ---------- 6. grind the root inside the 5 minutes, Griff's hot pass, wire-brush the slag
         bot_job("rootgrind", None, "__RG.bot(1)", n=400); shot("7_rootgrind")
