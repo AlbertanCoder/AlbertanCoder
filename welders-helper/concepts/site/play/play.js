@@ -20,6 +20,9 @@ PLAY.JOBS=['thaw','buff','land','lineup','hang','fit','hilo','preheat','amps','t
 PLAY.at=new URLSearchParams(location.search).get('at');
 // your role on the welding jobs: 'helper' (Griff welds, you help) or 'welder' (you run the rod, Griff helps). Picked on the title screen.
 PLAY.role=window.ROLE==='welder'?'welder':'helper';PLAY.welder=()=>PLAY.role==='welder';
+// the welder role (Shad 12 Dec: "you should be able to switch to Griff and weld"): you're Griff, and you walk up to a joint your helper's
+// already prepped and clamped, so everything before the amps is his, done before you get there (the jobs' own 'start past it' states)
+if(PLAY.welder()&&!PLAY.at){PLAY.at='amps';PLAY.griffStart=true}
 // the clamp sets the order (fitup.js calls this when you pick one): the tack clamp is tacked and pulled before the root; the no-tack one
 // stays on for the whole root (no 'tack' job) and comes off after it. The list is changed in place: everything holds on to PLAY.JOBS.
 PLAY.clampJobs=k=>{const J=PLAY.JOBS,rm=n=>{const i=J.indexOf(n);if(i>=0)J.splice(i,1)};rm('tack');rm('unclamp');const r=J.indexOf('root');if(r<0)return;

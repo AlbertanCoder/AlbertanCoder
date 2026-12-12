@@ -157,9 +157,12 @@ function shiftPick(){const w=div('','uiShift'),cur=window.SHIFT==='day'?'day':'n
 // helper or welder on the welding jobs: no restart needed, it only changes who holds the stinger from the root on
 function rolePick(){const w=div('','uiShift uiRole'),cur=PLAY.role;
  for(const[v,label]of[['helper','Helper'],['welder','Welder']]){const b=document.createElement('button');b.className=v===cur?'on':'';b.textContent=label;b.setAttribute('aria-pressed',v===cur);
-  b.addEventListener('click',e=>{e.stopPropagation();if(v===PLAY.role)return;PLAY.role=v;SET.role=v;save();try{const u=new URL(location.href);if(u.searchParams.has('role')){u.searchParams.set('role',v);history.replaceState(null,'',u.href)}}catch(e){}showTitle()});w.appendChild(b)}
+  b.addEventListener('click',e=>{e.stopPropagation();if(v===PLAY.role)return;PLAY.role=v;SET.role=v;save();let u=location.href;try{const q=new URL(location.href);if(q.searchParams.has('role')){q.searchParams.set('role',v);u=q.href}}catch(e){}
+   /* the two bodies (Griff or the helper under your thumb) and every job's done-before-you-got-there state are set up while the game loads: load it again in the new role */
+   w.textContent=v==='welder'?'Loading Griff…':'Loading the helper…';location.replace(u)});w.appendChild(b)}
  return w}
-function play(){title.style.display='none';UI.screen=null;PLAY.paused=false;if(!PLAY._started){PLAY._started=true;const q=UI.held||[];UI.held=null;let d=400;for(const h of q.slice(0,2)){setTimeout(()=>PLAY.say(h[0],h[1]),d);d+=h[1]*1000}}}
+function play(){title.style.display='none';UI.screen=null;PLAY.paused=false;if(!PLAY._started){PLAY._started=true;
+  if(PLAY.griffStart&&window.AMPS&&AMPS.stand()){const st=AMPS.stand();PLAY.state.x=st.x+.35;PLAY.state.z=st.z+1.1;PLAY.state.yaw=Math.atan2(PLAY.state.x,PLAY.state.z)}/* Griff starts by his truck, the joint ahead */const q=UI.held||[];UI.held=null;let d=400;for(const h of q.slice(0,2)){setTimeout(()=>PLAY.say(h[0],h[1]),d);d+=h[1]*1000}}}
 function showPause(){if(UI.screen)return;UI.screen='pause';PLAY.paused=true;pause.style.display='flex';
  card(pause,[div('Paused','uiH'),btn('Resume',resume,'main'),btn('How to play',()=>howTo(pause,back)),btn('Settings',()=>settings(pause,back)),
   btn('Restart the shift',()=>location.reload()),btn('Quit to title',()=>{pause.style.display='none';showTitle()})]);function back(){UI.screen=null;showPause()}}
