@@ -14,7 +14,11 @@ welder would expect:
 Also: the green ring shows before the strike; the HOT/COLD meter shows for the apprentice only; the hood is clear until the arc lights
 (you have to see where to put your thumb) and dark under the arc. Every fault lands in PLAY.job.root.faults (the end card, the hot
 pass and Dylan read it there).
-Usage (from welders-helper/): python -I tests/check_runrod.py [--only=good,slow] [--levels=apprentice,journeyman]
+The hot pass too (--pass=hot): the same, faster, and over a spot the root grind left thin (thin-good: the right pace gets over it;
+thin-lazy: 0.6 of the pace blows through right there and gets repaired, even for an apprentice).
+The fill and cap (--pass=fill|cap): you weave them, a zigzag wall to wall. short: half a swing leaves a cold lap (fill) or undercut (cap);
+slow piles it high, fast starves it (underfilled), and nothing blows through over the root and hot pass.
+Usage (from welders-helper/): python -I tests/check_runrod.py [--pass=root|hot|fill|cap] [--only=good,slow] [--levels=apprentice,journeyman]
  -> concepts/site/out/runrod/ (the ring, mid-root and side 2 pictures for each run)"""
 import sys, pathlib, threading, functools, http.server, socketserver, time, json
 from playwright.sync_api import sync_playwright
@@ -22,32 +26,36 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import cdn_cac
 sys.stdout.reconfigure(encoding="utf-8")
 root = pathlib.Path(__file__).resolve().parent.parent / "concepts"; OUT = root / "site" / "out" / "runrod"; OUT.mkdir(parents=True, exist_ok=True)
 opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--"))
-ONLY = opt.get("only", "good,lazy,slow,fast,wander,late").split(","); LEVELS = opt.get("levels", "apprentice,journeyman").split(",")
+PASS = opt.get("pass", "root")
+WEAVE = PASS in ("fill", "cap"); WALL = "lap" if PASS == "fill" else "uc"; PILE = "high" if PASS == "fill" else "crown"
+ONLY = opt.get("only", "good,lazy,slow,fast,wander,late" + (",thin-good,thin-lazy" if PASS == "hot" else ",short" if WEAVE else "")).split(","); LEVELS = opt.get("levels", "apprentice,journeyman").split(",")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 socketserver.ThreadingTCPServer.daemon_threads = True
 srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
-URL = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at=root&shift=day&role=welder"
+URL = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at={PASS}&shift=day&role=welder"
+THIN = [15, 16, 17, 18, 19]  # the grind's 96 slices round the joint: these sit about 2 o'clock
 fails = []
 def ok(c, msg): print(("ok  " if c else "FAIL"), msg, flush=True); c or fails.append(msg)
 ST = """(()=>{const G=__W.G,R=RUNROD.RR,sp=G.ph==='weld'&&R.pid!=null?RUNROD.spots():null,cs=id=>getComputedStyle(document.getElementById(id)).display;
  return{ph:G.ph,side:G.side,u:G.u,t:G.t,down:R.down,hood:__W.hood(),arc:WELD.arcOn(),faults:G.faults.map(f=>f.kind+'@'+f.clock+':'+f.why),
   lead:sp?Math.hypot(sp.tip[0]-R.tx,sp.tip[1]-R.ty):null,meter:cs('rrM'),ring:cs('rrR'),
-  root:PLAY.job.root?PLAY.job.root.faults.map(f=>f.kind+'@'+f.clock+':'+f.why):null,reps:G.repairs.length,rep:!!G.repair,
-  hole:!!(WELD.hole&&WELD.hole()&&WELD.hole().visible),bead:WELD.G.u,line:PLAY.job.root?PLAY.job.root.line:'',rr:PLAY.job.root?(PLAY.job.root.repairs||[]).length:null}})()"""
+  root:PLAY.job.%s?PLAY.job.%s.faults.map(f=>f.kind+'@'+f.clock+':'+f.why):null,reps:G.repairs.length,rep:!!G.repair,repc:G.repairs.map(r=>r.clock),
+  hole:!!(WELD.hole&&WELD.hole()&&WELD.hole().visible),bead:WELD.G.u,line:PLAY.job.%s?PLAY.job.%s.line:'',rr:PLAY.job.%s?(PLAY.job.%s.repairs||[]).length:null}})()""" % ((PASS,) * 6)
 def run(p, mode, level):
     errs = []
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); cdn_cache.use(ctx); pg = ctx.new_page()
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text)); pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL + f"&level={level}"); pg.wait_for_function("window.ready===true", timeout=300000); E = pg.evaluate
+    if mode.startswith("thin-"): E(f"for(const k of {THIN})__RG.G.th[k]=1"); mode = mode[5:]
     shot = lambda n: (E("tick(.05,1,true)&&0"), pg.screenshot(path=str(OUT / f"{level}_{mode}_{n}.png")))
     pg.locator("#uiTitle .uiB.main").tap(); E("tick(.05,10,false)&&0")
-    E("__W.bot(1);RUNROD.bot('off');__W.enter()")  # the bot held back until the ring's up, for its picture
+    E("__W.bot(1);RUNROD.bot('off');__W.enter()" if PASS == "root" else "__HP.bot(1);RUNROD.bot('off')" if PASS == "hot" else f"__FC.bot('{PASS}',1);RUNROD.bot('off')")  # the bot held back until the ring's up, for its picture
     ring = clear = False
     for i in range(800):
         E("tick(.05,1,false)&&0"); s = E(ST)
-        if s["ph"] == "strike" and s["ring"] == "block": ring = True; clear = s["hood"] < .1; shot("ring"); break
+        if s["ph"] == "strike" and s["ring"] == "block" and E("WELD.pass().name") == PASS: ring = True; clear = s["hood"] < .1; shot("ring"); break
     E(f"RUNROD.bot('{mode}')")
     leads, hoods, meter, ring2, shots, t0 = [], [], False, False, set(), time.time(); rp = dict(hole=False, grind=False, back=None)
     while True:
@@ -71,7 +79,8 @@ with sync_playwright() as p:
             s, leads, hoods, ring, clear, ring2, meter, errs = run(p, mode, level)
             f = s["faults"]; kinds = [x.split("@")[0] for x in f]; tag = f"{level} {mode}"
             print(f"-- {tag}: {s['ph']} side {s['side']} u {s['u']:.2f} t {s['t']:.0f} s | {len(f)} faults {sorted(set(kinds))} | {s['reps']} repairs")
-            blew = mode == "slow" or (mode == "lazy" and level == "journeyman")
+            thin = mode.startswith("thin-"); m = mode[5:] if thin else mode
+            blew = not WEAVE and (m == "slow" or (m == "lazy" and (level == "journeyman" or thin)))
             ok((s["reps"] > 0) == blew, f"{tag}: {'blew through and got repaired' if blew else 'no repairs'} ({s['reps']})")
             if blew:
                 rp = s["rp"]; ok(rp["hole"] and rp["grind"], f"{tag}: the hole showed, then your helper ground it out")
@@ -81,13 +90,22 @@ with sync_playwright() as p:
             ok(ring, f"{tag}: the green ring showed where to strike"); ok(clear, f"{tag}: the hood clear before the strike (you can see where to put your thumb)")
             ok(meter == (level == "apprentice"), f"{tag}: the meter {'showed' if level == 'apprentice' else 'stayed off'} while welding")
             ok(bool(hoods) and sum(h > .9 for h in hoods) / len(hoods) > .9, f"{tag}: hood dark under the arc ({sum(h > .9 for h in hoods)} of {len(hoods)})")
-            ok(s["root"] is not None and sorted(s["root"]) == sorted(f), f"{tag}: the root finished and kept every fault")
+            if PASS == "root": ok(s["root"] is not None and sorted(s["root"]) == sorted(f), f"{tag}: the root finished and kept every fault")
+            else: ok(s["root"] is not None and all(any(x.split("@")[1].split(":")[0] == j.split("@")[1].split(":")[0] for j in s["root"]) for x in f), f"{tag}: the {PASS} finished and kept every fault ({s['root']})")
             if f: ok(all(c in range(1, 13) for c in (int(x.split("@")[1].split(":")[0]) for x in f)), f"{tag}: fault clocks are clock hours")
             if mode == "good":
                 ok(not f, f"{tag}: a clean root")
                 ok(bool(leads) and max(abs(l - 56) for l in leads) < 12, f"{tag}: tip 56 px ahead of the thumb (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
-                ok(100 < s["t"] < 260, f"{tag}: root time {s['t']:.0f} s")
-            elif mode == "lazy" and level == "apprentice": ok(not f, f"{tag}: a bit slow is still a clean root for an apprentice")
+                ok((100 < s["t"] < 260) if PASS == "root" else (40 < s["t"] < 200) if PASS == "hot" else (60 < s["t"] < 300), f"{tag}: {PASS} time {s['t']:.0f} s")
+            elif WEAVE:
+                if mode == "lazy": ok(not f if level == "apprentice" else (f and set(kinds) == {PILE}), f"{tag}: {'a bit slow is fine for an apprentice' if level == 'apprentice' else 'a bit slow piles it up'} ({sorted(set(kinds))})")
+                elif mode == "slow": ok(f and set(kinds) == {PILE}, f"{tag}: too slow piles it up, nothing else")
+                elif mode == "fast": ok(f and set(kinds) == {"low"}, f"{tag}: too fast leaves it low, nothing else")
+                elif mode in ("short", "wander"): ok(f and set(kinds) == {WALL}, f"{tag}: the weave short of a wall leaves {'a cold lap' if WALL == 'lap' else 'undercut'}, nothing else")
+                elif mode == "late": ok(kinds == ["tie"] and "went cold" in f[0], f"{tag}: one cold tie-in, nothing else")
+            elif mode == "lazy" and level == "apprentice": ok(not f, f"{tag}: a bit slow is still a clean pass for an apprentice")
+            elif mode == "thin-good": ok(not f and not s["reps"], f"{tag}: the right pace gets over the thin spot")
+            elif mode == "thin-lazy" and level == "apprentice": ok(s["repc"] and s["repc"][0] in (1, 2, 3), f"{tag}: a bit slow blows through right at the thin spot ({s['repc']} o'clock)")  # a journeyman's lazy pace blows through anywhere
             elif mode == "fast": ok(f and set(kinds) == {"lof"} and all("too fast" in x for x in f), f"{tag}: lack of fusion only")
             elif mode == "wander": ok(any("wandered" in x for x in f) and set(kinds) <= {"lof"}, f"{tag}: wandered onto the bevel")
             elif mode == "late":

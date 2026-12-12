@@ -20,7 +20,7 @@ const _p=V(0,0,0),_q=V(0,0,0),_a=V(0,0,0),_n=V(0,0,0);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
 const pass=()=>W.pass(),v0=()=>1/(pass().rods*W.ROD),SPM=()=>W.SPAN*PR;// Griff's pace in sides a second; metres in a side
-const PASSES=['root','tack','bays'];// the passes your thumb runs (the hot pass, fill and cap join as they're built)
+const PASSES=['root','tack','bays','hot'];// the passes your thumb runs (fill and cap join as they're built)
 const active=()=>!!(W&&G&&G.gm&&PASSES.includes(pass().name));
 const on=()=>!!(active()&&PLAY.tool&&(G.ph==='strike'||G.ph==='lift'||G.ph==='weld'));
 const JM=()=>!!(PLAY.level&&PLAY.level()==='journeyman');
@@ -28,8 +28,13 @@ const JM=()=>!!(PLAY.level&&PLAY.level()==='journeyman');
 const WIN=()=>JM()?{lo:.75,hi:1.3,bt:1.5,btT:.8,cold:.55,coldT:1,wan:.002,wanT:.6}:{lo:.6,hi:1.5,bt:1.75,btT:1.1,cold:.5,coldT:1.4,wan:.003,wanT:.9};
 function jointPt(u,out){const ph=W.phAt(G.side,u);return out.set(Math.sin(ph)*(PR+.0005),PY+Math.cos(ph)*(PR+.0005),0)}
 // the joint on screen, from behind the crater to the end of the side: points with their u, and which way a millimetre across the gap goes
-function line(){const L=RR.line;L.length=0;const u0=G.u-.2,u1=Math.min(1.02,G.u+.7),n=64;
- for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n;jointPt(u,_q);const[x,y,ok]=scr(_q);if(!ok)continue;_q.z=.001;const[x2,y2]=scr(_q);L.push({u,x,y,ax:x2-x,ay:y2-y})}}
+// Behind the crater it carries straight on back the way you're dragging: over the top of the pipe the real joint runs away from you and
+// bunches up on screen, where a thumb a little to one side would read as pulled back (the rod stalls and blows through).
+function line(){const L=RR.line;L.length=0;const u0=G.u,u1=Math.min(1.02,G.u+.7),n=56;
+ for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n;jointPt(u,_q);const[x,y,ok]=scr(_q);if(!ok)continue;_q.z=.001;const[x2,y2]=scr(_q);L.push({u,x,y,ax:x2-x,ay:y2-y})}
+ if(L.length<2)return;const a=L[0];let k=1;while(k<L.length-1&&Math.hypot(L[k].x-a.x,L[k].y-a.y)<24)k++;
+ const c=L[k],dx=a.x-c.x,dy=a.y-c.y,dl=Math.hypot(dx,dy)||1,du=(c.u-a.u)/dl,bk=[];
+ for(let j=12;j>=1;j--){const s=j*14;bk.push({u:a.u-du*s,x:a.x+dx/dl*s,y:a.y+dy/dl*s,ax:a.ax,ay:a.ay})}L.unshift(...bk)}
 // your thumb to the joint: the nearest point on the line, and how far off it across the gap (metres, through PXMM)
 function nearest(x,y){const L=RR.line;let best=null;
  for(let i=0;i<L.length-1;i++){const a=L[i],b=L[i+1],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy||1;let t=((x-a.x)*dx+(y-a.y)*dy)/l2;t=Math.max(0,Math.min(1,t));
@@ -67,13 +72,15 @@ function weld(dt){bot(dt);if(!RR.down)return null;if(!(dt>0))return{u:G.u,off:RR
 // ---------- the keyhole
 function heat(dt,u){const A=window.AMPS?AMPS.amps:G.want,ar=Math.pow(Math.max(.5,A/(G.want||A)),1.5),kt=Math.min(3,ar/Math.max(.25,RR.v/v0()));
  RR.k+=(kt-RR.k)*(1-Math.exp(-dt/.45));const c=W.clockOf(W.phAt(G.side,u));
- const w=WIN();RR.hot=RR.k>w.bt?RR.hot+dt:0;RR.cold=RR.k<w.cold?RR.cold+dt:0;RR.wan=Math.abs(RR.off)>w.wan?RR.wan+dt:0;
- if(RR.hot>w.btT){if(active()){/* the hole's open: weld.js stops you, your helper grinds it out, you weld the repair (Shad: "grind out, fix it") */RR.hot=0;RR.blown={u,clock:c};PLAY.say(pick(LINES.bt),3);RR.nagT=4.5}else fault('bt',c,'too slow, blew through')}
- if(RR.cold>w.coldT)fault('lof',c,'too fast, it didn\'t burn in');
+ const w=WIN(),RG=window.__RG,thin=pass().name==='hot'&&RG&&RG.thinAt&&RG.thinAt(W.phAt(G.side,u))?1:0;/* the hot pass over a spot the grind left thin: it goes through quicker, keep moving */
+ const bt=w.bt*(thin?.82:1),btT=w.btT*(thin?.6:1);RR.thin=thin;RR.hot=RR.k>bt?RR.hot+dt:0;RR.cold=RR.k<w.cold?RR.cold+dt:0;RR.wan=Math.abs(RR.off)>w.wan?RR.wan+dt:0;
+ if(RR.hot>btT){if(active()){/* the hole's open: weld.js stops you, your helper grinds it out, you weld the repair (Shad: "grind out, fix it") */RR.hot=0;RR.blown={u,clock:c};PLAY.say(pick(LINES.bt),3);RR.nagT=4.5}else fault('bt',c,'too slow, blew through')}
+ if(RR.cold>w.coldT)fault('lof',c,'too fast, it didn\'t burn in',pass().name==='hot'?'h':'');
  if(RR.wan>w.wanT)fault('lof',c,'wandered onto the bevel','w');
  RR.nagT-=dt;if(RR.nagT<=0&&!JM()){const k=RR.k;let l=null;if(k>w.hi)l=pick(["Helper: Little faster, Griff.","Helper: Pick 'er up a bit."]);else if(k<w.lo)l=pick(["Helper: Slow down a hair.","Helper: Easy. Let 'er burn in."]);else if(Math.abs(RR.off)>w.wan*.7)l="Helper: Stay in the gap, Griff.";
   if(l){PLAY.say(l,2.2);RR.nagT=4.5}else RR.nagT=.5}}
 const LINES={bt:["Helper: You blew through, Griff! Hold up, I'll grind it out.","Helper: Too slow! She fell through. Let me grind that out."],lof:["Helper: Way too fast. It's sitting on top.","Helper: That's not burning in, Griff."],
+ lofh:["Helper: Too fast, Griff. You're leaving slag in the tracks.","Helper: Slow down, that's not digging in."],
  lofw:["Helper: You're up on the bevel, Griff.","Helper: Centre of the gap!"],tie:["Helper: Cold tie-in. Start on your crater."],tiec:["Helper: That crater went cold on you."]};
 function fault(kind,clock,why,tag=''){const key=kind+tag+':'+clock;if(RR.said[key])return;RR.said[key]=1;G.faults.push({clock,kind,why});PLAY.say(pick(LINES[kind+tag]||LINES[kind]),3);RR.nagT=4.5}
 // ---------- the welder bot (tests): the same touches a thumb makes. good / slow / fast / wander (3.5 mm off) / late (lifts mid-rod, comes back cold)
@@ -81,7 +88,7 @@ function bot(dt){let m=RR.bot||(G.bot!=null?(G.bot?'good':'slow'):null);if(!m||m
  const F={good:1,slow:.45,lazy:.6,fast:2.3,wander:1,late:1}[m]||1,OFF=m==='wander'?3.5*PXMM:0;
  const fake=(type,x,y)=>ptr(type,{clientX:x,clientY:y,pointerId:77}),sx=p=>{if(!OFF)return[p.x,p.y];/* off the gap square to the joint on screen, OFF across it (a sideways push along the camera's z would slide along the joint too) */
   const a=atU(p.u-.004)||p,c=atU(p.u+.004)||p;let tx=c.x-a.x,ty=c.y-a.y;const tl=Math.hypot(tx,ty)||1,al=Math.hypot(p.ax,p.ay)||1;tx/=tl;ty/=tl;let nx=-ty,ny=tx,d=(nx*p.ax+ny*p.ay)/al;
-  if(d<0){nx=-nx;ny=-ny;d=-d}const D=OFF/Math.max(.3,d);return[p.x+nx*D,p.y+ny*D]};
+  if(d<0){nx=-nx;ny=-ny;d=-d}const D=Math.min(OFF*1.5,OFF/Math.max(.3,d));/* where the gap's across runs nearly along the joint on screen (the top of the pipe in the hot pass view), a full push would land the thumb on another stretch of the joint */return[p.x+nx*D,p.y+ny*D]};
  if(ph==='strike'||ph==='lift'){B.t+=dt;if(RR.pid==null&&RR.settled&&B.t>(m==='late'&&ph==='lift'?COLD+1.5:.5)){line();const p=back(G.u,LEAD);if(p){B.u=G.u;fake('down',...sx(p))}}return}/* B.u: where the bot wants the tip (it watches the puddle, like you) */
  if(ph==='weld'&&RR.pid===77){B.t=0;line();B.u=Math.min(1.02,B.u+F*v0()*dt);const p=back(B.u,LEAD);if(p)fake('move',...sx(p));if(m==='late'&&!B.lifted&&G.rodT>5){B.lifted=true;fake('up',0,0)}}}
 // ---------- what you see: the puddle and its keyhole under the hood, the meter, the ring where to strike
@@ -104,6 +111,11 @@ function step(dt){if(!built)return;const show=on();
  // the ring: where to put your thumb so the rod strikes on the crater
  let rv=null;if(show&&RR.settled&&(G.ph==='strike'||G.ph==='lift')&&!RR.down&&(!JM()||G.ph==='strike'&&G.rodT<.05)){line();rv=back(G.u,LEAD)}
  if(rv){ring.style.display='block';ring.style.left=rv.x+'px';ring.style.top=rv.y+'px';ring.style.transform=`scale(${1+.12*Math.sin(performance.now()*.006)})`}else ring.style.display='none'}
+// the job card while your thumb runs it (play/ui.js for the root, play/hotpass.js for the hot pass)
+function card(){if(!active())return;const ph=G.ph,jm=JM();
+ return{strike:'Thumb on the green ring, then drag it down the joint. Not too slow, not too fast.',lift:'Arc\'s out. Thumb back on your crater, quick.',
+  weld:(jm?'Read the puddle.':'Keep the meter green.')+(RR.thin?' Thin here: keep moving!':' Lift your thumb to stop.'),
+  stub:G.repair?'You blew through. Your helper\'s knocking your stub out.':undefined,feather:G.repair?'Your helper\'s grinding out the hole. Fresh rod next.':undefined}[ph]}
 function reset(){RR.blown=null;RR.strikeU=0;RR.said={};RR.k=1;RR.v=0;RR.off=0;RR.hot=RR.cold=RR.wan=0;RR.liftT=0;RR.pid=null;RR.down=false;RR.b={t:0,u:0,lifted:false};RR.nagT=3}
 // a rod change or a jump to the next piece: your thumb has to come up and go down again on the ring
 function lift(){RR.pid=null;RR.down=false;RR.b.t=0}
@@ -118,6 +130,6 @@ addEventListener('DOMContentLoaded',()=>{
  meter=document.createElement('div');meter.id='rrM';meter.innerHTML='<div class="bar"></div><div class="mk"></div><div class="t" style="top:-15px">HOT</div><div class="t" style="bottom:-15px">COLD</div>';document.body.appendChild(meter);mk=meter.querySelector('.mk');
  ring=document.createElement('div');ring.id='rrR';document.body.appendChild(ring)});
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('runrod',e)}};
-window.RUNROD={RR,ptr,strike,weld,reset,lift,active,WIN,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},LEAD,PXMM,
+window.RUNROD={RR,ptr,strike,weld,reset,lift,active,WIN,card,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},LEAD,PXMM,
  spots:()=>{if(!G)return null;line();const r=back(G.u,LEAD),ap=W.arcPoint(V(0,0,0)),[ax,ay]=scr(ap);return{ring:r?[r.x,r.y]:null,tip:[ax,ay],line:RR.line.map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.u.toFixed(4)])}}};
 })();

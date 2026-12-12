@@ -371,7 +371,7 @@ function finish(){if(PASS!==ROOTP){passEnd();return}G.ph='done';arcOff();tipSay(
  const r={stops:G.stops,clampAt:G.clampAt,clampLate:G.clampLate,faults:G.faults,repairs:G.repairs||[],time:Math.round(G.t),line};G.result=r;
  later(1.2,()=>{PLAY.job.root=r;leave();PLAY.say(r.line,7);later(7,()=>{if(!PLAY.job.rootgrind&&!(window.__RG&&__RG.live))upNext()})})}
 // a later pass is done: its job gets the stops and faults (and decides what they mean)
-function passEnd(){G.ph='done';arcOff();tipSay(null);wbtn(null);const P_=PASS,r={stops:G.stops,faults:G.faults,time:Math.round(G.t)};later(1.2,()=>{leave();if(P_.done)P_.done(r)})}
+function passEnd(){G.ph='done';arcOff();tipSay(null);wbtn(null);const P_=PASS,r={stops:G.stops,faults:G.faults,repairs:G.repairs||[],time:Math.round(G.t)};later(1.2,()=>{leave();if(P_.done)P_.done(r)})}
 // Griff runs a later pass with you on rods (play/hotpass.js): cfg {name, beads:[side1,side2], glows:[..], rods (a side), heat, want (amps), done(result)}.
 // The same rod changes as the root; no feathering, clamp or amps call unless cfg turns them on.
 // tacks (play/tack.js): the arc runs only inside each side's tack windows [[u0,u1],...]; at the end of one it goes out and he moves to the
