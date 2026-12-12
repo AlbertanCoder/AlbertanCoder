@@ -64,8 +64,11 @@ ANAT = """(who=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new 
    r['elbowBody_'+s]=Math.round(seg(e,pl,ch)*100);const un='upperarm_'+s;if(bd[un]&&bd.spine_03&&bd['lowerarm_'+s]){/* upper arm turned on its own axis, from hanging at the side (elbow crease forward) */
     const cu=toWorld(up0,'spine_03'),cf2=toWorld(fw0,'spine_03'),uN=cu.clone().negate(),u=e.clone().sub(sh).normalize(),hN=V().crossVectors(uN,cf2);
     const ub=bd['lowerarm_'+s].p.clone().sub(bd[un].p).normalize(),hw=toWorld(V().crossVectors(ub,fw0).normalize(),un);
-    if(u.dot(uN)>-.97){hN.applyQuaternion(Qt().setFromUnitVectors(uN,u));hN.addScaledVector(u,-hN.dot(u));hw.addScaledVector(u,-hw.dot(u));
-     r['armTw_'+s]=Math.round(Math.atan2(u.dot(V().crossVectors(hN,hw)),hN.dot(hw))*D)}}const ua=e.clone().sub(sh).normalize();r['shBack_'+s]=+(ua.dot(cf)).toFixed(2);if(B['foot_'+s])r['foot_'+s]=Math.round(wp(B['foot_'+s]).y*100)}
+    /* from hanging at the side; near overhead in the chest's frame (bent over, reaching forward) that breaks down, so from 53 deg off
+       overhead it blends to the turn from the arm raised forward, the same measure the game's arm solver uses (crew.js armTwist) */
+    hw.addScaledVector(u,-hw.dot(u));const c=-u.dot(uN),wF=Math.max(0,Math.min(1,(c-.6)/.25)),wf=wF*wF*(3-2*wF);
+    const tw=from=>{if(u.dot(from)<-.999)return null;const q=hN.clone().applyQuaternion(Qt().setFromUnitVectors(from,u));q.addScaledVector(u,-q.dot(u));if(q.lengthSq()<1e-8||hw.lengthSq()<1e-8)return null;return Math.atan2(u.dot(V().crossVectors(q,hw)),q.dot(hw))};
+    const tD=wf<1?tw(uN):null,tF=wf>0?tw(cf2):null;let tv=tD==null?tF:tF==null?tD:tD+Math.atan2(Math.sin(tF-tD),Math.cos(tF-tD))*wf;if(tv!=null)r['armTw_'+s]=Math.round(tv*D)}const ua=e.clone().sub(sh).normalize();r['shBack_'+s]=+(ua.dot(cf)).toFixed(2);if(B['foot_'+s])r['foot_'+s]=Math.round(wp(B['foot_'+s]).y*100)}
   out.push(r)}return out})"""
 
 def faults(r):

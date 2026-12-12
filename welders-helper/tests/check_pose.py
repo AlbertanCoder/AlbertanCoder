@@ -5,9 +5,9 @@ Plays the root and the hot pass (the test helper does your jobs) and measures Gr
              is on and never negative; side lean across the joint 10 deg at most
   grip       his palm on the stinger handle: within 3 cm of the handle, between the jaws and the lead end; wrist bent 60 deg at most
   elbow      folds 145 deg at most, on its own hinge (off-hinge 35 deg at most)
-  free hand  over the top (standing): flat on the pipe, palm within 3 cm; sides and bottom: holding his stinger forearm, within 3 cm
-  stance     one per rod, picked when the rod starts from where it will run: stand (11-1), squat (2-4), one knee down (5-6);
-             no change while the arc is on; kneeling, the knee within 4 cm of the cardboard
+  free hand  standing (the rods over the top): flat on the pipe, palm within 3 cm; squatting or kneeling (sides and bottom): holding his stinger forearm, within 3 cm
+  stance     one per rod, picked when the rod starts: the one whose reach covers most of where it will run (stand 12 to 3:30, squat 2:30 to 4:45, kneel 3:30 to 6:20): Shad's stand (11-1), squat (2-4), one knee down (5-6) as reaches;
+             no change while the arc is on; kneeling, the knee joint within 6 cm of the cardboard (the knee rests on the top of the shin, about 5 cm below the joint)
   hood       down whenever the arc is on; up again within 1 s of it going off (the strike's nod excepted)
   facing     his face within 45 deg of the arc while welding
   pops       no stinger, hand, elbow or head jump over 6 cm in a frame (his walking taken out); no jump of his whole body over 25 cm
@@ -30,7 +30,7 @@ BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&s
 M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Quaternion(),D=180/Math.PI,G=__W.G,g=CREW_S.byId.griff,B=g.bones,wp=b=>b.getWorldPosition(V()),wq=b=>b.getWorldQuaternion(Qt());
  const sk=g.body.skeleton;if(!g._bind){g._bind={};sk.bones.forEach((b,i)=>{const p=V(),q=Qt(),s=V();new T.Matrix4().copy(sk.boneInverses[i]).invert().decompose(p,q,s);g._bind[b.name]={p,q}})}const bd=g._bind;
  const s=G.side===1?1:-1,ph=WELD.phAt(G.side,G.u),n=V(Math.sin(ph),Math.cos(ph),0),tv=V(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s),tip=WELD.arcPoint(V()),ST=__W.sting(),jaw=ST.position.clone();
- const rod=jaw.clone().sub(tip).normalize(),drag=Math.atan2(rod.dot(tv),rod.dot(n))*D,lean=Math.asin(Math.max(-1,Math.min(1,rod.z)))*D;
+ const rod=(G.tipD&&G.tipD.lengthSq()>.5?G.tipD.clone():jaw.clone().sub(tip)).normalize()/* a bent rod: the tip piece, the part in the joint */,drag=Math.atan2(rod.dot(tv),rod.dot(n))*D,lean=Math.asin(Math.max(-1,Math.min(1,rod.z)))*D;
  const sd=V(0,0,1).applyQuaternion(ST.quaternion),palm=(k)=>wp(B['hand_'+k]).add(wp(B['middle_01_'+k])).multiplyScalar(.5),pr=palm('r'),pl=palm('l'),rel=pr.clone().sub(jaw),along=rel.dot(sd),perp=rel.clone().addScaledVector(sd,-along).length();
  const pd=p=>Math.hypot(p.x,p.y-PY)-PR,seg=(p,a,b)=>{const ab=b.clone().sub(a),t=Math.max(0,Math.min(1,p.clone().sub(a).dot(ab)/(ab.lengthSq()||1)));return a.clone().addScaledVector(ab,t).distanceTo(p)};
  const up0=bd.Head.p.clone().sub(bd.pelvis.p).normalize(),fw0=bd.ball_l.p.clone().sub(bd.foot_l.p).add(bd.ball_r.p.clone().sub(bd.foot_r.p));fw0.addScaledVector(up0,-fw0.dot(up0)).normalize();
@@ -45,7 +45,7 @@ M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Q
  const knee=Math.min(wp(B.calf_l).y,wp(B.calf_r).y),cb=window.__CB?__CB():null;
  return{ph:G.ph,side:G.side,u:+G.u.toFixed(3),clock:WELD.clockOf(ph),deg:Math.round(((ph*D)%360+360)%360),arc:WELD.arcOn(),drag:Math.round(drag),lean:Math.round(lean),
   grip:{perp:+(perp-.015).toFixed(3),along:+along.toFixed(3)},wrist:wr.r,wristL:wr.l,elbow:el.r,elbowL:el.l,
-  free:{pipe:+(pd(pl)-.012).toFixed(3),arm:+(seg(pl,wp(B.lowerarm_r),wp(B.hand_r))-.04).toFixed(3)},mode:g.drv?g.drv.mode:null,hood:g.hoodA!=null?+g.hoodA.toFixed(2):0,
+  free:{go:g.drv&&g.drv.hands.l.s?+g.drv.hands.l.s.distanceTo(g.drv.hands.l.t).toFixed(3):0,pipe:+(pd(pl)-.012).toFixed(3),arm:+(seg(pl,wp(B.lowerarm_r),wp(B.hand_r))-.04).toFixed(3)},mode:g.drv?g.drv.mode:null,hood:g.hoodA!=null?+g.hoodA.toFixed(2):0,
   look:Math.round(look),inPipe:inP,knee:+knee.toFixed(3),cb:cb!=null?+cb.toFixed(3):null}})()"""
 # every frame: the worst jump since the last frame, with his whole-body move taken out
 POP = r"""(()=>{const g=CREW_S.byId.griff,B=g.bones,V=()=>new THREE.Vector3(),ks=['hand_r','hand_l','Head','lowerarm_r','lowerarm_l'],r=g.root.position.clone();
@@ -102,6 +102,14 @@ finally:
     lock.rmdir(); srv.shutdown()
 
 # ---- marks
+REACH = {"stand": (0, 3.5), "squat": (2.5, 4.75), "kneel": (3.5, 6.3)}  # Shad's Q3 (stand 11-1, squat 2-4, one knee 5-6) as reaches
+def mclock(side, u): return abs((-.07 + u * (math.pi + .14)) if side == 1 else (.07 - u * (math.pi + .14))) / (2 * math.pi) * 12
+def fits(side, u0, u1):  # the stance whose reach covers the most of where the rod ran (side 2 mirrored onto 12 to 6)
+    a, b = mclock(side, u0), mclock(side, u1); best, bv = "stand", -1
+    for n in ("stand", "squat", "kneel"):
+        v = min(b, REACH[n][1]) - max(a, REACH[n][0])
+        if v > bv + 1e-6: best, bv = n, v
+    return best
 def region(clock):  # side 2 mirrors side 1: 11 -> 1, 10..8 -> 2..4, 7 -> 5
     c = clock % 12; c = 12 - c if c > 6 else c; return "stand" if c in (0, 1) else "squat" if c in (2, 3, 4) else "kneel"
 MODE = {"idle": "stand", "crouch": "squat", "kneel": "kneel"}
@@ -120,9 +128,11 @@ for job, rows in res["samples"].items():
             if r["wrist"] > 60: miss("wrist", r, f"{r['wrist']} deg")
             if r["elbow"][0] > 145 or r["elbow"][1] > 35: miss("elbow", r, f"bend {r['elbow'][0]}, off its hinge {r['elbow'][1]}")
             st = MODE.get(r["mode"], r["mode"])
-            if st == "stand" and r["free"]["pipe"] > .03: miss("free hand", r, f"standing, palm {r['free']['pipe']*100:.0f} cm off the pipe")
-            if st != "stand" and r["free"]["arm"] > .03: miss("free hand", r, f"{st}, palm {r['free']['arm']*100:.0f} cm off his stinger forearm")
-            if st == "kneel" and (r["cb"] is None or r["knee"] - r["cb"] > .04): miss("kneel", r, f"knee {r['knee']*100:.0f} cm up, cardboard {r['cb']}")
+            top = st == "stand"  # Shad's Q4: flat on the pipe over the top (the standing rods), his stinger wrist at the sides and bottom (squatting, kneeling)
+            if r["free"].get("go", 0) > .03: pass  # gliding to its new hold (a miss again if it never gets there)
+            elif top and r["free"]["pipe"] > .03: miss("free hand", r, f"standing, palm {r['free']['pipe']*100:.0f} cm off the pipe")
+            elif not top and r["free"]["arm"] > .03: miss("free hand", r, f"low, palm {r['free']['arm']*100:.0f} cm off his stinger forearm")
+            if st == "kneel" and (r["cb"] is None or r["knee"] - r["cb"] > .06): miss("kneel", r, f"knee {r['knee']*100:.0f} cm up, cardboard {r['cb']}")
             if r["hood"] > .1: miss("hood", r, f"up ({r['hood']}) with the arc on")
             if r["look"] > 45: miss("facing", r, f"face {r['look']} deg off the arc")
         elif off > 1.0 and r["ph"] != "strike" and r["hood"] < .9: miss("hood", r, f"still down ({r['hood']}) {off:.1f} s after the arc went off")
@@ -131,7 +141,7 @@ for job, rows in res["samples"].items():
     for r in rows:
         if r["ph"] == "weld" and r["arc"]: by.setdefault((r["side"], r["rod"]), []).append(r)
     for (sd, rd), rs in by.items():
-        modes = sorted(set(MODE.get(x["mode"], x["mode"]) for x in rs)); want = region(rs[len(rs) // 2]["clock"])
+        modes = sorted(set(MODE.get(x["mode"], x["mode"]) for x in rs)); want = fits(rs[0]["side"], rs[0]["u"], rs[-1]["u"])
         if len(modes) > 1: miss("stance", rs[0], f"rod {rd} changed stance under the arc: {modes}")
         elif modes[0] != want: miss("stance", rs[len(rs) // 2], f"rod {rd} ({rs[0]['clock']}h to {rs[-1]['clock']}h) {modes[0]}, wants {want}")
 for pp in res["pops"]:

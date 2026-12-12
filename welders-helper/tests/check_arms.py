@@ -42,7 +42,8 @@ ARMS = """(()=>{const V=()=>new THREE.Vector3(),o=[];const ppl=[...((window.CREW
    const hd=(P.sock&&P.sock.Head||B.Head).getWorldPosition(V()),seg=(a,b)=>{const ab=b.clone().sub(a),t=Math.max(0,Math.min(1,hd.clone().sub(a).dot(ab)/(ab.lengthSq()||1)));return a.clone().addScaledVector(ab,t).distanceTo(hd)};
    const tip=B['middle_03_'+sd]?B['middle_03_'+sd].getWorldPosition(V()):h,head=Math.min(seg(e,h),seg(h,tip));
    const SG=P.stinger||(P.w&&P.w.id==='griff'&&window.__W&&__W.sting&&__W.sting().visible?__W.sting():null),st=SG&&sd==='r'?seg(SG.localToWorld(new THREE.Vector3(0,0,0)),SG.localToWorld(new THREE.Vector3(0,0,.3))):99;
-   o.push({id,sd,bend:Math.round(bend),up:Math.round((e.y-s.y)*100),handUp:Math.round((h.y-s.y)*100),out:+out.toFixed(2),eoH:Math.round(eoH*100),head:Math.round(head*100),sting:Math.round(st*100)})}}return o})()"""
+   const sn=side.lengthSq()>1e-8?side.clone().normalize():V(),lat=q=>{const d=q.clone().sub(s);d.y=0;return Math.round(d.dot(sn)*100)};
+   o.push({id,sd,bend:Math.round(bend),up:Math.round((e.y-s.y)*100),handUp:Math.round((h.y-s.y)*100),out:+out.toFixed(2),eoH:Math.round(eoH*100),eX:lat(e),hX:lat(h),head:Math.round(head*100),sting:Math.round(st*100)})}}return o})()"""
 WHO = """(n=>{const P=((window.CREW_S&&CREW_S.people)||[]).find(p=>p.w&&new RegExp(n,'i').test(p.w.id));if(!P)return null;
  const h=(P.sock&&P.sock.Head||P.bones.Head).getWorldPosition(new THREE.Vector3());return[h.x,h.y,h.z,P.root.rotation.y]})"""
 rows, shots, fails = [], [], []
@@ -51,7 +52,9 @@ def flags(a):
     f = []
     if a["bend"] < 12: f.append("locked straight")
     if a["up"] > 4 and a["handUp"] < 0: f.append("elbow winged up")
-    if a["out"] < -.55 and a.get("eoH", 99) > 6: f.append("elbow folded across the chest")  # an upper arm hanging straight down has no sideways direction
+    # an upper arm hanging straight down has no sideways direction; and reaching across the body (his free hand holding his stinger wrist)
+    # the upper arm has to cross too: then it is only folded if the elbow is further across than the hand
+    if a["out"] < -.55 and a.get("eoH", 99) > 6 and not (a.get("hX", 0) < -10 and a.get("eX", 0) >= a["hX"] - 3): f.append("elbow folded across the chest")
     if a["head"] < 16: f.append("hand or forearm in the head")
     if a.get("sting", 99) < 13: f.append("stinger in the head")
     return f

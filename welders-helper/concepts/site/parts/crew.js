@@ -352,15 +352,55 @@ function rotTo(b,from,to,f=1){const q=Q().setFromUnitVectors(from.normalize(),to
 // arms (audit 2): the elbow hangs down and a little out from the body, the way a person's does, instead of wherever it was last;
 // a far reach brings the shoulder forward (up to ~17 degrees) before the arm goes straight. Legs keep the old knee rule.
 const ARM_OUT=.45,SHRUG=.3,ARM_TW=1.48;
+/* where the elbow should head while the hand is still on its way: the comfortable spot (upper arm rolled under 72 deg, elbow 10 cm
+   clear of his belly and chest) nearest the hint, worked out for where the hand is going, not where it is (the window can close to 20 deg
+   as the hand arrives, too late for the elbow to get round to it) */
+function destPole(P,ub,lb,hb,dest,hint,h,now){const B=P.bones,A=wp(ub).add(h&&h.shO||new T.Vector3()),/* where the shoulder will be once lifted (last frame's lift) */E0=wp(lb),la=wp(ub).distanceTo(E0),l2=E0.distanceTo(wp(hb)),ch=wp(B.spine_03),pl=wp(B.pelvis),hd=wp(P.sock&&P.sock.Head||B.Head);
+ /* fine for a hand at H: the elbow spot p (round the shoulder-to-hand line) leaves the upper arm rolled under 85 deg, the elbow clear of his body and the forearm clear of his face */
+ /* how far an elbow spot is from fine (0 = fine): roll past the limit (rad), plus 10x the cm short of each gap (12 cm: at 9.5 it sat on the edge and dipped inside as the hand landed) */
+ const cost=(H0,TW=ARM_TW,BD=.12)=>{const dir=H0.clone().sub(A);let dl=dir.length();if(dl<1e-4)return null;dir.normalize();dl=Math.min(dl,(la+l2)*.985);const an=Math.acos(clampN((la*la+dl*dl-l2*l2)/(2*la*dl),-1,1)),H=A.clone().addScaledVector(dir,dl),fl=Math.min(.16,hd.distanceTo(H)-.01);
+  return p=>{const q=p.clone();q.addScaledVector(dir,-q.dot(dir));if(q.lengthSq()<1e-6)return 9;q.normalize();const E2=A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(q,Math.sin(an)*la),u2=E2.clone().sub(A).normalize();
+   return Math.max(0,Math.abs(armTwist(ub,u2,new T.Vector3().crossVectors(u2,H.clone().sub(E2))))-TW)+10*Math.max(0,BD-segD(E2,pl,ch))+10*Math.max(0,fl-segD(hd,E2,H))}},
+  fit=H0=>{const c=cost(H0);return c&&(p=>c(p)<=0)};/* (no nearer his face than the hand itself is) */
+ const fD=fit(now&&now.distanceTo(dest)>.25?now:dest),fN=now?fit(now):null,/* the destination only counts on the final approach (25 cm: lining up for it from further off swung the elbow through rolls that weren't fine on the way; inside 12 cm it was too late, the way round boxed in) */ax=(now||dest).clone().sub(A).normalize(),p0=(h&&h.pole?h.pole:hint).clone();/* searched from where the elbow is: from the hint it flipped side to side */p0.addScaledVector(ax,-p0.dot(ax));if(!fD||p0.lengthSq()<1e-6)return hint;p0.normalize();
+ /* the elbow only travels through spots that are fine now (each way round, up to the first that isn't, and a step short of it: the edge
+    of the fine spots moves as the hand does). Of those that also suit where the hand is going, the one nearest the hint (his elbow out to
+    the side and down): nearest to where it was, it stayed folded across his chest whenever it had once gone there. Else it stays put, fine,
+    until the way opens. Only if where it is isn't fine now does it look everywhere */
+ const cN=now?cost(now):null,c0=cN?cN(p0):0,here=c0<=0,hn=hint.clone();hn.addScaledVector(ax,-hn.dot(ax));const hl=hn.lengthSq()>1e-6;if(hl)hn.normalize();
+ const at=k=>p0.clone().applyAxisAngle(ax,k*Math.PI/24),cand=[[0,p0,c0]];
+ /* each way round, through fine spots only (a step short of the first that isn't); if where it is isn't fine, through spots no worse
+    than here: dropping the rule there sent it the short way through his own belly */
+ for(const sg of[1,-1]){const run=[];for(let j=1;j<=24;j++){const p=at(sg*j),cp=cN?cN(p):0;if(cp<=0||!here&&cp<=c0+1e-3){run.push([sg*j,p,cp]);continue}if(here)run.pop();break}cand.push(...run)}
+ let best=null,bd=9,bk=0;const dh=p=>hl?p.angleTo(hn):0;for(const[k,p,cp]of cand){if(cp>0||!fD(p))continue;const d=dh(p)+Math.abs(k)*1e-3;if(d<bd){bd=d;best=p;bk=k}}
+ if(best&&here&&fD(p0)&&dh(p0)<=bd+.15){best=p0;bk=0}/* close enough already: no creeping */
+ let alt=here?p0:null,ak=99;if(!alt)for(const[k,p,cp]of cand)if(cp<=0&&Math.abs(k)<ak){alt=p;ak=Math.abs(k)}
+ /* no comfortable way to a spot that suits where the hand's going: one inside the hard limits (95 deg roll, 9 cm), briefly through the
+    band between, rather than boxed in at full roll once the hand lands */
+ if(!best&&now){const cH=cost(now,1.658,.09);if(cH&&cH(p0)<=0)for(const sg of[1,-1])for(let j=1;j<=24;j++){const p=at(sg*j);if(cH(p)>0)break;if(fD(p)&&(!best||j<Math.abs(bk))){best=p;bk=sg*j;break}}}
+ if(h){h.dpk=best?bk*7.5:alt?'now':'none';h.dsoft=0}if(best)return best;
+ /* boxed in (kneeling at 3:40 with the hand on the wrist, the good side is cut off by his body one way and a past-limit roll the other):
+    the quickest swing to the nearest good spot, started as soon as it's seen (inside 25 cm, the arm still bent with room to pass). A quick swing past his belly beats seconds held at a 100 deg roll */
+ if(now){let q=null,qk=99;for(let k=-24;k<=24;k++){const p=at(k);if(fD(p)&&Math.abs(k)<qk){q=p;qk=Math.abs(k)}}if(q){if(h){h.dpk='swing'+qk*7.5;h.esc=1}return q}}
+ if(alt)return alt;
+ /* nothing fine within reach: the least bad spot it can get to without passing anything worse (or stay) */
+ let lo=p0,lc=c0,lk=0;for(const[k,p,cp]of cand)if(cp<lc-1e-4||Math.abs(cp-lc)<=1e-4&&Math.abs(k)<Math.abs(lk)){lc=cp;lo=p;lk=k}if(h){h.dpk='down'+lk;h.dsoft=1}return lo}
+const EH_F=.6,EH_O=.7,EH_D=.4;/* a free hand's elbow hint: forward, out to the side, down */
+const segD=(p,a,b)=>{const ab=b.clone().sub(a),t=Math.max(0,Math.min(1,p.clone().sub(a).dot(ab)/(ab.lengthSq()||1)));return a.clone().addScaledVector(ab,t).distanceTo(p)};
 // how far the upper arm is turned on its own axis (radians, signed), measured from the arm hanging at the side with the elbow crease
 // forward (the way a shoulder's turning range is defined): u = upper arm direction, n = the bend's hinge (u x forearm)
 function armTwist(a,u,n){const d=a.userData,cq=wq(d.chest),up=d.cUp.clone().applyQuaternion(cq),fw=d.cFw.clone().applyQuaternion(cq),uN=up.negate(),h=new T.Vector3().crossVectors(uN,fw);
- if(u.dot(uN)<-.97)return 0;h.applyQuaternion(Q().setFromUnitVectors(uN,u));h.addScaledVector(u,-h.dot(u));const m=n.clone().addScaledVector(u,-n.dot(u));
- if(h.lengthSq()<1e-8||m.lengthSq()<1e-8)return 0;return Math.atan2(u.dot(new T.Vector3().crossVectors(h,m)),h.dot(m))}
-function ik2(a,b,c,target,elbow,st){const arm=/^upperarm/.test(a.name);
- if(arm&&a.parent&&/^clavicle/.test(a.parent.name)){const cl=a.parent,A0=wp(a),la0=A0.distanceTo(wp(b))+wp(b).distanceTo(wp(c)),r=target.distanceTo(A0)/la0;
+ /* measured from hanging at the side (the hinge carried down -> arm). That breaks down as the arm nears overhead in his chest's frame
+    (bent over at the hips, reaching forward, it gets there): within 37 deg of it a 5 deg move swung it 200 deg. So from 53 deg in it blends
+    to the turn from the arm raised forward (carried forward -> arm), which is sound there; the two agree for an arm straight forward */
+ const m=n.clone().addScaledVector(u,-n.dot(u));if(m.lengthSq()<1e-8)return 0;const c=-u.dot(uN),wF=Math.max(0,Math.min(1,(c-.6)/.25)),wf=wF*wF*(3-2*wF);
+ const tw=(from)=>{if(u.dot(from)<-.999)return null;const r=h.clone().applyQuaternion(Q().setFromUnitVectors(from,u));r.addScaledVector(u,-r.dot(u));if(r.lengthSq()<1e-8)return null;return Math.atan2(u.dot(new T.Vector3().crossVectors(r,m)),r.dot(m))};
+ const tD=wf<1?tw(uN):null,tF=wf>0?tw(fw):null;if(tD==null)return tF??0;if(tF==null)return tD;let dd=tF-tD;dd=Math.atan2(Math.sin(dd),Math.cos(dd));return tD+dd*wf}
+let _tB=null;function ik2(a,b,c,target,elbow,st){_tB=null;const arm=/^upperarm/.test(a.name);
+ if(arm&&!(st&&st.ns)&&a.parent&&/^clavicle/.test(a.parent.name)){const cl=a.parent,A0=wp(a),la0=A0.distanceTo(wp(b))+wp(b).distanceTo(wp(c)),r=target.distanceTo(A0)/la0;
   if(r>.86){const Cp=wp(cl),f0=A0.clone().sub(Cp),t0=target.clone().sub(Cp),ang=f0.angleTo(t0);
-   if(ang>1e-3)rotTo(cl,f0,t0,Math.min(1,SHRUG*Math.min(1,(r-.86)/.14)/ang))}}
+   /* a target behind the collarbone's line (across the chest) makes this turn's axis flip about: the shrug fades out there */
+   const fb=Math.max(0,Math.min(1,(2.97-ang)/.35))*(st&&st.w!=null?sm(Math.min(1,st.w)):1);/* faded in and out with the hold: all at once, taking hold swung the whole arm 11 cm in a frame */if(ang>1e-3&&fb>0)rotTo(cl,f0,t0,Math.min(1,fb*SHRUG*Math.min(1,(r-.86)/.14)/ang))}}
  const A=wp(a),Bp=wp(b),C=wp(c),la=A.distanceTo(Bp),lb=Bp.distanceTo(C);
  // a real elbow stops folding at about 145 deg (a knee, kneeling, about 160): a target closer than that is left just out of reach;
  // and an arm never locks dead straight (a soft bend of ~20 deg stays; the lean makes up the last centimetre)
@@ -375,11 +415,30 @@ function ik2(a,b,c,target,elbow,st){const arm=/^upperarm/.test(a.name);
  // a shoulder turns the upper arm only so far (about 85 deg in or out from hanging at the side): if this elbow spot would need more,
  // swing the elbow round the shoulder-to-hand line, nearest first, until it doesn't
  if(arm&&a.userData.cUp&&an>.004){const tryP=p=>{const E=A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(p,Math.sin(an)*la),u=E.clone().sub(A).normalize();
-   return Math.abs(armTwist(a,u,new T.Vector3().crossVectors(u,target.clone().sub(E))))};
-  if(tryP(pole)>ARM_TW){let best=pole,bv=1e9;for(const k of[1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,8,-8,10,-10,12]){const p=pole.clone().applyAxisAngle(dir,k*.26),v=tryP(p);if(v<=ARM_TW){best=p;break}if(v<bv){bv=v;best=p}}pole=best}}
+   /* an elbow spot inside his own belly or chest (within 11 cm of the pelvis-to-chest line) counts as too far as well */
+   return Math.abs(armTwist(a,u,new T.Vector3().crossVectors(u,target.clone().sub(E))))+(st&&(st.arm||!st.dir)&&segD(E,pl0,ch0)<.095?9:0)};
+  const ch0=wp(a.userData.chest),pl0=a.userData.pelvis?wp(a.userData.pelvis):ch0.clone().add(new T.Vector3(0,-.45,0));
+  _tB=p=>segD(A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(p,Math.sin(an)*la),pl0,ch0);/* the elbow's gap from his body at a spot */
+  /* holding his other forearm (often at full stretch, where the elbow spot mostly sets how far the upper arm rolls) it looks for
+     a comfortable roll first, under 60 deg, before settling for anything under the limit */
+  /* the preferred spot if it's fine; if not, the elbow stays where it is if that's fine, else goes to the nearest fine spot from where it
+     is now (searching from the preferred spot instead swung it up to 2 rad at a time, through his own belly) */
+  const fh=st&&(st.arm||!st.dir),v0=tryP(pole);
+  if(fh&&st.dsoft){st.dsoft=0}/* the look-ahead's downhill step stands */
+  else if(!fh){if(v0>ARM_TW){let best=pole,bv=1e9;for(const k of[1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,8,-8,10,-10,12]){const p=pole.clone().applyAxisAngle(dir,k*.26),v=tryP(p);if(v<=ARM_TW){best=p;break}if(v<bv){bv=v;best=p}}pole=best}}/* a tool grip (the stinger): as it was in step 2 */
+  else if(v0>ARM_TW){const lim=ARM_TW;let base=pole,vb=v0;if(st.pole){const c=st.pole.clone();c.addScaledVector(dir,-c.dot(dir));if(c.lengthSq()>1e-4){c.normalize();const vc=tryP(c);if(vc<=lim||vc<vb){base=c;vb=vc}}}
+   if(vb<=lim)pole=base;else{let best=base,bv=vb;for(let i=1;i<48;i++){const k=(i%2?1:-1)*Math.ceil(i/2),p=base.clone().applyAxisAngle(dir,k*.13),v=tryP(p);/* 7.5 deg steps: a fine window can be 10 deg wide */if(v<=lim){best=p;bv=-1;break}if(v<bv){bv=v;best=p}}pole=best}}}
  // with a state (a hand the driver holds on a target), the elbow turns round the shoulder-to-hand line at most POLE_W rad/s: the
  // shoulder-twist search above can pick a new side in one frame, and the forearm used to flip up to 35 cm (pose check, 2026-12-11)
- if(st){if(st.pole){const ang=st.pole.angleTo(pole),mx=POLE_W*(st.dt||.033);if(ang>mx){const p3=st.pole.clone().lerp(pole,mx/ang);p3.addScaledVector(dir,-p3.dot(dir));if(p3.lengthSq()>1e-8)pole=p3.normalize()}}st.pole=pole.clone()}
+ if(st&&!st.pole){const c0=Bp.clone().sub(A);c0.addScaledVector(dir,-c0.dot(dir));if(c0.lengthSq()>1e-6)st.pole=c0.normalize()}/* taking hold: the elbow starts where it is and turns from there (it jumped 12 cm to the chosen spot) */
+ if(st&&!(st.arm||!st.dir)){if(st.pole){const ang=st.pole.angleTo(pole),mx=POLE_W*(st.dt||.033);if(ang>mx){const p3=st.pole.clone().lerp(pole,mx/ang);p3.addScaledVector(dir,-p3.dot(dir));if(p3.lengthSq()>1e-8)pole=p3.normalize()}}st.pole=pole.clone()}/* the stinger hand: as in step 2 */
+ else if(st){if(st.pole){const c=st.pole.clone();c.addScaledVector(dir,-c.dot(dir));if(c.lengthSq()>1e-6){c.normalize();const ang=Math.atan2(dir.dot(new T.Vector3().crossVectors(c,pole)),c.dot(pole)),mx=(st.arm?4.2:POLE_W)*(st.dt||.033);/* 4.2 rad/s: at 5 the elbow could cover 6 cm in a long frame */if(Math.abs(ang)>mx)pole=c.clone().applyAxisAngle(dir,Math.sign(ang)*mx);
+   /* never through his own body: the look-ahead plans the way before the shoulder lifts (over 86% reach), so the real elbow came off
+      its forecast and cut 3 cm from his belly. Walked again here in 3.75 deg steps on the real arm: clear, it stops short of the first
+      spot in him; already in him (the hand landing), it only moves the way that opens the gap (the planned way went 6 cm to 3 first) */
+   if(_tB){const b0=_tB(c),tot=Math.atan2(dir.dot(new T.Vector3().crossVectors(c,pole)),c.dot(pole));
+    if(b0>=.095&&!st.esc){const n=Math.max(1,Math.ceil(Math.abs(tot)/.065));let last=c;for(let i=1;i<=n;i++){const q=c.clone().applyAxisAngle(dir,tot*i/n);if(_tB(q)<.095)break;last=q}pole=last}
+    else if(Math.abs(tot)>1e-4&&!st.esc){const q2=c.clone().applyAxisAngle(dir,-Math.sign(tot)*mx),b1=_tB(pole),b2=_tB(q2);pole=b1>=b0-.002?pole:b2>b0?q2:c}}}}if(st)st.esc=0;st.pole=pole.clone()}/* turned round the shoulder-to-hand line at POLE_W, not blended across (which crawled over big angles) */
  const knee=A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(pole,Math.sin(an)*la);
  rotTo(a,Bp.clone().sub(A),knee.clone().sub(A));
  // a real elbow or knee only folds one way: turn the upper arm (thigh) on its own axis until its built-in hinge (see hinges()) lies
@@ -395,7 +454,7 @@ function hinges(P){const sk=P.body&&P.body.skeleton;if(!sk)return;const bq={},bp
  if(!bp.Head||!bp.pelvis||!bp.ball_l||!bp.foot_l)return;const up=bp.Head.clone().sub(bp.pelvis).normalize(),fw=bp.ball_l.clone().sub(bp.foot_l);if(bp.ball_r&&bp.foot_r)fw.add(bp.ball_r.clone().sub(bp.foot_r));fw.addScaledVector(up,-fw.dot(up)).normalize();
  for(const[a,b,f]of[['upperarm_l','lowerarm_l',1],['upperarm_r','lowerarm_r',1],['thigh_l','calf_l',-1],['thigh_r','calf_r',-1]]){if(!bp[a]||!bp[b]||!P.bones[a])continue;
   const u=bp[b].clone().sub(bp[a]).normalize(),ud=P.bones[a].userData;ud.hinge=new T.Vector3().crossVectors(u,fw.clone().multiplyScalar(f)).normalize().applyQuaternion(bq[a].clone().invert());
-  if(f>0&&bq.spine_03){const ci=bq.spine_03.clone().invert();ud.chest=P.bones.spine_03;ud.cUp=up.clone().applyQuaternion(ci);ud.cFw=fw.clone().applyQuaternion(ci)}}
+  if(f>0&&bq.spine_03){const ci=bq.spine_03.clone().invert();ud.chest=P.bones.spine_03;ud.pelvis=P.bones.pelvis;ud.cUp=up.clone().applyQuaternion(ci);ud.cFw=fw.clone().applyQuaternion(ci)}}
  if(bq.spine_03){const ci=bq.spine_03.clone().invert();P.faceN=fw.clone().applyQuaternion(ci);P.upN=up.clone().applyQuaternion(ci)}}
 
 // ---------- gloves: cuffs on the wrists (built in the hand socket, aimed up the forearm), leather with a seam and grime toward the end
@@ -502,18 +561,21 @@ function baseFrame(P,t){const w=P.w;
 // Walking plays the walk clip at its own stride (so the feet plant), easing in and out; standing, crouching or talking, the feet pin
 // where they landed. Sitting (the sideboom cab) parks the head at a point and lets the legs hang.
 const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a},clampN=(v,a,b)=>Math.max(a,Math.min(b,v));
-function setupJob(P){const c=S.clips,hand=()=>({t:new T.Vector3(),s:null,on:0,w:0,dir:null,pole:null,fa:null,dt:.033});
- P.A={idle:sampler(P,c.Idle_Loop),walk:sampler(P,c.Walk_Loop),crouch:sampler(P,c.Crouch_Idle_Loop),talk:sampler(P,c.Idle_Talking_Loop)};P.A.sit=P.A.crouch;
- P.cd={idle:c.Idle_Loop.duration,walk:c.Walk_Loop.duration,crouch:c.Crouch_Idle_Loop.duration,talk:c.Idle_Talking_Loop.duration};P.cd.sit=P.cd.crouch;
+function setupJob(P){const c=S.clips,hand=()=>({t:new T.Vector3(),s:null,on:0,w:0,dir:null,flat:null,arm:null,r:0,pole:null,fa:null,dt:.033});
+ P.A={idle:sampler(P,c.Idle_Loop),walk:sampler(P,c.Walk_Loop),crouch:sampler(P,c.Crouch_Idle_Loop),talk:sampler(P,c.Idle_Talking_Loop)};P.A.sit=P.A.crouch;P.A.kneel=P.A.crouch;
+ P.cd={idle:c.Idle_Loop.duration,walk:c.Walk_Loop.duration,crouch:c.Crouch_Idle_Loop.duration,talk:c.Idle_Talking_Loop.duration};P.cd.sit=P.cd.crouch;P.cd.kneel=P.cd.crouch;
  P.wsp=walkSpeed(P)*(P.w.scale||.96);
  const D=P.drv={path:[],ry:P.root.rotation.y,mode:P.w.mode||'idle',old:null,fade:1,wg:0,wt:rr(0,1),bt:{},moving:false,hands:{r:hand(),l:hand()},look:null,sitAt:null,sitFix:false,repin:false,spd:0};
  P.go=(pts,ry,o)=>{D.path=pts.map(q=>new T.Vector3(q[0],0,q[1]));if(ry!=null)D.ry=ry;D.strafe=!!(o&&o.strafe)};// strafe: short steps sideways, still facing ry
  P.place=(x,z,ry)=>{P.root.position.set(x,0,z);P.root.rotation.y=ry;D.ry=ry;D.path=[];D.wg=0;D.repin=true;D.sitFix=false};
- P.setMode=m=>{if(m!==D.mode){D.old=D.mode;D.mode=m;D.fade=0;D.sitFix=false}};
- P.reach=(sd,v,o)=>{const h=D.hands[sd];if(v){h.t.copy(v);h.on=1;h.dir=o&&o.dir?(h.dir||new T.Vector3()).copy(o.dir).normalize():null}else{h.on=0;h.dir=null}};/* o.dir: a grip on a handle running that way (pinky to index) */
+ P.setMode=(m,ft)=>{if(m!==D.mode){D.old=D.mode;D.mode=m;D.fade=0;D.fadeT=ft||.6;D.sitFix=false}};/* ft: how long the change blends, s */
+ P.reach=(sd,v,o)=>{const h=D.hands[sd];h.k=o&&o.k||0;h.v=o&&o.v||0;h.tight=!!(o&&o.tight);/* o.tight: the target's already smoothed (a stinger he's carrying): track it at the speed cap, no extra easing to lag behind *//* o.k: how fast the hand takes hold or lets go (per s, default 5); o.v: glide speed, m/s */if(v){h.t.copy(v);h.on=1;h.bone=null;h.dir=o&&o.dir?(h.dir||new T.Vector3()).copy(o.dir).normalize():null;h.flat=o&&o.flat?(h.flat||new T.Vector3()).copy(o.flat).normalize():null;h.r=o&&o.r||0;h.arm=null}else if(o&&o.arm){h.on=1;h.arm=o.arm;h.flat=null;h.r=.025;h.bone=null;if(!h.dir)h.dir=new T.Vector3();armHold(P,sd,h)}else if(o&&o.bone){/* o.bone: rest flat on that bone's joint (a knee: 'calf_l'), lifted o.up m, following it */h.on=1;h.arm=null;h.dir=null;h.r=0;h.bone=o.bone;h.bone2=o.to||null;h.bf=o.f||0;h.bup=o.up||.06;h.flat=(h.flat||new T.Vector3()).set(0,1,0);boneRest(P,h)}else{h.on=0;h.dir=null;h.flat=null;h.arm=null;h.bone=null}};/* o.arm: 'r' = hold that forearm just behind the wrist *//* o.dir: a grip on a handle running that way (pinky to index) */
  P.lookAt=v=>{D.look=v?v.clone():null;P.nextLook=0};P.gazeAt=v=>{if(v){D.gaze=(D.gaze||new T.Vector3()).copy(v)}else{D.gaze=null;D.gw=null}};
  P.sitAt=v=>{D.sitAt=v.clone();D.sitFix=false};
- P.lean=a=>{D.leanT=a};D.lean=0;D.leanT=0;P.drop=a=>{D.dropT=a};D.drop=0;D.dropT=0;// drop: sink the hips (a deeper squat; the pinned feet bend the knees)// bend forward at the waist (pushing on a pipe)
+ P.lean=a=>{D.leanT=a};P.twist=sd=>{/* tests: the upper arm's turn on its own axis now (deg), and the best any elbow spot could do for this hand */const B=P.bones,ub=B['upperarm_'+sd],A=wp(ub),E=wp(B['lowerarm_'+sd]),H=wp(B['hand_'+sd]),u=E.clone().sub(A).normalize(),now=armTwist(ub,u,new T.Vector3().crossVectors(u,H.clone().sub(E)));
+ const dir=H.clone().sub(A),dl=dir.length();dir.normalize();const la=A.distanceTo(E),lb=E.distanceTo(H),an=Math.acos(Math.max(-1,Math.min(1,(la*la+dl*dl-lb*lb)/(2*la*dl))));let best=1e9,bk=0;const p0=new T.Vector3(0,-1,0);p0.addScaledVector(dir,-p0.dot(dir)).normalize();
+ for(let k=0;k<36;k++){const p=p0.clone().applyAxisAngle(dir,k*Math.PI/18),E2=A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(p,Math.sin(an)*la),u2=E2.clone().sub(A).normalize(),v=Math.abs(armTwist(ub,u2,new T.Vector3().crossVectors(u2,H.clone().sub(E2))));if(v<best){best=v;bk=k}const sdv=A.clone().sub(wp(B.spine_03)),eo=E2.clone().sub(A);sdv.y=0;eo.y=0;(P._tl||(P._tl=[]))[k]=[k*10,Math.round(v*57.3),Math.round(segD(E2,wp(B.pelvis),wp(B.spine_03))*100),eo.length()>.06?+eo.normalize().dot(sdv.normalize()).toFixed(1):'-',Math.round(segD(wp(P.sock&&P.sock.Head||B.Head),E2,H)*100)]}
+ return{now:Math.round(now*57.3),best:Math.round(best*57.3),bestAt:bk*10,reach:+(dl/(la+lb)).toFixed(2),body:Math.round(segD(E,wp(B.pelvis),wp(B.spine_03))*100)}};P.ready=sd=>{const h=D.hands[sd];return h.on&&h.w>.95&&(h.err??1)<.02&&(h.perr??0)<.008&&(D.lset??0)<.05};/* that hand on its hold and the body settled */P.autoMax=a=>{D.autoMaxF=a};D.lean=0;D.leanT=0;P.drop=a=>{D.dropT=a};D.drop=0;D.dropT=0;// drop: sink the hips (a deeper squat; the pinned feet bend the knees)// bend forward at the waist (pushing on a pipe)
  P.busy=()=>D.path.length>0||D.wg>.05}
 function jobFrame(P,dt){const D=P.drv,r=P.root;let tw=0,moved=0;
  if(D.path.length){const tg=D.path[0],dx=tg.x-r.position.x,dz=tg.z-r.position.z,d=Math.hypot(dx,dz),last=D.path.length===1;
@@ -525,7 +587,7 @@ function jobFrame(P,dt){const D=P.drv,r=P.root;let tw=0,moved=0;
  D.wg+=(tw-D.wg)*(1-Math.exp(-dt*(tw>D.wg?4:6)));if(!tw&&D.wg<.01)D.wg=0;
  // base stance (cross-faded when it changes), the walk on top by how much he's walking
  const md=D.mode,A=P.A;for(const k of[md,D.old])if(k)D.bt[k]=((D.bt[k]??rr(0,2))+dt)%P.cd[k];
- if(D.fade<1&&D.old){sample(A[D.old],D.bt[D.old],1);D.fade=Math.min(1,D.fade+dt/.6);sample(A[md],D.bt[md],sm(D.fade))}else sample(A[md],D.bt[md],1);
+ if(D.fade<1&&D.old){sample(A[D.old],D.bt[D.old],1);D.fade=Math.min(1,D.fade+dt/(D.fadeT||.6));sample(A[md],D.bt[md],sm(D.fade))}else sample(A[md],D.bt[md],1);
  if(D.wg>0){D.wt=(D.wt+(moved>0?moved/P.wsp:dt*.7))%P.cd.walk;sample(A.walk,D.wt,D.wg)}
  if(P.curl)for(const[b,q]of P.curl)b.quaternion.multiply(q);
  r.updateMatrixWorld(true);
@@ -536,7 +598,7 @@ function jobFrame(P,dt){const D=P.drv,r=P.root;let tw=0,moved=0;
 // eyes on the work (audit 2, Shad: "he should always be looking at the weld"): after the body and arms are posed, the upper
 // chest, neck and head turn the face straight at P.drv.gaze, within what a neck can do measured from the chest (not the feet),
 // so bent over the top he looks down at the puddle and under the pipe he tips his head right back to look up at it
-const _gz=new THREE.Vector3(),_gc=new THREE.Quaternion();
+const _gz=new THREE.Vector3(),_gc=new THREE.Quaternion(),_gq=new THREE.Quaternion(),_gq2=new THREE.Quaternion();
 function gaze(P){const D=P.drv,B=P.bones,eye=P.sock.Head.localToWorld(new T.Vector3(0,.07,.09));
  _gz.copy(D.gaze).sub(eye);if(_gz.lengthSq()<1e-4)return;_gz.normalize();
  // clamp in the chest's frame: up to ~70 deg up, ~80 down, ~75 each side
@@ -547,22 +609,25 @@ function gaze(P){const D=P.drv,B=P.bones,eye=P.sock.Head.localToWorld(new T.Vect
  // a neck turns about 75 deg each way, bends the chin down about 70 and tips back about 60, measured from looking straight ahead
  const dy=Math.max(-1.15,Math.min(1.15,wrapA(yaw-y0))),dp=Math.max(-1.1,Math.min(.95,pit-p0));
  const want=new T.Vector3(Math.sin(y0+dy)*Math.cos(p0+dp),Math.sin(p0+dp),Math.cos(y0+dy)*Math.cos(p0+dp)).applyQuaternion(_gc);
- D.gw=D.gw?D.gw.lerp(want,1-Math.exp(-(P.dtl||.033)*8)).normalize():want.clone();
+ /* eased, and capped at 2.5 rad/s: a new thing to look at turns his head, it doesn't whip it round */
+ if(!D.gw)D.gw=want.clone();else{const dt=P.dtl||.033,ang=D.gw.angleTo(want);if(ang>1e-4){const st=Math.min(ang*(1-Math.exp(-dt*8)),2.5*dt);_gq.setFromUnitVectors(D.gw,want);_gq2.identity().slerp(_gq,st/ang);D.gw.applyQuaternion(_gq2).normalize()}}
  const fwd=()=>new T.Vector3(0,0,1).applyQuaternion(wq(P.sock.Head));
  rotTo(B.spine_03,fwd(),D.gw.clone(),.15);rotTo(B.neck_01,fwd(),D.gw.clone(),.5);rotTo(B.Head,fwd(),D.gw.clone(),1);
  // turning the head moved the eyes: one more small correction from where they are now (head only, at most ~20 deg)
  const e2=P.sock.Head.localToWorld(new T.Vector3(0,.07,.09)),d2=D.gaze.clone().sub(e2).normalize(),f2=fwd(),a2=f2.angleTo(d2);
  if(a2>.01)rotTo(B.Head,f2,d2,Math.min(1,.12/a2))}
-function leanFrame(P){const D=P.drv,B=P.bones,k=1-Math.exp(-(P.dtl||.033)*5);
- // a far reach leans the body in first (audit 2: arms were locking straight): up to ~0.45 rad more, toward a target in front
+function leanFrame(P){const D=P.drv,B=P.bones,k=1-Math.exp(-(P.dtl||.033)*3);/* pose fix: 5/s straightened him up in a lurch at every stop */
+ // a person bends over a pipe at the hips with a fairly flat back, not by curling the spine (anatomy check: the back curled up to
+ // ~75 deg past standing and the head sank under the shoulders)
+ const bend=a=>{if(Math.abs(a)>.005){const ax=charAxis(P,1,0,0);rotW(B.pelvis,ax,a*.5);rotW(B.thigh_l,ax,-a*.5);rotW(B.thigh_r,ax,-a*.5);rotW(B.spine_01,ax,a*.3);rotW(B.spine_02,ax,a*.2);P.root.updateMatrixWorld(true)}};
+ D.lean+=capV((D.leanT-D.lean)*k,.9*(P.dtl||.033));bend(D.lean);/* eased, and never faster than .9 rad/s */
+ // a far reach leans the body in further (audit 2: arms were locking straight): up to ~0.45 rad more, toward a target in front, measured
+ // from where the job's own lean has already put the shoulder (pose fix: measured from upright, it bent him double over every weld)
  let want=0;const fw=charAxis(P,0,0,1);for(const sd of['r','l']){const h=D.hands[sd];if(!h.on)continue;const u=B['upperarm_'+sd],s0=wp(u),L=s0.distanceTo(wp(B['lowerarm_'+sd]))+wp(B['lowerarm_'+sd]).distanceTo(wp(B['hand_'+sd])),to=h.t.clone().sub(s0);
   if(to.dot(fw)>0)want=Math.max(want,clampN((to.length()/L-.85)*2.2,0,.45))}
  if(P.stinger&&P.stR)want=Math.max(want,P.stR);
- D.autoL=(D.autoL||0)+(want-(D.autoL||0))*k;
- D.lean+=(D.leanT-D.lean)*k;const ln=D.lean+D.autoL;
- // a person bends over a pipe at the hips with a fairly flat back, not by curling the spine (anatomy check: the back curled up to
- // ~75 deg past standing and the head sank under the shoulders)
- if(Math.abs(ln)>.005){const ax=charAxis(P,1,0,0);rotW(B.pelvis,ax,ln*.5);rotW(B.thigh_l,ax,-ln*.5);rotW(B.thigh_r,ax,-ln*.5);rotW(B.spine_01,ax,ln*.3);rotW(B.spine_02,ax,ln*.2)}}
+ want=Math.min(want,D.autoMaxF??.45);D.autoMaxF=null;/* a job can hold it lower this frame (crouched or kneeling, the clip is already bent over) */
+ D.autoL=(D.autoL||0)+capV((want-(D.autoL||0))*k,.9*(P.dtl||.033));bend(D.autoL);D.lset=Math.abs(want-D.autoL)+Math.abs(D.leanT-D.lean)}
 // last word on the head (anatomy check): whatever turned it (idle looks, the gaze, the animation), the head stays inside what a neck
 // can do measured from the chest: turn 72 deg each way, chin down 69, tip back 60, tilt 31
 const _nq=new THREE.Quaternion(),_nm=new THREE.Matrix4();
@@ -581,18 +646,60 @@ function neckLimit(P){const B=P.bones;if(!P.faceN||!P.upN||!B.Head||!B.spine_03|
 const HAND_V=1.0,POLE_W=3,WRIST_MAX=.96,GRIP_F=.06,GRIP_N=.025;
 function gripFrame(sd,K,fa){const F=fa.clone().addScaledVector(K,-fa.dot(K));if(F.lengthSq()<1e-6)F.set(0,-1,0).addScaledVector(K,-K.y);F.normalize();
  return{F,N:(sd==='r'?new T.Vector3().crossVectors(K,F):new T.Vector3().crossVectors(F,K)).normalize()}}/* the palm side (this rig: fingers and thumb curl toward K x F on the right hand) */
-function gripHand(P,sd,K,ref){const B=P.bones,hb=B['hand_'+sd],m=B['middle_01_'+sd],ix=B['index_01_'+sd],pk=B['pinky_01_'+sd];if(!m||!ix||!pk)return;
+function gripHand(P,sd,K,ref,Fx){const B=P.bones,hb=B['hand_'+sd],m=B['middle_01_'+sd],ix=B['index_01_'+sd],pk=B['pinky_01_'+sd];if(!m||!ix||!pk)return;
  const qh=wq(hb),qi=qh.clone().invert(),H=wp(hb),Fl=wp(m).sub(H).applyQuaternion(qi).normalize(),Kl=wp(ix).sub(wp(pk)).applyQuaternion(qi);Kl.addScaledVector(Fl,-Kl.dot(Fl));if(Kl.lengthSq()<1e-8)return;Kl.normalize();
- const fa=H.clone().sub(wp(B['lowerarm_'+sd])).normalize(),fp=fa.clone().addScaledVector(K,-fa.dot(K)),{F}=gripFrame(sd,K,fp.lengthSq()>.25?fa:ref),K2=K.clone().addScaledVector(F,-K.dot(F)).normalize();
+ const fa=H.clone().sub(wp(B['lowerarm_'+sd])).normalize(),fp=fa.clone().addScaledVector(K,-fa.dot(K)),F=Fx||gripFrame(sd,K,fp.lengthSq()>.25?fa:ref).F,K2=K.clone().addScaledVector(F,-K.dot(F)).normalize();
  const ml=new T.Matrix4().makeBasis(Fl,Kl,new T.Vector3().crossVectors(Fl,Kl)),mw=new T.Matrix4().makeBasis(F,K2,new T.Vector3().crossVectors(F,K2));
  const qd=Q().setFromRotationMatrix(mw).multiply(Q().setFromRotationMatrix(ml).invert()),a=qh.angleTo(qd);if(a>WRIST_MAX)qd.copy(qh).slerp(qd,WRIST_MAX/a);setWorldQ(hb,qd)}
+// one knee down (pose fix, Shad's Q3: "one knee down on a piece of cardboard for the bottom"): the hips at about knee-to-hip height, the right
+// thigh down to a knee on the ground (P.kneelY: the cardboard's top) a little ahead of the hip, the shin back along the ground, toes dug in
+const KNEEL_HIP=.4,capV=(v,m)=>Math.max(-m,Math.min(m,v));
+function kneelLeg(P,k){const B=P.bones,f=P.feet&&P.feet[1];if(!f||!B.thigh_r||!B.calf_r||!B.foot_r)return;const H=wp(B.thigh_r),C=wp(B.calf_r),Ft=wp(B.foot_r),Lt=H.distanceTo(C),Ls=C.distanceTo(Ft);
+ const fw=charAxis(P,0,0,1).setY(0).normalize(),up=new T.Vector3(0,1,0),ky=(P.kneelY??.012)+.035,b=Math.min(Lt*.98,H.y-ky),a=Math.sqrt(Math.max(0,Lt*Lt-b*b));
+ const K=new T.Vector3(H.x,ky,H.z).addScaledVector(fw,a),be=Math.asin(Math.min(.9,.035/Ls)),Fw=K.clone().addScaledVector(fw,-Math.cos(be)*Ls).addScaledVector(up,Math.sin(be)*Ls);
+ ik2(B.thigh_r,B.calf_r,B.foot_r,f.p.clone().lerp(Fw,k));
+ /* the foot: toes down into the ground behind him, the heel up */const ax=charAxis(P,1,0,0),q0=wq(B.foot_r),tryQ=a=>{setWorldQ(B.foot_r,Q().setFromAxisAngle(ax,a).multiply(q0));return B.ball_r?wp(B.ball_r).y:0};
+ const y1=tryQ(1.05*k),y2=tryQ(-1.05*k);if(y1<y2)tryQ(1.05*k)}
+// holding the other forearm: wherever along it this shoulder can reach, wrist end first
+/* resting on a spot along a bone (o.to, o.f: that far toward the next joint), lifted h.bup */
+function boneRest(P,h){const a=wp(P.bones[h.bone]);if(h.bone2&&P.bones[h.bone2])a.lerp(wp(P.bones[h.bone2]),h.bf);h.t.copy(a);h.t.y+=h.bup}
+function armHold(P,sd,h){const B=P.bones,w2=wp(B['hand_'+h.arm]),e2=wp(B['lowerarm_'+h.arm]),f=.22;/* just behind his wrist (Shad: 'holds his right wrist'): further up the forearm his own hand sat against his belly and the elbow had nowhere comfortable to go (pose fix, step 3) */h.dir.copy(w2).sub(e2).normalize();h.t.copy(w2).lerp(e2,f);
+ /* out at full stretch (rod changes, the strike) the hold stops at the edge of his reach, alongside, not dragging his shoulder out */
+ const so=wp(B['upperarm_'+sd]),la=so.distanceTo(wp(B['lowerarm_'+sd]))+wp(B['lowerarm_'+sd]).distanceTo(wp(B['hand_'+sd])),dd=h.t.distanceTo(so);if(dd>1.15*la)h.t.sub(so).multiplyScalar(1.15*la/dd).add(so)}
 function handsFrame(P){const D=P.drv,B=P.bones,dt=P.dtl||.033,k=1-Math.exp(-dt*5);
- for(const sd of['r','l']){const h=D.hands[sd];h.w+=((h.on?1:0)-h.w)*k;if(h.w<.01){relax(P,sd);h.s=null;h.pole=null;h.fa=null;continue}
-  if(!h.s)h.s=h.t.clone();else{const dv=h.t.clone().sub(h.s),l=dv.length(),mv=Math.min(l*(1-Math.exp(-dt*14)),HAND_V*dt);if(l>1e-6)h.s.addScaledVector(dv,mv/l)}
+ {const rp=P.root.position;if(D.lastRP&&D.lastRP.distanceTo(rp)>.3)for(const sd of['r','l']){const h=D.hands[sd];h.s=null;h.wp=null;h.pole=null;h.finL=null}(D.lastRP||(D.lastRP=new T.Vector3())).copy(rp)}/* put somewhere new (the side change): the hands start afresh there, not gliding over from the old side through the pipe */
+ for(const sd of['r','l']){const h=D.hands[sd];if(h.arm&&h.on)armHold(P,sd,h);/* the other arm is solved already this frame */else if(h.bone&&h.on&&P.bones[h.bone])boneRest(P,h);h.w+=((h.on?1:0)-h.w)*(h.k?1-Math.exp(-dt*h.k):k);if(h.w<.01&&(!h.finL||P.root.localToWorld(h.finL.clone()).distanceTo(wp(B['hand_'+sd]))<.015)){relax(P,sd);h.s=null;h.o=null;h.pole=null;h.fa=null;h.finL=null;continue}if(h.w<.01)h.w=.01;/* let go only once the capped hand has caught up with the animation's */
+  if(!h.s)h.s=h.t.clone();else{
+   /* a free hand changing hold (pipe, thigh, wrist) goes round in front of him, not straight across his belly, where the elbow had
+      nowhere to go (pose fix, step 3): a new spot over 15 cm off sets a waypoint 12 cm out from his body, halfway */
+   if(!h.dir||h.arm){const jump=h.tp?h.tp.distanceTo(h.t):0;if(jump>.1&&h.s.distanceTo(h.t)>.15&&B.spine_03&&B.pelvis){const m=h.s.clone().add(h.t).multiplyScalar(.5),ch=wp(B.spine_03),pl=wp(B.pelvis),ab=ch.clone().sub(pl),t0=clampN(m.clone().sub(pl).dot(ab)/(ab.lengthSq()||1),0,1),o=m.clone().sub(pl.clone().addScaledVector(ab,t0));o.y=0;if(o.lengthSq()>1e-6)h.wp=m.addScaledVector(o.normalize(),.12);
+    /* and round his head: kneeling bent right over, the way from the pipe to his stinger wrist went past his face */
+    const hd=wp(P.sock&&P.sock.Head||B.Head);if(h.wp)for(let it=0;it<4;it++){const d=Math.min(segD(hd,h.s,h.wp),segD(hd,h.wp,h.t));if(d>=.22)break;const c=h.wp.clone().sub(hd);if(c.lengthSq()<1e-6)c.set(0,-1,0);h.wp.addScaledVector(c.normalize(),.24-d)}
+    /* and round the pipe: kneeling, from the brace on its side to his wrist under it, the hand went through it */
+    if(h.wp&&typeof PR!=='undefined')for(let it=0;it<4;it++){let md=9;for(let i=0;i<=16;i++){const q=i<=8?h.s.clone().lerp(h.wp,i/8):h.wp.clone().lerp(h.t,(i-8)/8);md=Math.min(md,Math.hypot(q.x,q.y-PY))}if(md>=PR+.05)break;const r=new T.Vector3(h.wp.x,h.wp.y-PY,0);if(r.lengthSq()<1e-6)r.set(1,0,0);h.wp.addScaledVector(r.normalize(),PR+.07-md)}}
+    (h.tp||(h.tp=new T.Vector3())).copy(h.t)}
+   const goal=h.wp||h.t,dv=goal.clone().sub(h.s),l=dv.length(),mv=Math.min(h.tight?l:l*(1-Math.exp(-dt*14)),(h.v||HAND_V)*dt);if(h.wp){if(l<.03)h.wp=null;if(l>1e-6)h.s.addScaledVector(dv,Math.min(l,(h.v||HAND_V)*dt)/l)}else if(l>1e-6)h.s.addScaledVector(dv,mv/l)}
   const ub=B['upperarm_'+sd],lb=B['lowerarm_'+sd],hb=B['hand_'+sd];let tg=h.s;h.dt=dt;
-  let ref=null;if(h.dir){ref=h.s.clone().sub(wp(ub)).normalize();/* the shoulder-to-handle line: steady, unlike last frame's forearm */const g=gripFrame(sd,h.dir,ref);tg=h.s.clone().addScaledVector(g.F,-GRIP_F).addScaledVector(g.N,-GRIP_N)}
-  ik2(ub,lb,hb,wp(hb).lerp(tg,sm(h.w)),null,h);h.fa=wp(hb).sub(wp(lb)).normalize();
-  if(h.dir&&h.w>.5)gripHand(P,sd,h.dir,ref)}}
+  let ref=null,K=h.dir,Fx=null;if(h.dir){ref=h.s.clone().sub(wp(ub)).normalize();/* the shoulder-to-handle line: steady, unlike last frame's forearm */const g=gripFrame(sd,h.dir,ref);tg=h.s.clone().addScaledVector(g.F,-GRIP_F).addScaledVector(g.N,-(h.r||GRIP_N))}
+  else if(h.flat){/* flat on a surface: palm down on it, fingers pointing on along it away from the shoulder, the wrist just above */const n=h.flat,f=h.s.clone().sub(wp(ub));f.addScaledVector(n,-f.dot(n));if(f.lengthSq()<1e-6)f.copy(charAxis(P,0,0,1));Fx=f.normalize();
+   const Np=n.clone().negate();K=sd==='r'?new T.Vector3().crossVectors(Fx,Np):new T.Vector3().crossVectors(Np,Fx);tg=h.s.clone().addScaledVector(Fx,-.045).addScaledVector(n,.03)}
+  {/* the wrist's offset from the palm point glides too (a flat hand and a grip sit the wrist differently: switching jumped it 10 cm) */const off=tg.clone().sub(h.s);if(!h.o)h.o=off;else{const dv=off.sub(h.o),l=dv.length(),mv=Math.min(l*(1-Math.exp(-dt*14)),.5*(h.v||HAND_V)*dt);if(l>1e-6)h.o.addScaledVector(dv,mv/l)}tg=h.s.clone().add(h.o)}
+  /* holding his other forearm: the elbow goes forward and out (toward his knee in a squat), not down at his side, where the hand
+     across and below it would need the shoulder turned past what it turns */
+  let eh=null;if((h.arm||!h.dir)&&ub.userData.cFw){/* every hold but a tool grip (the stinger) */const cq=wq(B.spine_03),fw=ub.userData.cFw.clone().applyQuaternion(cq),up=ub.userData.cUp.clone().applyQuaternion(cq),out=wp(ub).sub(wp(B.spine_03));out.addScaledVector(up,-out.dot(up));if(out.lengthSq()>1e-6){out.normalize();eh=fw.multiplyScalar(EH_F).addScaledVector(out,EH_O).addScaledVector(up,-EH_D)}}
+  let tgN=wp(hb).lerp(tg,sm(h.w));
+  /* taking hold and letting go blend the animation's hand into the hold by a weight: far apart (50 cm) that moved the hand 1.3 m/s. The
+     final target is speed-capped too, measured on his body (so a walk or a shift of stance carries it along) */
+  {const R=P.root;R.updateMatrixWorld();if(h.finL){const pv=R.localToWorld(h.finL.clone()),dv=tgN.clone().sub(pv),l=dv.length(),mx=(h.dir&&!h.arm?2:.6)*dt;if(l>mx)tgN=pv.addScaledVector(dv,mx/l)}
+   (h.finL||(h.finL=new T.Vector3())).copy(R.worldToLocal(tgN.clone()))}/* kept in his own frame: carried with him when he turns round, not just when he moves */if(!h.on&&!h.dir){eh=wp(lb).sub(wp(ub));h.dsoft=0}/* letting go: the elbow eases back to where the animation has it (it snapped 10 cm as the hand was let go) */else if(eh)eh=destPole(P,ub,lb,hb,h.o?h.t.clone().add(h.o):h.t,eh,h,tgN);
+  const sh0=wp(ub);ik2(ub,lb,hb,tgN,eh,h);h.shO=(h.shO||new T.Vector3()).copy(wp(ub)).sub(sh0);/* how far the solve lifted his shoulder: the look-ahead plans from there next frame */h.err=h.s.distanceTo(h.t)+wp(hb).distanceTo(tg)*h.w;h.fa=wp(hb).sub(wp(lb)).normalize();
+  if(K&&h.w>.5)gripHand(P,sd,K,ref||h.fa,Fx);
+  if(h.dir&&!h.arm&&h.w>.95&&B['middle_01_'+sd]){/* (the stinger grip only: on the wrist hold it moved the hand off the spot the elbow was chosen for) *//* palm check: the palm, not the wrist, belongs on the handle (or the forearm it holds): move the wrist by however far the palm
+     landed off its spot and solve once more, the elbow's side held where it is */const pm=wp(hb).add(wp(B['middle_01_'+sd])).multiplyScalar(.5).sub(h.s),al=pm.dot(h.dir);pm.addScaledVector(h.dir,-al);
+   const pl=pm.length(),want=h.r?.04:.025,corr=h.dir.clone().multiplyScalar(-al);if(pl>1e-4)corr.addScaledVector(pm,-(pl-want)/pl);
+   if(corr.lengthSq()>.01)corr.setLength(.1);/* the correction glides too (.5 m/s), or a big one swings the elbow in a frame */if(!h.cv)h.cv=new T.Vector3();{const dv=corr.sub(h.cv),l=dv.length(),mv=Math.min(l,.3*dt);if(l>1e-6)h.cv.addScaledVector(dv,mv/l);h.perr=l-mv}
+   if(h.cv.lengthSq()>1e-6){const dt0=h.dt;h.dt=1e-6;h.ns=1;ik2(ub,lb,hb,wp(hb).add(h.cv),null,h);h.dt=dt0;h.ns=0;gripHand(P,sd,K,ref||h.fa,Fx)}}
+  else{h.perr=0;if(h.cv)h.cv.multiplyScalar(Math.exp(-dt*4))}}}
 
 // ---------- the walker: walks a long loop up the lane and back (no turning on the spot), at the clip's own stride so his feet plant
 function walkFrame(P,dt,t){P.ws+=dt*P.sp;const u=(P.ws/P.plen)%1,pos=P.path.getPointAt(u),tg=P.path.getTangentAt(u);
@@ -624,11 +731,14 @@ function lifeFrame(P,t){const DB=DBG();if(DB.includes('nolife'))return;const B=P
  rotW(B.clavicle_l,az,-(.05+.015*b));rotW(B.clavicle_r,az,.05+.015*b);
  if(w.signal)signal(P,t);
  if(!DB.includes('nolook'))look(P,t);
- if(P.drv){const D=P.drv;D.drop+=(D.dropT-D.drop)*(1-Math.exp(-(P.dtl||.033)*4));if(D.drop>.002){const pel=B.pelvis,wpl=wp(pel);wpl.y-=D.drop;pel.position.copy(pel.parent.worldToLocal(wpl));pel.updateMatrixWorld(true)}}
+ if(P.drv){const D=P.drv;D.drop+=capV((D.dropT-D.drop)*(1-Math.exp(-(P.dtl||.033)*3)),.3*(P.dtl||.033));if(D.drop>.002){const pel=B.pelvis,wpl=wp(pel);wpl.y-=D.drop;pel.position.copy(pel.parent.worldToLocal(wpl));pel.updateMatrixWorld(true)}}
+ if(P.drv){const D=P.drv;D.kw=(D.kw||0)+capV((D.mode==='kneel'?1:0)-(D.kw||0),.65*(P.dtl||.033));/* a steady 1.5 s down onto the knee (smoothed at both ends below), not a drop */if(D.kw<.002)D.kw=0;
+  if(D.kw){const pel=B.pelvis,w=wp(pel),ex=Math.max(0,w.y-KNEEL_HIP)*sm(D.kw);if(ex>.002){w.y-=ex;pel.position.copy(pel.parent.worldToLocal(w));pel.updateMatrixWorld(true)}}}
  if(P.drv)leanFrame(P);
  if(still&&!DB.includes('noik'))for(const f of P.feet){ik2(f.th,f.ca,f.ft,f.p);setWorldQ(f.ft,f.q)}
+ if(P.drv&&P.drv.kw&&still)kneelLeg(P,sm(P.drv.kw));
+ if(P.drv&&P.drv.gaze)gaze(P);/* pose fix: the chest turns to the work first, then the arms are solved from where the shoulders are (solved before, the chest's turn carried the hands 2-5 cm off what they held) */
  if(P.drv)handsFrame(P);else if(!P.w.loop&&!P.pose&&!P.me){relax(P,'l');relax(P,'r')}
- if(P.drv&&P.drv.gaze)gaze(P);
  neckLimit(P);
  if(P.stinger&&!DB.includes('noarc'))onTheArc(P)}
 
