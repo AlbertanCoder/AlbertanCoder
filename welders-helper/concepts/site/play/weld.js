@@ -113,7 +113,7 @@ function enter(){griff=crewG();G.me=PLAY.welder();G.ph='rod';G.side=1;G.u=0;G.ro
  PLAY.say("Griff: Hood's down. Rod, butt end first. Let's go.",4)}
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 // where Griff and you are: Griff crouched at the joint on the side he's running, facing it; you beside him
-function griffTo(side,mode){if(!griff)return;mode=mode||'idle';G.top=mode==='idle'?true:mode==='crouch'?false:null;G.lnA=0;griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);const s=side===1?1:-1;griff.place(s*.6,s*.28,-s*Math.PI/2)/* his head beside the joint along the pipe, out of the stinger's path */;griff.setMode(mode||'crouch');if(griff.drv)griff.drv.fade=1;/* he's just been moved round to this side: no slow blend from the old stance */griff.reach('l',V(s*.16,PY+PR+.012,s*.26))}
+function griffTo(side,mode){if(!griff)return;SMG.on=false;/* moved bodily: his stinger comes with him */mode=mode||'idle';G.top=mode==='idle'?true:mode==='crouch'?false:null;G.lnA=0;griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);const s=side===1?1:-1;griff.place(s*.6,s*.28,-s*Math.PI/2)/* his head beside the joint along the pipe, out of the stinger's path */;griff.setMode(mode||'crouch');if(griff.drv)griff.drv.fade=1;/* he's just been moved round to this side: no slow blend from the old stance */griff.reach('l',V(s*.16,PY+PR+.012,s*.26))}
 function helperTo(v){const s=sideSign();S.x=s*.75;S.z=-s*1.0;/* Shad 11 Dec: on the far side you stood behind his back; now you face him across the joint on both sides */S.yaw=Math.atan2(S.x-s*.1,S.z);S.pitch=-.3}
 // first person: your body kneels just behind the camera, facing where you look (your arms reach into view for the helper moments)
 function helperAt(cp,cl){let hx=cl.x-cp.x,hz=cl.z-cp.z;const l=Math.hypot(hx,hz)||1;hx/=l;hz/=l;let x=cp.x-hx*.3,z=cp.z-hz*.3;if(Math.abs(x)<.45)x=(x<0?-1:1)*.45;S.x=x;S.z=z;S.yaw=Math.atan2(-hx,-hz);S.pitch=-.3}
@@ -121,7 +121,9 @@ function helperAt(cp,cl){let hx=cl.x-cp.x,hz=cl.z-cp.z;const l=Math.hypot(hx,hz)
 const _d=V(0,0,0),_n=V(0,0,0),_tv=V(0,0,0),_j=V(0,0,0),_h=V(0,0,0),_q=new THREE.Quaternion(),Z1=V(0,0,1),Y1=V(0,1,0);
 function arcPoint(out){return onPipe(phAt(G.side,G.u),PR+.0005,out)}
 function poseWeld(tipP,ph){const s=sideSign();G.phNow=ph;_n.set(Math.sin(ph),Math.cos(ph),0);_tv.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s);
- const low=Math.max(0,-Math.cos(ph));if(G.me&&G.wv)meRodDir(_d);else _d.copy(_n).multiplyScalar(.8).addScaledVector(_tv,.32).add(_r.set(s*(.25+.65*low),.4*low,-.12)).normalize();
+ if(G.me&&G.wv)meRodDir(_d);else{/* drag, all the way round (Shad's Q2): the stinger end leans the way he's travelling and the tip trails, 27 deg over the top and
+   down the sides, easing to 10 deg at 6 so the rod points up into the joint from below; a 4 deg lean toward his own side; never a push */
+  const e=Math.max(0,Math.min(1,(Math.abs(ph)-2)/(Math.PI-2))),a=(27-17*e*e*(3-2*e))*Math.PI/180;_d.copy(_n).multiplyScalar(Math.cos(a)).addScaledVector(_tv,Math.sin(a)).add(_r.set(0,0,s*.07)).normalize()}
  const j=placeSting(tipP,_d,G.rodLen);if(!G.me)stance(ph,tipP);return j}
 /* audit 2: a pipeliner's stance. Over the top of the pipe he stands, knees soft, bent at the hips over the joint, his left hand on the pipe;
    round the side and underneath he drops into a crouch and steadies the stinger with his left hand under his right wrist, elbows in. */
@@ -141,12 +143,22 @@ function poseChange(){if(G.me)return poseChangeMe();const s=sideSign();
   if(griff){griff.lean&&griff.lean(up?.15:0);if(!up)griff.reach('l',null)}}
  _d.set(s*.35,-.3,s).normalize();_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
 const _sd=V(0,0,0),_w=V(0,0,0);
-function stingDir(d){const s=sideSign();_w.set(s,0,-s*.75);if(G.me){if(chg()){const m=meSpot();_w.set(m.x-_j.x,1.0-_j.y,m.z-_j.z)}else if(_rp.lengthSq()>.5){_w.copy(_rp).multiplyScalar(.7).addScaledVector(_cb,.45);_w.y-=.25}else{_w.copy(cam.position).sub(_j);_w.y-=.3}}else if(griff){const lo=Math.max(0,-Math.cos(G.phNow||0));_w.set(griff.root.position.x-_j.x,0,griff.root.position.z-_j.z).normalize().multiplyScalar(1-.65*lo).addScaledVector(V(0,0,-s),.75+.35*lo);_w.y=-.45-.5*lo}
- /* the handle slopes down to his right hand; low on the pipe it swings out to his right and down (underhand), below the line from his eyes to the arc */_w.normalize();
- const a=d.angleTo(_w),k=a>1e-3?Math.min(1,1.15/a):0;_sd.copy(d).lerp(_w,k).normalize();return _sd}// up to ~66 degrees between the rod and the handle, the way pipeliners clamp it
-function placeSting(tipP,d,len){_j.copy(tipP).addScaledVector(d,len);const sd=stingDir(d);STING.position.copy(_j);STING.quaternion.setFromUnitVectors(Z1,sd);
+function stingDir(d){const s=sideSign();_w.set(s,0,-s*.75);if(G.me){if(chg()){const m=meSpot();_w.set(m.x-_j.x,1.0-_j.y,m.z-_j.z)}else if(_rp.lengthSq()>.5){_w.copy(_rp).multiplyScalar(.7).addScaledVector(_cb,.45);_w.y-=.25}else{_w.copy(cam.position).sub(_j);_w.y-=.3}}else if(griff){/* pose fix: the handle lies across his fist, square to the line from his shoulder (a hammer grip: his wrist straight, his arm
+   with room to reach), its tail and the lead hanging down and away from his face; the jaws' grooves (straight, 45, 90, 135 deg) let the rod sit how the weld needs it */
+  const a=_w.copy(_j).sub(griff.bones.upperarm_r.getWorldPosition(_tp)).normalize(),pd=V(0,-1,0).addScaledVector(a,a.y);if(pd.lengthSq()<1e-4)pd.set(0,0,-s);pd.normalize();
+  _w.copy(pd)}
+ _w.normalize();
+ const a=d.angleTo(_w),k=a>1e-3?Math.min(1,(G.me?1.15:2.36)/a):0;/* your view keeps today's 66 deg; Griff's stinger uses the 135 deg groove when he needs it */_sd.copy(d).lerp(_w,k).normalize();return _sd}// up to ~66 degrees between the rod and the handle, the way pipeliners clamp it
+const SMG={j:V(0,0,0),d:V(0,0,0),sd:V(0,0,0),on:false},STV=1.0,_tp=V(0,0,0);let WDT=.05;
+function turnTo(a,b,k,mx){const an=a.angleTo(b);if(an<1e-5)return;const ax=_tp.crossVectors(a,b);if(ax.lengthSq()<1e-10){a.copy(b);return}a.applyAxisAngle(ax.normalize(),Math.min(an*k,mx))}
+function placeSting(tipP,d,len){_j.copy(tipP).addScaledVector(d,len);let sd=stingDir(d);
+ if(!G.me&&griff){/* Griff's stinger: glides to each new spot at STV m/s at most and turns at 5 rad/s at most; under the arc it lags the rod by a millimetre or two */
+  if(!SMG.on){SMG.j.copy(_j);SMG.d.copy(d);SMG.sd.copy(sd);SMG.on=true}else{const k=1-Math.exp(-WDT*16),dv=V(0,0,0).copy(_j).sub(SMG.j),l=dv.length(),mv=Math.min(l*k,STV*WDT);
+   if(l>1e-6)SMG.j.addScaledVector(dv,mv/l);turnTo(SMG.d,d,k,5*WDT);turnTo(SMG.sd,sd,k,5*WDT)}
+  _j.copy(SMG.j);d=SMG.d;sd=SMG.sd;tipP=V(0,0,0).copy(_j).addScaledVector(d,-len)}
+ STING.position.copy(_j);STING.quaternion.setFromUnitVectors(Z1,sd);
  RODM.visible=len>.001&&STING.visible;if(RODM.visible){RODM.position.copy(tipP);RODM.quaternion.setFromUnitVectors(Y1,d);RODM.scale.set(1,len/.355,1)}
- _h.copy(_j).addScaledVector(sd,.13);G.jaw.copy(_j);if(G.me)myHands(_h,sd);else if(griff)griff.reach('r',_h);return _j}
+ _h.copy(_j).addScaledVector(sd,.13);G.jaw.copy(_j);if(G.me)myHands(_h,sd);else if(griff)griff.reach('r',_h,{dir:_tp.copy(sd).negate()});/* the handle across his palm, index side toward the jaws */return _j}
 // ---------- input: taps on the stub / can / glove, circling on the crater, dragging the rod
 const _p=V(0,0,0);
 function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
@@ -241,7 +253,7 @@ function noticed(){const n=G.notice;G.notice=null;if(!n)return;
  else PLAY.say("Griff: That's it. Dialed.",2.5)}
 // ---------- every frame
 const _a=V(0,0,0),_b=V(0,0,0),_c=V(0,0,0),_e=V(0,0,0);
-function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepClampOff(dt);hood(dt);
+function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepClampOff(dt);hood(dt);
  // Griff walks up to the joint once the amps are set; he waits there crouched until you come help
  if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'&&griff&&!G.walked){G.walked=true;const s=1;griff.setMode('idle');griff.go([[s*1.0,.5],[s*.6,s*.28]],-s*Math.PI/2);G.walkWait=true}
  if(G.walkWait&&griff&&!griff.busy()){G.walkWait=false;if(G.ph==='idle'){griff.setMode('idle');G.top=true;griff.lookAt(V(0,PY,0))}}

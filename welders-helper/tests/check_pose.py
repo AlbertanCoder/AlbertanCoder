@@ -102,7 +102,8 @@ finally:
     lock.rmdir(); srv.shutdown()
 
 # ---- marks
-def region(clock): c = clock % 12; return "stand" if c in (11, 0, 1) else "squat" if c in (2, 3, 4) else "kneel"
+def region(clock):  # side 2 mirrors side 1: 11 -> 1, 10..8 -> 2..4, 7 -> 5
+    c = clock % 12; c = 12 - c if c > 6 else c; return "stand" if c in (0, 1) else "squat" if c in (2, 3, 4) else "kneel"
 MODE = {"idle": "stand", "crouch": "squat", "kneel": "kneel"}
 fails = {}
 def miss(kind, r, why):

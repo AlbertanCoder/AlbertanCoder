@@ -357,7 +357,7 @@ const ARM_OUT=.45,SHRUG=.3,ARM_TW=1.48;
 function armTwist(a,u,n){const d=a.userData,cq=wq(d.chest),up=d.cUp.clone().applyQuaternion(cq),fw=d.cFw.clone().applyQuaternion(cq),uN=up.negate(),h=new T.Vector3().crossVectors(uN,fw);
  if(u.dot(uN)<-.97)return 0;h.applyQuaternion(Q().setFromUnitVectors(uN,u));h.addScaledVector(u,-h.dot(u));const m=n.clone().addScaledVector(u,-n.dot(u));
  if(h.lengthSq()<1e-8||m.lengthSq()<1e-8)return 0;return Math.atan2(u.dot(new T.Vector3().crossVectors(h,m)),h.dot(m))}
-function ik2(a,b,c,target,elbow){const arm=/^upperarm/.test(a.name);
+function ik2(a,b,c,target,elbow,st){const arm=/^upperarm/.test(a.name);
  if(arm&&a.parent&&/^clavicle/.test(a.parent.name)){const cl=a.parent,A0=wp(a),la0=A0.distanceTo(wp(b))+wp(b).distanceTo(wp(c)),r=target.distanceTo(A0)/la0;
   if(r>.86){const Cp=wp(cl),f0=A0.clone().sub(Cp),t0=target.clone().sub(Cp),ang=f0.angleTo(t0);
    if(ang>1e-3)rotTo(cl,f0,t0,Math.min(1,SHRUG*Math.min(1,(r-.86)/.14)/ang))}}
@@ -377,6 +377,9 @@ function ik2(a,b,c,target,elbow){const arm=/^upperarm/.test(a.name);
  if(arm&&a.userData.cUp&&an>.004){const tryP=p=>{const E=A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(p,Math.sin(an)*la),u=E.clone().sub(A).normalize();
    return Math.abs(armTwist(a,u,new T.Vector3().crossVectors(u,target.clone().sub(E))))};
   if(tryP(pole)>ARM_TW){let best=pole,bv=1e9;for(const k of[1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,8,-8,10,-10,12]){const p=pole.clone().applyAxisAngle(dir,k*.26),v=tryP(p);if(v<=ARM_TW){best=p;break}if(v<bv){bv=v;best=p}}pole=best}}
+ // with a state (a hand the driver holds on a target), the elbow turns round the shoulder-to-hand line at most POLE_W rad/s: the
+ // shoulder-twist search above can pick a new side in one frame, and the forearm used to flip up to 35 cm (pose check, 2026-12-11)
+ if(st){if(st.pole){const ang=st.pole.angleTo(pole),mx=POLE_W*(st.dt||.033);if(ang>mx){const p3=st.pole.clone().lerp(pole,mx/ang);p3.addScaledVector(dir,-p3.dot(dir));if(p3.lengthSq()>1e-8)pole=p3.normalize()}}st.pole=pole.clone()}
  const knee=A.clone().addScaledVector(dir,Math.cos(an)*la).addScaledVector(pole,Math.sin(an)*la);
  rotTo(a,Bp.clone().sub(A),knee.clone().sub(A));
  // a real elbow or knee only folds one way: turn the upper arm (thigh) on its own axis until its built-in hinge (see hinges()) lies
@@ -499,7 +502,7 @@ function baseFrame(P,t){const w=P.w;
 // Walking plays the walk clip at its own stride (so the feet plant), easing in and out; standing, crouching or talking, the feet pin
 // where they landed. Sitting (the sideboom cab) parks the head at a point and lets the legs hang.
 const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a},clampN=(v,a,b)=>Math.max(a,Math.min(b,v));
-function setupJob(P){const c=S.clips,hand=()=>({t:new T.Vector3(),on:0,w:0});
+function setupJob(P){const c=S.clips,hand=()=>({t:new T.Vector3(),s:null,on:0,w:0,dir:null,pole:null,fa:null,dt:.033});
  P.A={idle:sampler(P,c.Idle_Loop),walk:sampler(P,c.Walk_Loop),crouch:sampler(P,c.Crouch_Idle_Loop),talk:sampler(P,c.Idle_Talking_Loop)};P.A.sit=P.A.crouch;
  P.cd={idle:c.Idle_Loop.duration,walk:c.Walk_Loop.duration,crouch:c.Crouch_Idle_Loop.duration,talk:c.Idle_Talking_Loop.duration};P.cd.sit=P.cd.crouch;
  P.wsp=walkSpeed(P)*(P.w.scale||.96);
@@ -507,7 +510,7 @@ function setupJob(P){const c=S.clips,hand=()=>({t:new T.Vector3(),on:0,w:0});
  P.go=(pts,ry,o)=>{D.path=pts.map(q=>new T.Vector3(q[0],0,q[1]));if(ry!=null)D.ry=ry;D.strafe=!!(o&&o.strafe)};// strafe: short steps sideways, still facing ry
  P.place=(x,z,ry)=>{P.root.position.set(x,0,z);P.root.rotation.y=ry;D.ry=ry;D.path=[];D.wg=0;D.repin=true;D.sitFix=false};
  P.setMode=m=>{if(m!==D.mode){D.old=D.mode;D.mode=m;D.fade=0;D.sitFix=false}};
- P.reach=(sd,v)=>{const h=D.hands[sd];if(v){h.t.copy(v);h.on=1}else h.on=0};
+ P.reach=(sd,v,o)=>{const h=D.hands[sd];if(v){h.t.copy(v);h.on=1;h.dir=o&&o.dir?(h.dir||new T.Vector3()).copy(o.dir).normalize():null}else{h.on=0;h.dir=null}};/* o.dir: a grip on a handle running that way (pinky to index) */
  P.lookAt=v=>{D.look=v?v.clone():null;P.nextLook=0};P.gazeAt=v=>{if(v){D.gaze=(D.gaze||new T.Vector3()).copy(v)}else{D.gaze=null;D.gw=null}};
  P.sitAt=v=>{D.sitAt=v.clone();D.sitFix=false};
  P.lean=a=>{D.leanT=a};D.lean=0;D.leanT=0;P.drop=a=>{D.dropT=a};D.drop=0;D.dropT=0;// drop: sink the hips (a deeper squat; the pinned feet bend the knees)// bend forward at the waist (pushing on a pipe)
@@ -572,9 +575,24 @@ function neckLimit(P){const B=P.bones;if(!P.faceN||!P.upN||!B.Head||!B.spine_03|
  const roll=Math.atan2(f2.dot(new T.Vector3().crossVectors(u0,uc)),u0.dot(uc)),r2=clampN(roll,-.55,.55);if(!moved&&r2===roll)return;
  const u2=u0.applyAxisAngle(f2,r2);_nm.makeBasis(new T.Vector3().crossVectors(u2,f2),u2,f2);_nq.setFromRotationMatrix(_nm);
  setWorldQ(B.Head,cq.multiply(_nq).multiply(P.sock.Head.quaternion.clone().invert()))}
-function handsFrame(P){const D=P.drv,B=P.bones,k=1-Math.exp(-(P.dtl||.033)*5);
- for(const sd of['r','l']){const h=D.hands[sd];h.w+=((h.on?1:0)-h.w)*k;if(h.w<.01){relax(P,sd);continue}
-  ik2(B['upperarm_'+sd],B['lowerarm_'+sd],B['hand_'+sd],wp(B['hand_'+sd]).lerp(h.t,sm(h.w)))}}
+// the hands a job holds on targets. A new target is glided to (at most HAND_V m/s), never jumped to. A grip (reach with o.dir) puts the
+// palm on the handle, not the wrist: the handle runs across the palm, index side toward o.dir, the fingers square to it, and the hand
+// turns to match, at most WRIST_MAX off the forearm's own line (no backwards, twisted or broken-looking wrists).
+const HAND_V=1.0,POLE_W=3,WRIST_MAX=.96,GRIP_F=.06,GRIP_N=.025;
+function gripFrame(sd,K,fa){const F=fa.clone().addScaledVector(K,-fa.dot(K));if(F.lengthSq()<1e-6)F.set(0,-1,0).addScaledVector(K,-K.y);F.normalize();
+ return{F,N:(sd==='r'?new T.Vector3().crossVectors(K,F):new T.Vector3().crossVectors(F,K)).normalize()}}/* the palm side (this rig: fingers and thumb curl toward K x F on the right hand) */
+function gripHand(P,sd,K,ref){const B=P.bones,hb=B['hand_'+sd],m=B['middle_01_'+sd],ix=B['index_01_'+sd],pk=B['pinky_01_'+sd];if(!m||!ix||!pk)return;
+ const qh=wq(hb),qi=qh.clone().invert(),H=wp(hb),Fl=wp(m).sub(H).applyQuaternion(qi).normalize(),Kl=wp(ix).sub(wp(pk)).applyQuaternion(qi);Kl.addScaledVector(Fl,-Kl.dot(Fl));if(Kl.lengthSq()<1e-8)return;Kl.normalize();
+ const fa=H.clone().sub(wp(B['lowerarm_'+sd])).normalize(),fp=fa.clone().addScaledVector(K,-fa.dot(K)),{F}=gripFrame(sd,K,fp.lengthSq()>.25?fa:ref),K2=K.clone().addScaledVector(F,-K.dot(F)).normalize();
+ const ml=new T.Matrix4().makeBasis(Fl,Kl,new T.Vector3().crossVectors(Fl,Kl)),mw=new T.Matrix4().makeBasis(F,K2,new T.Vector3().crossVectors(F,K2));
+ const qd=Q().setFromRotationMatrix(mw).multiply(Q().setFromRotationMatrix(ml).invert()),a=qh.angleTo(qd);if(a>WRIST_MAX)qd.copy(qh).slerp(qd,WRIST_MAX/a);setWorldQ(hb,qd)}
+function handsFrame(P){const D=P.drv,B=P.bones,dt=P.dtl||.033,k=1-Math.exp(-dt*5);
+ for(const sd of['r','l']){const h=D.hands[sd];h.w+=((h.on?1:0)-h.w)*k;if(h.w<.01){relax(P,sd);h.s=null;h.pole=null;h.fa=null;continue}
+  if(!h.s)h.s=h.t.clone();else{const dv=h.t.clone().sub(h.s),l=dv.length(),mv=Math.min(l*(1-Math.exp(-dt*14)),HAND_V*dt);if(l>1e-6)h.s.addScaledVector(dv,mv/l)}
+  const ub=B['upperarm_'+sd],lb=B['lowerarm_'+sd],hb=B['hand_'+sd];let tg=h.s;h.dt=dt;
+  let ref=null;if(h.dir){ref=h.s.clone().sub(wp(ub)).normalize();/* the shoulder-to-handle line: steady, unlike last frame's forearm */const g=gripFrame(sd,h.dir,ref);tg=h.s.clone().addScaledVector(g.F,-GRIP_F).addScaledVector(g.N,-GRIP_N)}
+  ik2(ub,lb,hb,wp(hb).lerp(tg,sm(h.w)),null,h);h.fa=wp(hb).sub(wp(lb)).normalize();
+  if(h.dir&&h.w>.5)gripHand(P,sd,h.dir,ref)}}
 
 // ---------- the walker: walks a long loop up the lane and back (no turning on the spot), at the clip's own stride so his feet plant
 function walkFrame(P,dt,t){P.ws+=dt*P.sp;const u=(P.ws/P.plen)%1,pos=P.path.getPointAt(u),tg=P.path.getTangentAt(u);
