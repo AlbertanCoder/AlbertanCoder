@@ -20,7 +20,7 @@ hv = hashlib.sha1()
 for f in sorted(files, key=lambda f: f["as"]): hv.update(f["as"].encode()); hv.update(pathlib.Path(f["path"]).read_bytes())
 VER = hv.hexdigest()[:10]
 # pictures, sounds and the crew model get their own saved copy that survives code updates; it's only replaced when one of them changes
-ASSET = lambda a: a.endswith(('.jpg', '.png', '.mp3')) or a.endswith('crew-model.js') or a.endswith('crew_clips.json')
+ASSET = lambda a: a.endswith(('.jpg', '.png', '.mp3', '.woff2')) or a.endswith('crew-model.js') or a.endswith('crew_clips.json')
 ha = hashlib.sha1()
 for f in sorted(files, key=lambda f: f["as"]):
     if ASSET(f["as"]): ha.update(f["as"].encode()); ha.update(pathlib.Path(f["path"]).read_bytes())
@@ -47,7 +47,7 @@ assert h.count("</title>") == 1; h = h.replace("</title>", "</title>\n" + head, 
               {"src": "icon/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}, indent=1), encoding="utf-8")
 # offline helper: always try the network first (so updates show up), keep a copy for when there's no signal
 (dst / "sw.js").write_text(f"""// Welder's Helper offline helper ({VER}): network first, cached copy when there's no signal.
-const C='wh-{VER}',A='wha-{AVER}',isAsset=u=>/\\.(jpg|png|mp3)$/.test(u)||/crew-model\\.js$|crew_clips\\.json$/.test(u);
+const C='wh-{VER}',A='wha-{AVER}',isAsset=u=>/\\.(jpg|png|mp3|woff2)$/.test(u)||/crew-model\\.js$|crew_clips\\.json$/.test(u);
 // pages: the network (skipping the browser's own cache) with a 4 s limit, then the saved copy; files from this site: the network (always checked
 // with the server, so a new deploy shows up at once), then the saved copy; anything else (the 3D engine from its CDN): left to the browser
 self.addEventListener('install',e=>self.skipWaiting());
@@ -70,6 +70,7 @@ Built by AlbertanCoder with Claude. Griff and Dylan are real pipeliners who agre
 - 3D engine: three.js (MIT), loaded from jsDelivr.
 - Crew body and animations: Quaternius Universal Base Characters and Universal Animation Library (CC0).
 - Textures: ambientCG and Poly Haven (CC0).
+- Comic lettering: Bangers, by The Bangers Project Authors, SIL Open Font License 1.1 (parts/fonts/OFL-Bangers.txt).
 - **Welding crackle by YleArkisto (freesound.org/s/367200), CC BY 4.0, trimmed.**
 - Other sounds (CC0, Freesound), as listed below.
 

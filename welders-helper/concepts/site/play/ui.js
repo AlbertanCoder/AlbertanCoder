@@ -10,7 +10,7 @@ const UI=window.UI={on:true,screen:'title'};
 // ---------- settings, kept on this device
 const SET=Object.assign({sound:true,look:1,third:false,fps:false},(()=>{try{return JSON.parse(localStorage.getItem('wh-settings')||'{}')}catch(e){return{}}})());
 function save(){try{localStorage.setItem('wh-settings',JSON.stringify(SET))}catch(e){}}
-function apply(){PLAY.lookMul=SET.look;if(window.SITE_SOUND&&SITE_SOUND.setVol)SITE_SOUND.setVol(SET.sound?1:0);
+function apply(){PLAY.lookMul=SET.look;document.body.classList.toggle('comic',!!(window.LOOK&&LOOK.n));if(window.SITE_SOUND&&SITE_SOUND.setVol)SITE_SOUND.setVol(SET.sound?1:0);
  const S=PLAY.state;if(S&&S.fp===SET.third&&PLAY.flipCam)PLAY.flipCam();document.body.classList.toggle('showfps',SET.fps)}
 // ---------- little icons (drawn, no image files)
 const I={
@@ -83,6 +83,54 @@ body.injob #say{bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));max-wid
 #camb{width:46px;height:46px;padding:0!important;display:grid;place-items:center;border-radius:50%!important;background:rgba(11,18,38,.72)!important;border:2px solid rgba(255,177,59,.35)!important}
 #fps{display:none;top:calc(max(10px,env(safe-area-inset-top)) + 52px)!important}
 body.showfps #fps{display:block}
+/* ---------- Comic book art style (Settings, Art style; body.comic, set from parts/looks.js's choice): titles and buttons in comic
+   lettering (Bangers, SIL Open Font License, parts/fonts), cream panels in black ink, a yellow caption box for the job card, speech
+   balloons for the crew, the end card as a page of panels. Every sentence stays in the plain font at its usual size. */
+@font-face{font-family:"Bangers";src:url(parts/fonts/Bangers-Regular.woff2) format("woff2");font-display:swap}
+body.comic{--ui-font:"Bangers","Avenir Next Condensed","Bahnschrift Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;--ink2:#15120d}
+body.comic .ui,body.comic #say,body.comic #uiJob,body.comic #act,body.comic #tdone,body.comic #tback{font-synthesis:none}
+body.comic #uiTitle,body.comic #uiPause,body.comic #endcard{background:radial-gradient(circle,rgba(0,0,0,.3) 1.3px,transparent 1.9px) 0 0/8px 8px,linear-gradient(180deg,rgba(10,14,34,.5),rgba(10,14,34,.84));-webkit-backdrop-filter:none;backdrop-filter:none}
+body.comic .uiLogo{position:relative;z-index:0;display:inline-block;margin:clamp(14px,4vh,34px) 0 clamp(8px,2vh,16px);padding:.12em .3em 0;font:400 clamp(44px,10vh,76px)/.92 var(--ui-font);font-style:normal;letter-spacing:.04em;
+ background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#ffe14d;filter:none;transform:rotate(-3deg);text-shadow:3px 0px 0 #000,-3px 0px 0 #000,0px 3px 0 #000,0px -3px 0 #000,3px 3px 0 #000,-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,6px 6px 0 #000}
+body.comic .uiLogo::before{content:"";position:absolute;inset:-38% -16%;z-index:-1;clip-path:polygon(100.0% 50.0%,86.3% 57.2%,96.2% 69.1%,80.8% 70.6%,85.4% 85.4%,70.6% 80.8%,69.1% 96.2%,57.2% 86.3%,50.0% 100.0%,42.8% 86.3%,30.9% 96.2%,29.4% 80.8%,14.6% 85.4%,19.2% 70.6%,3.8% 69.1%,13.7% 57.2%,0.0% 50.0%,13.7% 42.8%,3.8% 30.9%,19.2% 29.4%,14.6% 14.6%,29.4% 19.2%,30.9% 3.8%,42.8% 13.7%,50.0% 0.0%,57.2% 13.7%,69.1% 3.8%,70.6% 19.2%,85.4% 14.6%,80.8% 29.4%,96.2% 30.9%,86.3% 42.8%);
+ background:radial-gradient(circle,rgba(0,0,0,.26) 1.6px,transparent 2.1px) 0 0/7px 7px,radial-gradient(circle,#ffb13b 0 32%,#e8382b 72%)}
+body.comic .uiSub{color:#ffe14d;font-weight:400;font-size:17px;letter-spacing:.12em;text-shadow:2px 0px 0 #000,-2px 0px 0 #000,0px 2px 0 #000,0px -2px 0 #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000}
+body.comic .uiH{font-weight:400;font-size:34px;letter-spacing:.05em;color:#ffe14d;text-shadow:2px 0px 0 #000,-2px 0px 0 #000,0px 2px 0 #000,0px -2px 0 #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,4px 4px 0 #000}
+body.comic .uiB{border:3px solid #000;border-radius:6px;background:#fffdf3;color:var(--ink2);font:400 23px var(--ui-font);letter-spacing:.07em;box-shadow:4px 4px 0 #000}
+body.comic .uiB.main{background:#ffd23f;color:var(--ink2);border:3px solid #000;font-size:28px;box-shadow:5px 5px 0 #000}
+body.comic .uiB:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+body.comic .uiPanel{background:#fffdf3;color:var(--ink2);border:3px solid #000;border-radius:4px;box-shadow:5px 5px 0 #000}
+body.comic .uiPanel.bad{border-color:#c1121f;box-shadow:5px 5px 0 #c1121f}
+body.comic .uiRow{border-bottom:2px solid rgba(0,0,0,.12)}
+body.comic .uiPanel [style*="color"]{color:#3d3a33!important}body.comic .uiPanel b[style*="color"]{color:#b3400a!important}body.comic .uiPanel span[style*="#ff9a8a"]{color:#c1121f!important;font-weight:700}
+body.comic .uiTog{background:#fff;color:var(--ink2);border:2px solid #000;font-weight:400;font-size:17px;letter-spacing:.08em}body.comic .uiSeg .uiTog{font-size:15px}
+body.comic .uiTog.on{background:#ff8a1e;color:#000;border-color:#000}
+body.comic .uiCols b,body.comic .uiJobs b{color:#b3400a}body.comic .uiCols h4,body.comic .uiJobs h4,body.comic .uiPanel h4{font-family:var(--ui-font);font-weight:400;font-size:18px!important;letter-spacing:.08em;color:#1d2f6f!important}
+body.comic .uiShift{border:3px solid #000;background:#fffdf3;box-shadow:3px 3px 0 #000}body.comic .uiShift button{color:#000;font-weight:400;font-size:16px;letter-spacing:.1em}
+body.comic .uiShift button.on{background:#ffd23f;color:#000;box-shadow:inset 0 0 0 2px #000}
+body.comic .uiIcon,body.comic #camb{background:#fffdf3!important;color:#000;border:3px solid #000!important;box-shadow:3px 3px 0 #000;-webkit-backdrop-filter:none;backdrop-filter:none}
+body.comic #uiJob{background:#ffe14d;border:3px solid #000;border-radius:3px;box-shadow:4px 4px 0 #000;-webkit-backdrop-filter:none;backdrop-filter:none;padding:5px 11px 7px}
+body.comic #uiJob .k{color:#b3261e;font-weight:400;font-size:14px;letter-spacing:.12em}body.comic #uiJob .t{font-weight:400;font-size:23px;letter-spacing:.04em;color:#000}
+body.comic #uiJob .s{color:#1c1a14;font-weight:600}body.comic #uiJob .bar{background:rgba(0,0,0,.18)}body.comic #uiJob .bar i{background:#e8382b}
+body.comic #uiJob.done{background:#b9f2c4}body.comic #uiJob.done .k{color:#0b6b2a}
+body.comic #uiBanner .k{font-weight:400;font-size:17px;letter-spacing:.12em;border:2px solid #000;box-shadow:3px 3px 0 #000}
+body.comic #uiBanner .t{font-weight:400;font-style:normal;letter-spacing:.04em;color:#ffe14d;text-shadow:3px 0px 0 #000,-3px 0px 0 #000,0px 3px 0 #000,0px -3px 0 #000,3px 3px 0 #000,-3px -3px 0 #000,3px -3px 0 #000,-3px 3px 0 #000,6px 6px 0 #000}
+body.comic #uiBanner .s{font-weight:400;font-size:20px;color:#fff;text-shadow:2px 0px 0 #000,-2px 0px 0 #000,0px 2px 0 #000,0px -2px 0 #000,2px 2px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000}
+body.comic #say{background:#fff!important;color:var(--ink2);border:3px solid #000;border-radius:20px!important;box-shadow:3px 3px 0 rgba(0,0,0,.85);font-weight:600}
+body.comic #say::before,body.comic #say::after{content:"";position:absolute;width:0;height:0;border-style:solid;border-color:#000 transparent transparent transparent}
+body.comic #say::before{left:28px;bottom:-11px;border-width:11px 12px 0 0}body.comic #say::after{left:31px;bottom:-5px;border-width:7px 7px 0 0;border-color:#fff transparent transparent transparent}
+body.comic #say .who{background:#000;color:#ffe14d;font-weight:400;font-size:15px;letter-spacing:.1em}
+body.comic #act{font:400 25px var(--ui-font)!important;letter-spacing:.06em;border:3px solid #000!important;border-radius:8px!important;background:#ffd23f!important;color:#000!important;box-shadow:5px 5px 0 #000!important}
+body.comic #tdone{font:400 21px var(--ui-font)!important;border:3px solid #000!important;box-shadow:4px 4px 0 #000!important}
+body.comic #tback{font:400 19px var(--ui-font)!important;background:#fffdf3!important;color:#000!important;border:3px solid #000!important;box-shadow:3px 3px 0 #000}
+/* the end card: a page of panels, one per result, the "up next" note as a caption box */
+body.comic #endcard .uiCard{width:min(620px,94vw)}
+@media (max-height:500px){body.comic .uiLogo{margin:4px 0 8px}}
+body.comic #endcard .uiPanel:not(.bad){display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;background:transparent;border:0;box-shadow:none;padding:4px 6px 10px}
+body.comic #endcard .uiPanel:not(.bad)>.uiRow{display:block;background:#fffdf3;border:3px solid #000;box-shadow:4px 4px 0 #000;padding:8px 10px}
+body.comic #endcard .uiPanel:not(.bad)>.uiRow span{display:block;font:400 19px var(--ui-font);letter-spacing:.06em;color:#b3261e}
+body.comic #endcard .uiPanel:not(.bad)>.uiRow b{display:block;font-weight:700;color:var(--ink2);margin-top:2px}
+body.comic #endcard .uiPanel:not(.bad)>div:not(.uiRow){grid-column:1/-1;background:#ffe14d;border:3px solid #000;box-shadow:4px 4px 0 #000;padding:8px 10px;margin-top:2px!important;color:var(--ink2)!important}
 @media (orientation:portrait){#uiJob{box-sizing:border-box;max-width:calc(100vw - 204px)}
  #say{bottom:max(124px,calc(env(safe-area-inset-bottom) + 114px))}
  body.injob #say{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 290px);max-width:84vw}
@@ -139,7 +187,7 @@ function settings(box,done){const rows=div('','uiPanel');
   const r=div('<span>Art style</span>','uiRow'),w=div('','uiSeg'),bs=[];
   const paint=()=>{const now=window.LOOK&&LOOK.n?'comic':'real';for(const b of bs){b.classList.toggle('on',b.dataset.k===now)}};
   for(const[k,t]of[['comic','Comic book'],['real','Realistic']]){const b=document.createElement('button');b.className='uiTog';b.textContent=t;b.dataset.k=k;bs.push(b);w.appendChild(b);
-   b.addEventListener('click',e=>{e.stopPropagation();SET.art=k;save();if(window.LOOK)LOOK.set(k==='comic'?1:0);paint()})}
+   b.addEventListener('click',e=>{e.stopPropagation();SET.art=k;save();if(window.LOOK)LOOK.set(k==='comic'?1:0);apply();paint()})}
   paint();r.appendChild(w);rows.appendChild(r)}
  {// graphics: light (phones) or the full look; changing it restarts the page
   const r=div('<span>High graphics<br><small style="font-weight:500;color:#9aa3ad">Glow, shadows, the whole crew. Restarts the game.</small></span>','uiRow'),b=document.createElement('button');b.className='uiTog';

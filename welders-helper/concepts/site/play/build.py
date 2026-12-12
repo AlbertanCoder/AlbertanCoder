@@ -10,6 +10,7 @@ assert "../fp/" not in h
 files = [{"as": "index.html", "path": str(out / "play_index.html")}, {"as": "scene.js", "path": str(site / "scene.js")}]
 files += [{"as": "play/" + f.name, "path": str(f)} for f in sorted((site / "play").glob("*.js"))]
 files += [{"as": "parts/" + f.name, "path": str(f)} for f in sorted((site / "parts").glob("*")) if f.suffix in (".js", ".json")]
+files += [{"as": "parts/fonts/" + f.name, "path": str(f)} for f in sorted((site / "parts" / "fonts").glob("*")) if f.suffix in (".woff2", ".txt")]  # the comic lettering and its licence
 files += [{"as": "parts/tex/" + f.name, "path": str(f)} for f in sorted((site / "parts" / "tex").glob("*.jpg"))]
 files += [{"as": "parts/snd/" + f.name, "path": str(f)} for f in sorted((site / "parts" / "snd").glob("*")) if f.suffix in (".mp3", ".txt")]
 files += [{"as": "assets/" + f.name, "path": str(f)} for f in sorted(fp.glob("*")) if f.suffix == ".jpg" or f.name == "crew-model.js"]

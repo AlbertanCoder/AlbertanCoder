@@ -11,7 +11,7 @@ Steps still being rebuilt (the clamp's hi-lo screws, the gap) are played by the 
 NOT CLEAN: it can't count toward the 10 clean runs until those steps are hand-played too.
 
 Usage (from welders-helper/): python -I tests/check_play_human.py [--mode=upright|phone|android|desktop] [--seed=N] [--style=careful|sloppy|
-  twothumbs|backout|straytaps|mix] [--url=...] [--stop=<job title>]   -> concepts/site/out/human_<mode>_<seed>/ (pictures + sheet.png)"""
+  twothumbs|backout|straytaps|mix] [--url=...] [--stop=<job title>] [--role=welder] [--shift=day|night] [--look=1|0]   -> concepts/site/out/human_<mode>_<seed>/ (pictures + sheet.png)"""
 import sys, pathlib, threading, functools, http.server, socketserver, time, math, json, random
 from playwright.sync_api import sync_playwright
 sys.stdout.reconfigure(encoding="utf-8")
@@ -21,7 +21,8 @@ W, H = {"phone": (844, 390), "upright": (390, 844), "android": (412, 915)}.get(M
 rng = random.Random(SEED)
 STYLES = ["careful", "sloppy", "twothumbs", "backout", "straytaps"]
 STYLE = opt.get("style", "mix"); STYLE = STYLES[(SEED - 1) % len(STYLES)] if STYLE == "mix" else STYLE
-out = root / "site" / "out" / (f"human_{MODE}_{SEED}" + ("_welder" if opt.get("role") == "welder" else "")); out.mkdir(parents=True, exist_ok=True)
+SHIFT = opt.get("shift", ""); LOOKQ = opt.get("look", "")  # --shift=day|night (default: the title card's own choice), --look=1 comic, 0 realistic
+out = root / "site" / "out" / (f"human_{MODE}_{SEED}" + ("_welder" if opt.get("role") == "welder" else "") + (f"_{SHIFT}" if SHIFT else "") + ("_real" if LOOKQ == "0" else "")); out.mkdir(parents=True, exist_ok=True)
 for f in out.glob("*.png"): f.unlink()
 srv = None; url = opt.get("url")
 if not url:
@@ -30,7 +31,7 @@ if not url:
     srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"
 ROLE = opt.get("role", "helper")
-url += ("&" if "?" in url else "?") + f"manual=1&ui=1&seed={SEED}" + (f"&role={ROLE}" if ROLE != "helper" else "")
+url += ("&" if "?" in url else "?") + f"manual=1&ui=1&seed={SEED}" + (f"&role={ROLE}" if ROLE != "helper" else "") + (f"&shift={SHIFT}" if SHIFT else "") + (f"&look={LOOKQ}" if LOOKQ else "")
 lock = root / "site" / "out" / ".render.lock"
 while True:
     try: lock.mkdir(); break
