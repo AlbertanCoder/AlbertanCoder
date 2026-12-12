@@ -495,7 +495,7 @@ function gmStart(){G.callDone=true;G.called=true;G.cut=true;G.lens=true;/* Shad 
  const H=crewH();if(H&&H.drv){H.reach('r',null);H.reach('l',null);H.drop&&H.drop(0);H.lean&&H.lean(0);H.setMode('idle')}
  if(griff&&griff.me){/* the weld moves him now; you get him back when it's done */griff.me=false;if(window.__ME_U)__ME_U.meCut.value=0;griff.bones.Head.scale.setScalar(1);const p=griff.root.position;griff.place(p.x,p.z,griff.root.rotation.y)}
  griffTo(1,'idle');$('camb').style.display='';tipSay(null)}
-function gmLeave(){G.lens=false;const g=griff;if(g&&!g.me){g.bones.Head.scale.setScalar(1);g.hood&&g.hood(1);const p=g.root.position;S.x=p.x;S.z=p.z;S.yaw=g.root.rotation.y-Math.PI;S.pitch=-.15;g.me=true}
+function gmLeave(){G.lens=false;const g=griff;if(g&&!g.me){g.bones.Head.scale.setScalar(1);g.hood&&g.hood(1);const p=g.root.position,sx=Math.sign(p.x)||1;S.x=sx*Math.max(1.5,Math.abs(p.x));S.z=Math.max(-.9,Math.min(.9,p.z));S.yaw=Math.atan2(S.x,S.z);S.pitch=-.3;g.me=true}/* he stands back off the pipe facing the joint: stood where he welded, your helper crouched in your face to grind */
  const H=crewH();if(H&&H.drv){H.reach('r',null);H.reach('l',null);H.drop&&H.drop(0);H.lean&&H.lean(0);H.setMode('idle');H.lookAt(null);H.gazeAt&&H.gazeAt(null)}HELD.visible=false}
 function crewHelps(dt){const H=crewH();if(!H||!H.drv)return;const ph=G.ph,s=sideSign();GH.t+=dt;const to=a=>GH.a!==a&&(GH.a=a,GH.t=0,true);
  const free=()=>!H.busy(),go=(x,z,ry)=>{const p=H.root.position;if(Math.hypot(p.x-x,p.z-z)>.05)H.go([[x,z]],ry);else H.drv.ry=ry},look=v=>{H.lookAt(v);H.gazeAt&&H.gazeAt(v)};
