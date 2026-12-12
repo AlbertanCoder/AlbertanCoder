@@ -11,9 +11,10 @@ Steps still being rebuilt (the clamp's hi-lo screws, the gap) are played by the 
 NOT CLEAN: it can't count toward the 10 clean runs until those steps are hand-played too.
 
 Usage (from welders-helper/): python -I tests/check_play_human.py [--mode=upright|phone|android|desktop] [--seed=N] [--style=careful|sloppy|
-  twothumbs|backout|straytaps|mix] [--url=...] [--stop=<job title>] [--role=welder] [--shift=day|night] [--look=1|0]   -> concepts/site/out/human_<mode>_<seed>/ (pictures + sheet.png)"""
+  twothumbs|backout|straytaps|mix] [--url=...] [--stop=<job title>] [--role=welder] [--flaw=tight|open|hilo|none] [--clamp=notack] [--shift=day|night] [--look=1|0]   -> concepts/site/out/human_<mode>_<seed>/ (pictures + sheet.png)"""
 import sys, pathlib, threading, functools, http.server, socketserver, time, math, json, random
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import cdn_cache  # three.js from a disk cache: a stalled CDN fetch hung the load for 5 minutes
 sys.stdout.reconfigure(encoding="utf-8")
 root = pathlib.Path(__file__).resolve().parent.parent / "concepts"
 opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); MODE = opt.get("mode", "upright"); SEED = int(opt.get("seed", "1"))
@@ -32,6 +33,7 @@ if not url:
     url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"
 ROLE = opt.get("role", "helper")
 url += ("&" if "?" in url else "?") + f"manual=1&ui=1&seed={SEED}" + (f"&role={ROLE}" if ROLE != "helper" else "") + (f"&shift={SHIFT}" if SHIFT else "") + (f"&look={LOOKQ}" if LOOKQ else "")
+url += (f"&flaw={opt['flaw']}" if opt.get("flaw") else "") + ("&clamp=notack" if ROLE == "welder" and opt.get("clamp") == "notack" else "")  # the welder role starts past the clamp pick
 lock = root / "site" / "out" / ".render.lock"
 while True:
     try: lock.mkdir(); break
@@ -46,6 +48,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=TOUCH, is_mobile=TOUCH)
+        cdn_cache.use(ctx)
         pg = ctx.new_page(); cdp = ctx.new_cdp_session(pg); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
         pg.goto(url); pg.wait_for_function("window.ready===true", timeout=300000)
@@ -81,15 +84,23 @@ try:
             if errs: hiccup("console error: " + errs[0][:200])
             s = look()
             if s.get("runoff"):  # a running gag, not a game over: wait for the morning phone screen, head back out
-                D["runoffs"] = D.get("runoffs", 0) + 1; say(f"   run off by Dylan (time {D['runoffs']}): heading back out in the morning"); shot("runoff")
-                pg.wait_for_timeout(3800); tap_el("#runoff .uiB.main"); E("tick(.05,20,false)&&0"); D["stuck"] = 0.0; D["jobT"] = 0.0; raise RanOff()
+                if D.get("ro_busy"): return s  # already handling it: the tap below steps the world, which comes back here
+                D["ro_busy"] = True; D["runoffs"] = D.get("runoffs", 0) + 1; say(f"   run off by Dylan (time {D['runoffs']}): heading back out in the morning"); shot("runoff")
+                try:
+                    for _ in range(12):  # the phone screen and its button come up about 3 s after the stamp (real time)
+                        pg.wait_for_timeout(1000)
+                        if tap_el("#runoff .uiB.main"): E("tick(.05,4,false)&&0")
+                        if not E("(()=>{const r=document.getElementById('runoff');return !!r&&r.style.display==='flex'})()"): break
+                    else: hiccup("the run-off screen never let you head back out")
+                finally: D["ro_busy"] = False
+                say("   tapped Head back out"); E("tick(.05,20,false)&&0"); D["stuck"] = 0.0; D["jobT"] = 0.0; raise RanOff()
             if s["title"] or s["paused"] or s["end"]: D["stuck"] = 0; return s
             ct = card_title(s)
             if ct != D["job"]: D["job"] = ct; D["jobT"] = 0.0
             D["jobT"] += dt
             if D["jobT"] > BUDGET: hiccup(f"the job '{ct}' has taken over {BUDGET:.0f} s")
             on_screen_pointer = any(c["on"] for c in s["cones"] + s["rings"]) or bool(s["ptr"])
-            if s["act"] or s["tool"] or s["panel"] or s["wb"] or on_screen_pointer: D["stuck"] = 0.0
+            if s["act"] or s["tool"] or s["panel"] or s["wb"] or on_screen_pointer or helper_busy(s): D["stuck"] = 0.0
             else:
                 D["stuck"] += dt
                 if D["stuck"] > 8: hiccup("stuck: 8 s with no orange button, no tool in hand and no arrow or pointer on screen")
@@ -104,6 +115,7 @@ try:
                     if hit(s["say"], b): hiccup(f"a caption covers #{b['id']} ('{s['say']['t'][:40]}')", fatal=False)
                     if hit(s["card"], b): hiccup(f"the job card overlaps #{b['id']}", fatal=False)
             return s
+        def helper_busy(s): return "YOUR HELPER'S" in ((s["card"] or {}).get("t") or "").upper()  # the welder role: his job, you wait
         def T(n=1, draw=False):  # step the world n frames of 50 ms, watching for hiccups every 4 frames
             while n > 0:
                 k = min(4, n); n -= k
@@ -451,6 +463,9 @@ try:
             for i in range(900):
                 if job_done(name): return
                 if E("!!__W.G.gm"):  # you're Griff: the crew hand does the rod changes; you watch the puddle
+                    if not D.get("hood_" + name) and E("__W.G.ph") in ("strike", "weld"):
+                        D["hood_" + name] = 1; shot(f"{name}_hood")
+                        if not E("!!__W.G.lens"): hiccup(f"{name}: the weld view didn't start through the hood", fatal=False)
                     T(15); continue
                 g = E("(()=>{const G=__W.G;return{ph:G.ph,stub:!!G.stubOut&&!G.caught,handed:!!G.handed,held:!!G.held,amps:AMPS.on()?{mode:AMPS.A.mode,ask:AMPS.A.ask,base:AMPS.A.base}:null}})()")
                 s = look(); ph = g["ph"]
@@ -494,12 +509,35 @@ try:
                 ts("touchEnd", i=2); T(2)
                 if lap == 2: shot(f"{name}_working")
             rest_second_thumb(False); T(20)
+        def check():
+            T(20); sent = False
+            for go in range(80):
+                if job_done("check"): return
+                s = look()
+                if not s["tool"]:  # sent back: he's fixing it; then the button comes back and you look again
+                    if helper_busy(s): T(20); continue
+                    if not s["act"]: walk_until_button("back to the joint to check it again")
+                    say("   checks it again"); press_act(); T(30); continue
+                seen = E("__F.CK.seen.map(v=>v||'').join(',')").split(",")  # the gauge's ring: each clock you've looked at, green or red
+                if all(seen):
+                    red = [i or 12 for i, v in enumerate(seen) if v != "good"]
+                    if red and not sent and E("getComputedStyle(document.getElementById('tfix')).display!=='none'"):
+                        say(f"   red at {red}: taps Fix it"); shot("check_red"); tap_el("#tfix"); sent = True; T(30); continue
+                    say("   all green: taps Good, I'll strike" + (f" (red at {red}, passing it anyway)" if red else "")); shot("check_read"); tap_el("#tdone"); T(30); continue
+                ph = E("__F.CK.ph")  # slide along the gap from the stub, along the joint's line on screen
+                a = proj(math.sin(ph - .06) * PR_, PY_ + math.cos(ph - .06) * PR_, 0); b_ = proj(math.sin(ph + .06) * PR_, PY_ + math.cos(ph + .06) * PR_, 0)
+                tx, ty = b_[0] - a[0], b_[1] - a[1]; L = math.hypot(tx, ty) or 1
+                x, y = min(W - 40, max(40, (a[0] + b_[0]) / 2)), min(H - 60, max(60, (a[1] + b_[1]) / 2)); ts("touchStart", x, y, 2); T(1)
+                for k in range(1, 17): ts("touchMove", x + tx / L * 14 * k * wob(), y + ty / L * 14 * k * wob(), 2); T(1)
+                ts("touchEnd", i=2); T(3)
+                if go == 3: shot("check_sliding")
+            hiccup("check: still not done after 80 goes")
         def grind(): drag_root("grind", "!!PLAY.job.rootgrind")
         def brush(): drag_root("brush", "!!PLAY.job.brush1")
         # the card's title -> what a person does once the job's in their hands
         JOBS = [("DRY THE FROST OFF", "thaw", frost), ("BUFF THE BEVEL", "buff", buff), ("TOUCH UP THE BEVEL", "buff", lambda: rim_job("touchup", 0, "!PLAY.job.buff.wantTouch", "__B.G.ph")), ("PUT THE LAND ON", "land", land),
                 ("SIGNAL THE JOINT IN", "lineup", signal), ("SET THE CLAMP", "hang", hang), ("LOCK IT", "fit", fit),
-                ("TAKE OUT THE HI-LO", "hilo", hilo), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps), ("HELP GRIFF TACK IT", "tack", lambda: helper("tack")), ("TACK IT", "tack", lambda: helper("tack")), ("PULL THE CLAMP", "unclamp", unclamp), ("SET YOUR AMPS", "amps", amps),
+                ("TAKE OUT THE HI-LO", "hilo", hilo), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps), ("HELP GRIFF TACK IT", "tack", lambda: helper("tack")), ("TACK IT", "tack", lambda: helper("tack")), ("PULL THE CLAMP", "unclamp", unclamp), ("SET YOUR AMPS", "amps", amps), ("CHECK THE FIT-UP", "check", check),
                 ("HELP GRIFF ON THE ROOT", "root", lambda: helper("root")), ("RUN THE ROOT", "root", lambda: helper("root")), ("GRIND THE ROOT", "rootgrind", grind),
                 ("HOT PASS", "hot", None), ("RUN THE HOT PASS", "hot", None), ("WIRE-BRUSH", "brush1", brush)]
         # ---------------- play
@@ -516,6 +554,9 @@ try:
               s = look()
               if s["end"]: shot("end"); say("reached the end card"); break
               ct = card_title(s); job = next((j for j in JOBS if ct.upper().startswith(j[0])), None)
+              if helper_busy(s) and not s["tool"]:
+                  if D.get("waitk") != ct: D["waitk"] = ct; say(f"-- {ct} ({clock[0]:.0f} s): your helper's on it, you wait"); shot("helper_working")
+                  guard -= 1; T(20); continue  # waiting isn't a lap of the run (the job's own time budget still applies)
               if not job: T(20); continue
               title, name, fn = job
               if fn is None:  # the hot pass: amps first, then rods
@@ -534,6 +575,8 @@ try:
               shot(name + "_view"); fn(); T(30); shot(name + "_after")
               if opt.get("stop") and ct.upper().startswith(opt["stop"].upper()): break
           except RanOff:
+              for i_ in list(getattr(ts, "held", {}).keys()): ts("touchEnd", i=i_)  # fingers that were down when he ran you off
+              if not TOUCH: pg.mouse.up()
               T(40); continue
         say(f"took {time.time() - t0:.0f} s real time, {clock[0]:.0f} s game time")
 except Hiccup as h:
