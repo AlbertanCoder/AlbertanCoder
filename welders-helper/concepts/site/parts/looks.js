@@ -68,10 +68,10 @@ function aMat(m){const T=THREE;if(m._lookA)return m._lookA;const c=m.clone(),ob=
  if('metalness'in c)c.metalness=0;if('roughness'in c)c.roughness=1;if('envMapIntensity'in c)c.envMapIntensity=.6;
  if(!custom){for(const p of['normalMap','bumpMap','roughnessMap','metalnessMap','displacementMap','clearcoatNormalMap'])if(p in c)c[p]=null}
  c.transparent=false;c.blending=T.NormalBlending;c.depthWrite=true;c.opacity=1;
- c.onBeforeCompile=(sh,r)=>{if(custom)ob.call(c,sh,r);let f=BLUR.replace('LKB',bias)+'#define LOOK_FLAT\n'+sh.fragmentShader;/* LOOK_FLAT: materials can draw simpler here (crew.js knit frost) */
+ c.onBeforeCompile=(sh,r)=>{if(custom)ob.call(c,sh,r);let f=BLUR.replace('LKB',bias)+'#define LOOK_FLAT\nfloat lkLit=0.;\n'+sh.fragmentShader;/* lkLit: the least light a material says it has here (L.steel) *//* LOOK_FLAT: materials can draw simpler here (crew.js knit frost) */
   const lit=f.includes('reflectedLight.directDiffuse');
   f=f.replace('#include <dithering_fragment>','#include <dithering_fragment>\n'+(lit?
-   'float lkA=max(dot(diffuseColor.rgb,vec3(.299,.587,.114)),.02);float lkL=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.299,.587,.114))*3.14159/lkA;gl_FragColor=vec4(diffuseColor.rgb,lkL*.5);':
+   'float lkA=max(dot(diffuseColor.rgb,vec3(.299,.587,.114)),.02);float lkL=max(dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.299,.587,.114))*3.14159/lkA,lkLit);gl_FragColor=vec4(diffuseColor.rgb,lkL*.5);':
    'gl_FragColor=vec4(diffuseColor.rgb,.5);'));
   sh.fragmentShader=f};
  c.customProgramCacheKey=()=>k+'|lookA'+bias;m._lookA=c;return c}
@@ -93,6 +93,19 @@ L.bevelN=side=>{const T=THREE,k='bev'+side;if(NM[k])return NM[k];const m=new T.M
    '#include <normal_fragment_begin>\n{vec2 rp=lkW.xy-vec2(0.,lkPY);float rr=length(rp);vec3 rad=normalize((viewMatrix*vec4(rp/max(rr,1e-5),0.,0.)).xyz);normal=normalize(mix(normal,rad,.55*smoothstep(lkR.x,lkR.y,rr)));lkF=rr>lkR.z&&rr<lkR.w?.5:1.;}')
    .replace('gl_FragColor = vec4( packNormalToRGB( normal ), opacity );','gl_FragColor=vec4(packNormalToRGB(normal),lkF);')};
  m.customProgramCacheKey=()=>'lookBevN';return NM[k]=m};
+/* freshly ground steel (Shad, 12 Dec: before the strike, with the hood still clear, the V between the bevels read as a dark hatched band, a
+   big gap): a pipe end's bevel and land, the faces between its bore and its outside (the mesh's own distance from the pipe's axis, in its
+   x and y), never fall into shadow. In the comic look they draw lit: no shadow tone, no halftone dots. In the realistic look they keep at
+   least part of their own colour, the sky and the lights a fresh grind catches. Only the root gap between them stays dark: you see the black
+   bore through it. gate: a {value} that switches it on (the string's end waits for the line-up; its buff close-up looks as it did). */
+const STEEL={get value(){return window.SHIFT==='night'?.8:.9}};/* read as it draws: the shift can change on the title card */
+L.steel=(m,gate)=>{const T=THREE,ob=m.onBeforeCompile,own=!!ob&&ob!==P0,k0=m.customProgramCacheKey!==T.Material.prototype.customProgramCacheKey?m.customProgramCacheKey.bind(m):()=>'',g=gate||{value:1};
+ m.onBeforeCompile=(sh,r)=>{if(own)ob.call(m,sh,r);sh.uniforms.lkSteel=STEEL;sh.uniforms.lkSteelOn=g;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float lkRad;').replace('#include <begin_vertex>','#include <begin_vertex>\nlkRad=length(position.xy);');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float lkRad;uniform float lkSteel,lkSteelOn;')
+   .replace('#include <dithering_fragment>','#ifdef LOOK_FLAT\nlkLit=2.4*lkSteelOn*step('+(PR-.00625)+',lkRad)*step(lkRad,'+(PR-.0001)+');\n#endif\n#include <dithering_fragment>')
+   .replace('#include <output_fragment>','#ifndef LOOK_FLAT\noutgoingLight=max(outgoingLight,diffuseColor.rgb*lkSteel*lkSteelOn*step('+(PR-.00625)+',lkRad)*step(lkRad,'+(PR-.0001)+'));\n#endif\n#include <output_fragment>')};
+ m.customProgramCacheKey=()=>k0()+'|steel'};
 const hid=[],swp=[],glo=[],GL=7;
 // Slow phones: if the comic look runs under 24 frames a second for about 6 s, it steps down by itself, only ever down, once per level:
 // 1, the drawing passes at two-thirds size with 6-tap colour smoothing and 4-tap outlines; 2, no cast shadows (the shadow map is drawn

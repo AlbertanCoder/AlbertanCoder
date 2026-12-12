@@ -139,7 +139,8 @@ function build(){T=THREE;TC.set(.12+Math.sin(G.ph)*.36,PY+.3+Math.cos(G.ph)*.45,
     fine scratches: the bevel bright steel, the bore black. Its normals pass draws the bevel's lines faint (LOOK.bevelN). */
  {const em=endMesh.material;em.onBeforeCompile=sh=>{sh.uniforms.lkS=LKS;sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float lkS;').replace('#include <map_fragment>',
    '#ifdef LOOK_FLAT\n{float lkb=mix(7.,2.5,lkS);\n#if __VERSION__>=300\ndiffuseColor*=texture(map,vUv,lkb);\n#else\ndiffuseColor*=texture2D(map,vUv,lkb);\n#endif\n}\n#else\n#include <map_fragment>\n#endif')};
-  em.customProgramCacheKey=()=>'buffEnd';if(window.LOOK&&LOOK.bevelN)em.lookN=LOOK.bevelN(T.DoubleSide)}
+  em.customProgramCacheKey=()=>'buffEnd';if(window.LOOK&&LOOK.bevelN)em.lookN=LOOK.bevelN(T.DoubleSide);
+  if(window.LOOK&&LOOK.steel)LOOK.steel(em,LKS)}/* from the line-up on, the bevel and land never fall into shadow: freshly ground steel (parts/looks.js) */
  // the bore: the line pipe's coat is one-sided, so looking into the open end you'd see straight through it; line it, darkening into the pipe
  const bg=new T.CylinderGeometry(PR-WT-.0003,PR-WT-.0003,3,40,1,true);bg.rotateX(Math.PI/2);bg.translate(0,0,1.75);
  const bt=canvasTex(8,256,(d,w,h)=>{const gr=d.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#000');gr.addColorStop(.85,'#1b1612');gr.addColorStop(1,'#3a2e24');d.fillStyle=gr;d.fillRect(0,0,w,h)});
