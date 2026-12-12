@@ -74,12 +74,12 @@ Facts used (from `research/welding_ref.md`):
    - Title pick, `PLAY.role`, `?role=`, role words on cards and the end screen.
    - The welder role still plays exactly as today at this step.
    - Checks: full check plus human runs upright, both roles.
-2. **Welder's view and Griff as helper, bot-driven:**
+2. [x] **Welder's view and Griff as helper, bot-driven:**
    - Per-rod framing, hood lens and exposure, your forearms gripping the stinger (`HANDS.grip` / `ik2`).
    - Griff doing the rod changes, feather and clamp with his animations.
    - The weld's progress still comes from the existing bot here.
    - Checks: screenshots upright and sideways at top, side and bottom; anatomy check on Griff helping.
-3. **Thumb control and the keyhole model:**
+3. **Thumb control and the keyhole model:** (PAUSED 2026-12-11 by Shad until the pose fix, restyle and playthrough job is done; parked, not committed: `play/runrod.js`, not loaded by play.html, and `tests/check_runrod.py`)
    - Touch, strike, drag, lift and restart; the meter, puddle and keyhole visuals; faults.
    - A welder bot that drives the same touch path.
    - New `tests/check_runrod.py`:

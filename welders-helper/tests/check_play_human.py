@@ -390,6 +390,8 @@ try:
             T(30)
             for i in range(900):
                 if job_done(name): return
+                if E("!!__W.G.me"):  # you're the welder: Griff does the rod changes (your thumb on the joint comes in step 3)
+                    T(15); continue
                 g = E("(()=>{const G=__W.G;return{ph:G.ph,stub:!!G.stubOut&&!G.caught,handed:!!G.handed,held:!!G.held,amps:AMPS.on()?{mode:AMPS.A.mode,ask:AMPS.A.ask,base:AMPS.A.base}:null}})()")
                 s = look(); ph = g["ph"]
                 if g["amps"] and g["amps"]["mode"] == "call": T(12); dial(g["amps"]["base"] + g["amps"]["ask"]); continue

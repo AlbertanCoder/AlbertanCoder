@@ -16,7 +16,7 @@ const PLAY=window.PLAY,S=PLAY.state,$=id=>document.getElementById(id),V=(x,y,z)=
 const A0=.07,SPAN=Math.PI+2*A0,N=150,ROD=15,/* Griff (the real one, 2026-12-11): "taking too long to weld the 12 inch": 30 s a rod made the root ~3 min and the hot pass ~2 */RATE=SPAN/(2.5*ROD);// a side is 12 to 6 plus a tie-in past each; about 2.5 rods a side
 let RB=.158;const H0=.0028,W0=.0045;// the root ribbon: its base down in the groove, crown height, half-width across the gap
 const G={ph:'idle',side:1,u:0,rodT:0,rodLen:.33,rodN:0,t:0,stopT:0,stops:[],faults:[],clampAt:null,clampLate:0,clampOff:false,
- want:130,calls:0,call:null,callAt:null,notice:null,hot:0,said:{},bot:null,botT:0,cool:0,result:null,amps0:null,rodFaults:{},flash:0};
+ want:130,calls:0,call:null,callAt:null,notice:null,hot:0,said:{},bot:null,botT:0,cool:0,result:null,amps0:null,rodFaults:{},flash:0,jaw:V(0,0,0),me:false};
 let T=THREE,built=false,BEAD=[],GLOW_=[],ARCL=null,CORE=null,HAZE=null,CRATER=null,STING=null,RODM=null,STUB=null,HELD=null,CAN=null,BUCKET=null,GR=null,CL=null;
 let griff=null,wb=null,cue=null,tip=null,fade=null,BMAT=null;
 // the pass Griff's running. The root by default; WELD.runPass(cfg) runs a later pass (the hot pass: play/hotpass.js) through the same
@@ -105,8 +105,10 @@ function stepClampOff(dt){if(!clT||!CL)return;clT.f=Math.min(1,clT.f+dt/1.3);con
 // ---------- the job: walk up to Griff at the joint; you're on the root till it's in
 PLAY.ACTS.unshift({label:()=>PLAY.welder()?'Run the root':'Help Griff on the root',can:()=>built&&PLAY.ready('root')&&!PLAY.job.root&&!PLAY.tool&&!S.busy&&Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6,run:()=>enter()});
 const crewG=()=>(window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff)||null;// looked up live: the crew can be built (or rebuilt) after this file
-function enter(){griff=crewG();G.ph='rod';G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=G.t;G.rodLen=0;G.first=true;G.held=false;G.grab=false;G.want=window.AMPS?AMPS.WANT:130;
- G.amps0=window.AMPS?AMPS.amps:130;PLAY.tool=TOOL;$('camb').style.display='none';helperTo('hands');griffTo(1,'idle');
+function enter(){griff=crewG();G.me=PLAY.welder();G.ph='rod';G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=G.t;G.rodLen=0;G.first=true;G.held=false;G.grab=false;G.want=window.AMPS?AMPS.WANT:130;
+ G.amps0=window.AMPS?AMPS.amps:130;PLAY.tool=TOOL;$('camb').style.display='none';
+ if(G.me){meStart(1);PLAY.say(pick(["Griff: Your root, bud. I'll keep you in rods. Give'r.","Griff: Stinger's yours. I'll run rods. Don't fuck it up."]),4);return}
+ helperTo('hands');griffTo(1,'idle');
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove (or click the can, then his glove)');
  PLAY.say("Griff: Hood's down. Rod, butt end first. Let's go.",4)}
 const TOUCH=matchMedia('(pointer:coarse)').matches;
@@ -119,8 +121,8 @@ function helperAt(cp,cl){let hx=cl.x-cp.x,hz=cl.z-cp.z;const l=Math.hypot(hx,hz)
 const _d=V(0,0,0),_n=V(0,0,0),_tv=V(0,0,0),_j=V(0,0,0),_h=V(0,0,0),_q=new THREE.Quaternion(),Z1=V(0,0,1),Y1=V(0,1,0);
 function arcPoint(out){return onPipe(phAt(G.side,G.u),PR+.0005,out)}
 function poseWeld(tipP,ph){const s=sideSign();G.phNow=ph;_n.set(Math.sin(ph),Math.cos(ph),0);_tv.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s);
- const low=Math.max(0,-Math.cos(ph));_d.copy(_n).multiplyScalar(.8).addScaledVector(_tv,.32).add(_r.set(s*(.25+.65*low),.4*low,-.12)).normalize();
- const j=placeSting(tipP,_d,G.rodLen);stance(ph,tipP);return j}
+ const low=Math.max(0,-Math.cos(ph));if(G.me&&G.wv)meRodDir(_d);else _d.copy(_n).multiplyScalar(.8).addScaledVector(_tv,.32).add(_r.set(s*(.25+.65*low),.4*low,-.12)).normalize();
+ const j=placeSting(tipP,_d,G.rodLen);if(!G.me)stance(ph,tipP);return j}
 /* audit 2: a pipeliner's stance. Over the top of the pipe he stands, knees soft, bent at the hips over the joint, his left hand on the pipe;
    round the side and underneath he drops into a crouch and steadies the stinger with his left hand under his right wrist, elbows in. */
 const _lw=V(0,0,0);
@@ -132,19 +134,19 @@ function stance(ph,tip){if(!griff||G.handsOff)return;const c=Math.cos(ph),top=G.
  griff.lean&&griff.lean(Math.max(0,(top?.42:.08+.3*Math.min(1,low/.6))+(G.lnA||0)));
  if(top)griff.reach('l',V(sideSign()*.16,PY+PR+.012,sideSign()*.26));/* standing: flat on the pipe at his own left, not across his body */
  else griff.reach('l',null)}/* crouched: his free arm rests on his knee, clear of his face */
-function poseChange(){const s=sideSign();
+function poseChange(){if(G.me)return poseChangeMe();const s=sideSign();
  if(G.ph==='feather'){_h.set(s*.52,.92,s*.1);if(griff){griff.lean&&griff.lean(0);griff.drop&&griff.drop(0)}/* he straightens up, hood up, stinger down by his right hip on his own end of the joint while you feather */
   _d.set(0,1,0);_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
  else{const up=G.top!==false;_h.set(s*.4,up?1.02:.8,-s*.1);/* stinger held at his chest for the next rod: standing over the top, crouched further round; same stance as his weld */
   if(griff){griff.lean&&griff.lean(up?.15:0);if(!up)griff.reach('l',null)}}
  _d.set(s*.35,-.3,s).normalize();_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
 const _sd=V(0,0,0),_w=V(0,0,0);
-function stingDir(d){const s=sideSign();_w.set(s,0,-s*.75);if(griff){const lo=Math.max(0,-Math.cos(G.phNow||0));_w.set(griff.root.position.x-_j.x,0,griff.root.position.z-_j.z).normalize().multiplyScalar(1-.65*lo).addScaledVector(V(0,0,-s),.75+.35*lo);_w.y=-.45-.5*lo}
+function stingDir(d){const s=sideSign();_w.set(s,0,-s*.75);if(G.me){if(chg()){const m=meSpot();_w.set(m.x-_j.x,1.0-_j.y,m.z-_j.z)}else if(_rp.lengthSq()>.5){_w.copy(_rp).multiplyScalar(.7).addScaledVector(_cb,.45);_w.y-=.25}else{_w.copy(cam.position).sub(_j);_w.y-=.3}}else if(griff){const lo=Math.max(0,-Math.cos(G.phNow||0));_w.set(griff.root.position.x-_j.x,0,griff.root.position.z-_j.z).normalize().multiplyScalar(1-.65*lo).addScaledVector(V(0,0,-s),.75+.35*lo);_w.y=-.45-.5*lo}
  /* the handle slopes down to his right hand; low on the pipe it swings out to his right and down (underhand), below the line from his eyes to the arc */_w.normalize();
  const a=d.angleTo(_w),k=a>1e-3?Math.min(1,1.15/a):0;_sd.copy(d).lerp(_w,k).normalize();return _sd}// up to ~66 degrees between the rod and the handle, the way pipeliners clamp it
 function placeSting(tipP,d,len){_j.copy(tipP).addScaledVector(d,len);const sd=stingDir(d);STING.position.copy(_j);STING.quaternion.setFromUnitVectors(Z1,sd);
  RODM.visible=len>.001&&STING.visible;if(RODM.visible){RODM.position.copy(tipP);RODM.quaternion.setFromUnitVectors(Y1,d);RODM.scale.set(1,len/.355,1)}
- if(griff){_h.copy(_j).addScaledVector(sd,.13);griff.reach('r',_h)}return _j}
+ _h.copy(_j).addScaledVector(sd,.13);G.jaw.copy(_j);if(G.me)myHands(_h,sd);else if(griff)griff.reach('r',_h);return _j}
 // ---------- input: taps on the stub / can / glove, circling on the crater, dragging the rod
 const _p=V(0,0,0);
 function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
@@ -153,7 +155,7 @@ const CANM=()=>CAN.localToWorld(V(0,0,.21)),GLOVE=()=>griff?griff.bones.hand_r.g
 const _ray=new THREE.Raycaster(),_pl=new THREE.Plane();
 function fingerAt(e,depthPt){const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);_ray.setFromCamera(ndc,cam);
  cam.getWorldDirection(_n);_pl.setFromNormalAndCoplanarPoint(_n,depthPt);const o=V(0,0,0);return _ray.ray.intersectPlane(_pl,o)?o:depthPt.clone()}
-const TOOL={body:true,crouch:true,meCut:.24/* only your gloves and wrists in the close helper views */,ptr(type,e){if(type==='lost'){G.pid=null;G.drag=false;return}const ph=G.ph,R=Math.max(56,innerWidth*.07);
+const TOOL={body:true,crouch:true,get meCut(){return G.me?.17:.24}/* only your gloves and wrists in the close helper views (and forearms on the stinger) */,get fpBody(){return G.me&&!chg()},bodyAt(){return G.me&&chg()?meSpot():null},ptr(type,e){if(G.me)return;if(type==='lost'){G.pid=null;G.drag=false;return}const ph=G.ph,R=Math.max(56,innerWidth*.07);
  if(type==='down'){if(G.pid!=null)return;G.pid=e.pointerId;G.sx=e.clientX;G.sy=e.clientY;
   if(ph==='stub'||ph==='final'){if(G.stubOut&&!G.caught&&near(e,G.stubTip,R*1.2))catchStub()}
   else if(ph==='feather'){G.circ={a:null}}
@@ -163,28 +165,29 @@ const TOOL={body:true,crouch:true,meCut:.24/* only your gloves and wrists in the
  if(type==='move'){if(ph==='feather'){if(!G.circ)G.circ={a:null};circle(e.clientX,e.clientY)}// a thumb still down from the stub counts too
   if(ph==='rod'&&G.drag&&G.held)G.hp=fingerAt(e,GLOVE())}
  if(type==='up'){G.pid=null;if(ph==='rod'&&G.drag&&G.held){G.drag=false;if(near(e,GLOVE(),R*1.4))handRod();else G.hp=CANM()}G.circ=null}},// let go short of his glove: the rod goes back by the can, still yours to tap to his glove
- cam(dt,t){rootCam(dt,t)}};
+ cam(dt,t){if(G.me)meCam(dt);else rootCam(dt,t)}};
 // circling round the crater on screen: each full turn of your finger round it is one feather pass
 function circle(x,y){const[cx,cy]=scr(G.crater);const a=Math.atan2(x-cx,cy-y),c=G.circ;if(Math.hypot(x-cx,y-cy)<10)return;
  if(c.a!=null){let d=a-c.a;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;if(Math.abs(d)<1.2){G.fa+=Math.abs(d);G.wob=(G.wob||0)+d}}c.a=a}
 // ---------- the rod change, step by step
 function stop(end){const s=sideSign(),ph=phAt(G.side,G.u),cr=onPipe(ph,PR+.001);G.crater=cr;G.stopT=G.t;G.stopPh=ph;G.stopSide=G.side;G.stopU=G.u;G.caught=false;G.stubOut=true;
  G.fa=0;G.handed=false;G.held=false;G.drag=false;G.cool=1;if(PASS.hump)hump(G.side,G.u);G.rodLen=.055;G.ph=end==='final'?'final':'stub';G.phT=0;
- G.stubTip=V(0,0,0);tipSay(TOUCH?'Tap the hot stub to catch it':'Click the hot stub to catch it');arcOff()}
+ G.stubTip=V(0,0,0);tipSay(G.me?null:TOUCH?'Tap the hot stub to catch it':'Click the hot stub to catch it');arcOff()}
 function catchStub(){G.caught=true;G.stubOut=false;G.fly={p:G.stubTip.clone(),f:0};G.rodLen=0;
  G.stubCaughtT=G.t-G.stopT;if(G.ph==='final'){G.phT=0;return}
- later(.45,()=>{if(G.ph!=='stub')return;if(!PASS.feather){G.feather=1;G.ph='rod';G.phT=0;tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove');return}G.ph='feather';G.phT=0;G.fa=0;tipSay(TOUCH?'Circle your finger round the stop to feather it':'Drag the mouse round the stop to feather it')},450)}
+ later(.45,()=>{if(G.ph!=='stub')return;if(!PASS.feather){G.feather=1;G.ph='rod';G.phT=0;if(!G.me)tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove');return}G.ph='feather';G.phT=0;G.fa=0;if(!G.me)tipSay(TOUCH?'Circle your finger round the stop to feather it':'Drag the mouse round the stop to feather it')},450)}
 function featherDone(){const f=clamp(G.fa/(3*TAU),0,1);G.feather=f;G.ph='rod';G.phT=0;GR.visible=false;window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false);
- tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove')}
+ if(!G.me)tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove')}
 function handRod(){if(G.handed)return;G.handed=true;G.held=false;G.drag=false;G.rodLen=.33;G.rodN++;G.rodT=0;G.rodMax=rnd(14,16);tipSay(null);
  if(G.first){G.first=false;G.ph='strike';G.phT=0;return}
- const took=G.t-G.stopT,late=took>12,f=G.feather??0,clock=clockOf(G.stopPh);G.stops.push({clock,feather:+f.toFixed(2),late,secs:+took.toFixed(1),ph:+G.stopPh.toFixed(3)});
+ const took=G.t-G.stopT,late=!G.me&&took>12/* Griff's own pace on your rods isn't counted against you */,f=G.feather??0,clock=clockOf(G.stopPh);G.stops.push({clock,feather:+f.toFixed(2),late,secs:+took.toFixed(1),ph:+G.stopPh.toFixed(3)});
  if(late)G.faults.push({clock,kind:'tie',why:'late'});else if(PASS.feather&&f<.67)G.faults.push({clock,kind:'tie',why:'feather'});
- if(late)PLAY.say(pick([`Griff: Took your time. That stop's gone cold at ${clock}.`,"Griff: Hurry up fuck. Stop's cold."]),3.5);
+ if(G.me)PLAY.say(pick(["Griff: Rod's in. Give'r.","Griff: Loaded. Burn 'er in.","Griff: Hot one's in. Go."]),2);
+ else if(late)PLAY.say(pick([`Griff: Took your time. That stop's gone cold at ${clock}.`,"Griff: Hurry up fuck. Stop's cold."]),3.5);
  else if(PASS.feather&&f<.67)PLAY.say(`Griff: You barely touched that stop at ${clock}. Feather it right next time.`,3.5);
  else PLAY.say(pick(["Griff: Good.","Griff: There we go.","Griff: Dialed."]),2);
  G.feather=null;
- if(G.side===1&&G.u>=1){if(G.clampOff||!PASS.clamp)toSide2();else{G.ph='clamp';G.phT=0;G.yell=0;PLAY.say("Griff: That's half. Pull the clamp.",4)}}else{G.ph='strike';G.phT=0}}
+ if(G.side===1&&G.u>=1){if(G.clampOff||!PASS.clamp)toSide2();else{G.ph='clamp';G.phT=0;G.yell=0;PLAY.say(G.me?"Griff: That's half. I'll pull the clamp.":"Griff: That's half. Pull the clamp.",4)}}else{G.ph='strike';G.phT=0}}
 function knockClamp(){if(G.clampOff)return;G.clampOff=true;G.clampAt=+overall().toFixed(2);clampAway(0);
  if(G.side===1&&G.u<1){const c=clockOf(phAt(1,G.u));G.faults.push({clock:c,kind:'crack',why:'clamp early'});PLAY.say("Griff: Not yet! I'm not halfway! You'll crack my root pulling that early!",4.5)}
  else{G.clampLate=+G.phT.toFixed(1);PLAY.say(G.phT>8?"Griff: About time. Hurry up fuck.":"Kurt: Clamp's off. Keep 'er lit.",3);later(.9,()=>{if(G.ph==='clamp')toSide2()})}}
@@ -215,7 +218,7 @@ function runPass(cfg){PASS=Object.assign({feather:false,clamp:false,call:false,h
  Object.assign(G,{ph:'rod',side:1,u:0,rodN:0,t:0,stopT:0,rodLen:0,first:true,held:false,grab:false,handed:false,stubOut:false,caught:false,want:cfg.want||(window.AMPS?AMPS.amps:130),
   stops:[],faults:[],rodFaults:{},clampOff:true,called:true,callDone:true,call:null,callAt:null,notice:null,cool:0,leaving:false,rodCalled:false,swapped:false,offT:0,fly:null,
   crater:null,stopSide:null,stopU:null,phT:0,waitR:4,feather:null,handsOff:false});
- for(const s of[1,2])setBead(s,0,0);PLAY.tool=TOOL;$('camb').style.display='none';helperTo('hands');griffTo(1,'idle');
+ for(const s of[1,2])setBead(s,0,0);PLAY.tool=TOOL;$('camb').style.display='none';G.me=PLAY.welder();if(G.me){meStart(1);return}helperTo('hands');griffTo(1,'idle');
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove (or click the can, then his glove)')}
 function leave(){G.leaving=true;G.lt=0;GR.visible=HELD.visible=false;for(const m of[CAN])m.visible=true;cue.style.display='none'}
 // ---------- the arc
@@ -238,7 +241,7 @@ function noticed(){const n=G.notice;G.notice=null;if(!n)return;
  else PLAY.say("Griff: That's it. Dialed.",2.5)}
 // ---------- every frame
 const _a=V(0,0,0),_b=V(0,0,0),_c=V(0,0,0),_e=V(0,0,0);
-function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepClampOff(dt);
+function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepClampOff(dt);hood(dt);
  // Griff walks up to the joint once the amps are set; he waits there crouched until you come help
  if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'&&griff&&!G.walked){G.walked=true;const s=1;griff.setMode('idle');griff.go([[s*1.0,.5],[s*.6,s*.28]],-s*Math.PI/2);G.walkWait=true}
  if(G.walkWait&&griff&&!griff.busy()){G.walkWait=false;if(G.ph==='idle'){griff.setMode('idle');G.top=true;griff.lookAt(V(0,PY,0))}}
@@ -248,13 +251,13 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
  if(G.ph==='idle'||G.ph==='done'&&!G.leaving){arcOff();if(G.ph==='done'&&PASS.beads[0].mesh.visible&&G.cool>0)setBead(G.side,1,0);return}
  if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.gazeAt&&griff.gazeAt(null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
  G.t+=dt;G.phT=(G.phT||0)+dt;const s=sideSign();STING.visible=true;BUCKET.visible=true;BUCKET.position.set(s*1.15,0,-s*.55);placeCan(s);
- if(G.bot!=null)bot(dt);
+ if(G.me)griffHelps(dt);else if(G.bot!=null)bot(dt);
  const ph=phAt(G.side,G.u);
  // ---- welding
- if(G.ph==='strike'){poseWeld(arcPoint(_a),ph);if(G.phT>.7){strike();G.ph='weld';G.phT=0;const am=window.AMPS?AMPS.amps:G.want;if(G.rodN===1&&Math.abs(am-G.want)>2)later(1.5,()=>PLAY.say(`Griff: That's not ${G.want}. ${am<G.want?'Freezing up':'Way too hot'}. Whatever, I'm running it.`,4))}}
- else if(G.ph==='weld'){G.rodT+=dt;G.u=Math.min(1,G.u+dt/(PASS.rods*ROD));const ap=arcPoint(_a);poseWeld(ap,ph);
+ if(G.ph==='strike'){poseWeld(arcPoint(_a),ph);if(G.phT>.7){strike();G.ph='weld';G.phT=0;const am=window.AMPS?AMPS.amps:G.want;if(G.rodN===1&&Math.abs(am-G.want)>2)later(1.5,()=>PLAY.say(G.me?`Griff: ${am}? That's ${am<G.want?'cold':'hot'} for a root, bud. Watch it.`:`Griff: That's not ${G.want}. ${am<G.want?'Freezing up':'Way too hot'}. Whatever, I'm running it.`,4))}}
+ else if(G.ph==='weld'){G.rodT+=dt;if(G.me)G.rodLen=.055+.275*Math.max(0,1-G.rodT/G.rodMax);/* your rod burns down as you run it */G.u=Math.min(1,G.u+dt/(PASS.rods*ROD));const ap=arcPoint(_a);poseWeld(ap,ph);
   if(griff){griff.lookAt(ap);griff.gazeAt&&griff.gazeAt(ap)}
-  if(!G.rodCalled&&G.rodT>G.rodMax-5&&G.u<.97){G.rodCalled=true;PLAY.say(pick(["Griff: Rod!","Griff: Rod, bud!","Griff: Gimme a rod!"]),2.5)}
+  if(!G.rodCalled&&G.rodT>G.rodMax-(G.me?3:5)&&G.u<.97){G.rodCalled=true;PLAY.say(pick(G.me?["Griff: Watch your rod.","Griff: Rod's getting short, bud."]:["Griff: Rod!","Griff: Rod, bud!","Griff: Gimme a rod!"]),2.5)}
   // amps: once a root he calls a change; wrong amps for a while on a rod is a fault at that clock
   if(!G.called){G.called=true;G.callU=rnd(.45,.75);G.callSide=Math.random()<.5?1:2}
   if(PASS.call&&!G.callDone&&G.side===G.callSide&&G.u>=G.callU&&!G.call&&G.rodT>2&&G.rodT<G.rodMax-7){G.callDone=true;G.calls=1;const ask=Math.random()<.5?2:-2;G.want+=ask;ampsCall(ask)}
@@ -262,18 +265,18 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
   if(G.call&&!(window.AMPS&&AMPS.on())){G.call.t+=dt;if(G.call.t>10&&!G.call.y1){G.call.y1=1;PLAY.say(`Griff: ${G.call.ask>0?'UP':'DOWN'} ${Math.abs(G.call.ask)}! Are you deaf?!`,3)}if(G.call.t>24){const a=G.call.ask;G.call=null;wbtn(null);G.faults.push({clock:clockOf(ph),kind:a>0?'lof':'bt',why:'amps call missed'});PLAY.say("Griff: Forget it. I'll run it like this.",3)}}
   if(G.notice&&!(window.AMPS&&AMPS.on())){G.notice.t-=dt;if(G.notice.t<=0)noticed()}
   const off=(window.AMPS?AMPS.amps:130)-G.want,key=G.side+':'+G.rodN;G.offT=Math.abs(off)>=3?(G.offT||0)+dt:0;
-  if(G.offT>4&&!G.rodFaults[key]){G.rodFaults[key]=1;G.faults.push({clock:clockOf(ph),kind:off>0?'bt':'lof',why:`${off>0?'+':''}${off} A`});if(!G.call)PLAY.say(off>0?"Griff: I'm blowing through! Too hot!":"Griff: It's freezing up! Too cold!",3)}
+  if(G.offT>4&&!G.rodFaults[key]){G.rodFaults[key]=1;G.faults.push({clock:clockOf(ph),kind:off>0?'bt':'lof',why:`${off>0?'+':''}${off} A`});if(!G.call)PLAY.say(G.me?(off>0?"Griff: You're blowing through! Too hot, bud!":"Griff: She's freezing up on you! Too cold!"):off>0?"Griff: I'm blowing through! Too hot!":"Griff: It's freezing up! Too cold!",3)}
   // the clamp: the button comes up only when Griff calls for it at half (Shad 11 Dec: offered from a third of the way, every tap was "too early")
   if(!G.call)wbtn(null);
   if(G.u>=1){G.rodCalled=false;stop(G.side===2?'final':null)}else if(G.rodT>=G.rodMax){G.rodCalled=false;stop()}
   // the arc itself: light, core, haze, sparks, the hot tail, the sound
   if(arcOn){const k=(.75+.25*Math.sin(t*37)*Math.sin(t*13.1)+(Math.random()-.5)*.35)*(1+G.flash*4);G.flash=Math.max(0,G.flash-dt);_n.set(Math.sin(ph),Math.cos(ph),0);
    ARCL.position.copy(ap).addScaledVector(_n,.06);ARCL.intensity=(window.LOW_GFX?5:7)*k*Math.sqrt(PASS.heat);CORE.visible=HAZE.visible=true;CORE.position.copy(ap).addScaledVector(_n,.004);HAZE.position.copy(CORE.position);
-   CORE.scale.setScalar(.035+.025*k);CORE.material.color.setRGB(26*k,26*k,32*k);HAZE.scale.setScalar(.3+.2*k);HAZE.material.color.setRGB(1.6*k,2*k,3.2*k);
+   const hb=1+11*HOOD,hz=1+3*HOOD;/* through the hood the arc still burns white */CORE.scale.setScalar(.035+.025*k);CORE.material.color.setRGB(26*k*hb,26*k*hb,32*k*hb);HAZE.scale.setScalar(.3+.2*k);HAZE.material.color.setRGB(1.6*k*hz,2*k*hz,3.2*k*hz);
    if(Math.random()<.7*Math.min(1.4,PASS.heat))emit(ap,_e.copy(_n).multiplyScalar(.6).add(_c.set(0,-.4,-.25)),.7,2.2*Math.sqrt(PASS.heat),Math.round((1+(Math.random()*3|0))*PASS.heat));
    if(griff&&griff.lens)griff.lens.emissiveIntensity=.35*k;
    window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',true,1,94,ap);engine(true)}
-  setBead(G.side,G.u,1)}
+  setBead(G.side,G.u,1+6*HOOD)}/* through your hood the hot tail is about all you see */
  else{if(griff&&griff.lens)griff.lens.emissiveIntensity=0;engine(false)}
  if(G.side===2&&G.ph!=='switch')setBead(1,1,0);
  // ---- a stop: catch the stub, feather the crater, hand a rod
@@ -281,21 +284,23 @@ function step(dt,t){if(!built)return;griff=crewG();WT+=dt;for(let i=TM.length-1;
   setBead(G.stopSide||G.side,G.stopU??G.u,G.cool*.8);
   poseChange();
   if(G.stubOut)G.stubTip.copy(RODM.position);
-  if(griff){griff.lookAt(G.ph==='feather'?G.crater:cam.position);griff.gazeAt&&griff.gazeAt(G.ph==='feather'?G.crater:cam.position);if(G.ph==='feather'!==!!G.handsOff){G.handsOff=G.ph==='feather';griff.setMode(G.handsOff||G.top?'idle':'crouch');griff.reach('l',G.handsOff?null:V(sideSign()*.16,PY+PR+.012,sideSign()*.26))}}// hands clear while you feather
+  if(griff&&!G.me){griff.lookAt(G.ph==='feather'?G.crater:cam.position);griff.gazeAt&&griff.gazeAt(G.ph==='feather'?G.crater:cam.position);if(G.ph==='feather'!==!!G.handsOff){G.handsOff=G.ph==='feather';griff.setMode(G.handsOff||G.top?'idle':'crouch');griff.reach('l',G.handsOff?null:V(sideSign()*.16,PY+PR+.012,sideSign()*.26))}}// hands clear while you feather
   CRATER.visible=G.cool>.02&&!!G.crater;if(CRATER.visible){CRATER.position.copy(G.crater);CRATER.material.color.setRGB(3*G.cool,1.1*G.cool*G.cool,.2*G.cool);CRATER.scale.setScalar(.03+.02*G.cool)}
-  if((G.ph==='stub'||G.ph==='final')&&!G.caught){if(G.phT>7){PLAY.say("Griff: I'll knock my own stub out then.",2.5);catchStub()}}
+  if((G.ph==='stub'||G.ph==='final')&&!G.caught){if(G.phT>7){if(!G.me)PLAY.say("Griff: I'll knock my own stub out then.",2.5);catchStub()}}
   if(G.ph==='final'&&G.caught&&G.phT>.8&&!G.fly)finish();
-  if(G.ph==='feather')stepFeather(dt,t);
-  if(G.ph==='rod'){if(G.held){HELD.visible=true;const gl=GLOVE();if(!G.drag&&G.hp)G.hp.lerp(gl,0);_a.copy(G.hp||CANM());_b.copy(gl).sub(_a);const L=_b.length();if(L>1e-4)_b.multiplyScalar(1/L);
+  if(G.ph==='feather'){if(!G.me||GH.grind)stepFeather(dt,t);else GR.visible=false}
+  if(G.ph==='rod'&&G.me){/* Griff's carrying it: griffHelps */}
+  else if(G.ph==='rod'){if(G.held){HELD.visible=true;const gl=GLOVE();if(!G.drag&&G.hp)G.hp.lerp(gl,0);_a.copy(G.hp||CANM());_b.copy(gl).sub(_a);const L=_b.length();if(L>1e-4)_b.multiplyScalar(1/L);
     HELD.position.copy(_a).addScaledVector(_b,-.3);HELD.quaternion.setFromUnitVectors(Y1,_b);handTo(_a)}else HELD.visible=false;
    G.waitR=(G.waitR??4)-dt;if(G.waitR<=0&&!G.first){G.waitR=4.5;PLAY.say(pick(["Griff: ROD!","Griff: Rod. Now.","Griff: I'm standing here with a stub, bud!"]),2)}}
-  else HELD.visible=false}
+  else if(!G.me)HELD.visible=false}
  else{CRATER.visible=false;HELD.visible=false;G.waitR=4}
  if(G.ph==='rod'&&G.handed)HELD.visible=false;
  // ---- the clamp, then Griff goes round to the far side
- if(G.ph==='clamp'){poseChange();if(!G.clampOff)wbtn('Knock the clamp off',knockClamp);else wbtn(null);if(G.phT-G.yell>7){G.yell=G.phT;PLAY.say(pick(["Griff: CLAMP! Get it off, I'm waiting!","Griff: Pull the clamp! Hurry up fuck!"]),3)}}
+ if(G.ph==='clamp'&&G.me)poseChange();
+ else if(G.ph==='clamp'){poseChange();if(!G.clampOff)wbtn('Knock the clamp off',knockClamp);else wbtn(null);if(G.phT-G.yell>7){G.yell=G.phT;PLAY.say(pick(["Griff: CLAMP! Get it off, I'm waiting!","Griff: Pull the clamp! Hurry up fuck!"]),3)}}
  if(G.ph==='switch'){wbtn(null);const f=G.phT;fade.style.opacity=f<.6?f/.6:f<1.2?1:Math.max(0,1-(f-1.2)/.6);
-  if(f>=.6&&!G.swapped){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);griffTo(2,'idle');helperTo('watch');G.ph2=true;window.CREW_JOBS&&CREW_JOBS.side2&&CREW_JOBS.side2()/* the crew clear your end of the joint */}
+  if(f>=.6&&!G.swapped){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);if(G.me){griffHelp(2,true);G.cut=true}else{griffTo(2,'idle');helperTo('watch')}G.ph2=true;window.CREW_JOBS&&CREW_JOBS.side2&&CREW_JOBS.side2()/* the crew clear your end of the joint */}
   poseWeld(arcPoint(_a),phAt(G.side,G.u));if(f>=1.8){fade.style.opacity=0;G.ph='strike';G.phT=0}}
  // ---- cues on screen
  if(G.ph!=='weld'&&G.ph!=='clamp')wbtn(null);
@@ -306,16 +311,17 @@ function placeCan(s){CAN.position.set(s*.03,PY+PR+.046,-s*.62);CAN.rotation.set(
 // feathering: the grinder's thin wheel rides the groove on the stop, rocking a little with your finger
 function stepFeather(dt,t){const ph=G.stopPh,s=sideSign();GR.visible=true;
  const rock=Math.sin(G.fa*1.0)*.012,phr=ph+rock/PR;_n.set(Math.sin(phr),Math.cos(phr),0);const dc=onPipe(phr,PR-.004+(GR.userData.discR||.06),_a);
- const ax=_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s*.5).addScaledVector(_n,.85).normalize().clone(),ay=V(0,0,-1),az=V().crossVectors(ax,ay);GR.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax,ay,az));GR.position.set(0,0,0);GR.updateMatrixWorld(true);
+ const ax=_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s*.5).addScaledVector(_n,.85).normalize().clone(),ay=G.me&&griff?(()=>{const g=V(griff.root.position.x-G.crater.x,0,griff.root.position.z-G.crater.z),a=_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s*.5).addScaledVector(_n,.85).normalize();return g.addScaledVector(a,-a.dot(g)).normalize()})():V(0,0,-1)/* toward whoever holds it: you, or Griff feathering your stop */,az=V().crossVectors(ax,ay);GR.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax,ay,az));GR.position.set(0,0,0);GR.updateMatrixWorld(true);
  const off=GR.localToWorld(V(0,-.072,0));GR.position.copy(dc).sub(off);GR.updateMatrixWorld(true);
- const spin=G.pid!=null||G.bot!=null;if(GR.userData.disc)GR.userData.disc.rotation.y+=dt*(spin?60:4);
+ const spin=G.pid!=null||G.bot!=null||(G.me&&GH.grind);if(GR.userData.disc)GR.userData.disc.rotation.y+=dt*(spin?60:4);
  if(spin){emit(G.crater,_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s).add(_c.set(0,-.3,-.35)),.35,4,Math.round(dt*500));G.cool=Math.max(G.cool,.35)}
  window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',spin,1.06,spin?94:86,G.crater);
  // your hands on the grinder
- const P=PLAY.me,F=PLAY.bodyFx;if(P&&F&&GR.userData.grips){const u=GR.userData,B=P.bones,gr=GR.localToWorld(u.grips.rear.c.clone()),gl=u.grips.side?GR.localToWorld(u.grips.side.c.clone()):gr;
+ const P=PLAY.me,F=PLAY.bodyFx;if(G.me&&griff&&GR.userData.grips){const u=GR.userData;griff.reach('r',GR.localToWorld(u.grips.rear.c.clone()));griff.reach('l',GR.localToWorld((u.grips.side||u.grips.rear).c.clone()))}
+ else if(P&&F&&GR.userData.grips){const u=GR.userData,B=P.bones,gr=GR.localToWorld(u.grips.rear.c.clone()),gl=u.grips.side?GR.localToWorld(u.grips.side.c.clone()):gr;
   F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,gr);F.ik2(B.upperarm_l,B.lowerarm_l,B.hand_l,gl);P.root.updateMatrixWorld(true)}
- const n=Math.min(3,Math.floor(G.fa/TAU));tipSay((TOUCH?'Circle your finger round the stop':'Drag the mouse round the stop')+` · ${n} of 3`);
- if(G.fa>=3*TAU)featherDone();else if(G.phT>8.5){PLAY.say("Griff: Leave it! Gimme a rod!",2.5);featherDone()}}
+ const n=Math.min(3,Math.floor(G.fa/TAU));if(!G.me)tipSay((TOUCH?'Circle your finger round the stop':'Drag the mouse round the stop')+` · ${n} of 3`);
+ if(G.fa>=3*TAU)featherDone();else if(G.phT>8.5){if(!G.me)PLAY.say("Griff: Leave it! Gimme a rod!",2.5);featherDone()}}
 // the camera: beside Griff watching the arc, or down on your hands for the helper moments
 const _cp=V(0,0,0),_cl=V(0,0,0),_cq=new THREE.Quaternion(),LO=new THREE.PerspectiveCamera();
 function fit(pts,back,fov,m=1.08,near=.32){const c=V(0,0,0);for(const p of pts)c.add(p);c.multiplyScalar(1/pts.length);let r=.05;for(const p of pts)r=Math.max(r,p.distanceTo(c));
@@ -329,8 +335,8 @@ function blocked(eye,pts){if(!griff||!griff.bones)return false;const B=griff.bon
  for(const[b,r]of ob){if(b&&b.getWorldPosition(_o1).distanceTo(eye)<r+.12)return true}/* the camera itself inside him */
  for(const q of pts)for(const[b,r]of ob){if(!b)continue;b.getWorldPosition(_o1);const d=_o2.copy(q).sub(eye),L=d.length();if(L<1e-4)continue;d.multiplyScalar(1/L);
   const k=Math.max(0,Math.min(L,_o1.clone().sub(eye).dot(d)));if(_o1.distanceTo(eye.clone().addScaledVector(d,k))<r&&k<L-.05)return true}return false}
-function clearDir(pts,s,P){const key=G.ph+':'+G.rodN+':'+G.side;if(G.dirKey===key&&G.dirPick)return G.dirPick;
- let pick=DIRS[0];for(const D of DIRS){_e.set(s*D[0],D[1],s*D[2]).normalize();fit(pts,_e,P?70:50,P?1.45:1.2,P?.62:.45);if(!blocked(_cp.clone(),pts)){pick=D;break}}
+function clearDir(pts,s,P,zs=1){const key=G.ph+':'+G.rodN+':'+G.side+':'+zs;if(G.dirKey===key&&G.dirPick)return G.dirPick;/* zs -1: from your side of the joint (you're the welder) */
+ let pick=DIRS[0];for(const D of DIRS){_e.set(s*D[0],D[1],zs*s*D[2]).normalize();fit(pts,_e,P?70:50,P?1.45:1.2,P?.62:.45);if(!blocked(_cp.clone(),pts)){pick=D;break}}
  G.dirKey=key;G.dirPick=pick;G.cut=true;return pick}
 function rootCam(dt,t){const s=sideSign(),P=portrait();let fov=P?72:50,hands=false;
  if(G.ph==='feather'&&G.crater){hands=true;fov=P?50:38;_n.set(Math.sin(G.stopPh),Math.cos(G.stopPh),0);const D=P?1.05:.9/* back far enough that your forearms stay low in the view */,k0=G.side+':'+G.rodN+':'+G.stopU,key=k0+(G.phT>.8?':up':'');
@@ -345,8 +351,76 @@ function rootCam(dt,t){const s=sideSign(),P=portrait();let fov=P?72:50,hands=fal
  const k=1-Math.exp(-dt*(G.cut?30:3.2));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);LO.lookAt(_cl);cam.quaternion.slerp(LO.quaternion,k);
  if(Math.abs(cam.fov-fov)>.01){cam.fov+=(fov-cam.fov)*k;cam.updateProjectionMatrix()}
  G.handsV=hands;helperAt(_cp,_cl);S.headHidden=true;TOOL.crouch=true}
+// ---------- you on the stinger (PLAY.role 'welder', Shad 11 Dec: "you can pick if you want to be a welder or the welder helper").
+// You stand where Griff stood; he works your rod changes from across the joint: knocks the stub out, feathers the stop, hands you a
+// rod butt first, pulls the clamp at half. One welder's-eye view per rod, picked at the stop, so it holds still while the arc's on.
+let HOOD=0,hoodEl=null;const GH={a:null,t:0,t2:0,ts:0,grind:false,got:false,sat:false,at:false};
+const _f=V(0,0,0),_rt=V(0,0,0),_u2=V(0,0,0),_lh=V(0,0,0),_gs=V(0,0,0);
+function meStart(side){G.callDone=true;G.called=true;G.wvK=null;G.wv=null;G.cut=true;GH.a=null;GH.grind=false;GH.got=false;
+ if(griff){griff.reach('r',null);griff.reach('l',null);griff.gazeAt&&griff.gazeAt(null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0)}griffHelp(side,true);tipSay(null)}
+// where Griff waits while you run a rod: across the joint from you, a step back, watching your arc
+function griffHelp(side,jump){if(!griff)return;const s=side===1?1:-1,x=s*.66,z=-s*.6,ry=Math.atan2(s*.12-x,-z);if(jump)griff.place(x,z,ry);else gGo(x,z,ry);griff.setMode('idle')}
+function gGo(x,z,ry){const p=griff.root.position;if(Math.hypot(p.x-x,p.z-z)>.05)griff.go([[x,z]],ry);else griff.drv.ry=ry}
+const gAt=()=>griff&&!griff.busy();
+// a rod change: you hold the stinger out over your end of the joint, hood up, the stub pointing across at Griff; he takes the stub and
+// hands you a rod from across the joint, and feathers the stop from a step along the pipe (clear of your view of it)
+const chg=()=>G.ph==='stub'||G.ph==='final'||G.ph==='feather'||G.ph==='rod'||G.ph==='clamp';
+function holdPt(out){const s=sideSign();return out.set(s*.42,PY+.3,s*.12)}
+function meSpot(){const s=sideSign(),x=s*.5,z=s*.6;return{x,z,yaw:Math.atan2(s*.42-x,s*.12-z)}}
+function gHandSpot(){const s=sideSign();return[s*.52,-s*.3]}
+function gGrindSpot(){const c=G.crater,s=sideSign(),lo=c.y<PY-.08;return[s*Math.max(lo?.48:.36,s*c.x+(lo?.36:.25)),-s*(c.y>PY+.02?.5:.62)]}/* a high stop: the grinder's motor sticks up, he stands bent over it; low, he gets down on his hunkers *//* in line with the grinder, which points back at him along the pipe */
+function gCanSpot(){const s=sideSign();return[s*.32,-s*.8]}
+const canTop=()=>CAN.position.clone().add(_gs.set(0,.045,0));
+function poseChangeMe(){const s=sideSign();holdPt(_h);_d.set(_h.x-s*.52,_h.y-1.2,_h.z+s*.3).normalize();/* tip -> jaw: from Griff's chest toward you */
+ _j.copy(_h).addScaledVector(_d,-.13);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
+// your rod in the hood view: square to the way you're running on screen (to the right or below the joint), a little drag, so the
+// stinger and your gloves sit beside the joint, never over the arc or the stretch ahead of it
+const _rp=V(0,0,0),_cb=V(0,0,0);
+function meRodDir(out){const v=G.wv;_f.copy(v.l).sub(v.p).normalize();_rt.crossVectors(_f,Y1).normalize();_u2.crossVectors(_rt,_f);
+ _rp.crossVectors(_tv,_f).normalize();if(_rp.dot(_rt)-_rp.dot(_u2)<0)_rp.negate();_cb.copy(_f).negate();
+ return out.copy(_n).multiplyScalar(.55).addScaledVector(_rp,.8).addScaledVector(_tv,.15).normalize()}
+// your glove on the stinger handle
+function myHands(h,sd){const P=PLAY.me,F=PLAY.bodyFx;if(!P||!F)return;const B=P.bones;F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,h);P.root.updateMatrixWorld(true)}/* one-handed: your left can't reach that far out without crossing your eyes */
+function griffHelps(dt){if(!griff)return;const ph=G.ph,s=sideSign();GH.t+=dt;const to=a=>GH.a!==a&&(GH.a=a,GH.t=0,true);
+ if(ph==='strike'||ph==='weld'){if(to('watch')){GH.grind=false;GH.got=false;griff.reach('r',null);griff.reach('l',null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griffHelp(G.side)}
+  const ap=arcPoint(_a);griff.lookAt(ap);griff.gazeAt&&griff.gazeAt(ap);return}
+ if((ph==='stub'||ph==='final')&&G.stubOut&&!G.caught){if(to('stub')){const[x,z]=gHandSpot();holdPt(_gs);gGo(x,z,Math.atan2(_gs.x-x,_gs.z-z));griff.setMode('idle')}/* he steps up to your stinger */
+  griff.lookAt(G.stubTip);griff.gazeAt&&griff.gazeAt(G.stubTip);if(gAt()&&GH.t>.3){griff.reach('r',G.stubTip);if(GH.t>1.0){griff.reach('r',null);catchStub()}}return}
+ if(ph==='feather'){if(to('feather')){GH.grind=false;GH.sat=false;const[x,z]=gGrindSpot();gGo(x,z,Math.atan2(G.crater.x-x,G.crater.z-z));griff.setMode('idle');griff.reach('r',null);griff.reach('l',null)}
+  griff.lookAt(G.crater);griff.gazeAt&&griff.gazeAt(G.crater);
+  if(!GH.sat&&gAt()&&GH.t>.3){GH.sat=true;GH.ts=GH.t;const hi=G.crater.y>PY+.02,lo=G.crater.y<PY-.08;griff.setMode(hi?'idle':'crouch');griff.drop&&griff.drop(0);griff.lean&&griff.lean(hi?.35:lo?0:.15)}/* down on his hunkers once he's there, not on the way */
+  if(GH.sat&&!GH.grind&&GH.t-GH.ts>.5)GH.grind=true;
+  if(GH.grind)G.fa+=TAU*1.5*dt;return}
+ if(ph==='rod'&&!G.handed){const c=canTop(),jw=G.jaw;
+  if(to('rod')){GH.grind=false;GH.got=false;GH.at=false;GH.went=false;griff.reach('l',null);griff.reach('r',null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle')}
+  if(!GH.went){if(GH.t<.45)return;GH.went=true;const[x,z]=gCanSpot();gGo(x,z,Math.atan2(c.x-x,c.z-z))}/* up off his hunkers first, then walk (walking half-crouched put his feet in the snow) */
+  if(!GH.got){griff.lookAt(c);griff.gazeAt&&griff.gazeAt(c);if(gAt()&&GH.t>.3){if(!GH.at){GH.at=true;GH.ts=GH.t;griff.lean&&griff.lean(.2)}griff.reach('r',c);
+    if(GH.t-GH.ts>.55){GH.got=true;GH.at=false;GH.t2=0;griff.lean&&griff.lean(0);const[x,z]=gHandSpot();holdPt(_gs);gGo(x,z,Math.atan2(_gs.x-x,_gs.z-z))}}return}/* a rod out of the can */
+  const hp=griff.bones.hand_r.getWorldPosition(_a);HELD.visible=true;_b.copy(jw).sub(hp);const L=_b.length();if(L>1e-4)_b.multiplyScalar(1/L);/* butt first: the rod's butt end leads to your stinger */
+  HELD.position.copy(hp).addScaledVector(_b,-.3);HELD.quaternion.setFromUnitVectors(Y1,_b);griff.lookAt(jw);griff.gazeAt&&griff.gazeAt(jw);
+  if(!gAt()){griff.reach('r',null);return}griff.reach('r',jw);GH.t2+=dt;
+  if(GH.t2>.7){HELD.visible=false;griff.reach('r',null);handRod()}return}
+ if(ph==='clamp'&&!G.clampOff){if(to('clamp')){gGo(s*.5,-s*.24,Math.atan2(-s*.5,s*.24));griff.setMode('idle')}
+  _gs.set(s*.1,PY+PR+.09,-s*.08);griff.lookAt(_gs);griff.gazeAt&&griff.gazeAt(_gs);if(gAt()&&GH.t>.4){griff.reach('l',_gs);if(GH.t>1.6){griff.reach('l',null);knockClamp()}}}}
+// the welder's-eye view for a rod: the stretch it'll run (from the crater on, about a rod and a bit) framed from your side of the joint
+function weldView(side,u0){const s=side===1?1:-1,P=portrait(),fov=P?64:46,u1=Math.min(1,u0+.5),ua=Math.max(0,u1-.5),pts=[];
+ for(let i=0;i<=6;i++)pts.push(onPipe(phAt(side,ua+(u1-ua)*i/6),PR+.003));
+ const pm=phAt(side,(ua+u1)/2);_n.set(Math.sin(pm),Math.cos(pm),0);_e.copy(_n).multiplyScalar(.8).add(_c.set(0,.22,s*.62)).normalize();
+ fit(pts,_e,fov,P?1.12:1.18,.28);if(_cp.y<.3)_cp.y=.3;return{p:_cp.clone(),l:_cl.clone(),fov}}
+function meCam(dt){const s=sideSign(),P=portrait(),c=chg();
+ if(!c&&G.ph!=='weld'){const k=G.side*10+G.u;if(G.wvK!==k){G.wvK=k;G.wv=weldView(G.side,Math.min(G.u,.9))}}if(!G.wv)G.wv=weldView(G.side,Math.min(G.u,.9));
+ let fov=G.wv.fov,rate=3.2;_cp.copy(G.wv.p);_cl.copy(G.wv.l);
+ if(c){fov=P?66:48;_cp.set(s*(P?1.05:.95),P?1.6:1.5,s*(P?1.15:1.0));_cl.set(s*.32,.8,-s*.12)}/* hood up for the change: one steady view from where you stand, your stinger, Griff and the stop all in it */
+ if(_cp.y<.26)_cp.y=.26;
+ const k=1-Math.exp(-dt*(G.cut?30:rate));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);LO.lookAt(_cl);cam.quaternion.slerp(LO.quaternion,k);
+ if(Math.abs(cam.fov-fov)>.01){cam.fov+=(fov-cam.fov)*k;cam.updateProjectionMatrix()}
+ helperAt(cam.position,_cl);S.headHidden=true;TOOL.crouch=true}
+// the hood: down as you strike (the screen drops to a dark green lens; the arc, the puddle and the hot bead still burn through), up a second after the arc breaks
+function hood(dt){const down=G.me&&G.ph!=='idle'&&G.ph!=='done'&&!G.leaving&&(arcOn||G.ph==='strike');G.hoodT=down?0:(G.hoodT??9)+dt;const ht=G.hoodT<1?1:0;
+ HOOD+=(ht-HOOD)*(1-Math.exp(-dt*(ht?18:7)));if(HOOD<.003)HOOD=0;if(HOOD&&typeof fin!=='undefined'&&fin)fin.uniforms.exp.value*=1-.95*HOOD;
+ if(hoodEl){const o=HOOD?HOOD.toFixed(3):'0';if(hoodEl._o!==o){hoodEl._o=o;hoodEl.style.opacity=o}}}
 // the ring on what to tap, the hint at the top, the action button
-function stepCue(t){let v=null;
+function stepCue(t){let v=null;if(G.me){cue.style.display='none';return}
  if((G.ph==='stub'||G.ph==='final')&&G.stubOut&&G.phT>.4)v=G.stubTip;
  else if(G.ph==='feather')v=G.crater;
  else if(G.ph==='rod'&&!G.handed)v=G.held?GLOVE():CANM();
@@ -363,11 +437,12 @@ addEventListener('DOMContentLoaded',()=>{
 #wcue{position:fixed;z-index:3;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:3px solid #4ee27a;display:none;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.5)}
 #wtip{position:fixed;z-index:3;display:none;pointer-events:none;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 4px);max-width:min(380px,40vw);text-align:right;padding:6px 12px;border-radius:12px;background:rgba(10,12,16,.66);color:#f2efe8;font:700 14px/1.3 system-ui,sans-serif}
 #wfade{position:fixed;inset:0;z-index:3;background:#05070a;opacity:0;pointer-events:none}
+#whood{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;mix-blend-mode:multiply;background:radial-gradient(ellipse 85% 66% at 50% 50%,#c8ffd2 0%,#a2e6ad 55%,#3a6640 100%)}
 @media (orientation:portrait){#wtip{top:calc(max(10px,env(safe-area-inset-top)) + 130px);max-width:80vw}#wbtn{right:50%;transform:translateX(50%)}}`;document.head.appendChild(css);
  wb=document.createElement('button');wb.id='wbtn';document.body.appendChild(wb);wb.addEventListener('click',e=>{e.stopPropagation();if(wbFn)wbFn()});
  for(const ev of['pointerdown','pointerup'])wb.addEventListener(ev,e=>e.stopPropagation());
  cue=document.createElement('div');cue.id='wcue';document.body.appendChild(cue);tip=document.createElement('div');tip.id='wtip';document.body.appendChild(tip);
- fade=document.createElement('div');fade.id='wfade';document.body.appendChild(fade)});
+ fade=document.createElement('div');fade.id='wfade';document.body.appendChild(fade);hoodEl=document.createElement('div');hoodEl.id='whood';document.body.appendChild(hoodEl)});
 // ---------- the stand-in helper: bot(1) does every helper moment quickly and right; bot(0) is slow, sloppy and pulls the clamp early
 function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
  if(ph==='rod'&&!G.handed){if(G.phT>(good?.9:(G.first?1:7))){if(!G.held){G.held=true;G.hp=CANM()}else handRod()}return}
@@ -378,7 +453,7 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
 window.WELD={G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
  beadGeo,beadMat:()=>BMAT,runPass,pass:()=>PASS,ROOTP,ROD,arcOn:()=>arcOn,arcPoint,later};
-window.__W={sting:()=>STING,G,enter,finish,knockClamp,catchStub,handRod,stop,
+window.__W={sting:()=>STING,G,enter,hood:()=>HOOD,gh:()=>GH,finish,knockClamp,catchStub,handRod,stop,
  spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test
  bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m);for(const k of['__RG','__HP','__BR'])if(window[k])window[k].bot(m)},amps:window.AMPS,jobs:(window.__W&&__W.jobs)||{}};
 })();

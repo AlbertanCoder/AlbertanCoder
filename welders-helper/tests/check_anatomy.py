@@ -10,7 +10,7 @@ built into the upper arm, not a guess from where the hand happens to be.
   spine         chest on the pelvis: turn 45, bend 85, lean sideways 40 max
   shoulder      the upper arm swung behind the chest (more than ~55 degrees back)
   contact       hand inside the chest or head; elbow inside the torso; head, chest or pelvis inside the pipe; a foot under the snow
-  python -I tests/check_anatomy.py [--mode=upright|phone] [--label=now]
+  python -I tests/check_anatomy.py [--mode=upright|phone] [--label=now] [--role=welder: Griff helping you weld]
 Output: concepts/site/out/anatomy_<label>/ (photos of each kind of fault from outside, sheet.png, anatomy.txt)
 """
 import functools, http.server, json, math, pathlib, socketserver, sys, threading, time
@@ -33,7 +33,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(ROOT)))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=3"
+BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=3" + ("&role=welder" if ARGS.get("role") == "welder" else "")
 
 ANAT = """(who=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Quaternion(),D=180/Math.PI,out=[];
  const ppl=((window.CREW_S&&CREW_S.people)||[]).filter(p=>p.w&&p.root&&p.root.visible&&new RegExp(who,'i').test(p.w.id));
