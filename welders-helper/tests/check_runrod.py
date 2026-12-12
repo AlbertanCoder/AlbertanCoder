@@ -4,7 +4,10 @@ joint, lift), at six levels of technique, on both Settings levels (Apprentice, J
 welder would expect:
   good   : a clean root at both levels, the rod tip a thumb's width (LEAD px) ahead of the thumb
   lazy   : 0.6 of the right pace: fine for an apprentice, blows through for a journeyman
-  slow   : 0.45 of the pace: burn-throughs (bt, "too slow") at both
+  slow   : 0.45 of the pace: blows through at both
+  A blow-through (Shad: "grind out, fix it"): the hole opens, the arc stops, your helper knocks the stub out and grinds the spot out,
+  the bead's cut back, you strike on the taper with a fresh rod and finish. It's a repair (PLAY.job.root.repairs, said at the end), not an
+  X-ray fault. The bot runs at the right pace after its first repair, the way a person would.
   fast   : 2.3 times the pace: lack of fusion (lof, "too fast") at both
   wander : 3.5 mm off the centre of the gap: lof, "wandered onto the bevel"
   late   : lifts mid-rod and waits 7.5 s: one cold tie-in (tie, "crater went cold"), nothing else
@@ -30,7 +33,8 @@ def ok(c, msg): print(("ok  " if c else "FAIL"), msg, flush=True); c or fails.ap
 ST = """(()=>{const G=__W.G,R=RUNROD.RR,sp=G.ph==='weld'&&R.pid!=null?RUNROD.spots():null,cs=id=>getComputedStyle(document.getElementById(id)).display;
  return{ph:G.ph,side:G.side,u:G.u,t:G.t,down:R.down,hood:__W.hood(),arc:WELD.arcOn(),faults:G.faults.map(f=>f.kind+'@'+f.clock+':'+f.why),
   lead:sp?Math.hypot(sp.tip[0]-R.tx,sp.tip[1]-R.ty):null,meter:cs('rrM'),ring:cs('rrR'),
-  root:PLAY.job.root?PLAY.job.root.faults.map(f=>f.kind+'@'+f.clock+':'+f.why):null}})()"""
+  root:PLAY.job.root?PLAY.job.root.faults.map(f=>f.kind+'@'+f.clock+':'+f.why):null,reps:G.repairs.length,rep:!!G.repair,
+  hole:!!(WELD.hole&&WELD.hole()&&WELD.hole().visible),bead:WELD.G.u,line:PLAY.job.root?PLAY.job.root.line:'',rr:PLAY.job.root?(PLAY.job.root.repairs||[]).length:null}})()"""
 def run(p, mode, level):
     errs = []
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
@@ -45,10 +49,13 @@ def run(p, mode, level):
         E("tick(.05,1,false)&&0"); s = E(ST)
         if s["ph"] == "strike" and s["ring"] == "block": ring = True; clear = s["hood"] < .1; shot("ring"); break
     E(f"RUNROD.bot('{mode}')")
-    leads, hoods, meter, ring2, shots, t0 = [], [], False, False, set(), time.time()
+    leads, hoods, meter, ring2, shots, t0 = [], [], False, False, set(), time.time(); rp = dict(hole=False, grind=False, back=None)
     while True:
         E("tick(.05,2,false)&&0"); s = E(ST)
         if s["ph"] == "lift" and s["ring"] == "block": ring2 = True
+        if s["rep"] and s["hole"] and not rp["hole"]: rp["hole"] = True; shot("hole"); rp["u_at"] = s["u"]
+        if s["rep"] and s["ph"] == "feather" and not rp["grind"] and E("__W.GH.grind"): E("tick(.05,20,false)&&0"); rp["grind"] = True; shot("grind")
+        if rp["hole"] and rp["back"] is None and not s["rep"]: rp["back"] = (rp["u_at"], s["u"], s["hole"])
         if s["ph"] == "weld" and s["down"]:
             meter = meter or s["meter"] == "block"
             if s["arc"]: hoods.append(s["hood"])
@@ -57,13 +64,19 @@ def run(p, mode, level):
                 if name not in shots and s["side"] == side and s["u"] > u: shots.add(name); shot(name)
         if s["root"] is not None: break
         if s["t"] > 900 or time.time() - t0 > 1500: print("   stuck at", json.dumps({k: s[k] for k in ("ph", "side", "u", "t")})); break
-    s = E(ST); b.close(); return s, leads, hoods, ring, clear, ring2, meter, errs
+    s = E(ST); s["rp"] = rp; b.close(); return s, leads, hoods, ring, clear, ring2, meter, errs
 with sync_playwright() as p:
     for level in LEVELS:
         for mode in ONLY:
             s, leads, hoods, ring, clear, ring2, meter, errs = run(p, mode, level)
             f = s["faults"]; kinds = [x.split("@")[0] for x in f]; tag = f"{level} {mode}"
-            print(f"-- {tag}: {s['ph']} side {s['side']} u {s['u']:.2f} t {s['t']:.0f} s | {len(f)} faults {sorted(set(kinds))}")
+            print(f"-- {tag}: {s['ph']} side {s['side']} u {s['u']:.2f} t {s['t']:.0f} s | {len(f)} faults {sorted(set(kinds))} | {s['reps']} repairs")
+            blew = mode == "slow" or (mode == "lazy" and level == "journeyman")
+            ok((s["reps"] > 0) == blew, f"{tag}: {'blew through and got repaired' if blew else 'no repairs'} ({s['reps']})")
+            if blew:
+                rp = s["rp"]; ok(rp["hole"] and rp["grind"], f"{tag}: the hole showed, then your helper ground it out")
+                ok(rp["back"] is not None and rp["back"][1] < rp["back"][0] and not rp["back"][2], f"{tag}: the bead cut back to sound metal, the hole gone ({rp['back']})")
+                ok("bt" not in kinds and s["rr"] == s["reps"] and "blow-through" in s["line"], f"{tag}: a repair, not an X-ray fault, and said at the end ({s['line']!r})")
             ok(not errs, f"{tag}: no console errors {errs[:3]}")
             ok(ring, f"{tag}: the green ring showed where to strike"); ok(clear, f"{tag}: the hood clear before the strike (you can see where to put your thumb)")
             ok(meter == (level == "apprentice"), f"{tag}: the meter {'showed' if level == 'apprentice' else 'stayed off'} while welding")
@@ -74,12 +87,9 @@ with sync_playwright() as p:
                 ok(not f, f"{tag}: a clean root")
                 ok(bool(leads) and max(abs(l - 56) for l in leads) < 12, f"{tag}: tip 56 px ahead of the thumb (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
                 ok(100 < s["t"] < 260, f"{tag}: root time {s['t']:.0f} s")
-            elif mode == "lazy":
-                if level == "apprentice": ok(not f, f"{tag}: a bit slow is still a clean root for an apprentice")
-                else: ok(f and set(kinds) == {"bt"}, f"{tag}: a bit slow blows through for a journeyman")
-            elif mode == "slow": ok(f and set(kinds) == {"bt"} and all("too slow" in x for x in f), f"{tag}: burn-throughs only")
+            elif mode == "lazy" and level == "apprentice": ok(not f, f"{tag}: a bit slow is still a clean root for an apprentice")
             elif mode == "fast": ok(f and set(kinds) == {"lof"} and all("too fast" in x for x in f), f"{tag}: lack of fusion only")
-            elif mode == "wander": ok(any("wandered" in x for x in f) and set(kinds) <= {"lof", "bt"}, f"{tag}: wandered onto the bevel")
+            elif mode == "wander": ok(any("wandered" in x for x in f) and set(kinds) <= {"lof"}, f"{tag}: wandered onto the bevel")
             elif mode == "late":
                 ok(kinds == ["tie"] and "went cold" in f[0], f"{tag}: one cold tie-in, nothing else")
                 if level == "apprentice": ok(ring2, f"{tag}: the ring came back while the arc was out")
