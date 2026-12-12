@@ -132,7 +132,7 @@ function poseWeld(tipP,ph){const s=sideSign();G.phNow=ph;_n.set(Math.sin(ph),Mat
    (side 2 mirrored; at the sides and bottom his free hand holds his stinger forearm, elbows in). While you deal with the stub he stands,
    shuffles to the next rod's spot and settles into it; nothing changes under the arc. Spots: d out from the pipe's centre, z along it from
    the joint (his right hand toward the joint), yaw turned in toward the joint. */
-const STF=1.5;/* seconds to get up or down: quicker reads as a lurch */const STN={stand:{mode:'idle',d:.7,z:.35,yaw:.2,bend:0,drop:.2,lean:.42},/* bend: see rodBend */squat:{mode:'crouch',d:.75,z:.15,yaw:.9,bend:.8,drop:.13,lean:-.35,lean2:.3},kneel:{mode:'kneel',d:.6,z:.15,yaw:.6,bend:1.35,drop:0,lean:0,lean2:.1}};/* low: in along the pipe and (squatting) turned to the joint, so the stinger's in front of him and his left hand holds that wrist with the elbow bent (at z .30 it was out of reach, the arm locked straight across his chest); squatting a little further back and sat up keeps his hood off the stinger and his hands (from 2 o'clock). Kneeling turned any further, his grip slipped at the very bottom */
+const STF=1.5;/* seconds to get up or down: quicker reads as a lurch */const STN={stand:{mode:'idle',d:.7,z:.35,yaw:.2,bend:0,drop:.2,lean:.42},/* bend: see rodBend */squat:{mode:'crouch',d:.75,z:.15,yaw:.9,bend:.8,drop:.13,lean:-.35,lean2:.3},kneel:{mode:'kneel',d:.6,z:.15,yaw:.6,bend:1.35,drop:.17,lean:0,lean2:-.12,back:-.45}};/* kneel: sinks .17 and sits up a little toward the bottom (4:25 to 5:30, KR) so he sees up into it and his hood stays off the steel; back: how far he sits back out from under with the arc off, so the hood clears the pipe going up *//* low: in along the pipe and (squatting) turned to the joint, so the stinger's in front of him and his left hand holds that wrist with the elbow bent (at z .30 it was out of reach, the arm locked straight across his chest); squatting a little further back and sat up keeps his hood off the stinger and his hands (from 2 o'clock). Kneeling turned any further, his grip slipped at the very bottom */
 /* the stance whose comfortable reach covers the most of where this rod will run (side 2 mirrored onto 12 to 6): standing reaches 12 to
    3:30, squatting 2:30 to 4:45 (sat back off his hands, his stinger hand comes up short past that), kneeling 3:30 to 6 and the tie-in past it; a long rod over the top stands, one that ends at 6 kneels */
 const REACH={stand:[0,3.5],squat:[2.5,4.75],kneel:[3.5,6.3]};
@@ -147,20 +147,21 @@ function bodyAt(fw,rt,y,o){/* a point in his own frame where he stands now: fw a
 function freeHand(ph){if(!griff)return;/* Shad's Q4: flat on the pipe over the top, his stinger wrist at the sides and bottom. Taken by stance (it only changes
  between rods): standing (the rods over the top) flat on the pipe; squatting or kneeling, his stinger wrist. Standing, holding that wrist at 1:30
  to 2 his arm had to cross his chest, with no elbow spot clear of his chest, his face and a bad roll (pose fix, step 3) */
- const arc=(G.ph==='weld'||G.ph==='strike')&&ph!=null;if(!arc&&G.nx&&G.nxS<3){griff.reach('l',null,{k:3});return}/* getting up and moving over: hand off */
+ const arc=(G.ph==='weld'||G.ph==='strike'&&!(STN[G.st||'stand'].back&&(!G.nod||G.leanIn)))&&ph!=null;/* kneeling: his hand stays on his thigh until he's nodded and leaned in */if(!arc&&G.nx&&G.nxS<3){griff.reach('l',null,{k:2});return}/* let go a little slower: he's straightening up at the same time *//* getting up and moving over: hand off */
  /* squatting or kneeling: on his stinger wrist from the strike (both hands set before the arc), and between rods resting on his left thigh
     (up in both stances), the way a hand squats. Holding that wrist between rods too, his arm locked straight across under his face */
- if((G.st||'stand')!=='stand'){if(arc)griff.reach('l',null,{arm:'r',k:3,v:.35});else if(G.st==='kneel'){const sg=sideSign(),a=1.75;_ln.set(sg*Math.sin(a),Math.cos(a),0);_lw.set(0,PY,griff.root.position.z+sg*FHZ).addScaledVector(_ln,PR+.012);griff.reach('l',_lw,{flat:_ln,k:3,v:.35})}/* kneeling, bent right under: flat on the pipe's side at his left (his head's down by his thigh there) */
-  else griff.reach('l',null,{bone:'thigh_l',to:'calf_l',f:.6,up:.07,k:3,v:.35});return}/* squatting: on the thigh short of the knee (bent over, his head comes down near the knee itself) */
- const s=sideSign(),a=Math.max(FHA,Math.min(1.45,Math.abs(ph??phAt(G.side,G.u))-.7));/* slid down the pipe a little above the arc: a long hot-pass rod has him standing to 4 o'clock */_ln.set(s*Math.sin(a),Math.cos(a),0);_lw.set(0,PY,griff.root.position.z+s*FHZ).addScaledVector(_ln,PR+.012);griff.reach('l',_lw,{flat:_ln,k:3,v:.35})}/* standing: flat on the pipe at his own left, not across his body */
+ if((G.st||'stand')!=='stand'){if(arc)griff.reach('l',null,{arm:'r',k:3,v:.35,f:G.st==='kneel'?.12:.22});
+  else griff.reach('l',null,{bone:'thigh_l',to:'calf_l',f:.6,up:.07,k:3,v:.35});return}/* squatting or kneeling: on his left thigh short of the knee (bent over, his head comes down near the knee itself; kneeling he's sat back between rods, and from there it's a short way to his wrist, not round the pipe) */
+ const s=sideSign(),a=Math.max(FHA,Math.min(1.35,Math.abs(ph??phAt(G.side,G.u))-.7));/* slid down the pipe a little above the arc: a long hot-pass rod has him standing to 4 o'clock */_ln.set(s*Math.sin(a),Math.cos(a),0);_lw.set(0,PY,griff.root.position.z+s*FHZ).addScaledVector(_ln,PR+.012);griff.reach('l',_lw,{flat:_ln,k:3,v:.35})}/* standing: flat on the pipe at his own left, not across his body */
 function stance(ph,tip){if(!griff||G.handsOff)return;const st=G.st||'stand',c=Math.cos(ph),low=Math.max(0,-c);
  G.lnA=0;/* pose fix: the old head back-off nudge built up over every rod (bent over the stinger his head is always near his hand) and pulled him off the handle; the stance spots keep his head clear */
  stanceBody(st,ph);freeHand(ph)}
 /* within a rod only the lean and the sink change, slowly: standing, his knees give from 2 o'clock as the arc goes under; squatting he sits up
    to look down at it, then leans in from 4; the reach can add a little more lean (all of it standing) */
+const KR=low=>Math.max(0,Math.min(1,(low-.66)/.3));/* the kneel's sink and sit-up: 4:25 to 5:30 */
 function stanceBody(st,ph){const c=Math.cos(ph),low=Math.max(0,-c);
- griff.drop&&griff.drop(st==='stand'?STN.stand.drop*Math.max(0,Math.min(1.6,(.5-c)/.5)):STN[st].drop*Math.min(1,low/.5));
- const e=STN[st];griff.lean&&griff.lean(e.lean+((e.lean2??e.lean)-e.lean)*Math.max(0,Math.min(1,(low-.5)/.37)));/* the clip is already bent over him; a negative lean sits him up to look down at the arc, easing to lean2 from 4 to 5 o'clock as it goes under */
+ griff.drop&&griff.drop(st==='stand'?STN.stand.drop*Math.max(0,Math.min(1.6,(.5-c)/.5)):STN[st].drop*(st==='kneel'?KR(low):Math.min(1,low/.5)));/* kneeling he sinks from 4:25 to 5:30, with the lean: before that his left elbow needs the room */
+ const e=STN[st],out=e.back&&!arcOn&&!G.nod&&!G.me?e.back:0;griff.lean&&griff.lean(out+e.lean+((e.lean2??e.lean)-e.lean)*(st==='kneel'?KR(low):Math.max(0,Math.min(1,(low-.5)/.37))));/* the clip is already bent over him; a negative lean sits him up to look down at the arc, easing to lean2 from 4 to 5 o'clock as it goes under */
  griff.autoMax&&griff.autoMax(st==='stand'?.45:AUTOM)}
 /* the next rod's stance: he stands up if he's down, shuffles sideways to its spot, then settles into it (0.9 s) */
 function goStance(){if(!griff||!G.nx||G.me)return;const nx=G.nx,sp=spotOf(nx,G.side),D=griff.drv;G.nxT=(G.nxT||0)+WDT;
@@ -177,7 +178,7 @@ let CB=null;function mkCB(){CB=new T.Mesh(new T.BoxGeometry(.42,.006,.34),new T.
 function cardboard(sp){if(!CB)return;if(!sp||!griff){CB.visible=false;if(griff)griff.kneelY=null;return}const r=griff.root;bodyAt(.14,.1,.003,CB.position);CB.rotation.set(0,r.rotation.y+.15,0);CB.userData.f=0;CB.visible=true;griff.kneelY=.006}
 window.__CB=()=>CB&&CB.visible?CB.position.y+.003:null;
 function poseChange(){if(G.me)return poseChangeMe();const s=sideSign();goStance();const md=griff&&griff.drv?griff.drv.mode:'idle',up=md==='idle';
- if(G.ph==='feather'){if(griff){if(up)bodyAt(.08,.18,.92,_h);else bodyAt(.3,.08,md==='kneel'?.5:.6,_h);/* low: in front of him, just right of centre, where a rod gets changed (out by his right knee his left arm reached across under his face to keep hold of that wrist) */griff.lean&&griff.lean(0);griff.drop&&griff.drop(0);griff.autoMax&&griff.autoMax(AUTOM)}else _h.set(s*.52,.92,s*.1);/* he sits back, hood up, stinger down by his right hip on his own end of the joint while you feather */
+ if(G.ph==='feather'){if(griff){if(up)bodyAt(.08,.18,.92,_h);else bodyAt(.3,.08,md==='kneel'?.5:.6,_h);/* low: in front of him, just right of centre, where a rod gets changed (out by his right knee his left arm reached across under his face to keep hold of that wrist) */if(md==='kneel')stanceBody('kneel',phAt(G.side,Math.min(1,G.u)));/* kneeling he stays down, sat back out from under (hood up) */else{griff.lean&&griff.lean(0);griff.drop&&griff.drop(0);griff.autoMax&&griff.autoMax(AUTOM)}}else _h.set(s*.52,.92,s*.1);/* he sits back, hood up, stinger down by his right hip on his own end of the joint while you feather */
   _d.set(0,1,0);_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
  else{if(griff){bodyAt(up?.2:.32,up?.38:.3,up?1.02:md==='kneel'?.45:.6,_h);if(G.nx&&G.nxS<3){griff.lean&&griff.lean(.15);griff.drop&&griff.drop(0);griff.autoMax&&griff.autoMax(AUTOM)}else stanceBody(G.st||'stand',phAt(G.side,Math.min(1,G.u)))}else _h.set(s*.4,1.02,-s*.1)}/* stinger held at his chest for the next rod, in whatever stance he's in */
  _d.set(s*.35,-.3,s).normalize();_j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
@@ -299,7 +300,7 @@ function noticed(){const n=G.notice;G.notice=null;if(!n)return;
  else PLAY.say("Griff: That's it. Dialed.",2.5)}
 // ---------- every frame
 const _a=V(0,0,0),_b=V(0,0,0),_c=V(0,0,0),_e=V(0,0,0);
-function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepClampOff(dt);hood(dt);if(CB&&CB.visible&&CB.userData.f<1){const f=CB.userData.f=Math.min(1,CB.userData.f+dt/.35);CB.position.y=.003+.42*(1-f*f);CB.rotation.x=.5*(1-f)}
+function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepClampOff(dt);hood(dt);griffHood(dt);if(CB&&CB.visible&&CB.userData.f<1){const f=CB.userData.f=Math.min(1,CB.userData.f+dt/.35);CB.position.y=.003+.42*(1-f*f);CB.rotation.x=.5*(1-f)}
  // Griff walks up to the joint once the amps are set; he waits there crouched until you come help
  if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'&&griff&&!G.walked){G.walked=true;const s=1;griff.setMode('idle');griff.go([[s*1.0,.5],[s*.6,s*.28]],-s*Math.PI/2);G.walkWait=true}
  if(G.walkWait&&griff&&!griff.busy()){G.walkWait=false;if(G.ph==='idle'){griff.setMode(STN[G.st||'stand'].mode);griff.lookAt(V(0,PY,0))}}
@@ -313,7 +314,11 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
  const ph=phAt(G.side,G.u);
  // ---- welding
  if(G.ph==='strike'&&G.nx&&griff&&!G.me){poseChange();G.phT=0}/* he strikes once he's set in the new stance */
- else if(G.ph==='strike'){G.bendA=G.bend||0;poseWeld(arcPoint(_a),ph);if(griff&&!G.me){griff.lookAt(_a);griff.gazeAt&&griff.gazeAt(_a)}/* eyes on the joint before it lights */if(G.phT>.7&&(G.me||!griff||!griff.ready||(griff.ready('r')&&(SMG.err??0)<.004&&griff.drv.hands.r.s.distanceTo(griff.drv.hands.r.t)<.005&&(!griff.drv.hands.l.on||griff.drv.hands.l.w>.95&&griff.drv.hands.l.s&&griff.drv.hands.l.s.distanceTo(griff.drv.hands.l.t)<.02))||G.phT>2.5)){/* he strikes once the rod's at the joint and he's set */strike();G.ph='weld';G.phT=0;const am=window.AMPS?AMPS.amps:G.want;if(G.rodN===1&&Math.abs(am-G.want)>2)later(1.5,()=>PLAY.say(G.me?`Griff: ${am}? That's ${am<G.want?'cold':'hot'} for a root, bud. Watch it.`:`Griff: That's not ${G.want}. ${am<G.want?'Freezing up':'Way too hot'}. Whatever, I'm running it.`,4))}}
+ else if(G.ph==='strike'){G.bendA=G.bend||0;
+  /* kneeling he's sat back out from under with his hood up: he nods it down there, then leans in to the joint; the strike waits for that */
+  if(griff&&!G.me&&STN[G.st||'stand'].back&&griff.hood){if(!G.nod&&G.phT>.3&&!G.nx){G.nod=1;G.leanIn=true;griff.hood(0,{nod:1})}else G.leanIn=G.nod&&Math.abs(griff.drv.leanT-griff.drv.lean)>.06}/* the nod's own frame counts as leaning in: the lean's target only moves when the stance runs */else G.leanIn=false;poseWeld(arcPoint(_a),ph);if(griff&&!G.me){griff.lookAt(_a);griff.gazeAt&&griff.gazeAt(_a)}/* eyes on the joint before it lights */if(G.phT>.7&&(G.me||!griff||!griff.ready||(griff.ready('r')&&(SMG.err??0)<.004&&griff.drv.hands.r.s.distanceTo(griff.drv.hands.r.t)<.005&&(!griff.drv.hands.l.on||griff.drv.hands.l.w>.95&&griff.drv.hands.l.s&&griff.drv.hands.l.s.distanceTo(griff.drv.hands.l.t)<.02))||G.phT>(STN[G.st||'stand'].back&&!G.me?3.5:2.5))){/* he strikes once the rod's at the joint and he's set (kneeling the nod and the lean in come first: 3.5 s at most) */
+  if(griff&&!G.me&&griff.hood&&((griff.hoodA??0)>.05||G.leanIn)){if(!G.nod){G.nod=1;griff.hood(0,{nod:1})}}/* a nod throws the hood down, then the rod touches */
+  else{G.nod=0;strike();G.ph='weld';G.phT=0;const am=window.AMPS?AMPS.amps:G.want;if(G.rodN===1&&Math.abs(am-G.want)>2)later(1.5,()=>PLAY.say(G.me?`Griff: ${am}? That's ${am<G.want?'cold':'hot'} for a root, bud. Watch it.`:`Griff: That's not ${G.want}. ${am<G.want?'Freezing up':'Way too hot'}. Whatever, I'm running it.`,4))}}}
  else if(G.ph==='weld'){G.rodT+=dt;G.bendA=G.bend||0;if(G.me)G.rodLen=.055+.275*Math.max(0,1-G.rodT/G.rodMax);/* your rod burns down as you run it */G.u=Math.min(1,G.u+dt/(PASS.rods*ROD));const ap=arcPoint(_a);poseWeld(ap,phAt(G.side,G.u));/* this frame's clock, not last frame's */
   if(griff){griff.lookAt(ap);griff.gazeAt&&griff.gazeAt(ap)}
   if(!G.rodCalled&&G.rodT>G.rodMax-(G.me?3:5)&&G.u<.97){G.rodCalled=true;PLAY.say(pick(G.me?["Griff: Watch your rod.","Griff: Rod's getting short, bud."]:["Griff: Rod!","Griff: Rod, bud!","Griff: Gimme a rod!"]),2.5)}
@@ -474,6 +479,12 @@ function meCam(dt){const s=sideSign(),P=portrait(),c=chg();
  const k=1-Math.exp(-dt*(G.cut?30:rate));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);LO.lookAt(_cl);cam.quaternion.slerp(LO.quaternion,k);
  if(Math.abs(cam.fov-fov)>.01){cam.fov+=(fov-cam.fov)*k;cam.updateProjectionMatrix()}
  helperAt(cam.position,_cl);S.headHidden=true;TOOL.crouch=true}
+// Griff's hood (Shad's Q5): up whenever the arc's off, a nod drops it just before he strikes (the strike phase), back up half a second
+// after the arc breaks (he looks at the crater first). In the welder role he's the helper: hood up
+function griffHood(dt){if(!griff||!griff.hood)return;if(G.me||G.ph==='idle'||G.ph==='done'||G.leaving){G.nod=0;griff.hood(1);return}
+ if(G.ph!=='strike')G.nod=0;/* a nod left over from a strike that never happened can't hold the next one up */
+ if(arcOn){G.gOff=0;griff.hood(0);return}G.gOff=(G.gOff??9)+dt;if(G.ph==='strike'&&G.nod)return;
+ const bk=STN[G.st||'stand'].back;if(bk?G.gOff>.25&&Math.abs(griff.drv.leanT-griff.drv.lean)<.25:G.gOff>.45)griff.hood(1)}/* kneeling: once he's sat back out from under */
 // the hood: down as you strike (the screen drops to a dark green lens; the arc, the puddle and the hot bead still burn through), up a second after the arc breaks
 function hood(dt){const down=G.me&&G.ph!=='idle'&&G.ph!=='done'&&!G.leaving&&(arcOn||G.ph==='strike');G.hoodT=down?0:(G.hoodT??9)+dt;const ht=G.hoodT<1?1:0;
  HOOD+=(ht-HOOD)*(1-Math.exp(-dt*(ht?18:7)));if(HOOD<.003)HOOD=0;if(HOOD&&typeof fin!=='undefined'&&fin)fin.uniforms.exp.value*=1-.95*HOOD;

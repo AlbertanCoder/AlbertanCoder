@@ -12,7 +12,7 @@ Plays the root and the hot pass (the test helper does your jobs) and measures Gr
   facing     his face within 45 deg of the arc while welding
   pops       no stinger, hand, elbow or head jump over 6 cm in a frame (his walking taken out); no jump of his whole body over 25 cm
   fade       no screen fade (the side change is walked, in view)
-  pipe       no hand, forearm, head or chest inside the pipe
+  pipe       no hand, forearm, head, chest or hood shell inside the pipe
 
 Usage (from welders-helper/): python -I tests/check_pose.py [--label=after] [--jobs=root,hot] [--photos]
   -> concepts/site/out/pose_check/<label>.json (+ photos at the top, side and bottom: front, side and hands views, with --photos)
@@ -40,13 +40,13 @@ M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Q
   el[k]=[Math.round(bend),bend<20||nn.lengthSq()<1e-12?0:Math.round(hw.angleTo(nn.normalize())*D)];
   const Mi=wp(B['middle_01_'+k]),b0=bd['hand_'+k].p.clone().sub(bd['lowerarm_'+k].p).angleTo(bd['middle_01_'+k].p.clone().sub(bd['hand_'+k].p));wr[k]=Math.round(Math.abs(C.clone().sub(K).angleTo(Mi.clone().sub(C))-b0)*D)}
  const face=V(0,0,1).applyQuaternion(wq(g.sock.Head)),H=wp(B.Head),look=Math.acos(Math.max(-1,Math.min(1,face.dot(tip.clone().sub(H).normalize()))))*D;
- const inP=['hand_l','hand_r','Head','spine_03'].filter(k=>{const p=wp(B[k]);return Math.abs(p.z)<6&&pd(p)<-.01});
+ const inP=['hand_l','hand_r','Head','spine_03'].filter(k=>{const p=wp(B[k]);return Math.abs(p.z)<6&&pd(p)<-.01});let hg=null;if(g.hoodG){const hs=g.hoodG.children[0],m=hs&&hs.children[0];if(m&&m.geometry){m.updateMatrixWorld(true);const ps=m.geometry.attributes.position,q=new THREE.Vector3();for(let i=0;i<ps.count;i+=3){q.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld);if(Math.abs(q.z)<6){const d=pd(q);if(hg==null||d<hg)hg=d}}if(hg!=null&&hg<-.005)inP.push('hood')}}
  for(const k of['l','r']){const p=wp(B['lowerarm_'+k]).add(wp(B['hand_'+k])).multiplyScalar(.5);if(Math.abs(p.z)<6&&pd(p)<-.01)inP.push('forearm_'+k)}
  const knee=Math.min(wp(B.calf_l).y,wp(B.calf_r).y),cb=window.__CB?__CB():null;
  return{ph:G.ph,side:G.side,u:+G.u.toFixed(3),clock:WELD.clockOf(ph),deg:Math.round(((ph*D)%360+360)%360),arc:WELD.arcOn(),drag:Math.round(drag),lean:Math.round(lean),
   grip:{perp:+(perp-.015).toFixed(3),along:+along.toFixed(3)},wrist:wr.r,wristL:wr.l,elbow:el.r,elbowL:el.l,
   free:{go:g.drv&&g.drv.hands.l.s?+g.drv.hands.l.s.distanceTo(g.drv.hands.l.t).toFixed(3):0,pipe:+(pd(pl)-.012).toFixed(3),arm:+(seg(pl,wp(B.lowerarm_r),wp(B.hand_r))-.04).toFixed(3)},mode:g.drv?g.drv.mode:null,hood:g.hoodA!=null?+g.hoodA.toFixed(2):0,
-  look:Math.round(look),inPipe:inP,knee:+knee.toFixed(3),cb:cb!=null?+cb.toFixed(3):null}})()"""
+  look:Math.round(look),inPipe:inP,knee:+knee.toFixed(3),cb:cb!=null?+cb.toFixed(3):null,hoodGap:hg!=null?+hg.toFixed(3):null}})()"""
 # every frame: the worst jump since the last frame, with his whole-body move taken out
 POP = r"""(()=>{const g=CREW_S.byId.griff,B=g.bones,V=()=>new THREE.Vector3(),ks=['hand_r','hand_l','Head','lowerarm_r','lowerarm_l'],r=g.root.position.clone();
  const cur=Object.fromEntries(ks.map(k=>[k,B[k].getWorldPosition(V())]));const st=__W.sting().position.clone();const L=window.__pp;window.__pp={cur,r,st};
