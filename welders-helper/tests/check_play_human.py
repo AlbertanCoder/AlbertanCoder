@@ -538,6 +538,7 @@ try:
         JOBS = [("DRY THE FROST OFF", "thaw", frost), ("BUFF THE BEVEL", "buff", buff), ("TOUCH UP THE BEVEL", "buff", lambda: rim_job("touchup", 0, "!PLAY.job.buff.wantTouch", "__B.G.ph")), ("PUT THE LAND ON", "land", land),
                 ("SIGNAL THE JOINT IN", "lineup", signal), ("SET THE CLAMP", "hang", hang), ("LOCK IT", "fit", fit),
                 ("TAKE OUT THE HI-LO", "hilo", hilo), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps), ("HELP GRIFF TACK IT", "tack", lambda: helper("tack")), ("TACK IT", "tack", lambda: helper("tack")), ("PULL THE CLAMP", "unclamp", unclamp), ("SET YOUR AMPS", "amps", amps), ("CHECK THE FIT-UP", "check", check),
+                ("HELP GRIFF ROOT THE BAYS", "bays", lambda: helper("bays")), ("ROOT BETWEEN THE BARS", "bays", lambda: helper("bays")),  # the no-tack clamp: root between the bars first
                 ("HELP GRIFF ON THE ROOT", "root", lambda: helper("root")), ("RUN THE ROOT", "root", lambda: helper("root")), ("GRIND THE ROOT", "rootgrind", grind),
                 ("HOT PASS", "hot", None), ("RUN THE HOT PASS", "hot", None), ("WIRE-BRUSH", "brush1", brush)]
         # ---------------- play
