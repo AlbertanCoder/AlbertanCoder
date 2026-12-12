@@ -197,6 +197,7 @@ function turnTo(a,b,k,mx){const an=a.angleTo(b);if(an<1e-5)return;const ax=_tp.c
 const BENDL=.1,_d2=V(0,0,0),_z1=V(0,0,1);
 function placeSting(tipP,d,len){const bent=!G.me&&(G.bendA||0)>.01&&len>BENDL+.02,b=bent?BENDL:0,bend=o=>bent?o.copy(d).applyAxisAngle(_z1,G.bendA*sideSign()):o.copy(d);
  bend(_d2);_j.copy(tipP).addScaledVector(d,b).addScaledVector(_d2,len-b);let sd=stingDir(_d2);
+ if(G.me&&G.ph==='strike'&&HOOD<.8&&G.meH&&STING.visible&&_j.distanceTo(G.jaw)>.1){myHands(G.meH,G.meSd);return _j.copy(G.jaw)}/* your stinger goes from the hold to the joint once the hood's down, not a frame before (it jumped 50 cm in plain view) */
  if(!G.me&&griff){/* Griff's stinger: glides to each new spot at STV m/s at most and turns at 5 rad/s at most; under the arc it lags the rod by a millimetre or two */
   if(!SMG.on){SMG.j.copy(_j);SMG.d.copy(d);SMG.sd.copy(sd);SMG.on=true}else{const k=1-Math.exp(-WDT*16),dv=V(0,0,0).copy(_j).sub(SMG.j),l=dv.length(),mv=Math.min(l*k,(G.ph==='weld'?STV:G.ph==='switch'&&G.sw>=1&&G.sw<4?1.1:.45)*WDT);/* to the joint for the strike and between rods it moves slower */
    if(l>1e-6)SMG.j.addScaledVector(dv,mv/l);const tr=(G.ph==='weld'||G.ph==='strike'?5:G.ph==='switch'?4:3)*WDT;turnTo(SMG.d,d,k,tr);turnTo(SMG.sd,sd,k,tr);SMG.err=Math.max(0,l-mv)+.1*(SMG.d.angleTo(d)+SMG.sd.angleTo(sd))}
@@ -204,7 +205,7 @@ function placeSting(tipP,d,len){const bent=!G.me&&(G.bendA||0)>.01&&len>BENDL+.0
  STING.position.copy(_j);STING.quaternion.setFromUnitVectors(Z1,sd);(G.tipD||(G.tipD=V(0,0,0))).copy(d);
  RODM.visible=len>.001&&STING.visible;if(RODM.visible){RODM.position.copy(tipP).addScaledVector(d,b);RODM.quaternion.setFromUnitVectors(Y1,_d2);RODM.scale.set(1,(len-b)/.355,1)}
  RODB.visible=bent&&RODM.visible;if(RODB.visible){RODB.position.copy(tipP);RODB.quaternion.setFromUnitVectors(Y1,d);RODB.scale.set(1,b,1)}
- _h.copy(_j).addScaledVector(sd,.13);G.jaw.copy(_j);if(G.me)myHands(_h,sd);else if(griff)griff.reach('r',_h,{dir:_tp.copy(sd).negate(),v:G.ph==='weld'?1:G.ph==='switch'&&G.sw>=1&&G.sw<4?2:.7,tight:1});/* the handle across his palm, index side toward the jaws */return _j}
+ _h.copy(_j).addScaledVector(sd,.13);G.jaw.copy(_j);if(G.me){myHands(_h,sd);(G.meH||(G.meH=V(0,0,0))).copy(_h);(G.meSd||(G.meSd=V(0,0,0))).copy(sd)}else if(griff)griff.reach('r',_h,{dir:_tp.copy(sd).negate(),v:G.ph==='weld'?1:G.ph==='switch'&&G.sw>=1&&G.sw<4?2:.7,tight:1});/* the handle across his palm, index side toward the jaws */return _j}
 // ---------- input: taps on the stub / can / glove, circling on the crater, dragging the rod
 const _p=V(0,0,0);
 function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
@@ -213,7 +214,7 @@ const CANM=()=>CAN.localToWorld(V(0,0,.21)),GLOVE=()=>griff?griff.bones.hand_r.g
 const _ray=new THREE.Raycaster(),_pl=new THREE.Plane();
 function fingerAt(e,depthPt){const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);_ray.setFromCamera(ndc,cam);
  cam.getWorldDirection(_n);_pl.setFromNormalAndCoplanarPoint(_n,depthPt);const o=V(0,0,0);return _ray.ray.intersectPlane(_pl,o)?o:depthPt.clone()}
-const TOOL={body:true,crouch:true,get meCut(){return G.me?.17:.24}/* only your gloves and wrists in the close helper views (and forearms on the stinger) */,get fpBody(){return G.me&&!chg()},bodyAt(){return G.me&&chg()?meSpot():null},ptr(type,e){if(G.me)return;if(type==='lost'){G.pid=null;G.drag=false;return}const ph=G.ph,R=Math.max(56,innerWidth*.07);
+const TOOL={body:true,crouch:true,get meCut(){return G.me?.17:.24}/* only your gloves and wrists in the close helper views (and forearms on the stinger) */,get fpBody(){return G.me&&(G.meK??1)>0},get fpK(){return G.meK??1},bodyAt(){return G.me&&(G.meK??1)<1?meSpot():null},/* meK: 1 behind the camera (welding), 0 at your spot by the hold (a rod change): glides between, .35 s */ptr(type,e){if(G.me)return;if(type==='lost'){G.pid=null;G.drag=false;return}const ph=G.ph,R=Math.max(56,innerWidth*.07);
  if(type==='down'){if(G.pid!=null)return;G.pid=e.pointerId;G.sx=e.clientX;G.sy=e.clientY;
   if(ph==='stub'||ph==='final'){if(G.stubOut&&!G.caught&&near(e,G.stubTip,R*1.2))catchStub()}
   else if(ph==='feather'){G.circ={a:null}}
@@ -413,7 +414,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
  // ---- the clamp, then Griff goes round to the far side
  if(G.ph==='clamp'&&G.me)poseChange();
  else if(G.ph==='clamp'){poseChange();if(!G.clampOff)wbtn('Knock the clamp off',knockClamp);else wbtn(null);if(G.phT-G.yell>7){G.yell=G.phT;PLAY.say(pick(["Griff: CLAMP! Get it off, I'm waiting!","Griff: Pull the clamp! Hurry up fuck!"]),3)}}
- if(G.ph==='switch'){wbtn(null);fade.style.opacity=0;switchFrame(dt)}
+ if(G.me)G.meK=(G.meK??1)+Math.max(-dt/.35,Math.min(dt/.35,(chg()||G.ph==='switch'?0:1)-(G.meK??1)));/* changing sides you stand by the hold, as for a rod (hidden while you walk round) */if(G.ph==='switch'){wbtn(null);fade.style.opacity=0;switchFrame(dt)}
  // ---- cues on screen
  if(G.ph!=='weld'&&G.ph!=='clamp')wbtn(null);
  stepCue(t)}
@@ -479,7 +480,7 @@ const gAt=()=>griff&&!griff.busy();
 // hands you a rod from across the joint, and feathers the stop from a step along the pipe (clear of your view of it)
 const chg=()=>G.ph==='stub'||G.ph==='final'||G.ph==='feather'||G.ph==='rod'||G.ph==='clamp';
 function holdPt(out){const s=sideSign();return out.set(s*.42,PY+.3,s*.12)}
-function meSpot(){const s=sideSign(),x=s*.5,z=s*.6;return{x,z,yaw:Math.atan2(s*.42-x,s*.12-z)}}
+function meSpot(){const s=G.ph==='switch'&&!G.swapped&&G.swC&&G.swC.t>0?-sideSign():sideSign(),x=s*.5,z=s*.6;/* changing sides: once you've set off, your spot's on the side you're going to (you get there before Griff's over and the sides swap) */return{x,z,yaw:Math.atan2(s*.42-x,s*.12-z)}}
 function gHandSpot(){const s=sideSign();return[s*.52,-s*.3]}
 function gGrindSpot(){const c=G.crater,s=sideSign(),lo=c.y<PY-.08;return[s*Math.max(lo?.48:.36,s*c.x+(lo?.36:.25)),-s*(c.y>PY+.02?.5:.62)]}/* a high stop: the grinder's motor sticks up, he stands bent over it; low, he gets down on his hunkers *//* in line with the grinder, which points back at him along the pipe */
 function gCanSpot(){const s=sideSign();return[s*.32,-s*.8]}
@@ -493,7 +494,12 @@ function meRodDir(out){const v=G.wv;_f.copy(v.l).sub(v.p).normalize();_rt.crossV
  _rp.crossVectors(_tv,_f).normalize();if(_rp.dot(_rt)-_rp.dot(_u2)<0)_rp.negate();_cb.copy(_f).negate();
  return out.copy(_n).multiplyScalar(.55).addScaledVector(_rp,.8).addScaledVector(_tv,.15).normalize()}
 // your glove on the stinger handle
-function myHands(h,sd){const P=PLAY.me,F=PLAY.bodyFx;if(!P||!F)return;const B=P.bones;F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,h);P.root.updateMatrixWorld(true)}/* one-handed: your left can't reach that far out without crossing your eyes */
+function myHands(h,sd){const P=PLAY.me,F=PLAY.bodyFx;if(!P||!F)return;const B=P.bones;
+ if(F.gripHand&&sd){/* step 6: your glove grips the handle the way Griff's does: the palm on it, fingers round it, the rod side toward the jaws, the wrist within its limit, the elbow down */
+  const K=_mk.copy(sd).negate().normalize(),ref=_mr.copy(h).sub(F.wp(B.upperarm_r)).normalize(),g=F.gripFrame('r',K,ref);
+  F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,_mt.copy(h).addScaledVector(g.F,-F.GRIP_F).addScaledVector(g.N,-F.GRIP_N));F.gripHand(P,'r',K,ref,null)}
+ else F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,h);P.root.updateMatrixWorld(true)}
+const _mk=V(0,0,0),_mr=V(0,0,0),_mt=V(0,0,0);/* one-handed: your left can't reach that far out without crossing your eyes */
 function griffHelps(dt){if(!griff)return;const ph=G.ph,s=sideSign();GH.t+=dt;const to=a=>GH.a!==a&&(GH.a=a,GH.t=0,true);
  if(ph==='strike'||ph==='weld'){if(to('watch')){GH.grind=false;GH.got=false;griff.reach('r',null);griff.reach('l',null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griffHelp(G.side)}
   const ap=arcPoint(_a);griff.lookAt(ap);griff.gazeAt&&griff.gazeAt(ap);return}

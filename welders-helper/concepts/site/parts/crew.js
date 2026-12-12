@@ -854,7 +854,7 @@ P.walkA=sampler(P,S.clips.Walk_Loop);P.idleA=sampler(P,S.clips.Idle_Loop);
  const hw=S.poses.helper_wait_watch.offsets;P.curl=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],Q().slerp(new T.Quaternion(...q),.55)]).filter(e=>e[0]);
  P.crouchA=sampler(P,S.clips.Crouch_Idle_Loop);P.cdur=S.clips.Crouch_Idle_Loop.duration;P.ct=rr(0,2);
  P.grip=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],new T.Quaternion(...q)]).filter(e=>e[0]);// a full grip, for tool handles
- PLAY.me=P;PLAY.bodyFx={ik2,rotTo,setWorldQ,rotW,wp,wq,charAxis}}
+ PLAY.me=P;PLAY.bodyFx={ik2,rotTo,setWorldQ,rotW,wp,wq,charAxis,gripFrame,gripHand,GRIP_F,GRIP_N}}
 // hands and forearms only (audit 2, Shad: "your own arms in job views: hands and forearms only"): in a job view your body draws only
 // what's within a forearm of your wrists; the shoulders and upper arms, which a wide (sideways) view used to show as a big sleeve, aren't drawn
 const ME_U=window.__ME_U={meHL:{value:new THREE.Vector3()},meHR:{value:new THREE.Vector3()},meCut:{value:0}};
@@ -879,9 +879,9 @@ function meFrame(P,dt){if(!P.meCutOn){P.meCutOn=true;meCutMats(P)}
  // from the lower corners onto the tool's handles, instead of reaching in from wherever you were standing
  // a job can stand you where the work is (audit 2: the helper steps round to the side he's grinding, so his arms don't cross the pipe end)
  const ba=PLAY.tool&&PLAY.tool.bodyAt&&PLAY.tool.bodyAt();if(ba){P.root.position.set(ba.x,P.root.position.y,ba.z);P.root.rotation.y=ba.yaw}
- const fp=PLAY.tool&&PLAY.tool.fpBody;
- if(fp){const d=cam.getWorldDirection(new T.Vector3());P.root.rotation.y=Math.atan2(d.x,d.z);P.root.updateMatrixWorld(true);
-  const want=cam.localToWorld(new T.Vector3(0,-.1,-.1));P.root.position.add(want.sub(wp(P.bones.Head)))}/* head just under and ahead of the eye: shoulders below the view, arms long enough to reach the work */
+ const fp=PLAY.tool&&PLAY.tool.fpBody,fk=fp?Math.max(0,Math.min(1,PLAY.tool.fpK??1)):0;/* fpK: part way between the job's spot and behind the camera (a glide, not a jump, as you step in or back) */
+ if(fp){const d=cam.getWorldDirection(new T.Vector3()),y0=P.root.rotation.y,y1=Math.atan2(d.x,d.z),dy=Math.atan2(Math.sin(y1-y0),Math.cos(y1-y0));P.root.rotation.y=y0+dy*fk;P.root.updateMatrixWorld(true);
+  const want=cam.localToWorld(new T.Vector3(0,-.1,-.1));P.root.position.addScaledVector(want.sub(wp(P.bones.Head)),fk)}/* head just under and ahead of the eye: shoulders below the view, arms long enough to reach the work */
  P.bones.Head.scale.setScalar(m.headHidden||fp?.001:1);P.root.updateMatrixWorld(true)}
 let simT=0;
 PARTS.stepCrew=function(dt){simT+=dt;const t=simT;cam.updateMatrixWorld();
