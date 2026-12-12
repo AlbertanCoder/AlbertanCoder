@@ -7,7 +7,8 @@
 //    lever. set(open, lever): open 0 closed .. 1 swung wide on the pin; lever 0 up (loose) .. 1 pulled down past centre (locked: pads on the pipe).
 //    Frame: origin on the pipe's axis at the joint, z along the pipe, y up; clock angle a from 12 toward +x (3 o'clock = +x).
 //  GEAR.spacingWedge(), hiloWedge(), jackWedge(): the point at the origin, driven toward -y (length along +y), thickness along z, width along x.
-//    jackWedge().turn(a) turns the screw and T-handle (radians) and runs the wedge out along -y by the thread's pitch.
+//    jackWedge() is the odd one: a jack screw standing radially (+y out from the pipe) on a bracket that hooks round a ring on its +z side;
+//    its foot presses the pipe at the origin. pose(ext, ang) runs the foot ext metres in and turns the T-handle (userData.hub up the screw).
 //  GEAR.drillHammer(), chipHammer(), ballPeen(): head centre at the origin, head along x (the striking end at +x), handle down -y.
 //    userData.grip = how far down the handle (m) the hand goes.
 // Everything is made once while loading (play/fitup.js calls these inside PLAY.start), so the warm-up builds its shaders.
@@ -163,15 +164,18 @@ function hiloWedge(){const g=new T.Group(),W=.032;// stepped: thin nose, then th
  s.moveTo(0,0);for(const[y,t]of st)s.lineTo(y,t);s.lineTo(.135,0);s.closePath();const geo=extrudeXZ(s,W);g.add(mesh(geo,'forged'));
  const head=mesh(new T.BoxGeometry(W*1.12,.008,.02).translate(0,.139,.0085),'face');g.add(head);
  g.userData={len:.143,kind:'hilo'};return g}
-function jackWedge(){const g=new T.Group();// a wedge block run in by a screw through a yoke that hooks on the ring; T-handle on top
- const s=new T.Shape();s.moveTo(0,0);s.lineTo(0,.002);s.lineTo(.06,.012);s.lineTo(.06,0);s.closePath();const blk=new T.Group();blk.add(mesh(extrudeXZ(s,.03),'forged'));g.add(blk);
- const yoke=mesh(merge([new T.BoxGeometry(.05,.03,.03).translate(0,.115,.004),new T.BoxGeometry(.05,.012,.045).translate(0,.135,-.004),new T.BoxGeometry(.05,.03,.008).translate(0,.122,-.023)]),'tile');g.add(yoke);
- const screw=new T.Group();screw.position.y=.06;g.add(screw);
- const thr=[];for(let i=0;i<=40;i++){const y=i*.0025;thr.push([y,i%2?.0068:.0082])}// 5/8" thread, 10 tpi-ish in profile
- screw.add(mesh(latheX(thr.map(([y,r])=>[y,r]),12).rotateZ(HP).rotateY(0),'steel'));
- screw.add(mesh(merge([new T.CylinderGeometry(.007,.007,.13,10).rotateZ(HP).translate(0,.105,0),new T.SphereGeometry(.0095,10,6).translate(.065,.105,0),new T.SphereGeometry(.0095,10,6).translate(-.065,.105,0),
-  new T.CylinderGeometry(.011,.011,.016,12).translate(0,.1,0)]),'forged'));
- const PITCH=.00254;let ang=0;g.turn=a=>{ang+=a;screw.rotation.y=ang;blk.position.y=-ang/TAU*PITCH};g.userData={len:.18,kind:'jack'};return g}
+function jackWedge(){const g=new T.Group();// a jack screw on a hook bracket: the bracket hooks round one ring (the ring lies on its +z side, 10..22 mm
+ // out, 14.5..59.5 mm off the pipe), the screw stands radially (+y out from the pipe) beside it and its foot presses the pipe at the origin
+ const yoke=mesh(merge([new T.BoxGeometry(.032,.022,.03).translate(0,.079,.003),new T.BoxGeometry(.032,.008,.044).translate(0,.072,.01),
+  new T.BoxGeometry(.032,.064,.006).translate(0,.04,.025),new T.BoxGeometry(.032,.005,.018).translate(0,.0115,.019)]),'tile');g.add(yoke);
+ const screw=new T.Group();g.add(screw);// the screw, its foot and the T-handle run in and out together
+ const thr=[];for(let i=0;i<=40;i++){const y=.008+i*.0025;thr.push([y,i%2?.0062:.0074])}// 5/8" thread in profile
+ screw.add(mesh(latheX(thr,12).rotateZ(HP),'steel'));
+ screw.add(mesh(merge([new T.BoxGeometry(.03,.008,.019).translate(0,.004,-.0015),new T.CylinderGeometry(.0065,.0065,.13,10).rotateZ(HP).translate(0,.11,0),
+  new T.SphereGeometry(.009,10,6).translate(.065,.11,0),new T.SphereGeometry(.009,10,6).translate(-.065,.11,0),new T.CylinderGeometry(.01,.01,.014,12).translate(0,.104,0)]),'forged'));
+ // pose(ext, ang): the foot ext metres in past the bracket's zero (the pipe surface), the handle turned ang radians
+ g.pose=(ext,ang)=>{screw.position.y=-ext;screw.rotation.y=ang};const PITCH=.00254;let ang=0;g.turn=a=>{ang+=a;g.pose(ang/TAU*PITCH,ang)};
+ g.userData={len:.12,kind:'jack',hub:.11,arm:.06};return g}
 // ---------- hammers
 function handle(len,r0,r1,m,oval=.78){const g=latheX([[0,r1*.95],[.004,r1*1.12],[.03,r1*1.1],[.07,r1],[len*.7,(r0+r1)/2],[len,r0]],14);g.rotateZ(HP);g.translate(0,-len,0);g.scale(1,1,oval);
  // uv: the hickory texture runs along the handle (v = 1 at the head)

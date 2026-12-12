@@ -142,9 +142,8 @@ try:
             T(20)
         ok(passed, "Griff passes the buffed end")
         T(40); shot("3_buffed")
-        # ---------- 2b. put the land on and file the burrs; 2c. pick up the clamp and hang it
+        # ---------- 2b. put the land on and file the burrs
         bot_job("land", "Put the land on", "__LD.bot(1)"); shot("3b_land")
-        bot_job("hang", None, "__F.bot('hang',1)"); shot("3c_hung")
         # ---------- 3. bring the joint in: hold the signal pad's buttons (keys on a computer), reading the target panel like a player would
         ok(st()["cur"] == "Signal the joint in", f"the job button says Signal the joint in (got {st()['cur']})")
         job_button(); T(25)
@@ -188,9 +187,14 @@ try:
         ok(bool(res), f"the joint gets lined up ({json.dumps(res)})")
         # ---------- 4. clamp-up and preheat: circle the thumb (drag the mouse) to sweep the flame round, then tap Temp stick
         T(40)
-        # ---------- 3b. crank it shut and take out the hi-lo, then wedge the gap and check it with a rod stub
+        # ---------- 3b. pick a clamp off the skid and set it over the joint; lock it and wedge the gap (rod stub check); take out the hi-lo
+        CLAMP = "notack" if "--clamp=notack" in sys.argv else "tack"
+        card = pg.evaluate("(document.getElementById('uiJob')||{}).textContent||''")
+        ok("Set the clamp" in card, f"the job card says Set the clamp (got {card[:60]!r})")
+        bot_job("hang", None, f"__F.bot('hang',1,'{CLAMP}')"); shot("4a_clamp_on")
+        ok(pg.evaluate("PLAY.job.hang.kind") == CLAMP, f"the {CLAMP} clamp went on")
         bot_job("fit", None, "__F.bot('fit',1)"); shot("4b_fit")
-        bot_job("gap", None, "__F.bot('gap',1)"); shot("4c_gap")
+        bot_job("hilo", None, f"__F.bot('hilo',1,'{'jack' if CLAMP == 'notack' else 'hilo'}')"); shot("4c_hilo")
         T(120); ok(bool(pg.evaluate("PLAY.job.clamp")), "the clamp's on and the gap's set")
         ok(st()["cur"] == "Preheat the joint", f"the job button says Preheat the joint (got {st()['cur']})")
         job_button(); T(25)

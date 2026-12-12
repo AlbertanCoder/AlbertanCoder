@@ -16,7 +16,7 @@
 const PLAY=window.PLAY={tool:null,job:{},expIn:.45};
 // The job order (Shad, 10 Dec: torch the frost, buff, land, clamp, preheat). Each job sets PLAY.job[name] when it's done and only offers
 // itself once the one before it is done. ?at=<name> starts the game at that job: every job before it marks itself done (skipped) at start.
-PLAY.JOBS=['thaw','buff','land','hang','lineup','fit','gap','preheat','amps','root','rootgrind','hot','brush1','fill','brush2','cap','buffcap','mark'];// welding from 'amps' on (Part B)
+PLAY.JOBS=['thaw','buff','land','lineup','hang','fit','hilo','preheat','amps','root','rootgrind','hot','brush1','fill','brush2','cap','buffcap','mark'];// welding from 'amps' on (Part B)
 PLAY.at=new URLSearchParams(location.search).get('at');
 // your role on the welding jobs: 'helper' (Griff welds, you help) or 'welder' (you run the rod, Griff helps). Picked on the title screen.
 PLAY.role=window.ROLE==='welder'?'welder':'helper';PLAY.welder=()=>PLAY.role==='welder';
