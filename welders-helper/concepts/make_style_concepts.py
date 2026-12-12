@@ -12,12 +12,13 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent; OUT = ROOT / "site" / "out" / "style_concepts"; OUT.mkdir(parents=True, exist_ok=True)
 opt = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
 W = int(opt.get("w", 720)); H = W * 16 // 9; ONLY = [int(x) for x in opt.get("only", "1,2,3,4,5,6,7,8,9,10").split(",")]
+STILL = "--stills" in sys.argv
 FPS, LOOP, XF = 20, 70, 10  # frames a second, frames in the loop, frames blended across the seam
 STYLES = {1: ("Rough pencil sketch", "Graphite on warm paper, every line drawn twice, hatching for the shadows.", 8),
           2: ("Clean ink line art", "One even black line on white, solid blacks, ruled half-tones, the arc in one spot colour.", 0),
           3: ("Comic book", "Flat colours, thick black outlines, halftone dots in the shadows.", 0),
           4: ("Cartoon animation", "Cel-painted: a lit and a shadow tone for each colour, bright flat sky, lines that boil.", 12),
-          5: ("Watercolour", "Translucent washes that pool at their edges, bare paper for the snow, thin sepia pen.", 6),
+          5: ("Watercolour", "See-through washes on white paper, bare paper for the snow, a cool wash for the shadows, a little sepia pen.", 6),
           6: ("Charcoal", "Smudged charcoal on toned paper, white chalk for the lights.", 8),
           7: ("Blueprint", "White linework on blueprint blue with a ruled grid.", 0),
           8: ("Marker doodle", "Felt-tip markers on white paper, colour slipping past a fat black outline.", 8),
@@ -28,8 +29,9 @@ HOOK = r"""window.__CS={on:false};STEPS.push(function(dt){const c=__CS;if(!c.on)
  G.u=c.u;G.rodT=c.rodT;G.rodCalled=true;/* hold the arc where it is: the clip loops */
  const hr=g.bones.hand_r.getWorldPosition(V()),la=g.bones.lowerarm_r.getWorldPosition(V());g.reach('l',hr.clone().lerp(la,c.wl).add(V(...c.lo)));/* his free hand steadies his stinger wrist */
  g.lean&&g.lean(c.lean);g.drop&&g.drop(c.drop);/* back straighter: his hood beside the joint, looking in */
- if(PLAY.tool)PLAY.tool.crouch=false;const me=PLAY.me;me.root.position.set(c.me[0],0,c.me[1]);me.root.rotation.y=Math.atan2(c.ml[0]-c.me[0],c.ml[1]-c.me[1]);me.bones.Head.scale.setScalar(1);__ME_U.meCut.value=0;
- cam.fov=c.fov;cam.updateProjectionMatrix();cam.position.set(...c.cp);cam.lookAt(...c.cl);cam.updateMatrixWorld()})"""
+ if(PLAY.tool&&!PLAY.tool.__stand){Object.defineProperty(PLAY.tool,'crouch',{get(){return false},set(){},configurable:true});PLAY.tool.__stand=1}/* you stand across the pipe to watch (weld.js puts you back on your hunkers every frame) */const me=PLAY.me;me.root.position.set(c.me[0],0,c.me[1]);me.root.rotation.y=Math.atan2(c.ml[0]-c.me[0],c.ml[1]-c.me[1]);me.bones.Head.scale.setScalar(1);__ME_U.meCut.value=0;
+ cam.fov=c.fov;cam.updateProjectionMatrix();cam.position.set(...c.cp);cam.lookAt(...c.cl);cam.updateMatrixWorld();
+ for(const k in CREW_S.byId){if(k==='griff'||k==='helper')continue;const r=CREW_S.byId[k].root;r.visible=Math.hypot(r.position.x-c.cp[0],r.position.z-c.cp[2])>2.8}/* nobody wanders into the lens */})"""
 def slug(n): return f"{n:02d}_" + STYLES[n][0].lower().replace(" ", "_")
 def write_page():  # one clip per screen, swiped sideways on a phone, numbered and named; chips jump to a number
     slides = "".join(f"""<section class="s" id="s{n}" data-n="{n}"><div class="h"><span class="n">{n}</span><div><h2>{STYLES[n][0]}</h2><p>{STYLES[n][1]}</p></div></div>
@@ -57,7 +59,7 @@ video{{display:block;height:min(calc(100svh - 230px),920px);max-width:100%;aspec
 .bar button:focus-visible,nav a:focus-visible{{outline:3px solid var(--hv);outline-offset:2px}}
 @media (prefers-reduced-motion:reduce){{.track{{scroll-behavior:auto}}}}
 </style></head><body>
-<header><h1>Pick a drawing style</h1><p>The same moment in all ten: Griff squatting on the root at 9 o'clock with his fixed pose, you across the pipe, day shift. Swipe sideways, then tell me the number.</p></header>
+<header><h1>Pick a drawing style</h1><p>Round 3: each one is now drawn from clean flat colours and shadow shapes, not laid over the 3D picture like a filter. The same moment in all ten: Griff squatting on the root at 9 o'clock with his fixed pose, you across the pipe, day shift. Swipe sideways, then tell me the number.</p></header>
 <nav id="chips">{chips}</nav><div class="track" id="track">{slides}</div>
 <div class="bar"><button id="prev" type="button">Previous</button><button id="next" type="button">Next</button></div>
 <script>{{
@@ -98,6 +100,9 @@ try:
         E("document.body.style.visibility='hidden';R.domElement.style.visibility='visible'")
         E(f"__CS={json.dumps(dict(SCENE, on=True, u=u, rodT=rt))};LOOK.set(0)"); E("tick(.05,60,false)&&0")
         for n in ONLY:
+            if STILL:  # one frame per look, for tuning; 11 = the flat colours, 12 = the light
+                (OUT / "stills").mkdir(exist_ok=True); E(f"LOOK.set({n});LOOK.boil=0;LOOK.ls={opt.get('ls', .3)}"); E("tick(.05,4,true)&&0")
+                pg.screenshot(path=str(OUT / "stills" / f"{n:02d}.png")); print("still", n, flush=True); continue
             name, _, boil = STYLES[n]; tmp = OUT / f"_f{n}"; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir()
             E(f"LOOK.set({n});LOOK.boil={boil}"); E("tick(.05,10,false)&&0")
             for f in range(LOOP + XF):
@@ -105,13 +110,13 @@ try:
             fr = [Image.open(tmp / f"{f:03d}.png").convert("RGB") for f in range(LOOP + XF)]
             for i in range(XF): fr[i] = Image.blend(fr[LOOP + i], fr[i], (i + .5) / XF)  # the seam: the run's tail fades into its start
             for i in range(LOOP): fr[i].save(tmp / f"o{i:03d}.png")
-            slug = f"{n:02d}_" + name.lower().replace(" ", "_")
-            fr[0].save(OUT / f"{slug}.jpg", quality=85)
+            sl = slug(n)
+            fr[0].save(OUT / f"{sl}.jpg", quality=85)
             subprocess.run([FF, "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(tmp / "o%03d.png"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24",
-                            "-preset", "slow", "-movflags", "+faststart", "-an", str(OUT / f"{slug}.mp4")], check=True)
-            shutil.rmtree(tmp); print(f"{n:>2} {name}: {(OUT / f'{slug}.mp4').stat().st_size // 1024} KB", flush=True)
+                            "-preset", "slow", "-movflags", "+faststart", "-an", str(OUT / f"{sl}.mp4")], check=True)
+            shutil.rmtree(tmp); print(f"{n:>2} {name}: {(OUT / f'{sl}.mp4').stat().st_size // 1024} KB", flush=True)
         b.close()
 finally:
     lock.rmdir(); srv.shutdown()
 print("console errors:", errs[:3])
-write_page()
+if not STILL: write_page()
