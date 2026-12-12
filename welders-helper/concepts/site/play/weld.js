@@ -391,7 +391,11 @@ function thumbOn(dt){const r=RUNROD.weld(dt);if(r){G.u=r.u;G.off=r.off;return tr
 let warmK=0;function warm(k){if(!griff||!k&&!warmK)return;warmK=k;const hs=griff.hoodG&&griff.hoodG.children[0],hm=hs&&hs.children[0]&&hs.children[0].material,bm=griff.body&&griff.body.material;
  if(hm&&hm.emissive)hm.emissive.setRGB(.3*k,.12*k,.035*k);if(bm&&bm.emissive)bm.emissive.setRGB(.07*k,.03*k,.009*k)}
 let arcOn=false;function arcOff(){arcOn=false;CORE.visible=HAZE.visible=CRATER.visible=false;ARCL.intensity=0;warm(0);window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',false)}
-function strike(){arcOn=true;G.flash=.25;shot('arc_strike.mp3',92,arcPoint(V()))}
+/* never weld a bad gap (Shad 12 Dec: "in real life a welder would never weld pipe with a gap that big"): any root-pass strike across a gap
+   outside 1/16 to 3/32 inch (with a little measuring slack) is a bug, and every test fails on the console error */
+function gapGuard(){if(!['root','tack','bays'].includes(PASS.name)||!PLAY.gapSeen)return;const g=PLAY.gapSeen();if(!g)return;const lo=Math.min(...g),hi=Math.max(...g);
+ if(lo<1||hi>2.9)console.error(`gap at the strike out of 1/16-3/32: ${lo}-${hi} mm (${PASS.name}, side ${G.side}, u ${G.u.toFixed(2)})`)}
+function strike(){gapGuard();arcOn=true;G.flash=.25;shot('arc_strike.mp3',92,arcPoint(V()))}
 // a one-off sound (the strike) through the site's mixer
 const SB={};function shot(file,db,pos){const L=window.SITE_SOUND&&SITE_SOUND.live,c=L&&L.ctx;if(!c||c.state!=='running'||!L.master)return;
  if(!SB[file]){SB[file]='loading';fetch('parts/snd/'+file).then(r=>r.arrayBuffer()).then(a=>new Promise((res,rej)=>c.decodeAudioData(a,res,rej))).then(b=>{SB[file]=b;shot(file,db,pos)}).catch(()=>{});return}

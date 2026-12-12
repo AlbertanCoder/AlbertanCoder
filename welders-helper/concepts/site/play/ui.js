@@ -9,7 +9,7 @@ const PLAY=window.PLAY,TOUCH=matchMedia('(pointer:coarse)').matches;
 const UI=window.UI={on:true,screen:'title'};
 // ---------- settings, kept on this device
 const SET=Object.assign({sound:true,look:1,third:false,fps:false},(()=>{try{return JSON.parse(localStorage.getItem('wh-settings')||'{}')}catch(e){return{}}})());
-const GAPS={'1/16':1.6,'3/32':2.4,'1/8':3.2};// the root gap you set it to, in mm
+const GAPS={'1/16':1.6,'3/32':2.4};// the root gap you set it to, in mm (no 1/8: Shad, 12 Dec, nobody welds a gap like that; a saved 1/8 reads as 1/16)
 PLAY.level=()=>{const q=new URLSearchParams(location.search).get('level');return q==='journeyman'||q==='apprentice'?q:SET.level==='journeyman'?'journeyman':'apprentice'};/* Settings > Welding; ?level= for tests */
 PLAY.gapMM=()=>GAPS[SET.gap]||1.6;PLAY.gapName=()=>(GAPS[SET.gap]?SET.gap:'1/16')+'"';
 function save(){try{localStorage.setItem('wh-settings',JSON.stringify(SET))}catch(e){}}
@@ -207,7 +207,7 @@ function settings(box,done){const rows=div('','uiPanel');
   const hi=window.GFX!=='low';b.classList.toggle('on',hi);b.textContent=hi?'On':'Off';
   b.addEventListener('click',e=>{e.stopPropagation();SET.gfx=hi?'low':'high';save();location.reload()});r.appendChild(b);rows.appendChild(r)}
  {// root gap: what Kurt and Griff call a good gap (play/fitup.js reads PLAY.gapMM()); saved as wh-settings.gap
-  const r=div('<span>Root gap</span>','uiRow'),w=div('','uiSeg'),bs=[];const paint=()=>{for(const b of bs)b.classList.toggle('on',b.dataset.k===(SET.gap||'1/16'))};
+  const r=div('<span>Root gap</span>','uiRow'),w=div('','uiSeg'),bs=[];const paint=()=>{for(const b of bs)b.classList.toggle('on',b.dataset.k===(GAPS[SET.gap]?SET.gap:'1/16'))};
   for(const k of Object.keys(GAPS)){const b=document.createElement('button');b.className='uiTog';b.textContent=k+'"';b.dataset.k=k;bs.push(b);w.appendChild(b);
    b.addEventListener('click',e=>{e.stopPropagation();SET.gap=k;save();paint()})}
   paint();r.appendChild(w);rows.appendChild(r)}

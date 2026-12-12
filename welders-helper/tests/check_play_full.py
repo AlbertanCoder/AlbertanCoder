@@ -236,10 +236,14 @@ try:
             card = pg.evaluate("(document.getElementById('uiJob')||{}).textContent||''"); ok("Check the fit-up" in card, f"next you check the fit-up (card {card[:50]!r})")
             for i in range(40):
                 if pg.evaluate("!!PLAY.job.check"): break
-                pg.evaluate("__F.bot('check',1)"); T(40)
+                pg.evaluate(f"__F.bot('check',{0 if opt.get('check') == 'sloppy' else 1})"); T(40)  # --check=sloppy: you pass his bad fit-up
             ck = pg.evaluate("PLAY.job.check"); ok(bool(ck), f"you check the fit-up ({json.dumps(ck)})")
-            if opt.get("flaw", "tight") != "none": ok(bool(ck and ck["sentBack"] == 1 and not ck["wasted"]), "you send his bad fit-up back and he fixes it")
-            fu = pg.evaluate("PLAY.job.fitup"); ok(bool(fu and fu["ok"]), f"the fit-up you strike on is good ({json.dumps(fu)})")
+            if opt.get("check") == "sloppy":
+                fu = pg.evaluate("PLAY.job.fitup")
+                ok(bool(ck and ck["sentBack"] >= 1 and fu and "caught" in fu["card"]), f"you passed his bad fit-up: your helper caught it and fixed it, no strike on a bad gap ({fu and fu['card']!r})")
+                ok(pg.evaluate("PLAY.strikes||0") >= 1, "Dylan gives you a strike for missing it")
+            elif opt.get("flaw", "tight") != "none": ok(bool(ck and ck["sentBack"] == 1 and not ck["wasted"]), "you send his bad fit-up back and he fixes it")
+            fu = pg.evaluate("PLAY.job.fitup"); ok(bool(fu and fu["ok"] and not fu["faults"]), f"the fit-up you strike on is good ({json.dumps(fu)})")
         else:
             for i in range(60):  # Griff looks the fit-up over before he strikes
                 if pg.evaluate("__F.CHK.done"): break
@@ -251,7 +255,7 @@ try:
             ok(tk.get("tacks") == 4, f"four tacks ({tk.get('tacks')})")
             ok(not pg.evaluate("PLAY.ready('root')"), "the root waits for the clamp to come off")
             bot_job("unclamp", None, "0" if WELDER else "__F.bot('unclamp',1)", n=60); T(60); shot("5c_clamp_off")
-            gp = pg.evaluate(GAP_JS); ok(max(gp) < 4, f"the joint stays where the clamp set it once the clamp is off (gap {gp} mm at 12 and 6)")
+            gp = pg.evaluate("PLAY.gapSeen()"); ok(bool(gp) and 1 <= min(gp) and max(gp) <= 2.9, f"the root gap is 1/16 to 3/32 inch all the way round once the clamp is off ({gp and min(gp)}-{gp and max(gp)} mm; Shad: nobody welds a gap like that)")
             ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
             if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
         else:
@@ -262,11 +266,22 @@ try:
             ok(pg.evaluate("__F.G.placed"), "the clamp stays on for the bays")
             ok(not pg.evaluate("PLAY.ready('root')"), "the rest of the root waits for the clamp to come off")
             bot_job("unclamp", None, "0" if WELDER else "__F.bot('unclamp',1)", n=60); T(60); shot("5c_clamp_off")
-            gp = pg.evaluate(GAP_JS); ok(max(gp) < 4, f"the joint stays where the clamp set it once the clamp is off (gap {gp} mm at 12 and 6)")
+            gp = pg.evaluate("PLAY.gapSeen()"); ok(bool(gp) and 1 <= min(gp) and max(gp) <= 2.9, f"the root gap is 1/16 to 3/32 inch all the way round once the clamp is off ({gp and min(gp)}-{gp and max(gp)} mm; Shad: nobody welds a gap like that)")
             ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
             if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
             ok(pg.evaluate("WELD.ROOTP.tacks===__TK.FIN"), "the root finishes the pieces that were under the bars")
-        bot_job("root", None, "__W.bot(1);__W.enter()", n=400); shot("6_root")
+        if WELDER and "proof" in opt:  # --proof: pictures for Shad through the real flow (clamp pulled): the ring at the strike, mid-root through the hood and over the shoulder
+            pg.evaluate("__W.bot(1);RUNROD.bot('off');__W.enter()")
+            for i in range(600):
+                T(1)
+                if pg.evaluate("document.getElementById('rrR').style.display==='block'"): break
+            shot("6a_proof_strike"); pg.evaluate("RUNROD.bot('good')")
+            for i in range(4000):
+                T(1)
+                if pg.evaluate("WELD.G.ph==='weld'&&WELD.G.side===1&&WELD.G.u>.35"): break
+            shot("6b_proof_mid_hood"); pg.evaluate("__W.G.lens=false"); T(30); shot("6c_proof_mid_shoulder"); pg.evaluate("__W.G.lens=true")
+            print("   gap at the strike, mm by clock:", pg.evaluate("PLAY.gapSeen()"))
+        bot_job("root", None, "0" if WELDER and "proof" in opt else "__W.bot(1);__W.enter()", n=400); shot("6_root")  # (proof: the root's already going)
         if WELDER:
             ok(pg.evaluate("!!PLAY.job.root&&__W.G.gm===true&&CREW_S.byId.griff.me===true"), "the root was welded as Griff and you get him back after")
         # ---------- 6. grind the root inside the 5 minutes, Griff's hot pass, wire-brush the slag
