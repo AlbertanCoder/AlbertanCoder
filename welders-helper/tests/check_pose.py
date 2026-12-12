@@ -16,7 +16,7 @@ Plays the root and the hot pass (the test helper does your jobs) and measures Gr
   fade       no screen fade (the side change is walked, in view)
   pipe       no hand, forearm, head, chest, hood shell, thigh or shin inside the pipe
 
-Usage (from welders-helper/): python -I tests/check_pose.py [--label=after] [--jobs=root,hot] [--photos] [--look=0|1] [--clamp=notack: the root with the no-tack clamp on] [--role=welder: you're Griff, the root run by the thumb bot (play/runrod.js)]
+Usage (from welders-helper/): python -I tests/check_pose.py [--label=after] [--jobs=root,hot] [--photos] [--look=0|1] [--clamp=notack: the root with the no-tack clamp on] [--role=welder: you're Griff, the root run by the thumb bot (play/runrod.js); --nothumb: his own travel; --lens=0: the over-the-shoulder view, not through the hood]
   -> concepts/site/out/pose_check/<label>.json (+ photos at the top, side and bottom: front, side and hands views, with --photos)
 Exit code 1 if any mark is missed."""
 import pathlib, threading, functools, http.server, socketserver, sys, json, math, time
@@ -31,6 +31,7 @@ socketserver.ThreadingTCPServer.daemon_threads = True; srv = socketserver.Thread
 BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=3&shift=day" + (f"&look={ARGS['look']}" if ARGS.get("look") else "") + ("&clamp=notack" if ARGS.get("clamp") == "notack" else "") + ("&role=welder" if ARGS.get("role") == "welder" else "")  # --look=0 realistic, 1 comic (the game's default)
 # one sample: everything measured on Griff this frame
 M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Quaternion(),D=180/Math.PI,G=__W.G,g=CREW_S.byId.griff,B=g.bones,wp=b=>b.getWorldPosition(V()),wq=b=>b.getWorldQuaternion(Qt());
+ const hS=B.Head.scale.x;if(hS!==1){B.Head.scale.setScalar(1);g.root.updateMatrixWorld(true)}/* through the hood (welder role) his head is shrunk out of the camera's way, hood and all: measured at full size */
  const sk=g.body.skeleton;if(!g._bind){g._bind={};sk.bones.forEach((b,i)=>{const p=V(),q=Qt(),s=V();new T.Matrix4().copy(sk.boneInverses[i]).invert().decompose(p,q,s);g._bind[b.name]={p,q}})}const bd=g._bind;
  const s=G.side===1?1:-1,ph=WELD.phAt(G.side,G.u),n=V(Math.sin(ph),Math.cos(ph),0),tv=V(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s),tip=WELD.arcPoint(V()),ST=__W.sting(),jaw=ST.position.clone();
  const rod=(G.tipD&&G.tipD.lengthSq()>.5?G.tipD.clone():jaw.clone().sub(tip)).normalize()/* a bent rod: the tip piece, the part in the joint */,drag=Math.atan2(rod.dot(tv),rod.dot(n))*D,lean=Math.asin(Math.max(-1,Math.min(1,rod.z)))*D;
@@ -48,6 +49,7 @@ M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Q
  for(const k of['l','r']){const p=wp(B['lowerarm_'+k]).add(wp(B['hand_'+k])).multiplyScalar(.5);if(Math.abs(p.z)<6&&pd(p)<-.01)inP.push('forearm_'+k)}
  for(const k of['l','r'])for(const[n,a,b]of[['thigh',B['thigh_'+k],B['calf_'+k]],['shin',B['calf_'+k],B['foot_'+k]]]){const A=wp(a),C=wp(b);for(let i=1;i<=3;i++){const p=A.clone().lerp(C,i/4);if(Math.abs(p.z)<6&&pd(p)<-.01){inP.push(n+'_'+k);break}}}/* step 5: his legs, climbing over */
  const knee=Math.min(wp(B.calf_l).y,wp(B.calf_r).y),cb=window.__CB?__CB():null;
+ if(hS!==1){B.Head.scale.setScalar(hS);g.root.updateMatrixWorld(true)}
  return{ph:G.ph,side:G.side,u:+G.u.toFixed(3),clock:WELD.clockOf(ph),deg:Math.round(((ph*D)%360+360)%360),arc:WELD.arcOn(),drag:Math.round(drag),lean:Math.round(lean),
   grip:{perp:+(perp-.015).toFixed(3),along:+along.toFixed(3)},wrist:wr.r,wristL:wr.l,elbow:el.r,elbowL:el.l,
   free:{go:g.drv&&g.drv.hands.l.s?+g.drv.hands.l.s.distanceTo(g.drv.hands.l.t).toFixed(3):0,pipe:+(pd(pl)-.012).toFixed(3),arm:+(seg(pl,wp(B.lowerarm_r),wp(B.hand_r))-.04).toFixed(3)},mode:g.drv?g.drv.mode:null,hood:g.hoodA!=null?+g.hoodA.toFixed(2):0,
@@ -66,7 +68,7 @@ def photos(pg, E, tag):
     views = {"front": ([m[0] + dx * 1.9, max(.45, m[1] + .35), m[2] + dz * 1.9], m), "side": ([m[0] - dz * 1.9, max(.45, m[1] + .25), m[2] + dx * 1.9], m),
              "hands": ([h[0] - dz * .75 + dx * .25, h[1] + .25, h[2] + dx * .75 + dz * .25], h)}
     for name, (p, look) in views.items():
-        E(f"document.body.style.visibility='hidden';R.domElement.style.visibility='visible';cam.fov=50;cam.updateProjectionMatrix();cam.position.set({p[0]},{p[1]},{p[2]});cam.lookAt({look[0]},{look[1]},{look[2]});cam.updateMatrixWorld();R.render(scene,cam)")
+        E(f"CREW_S.byId.griff.bones.Head.scale.setScalar(1);document.body.style.visibility='hidden';R.domElement.style.visibility='visible';cam.fov=50;cam.updateProjectionMatrix();cam.position.set({p[0]},{p[1]},{p[2]});cam.lookAt({look[0]},{look[1]},{look[2]});cam.updateMatrixWorld();R.render(scene,cam)")
         pg.screenshot(path=str(OUT / f"{LABEL}_{tag}_{name}.png"))
     E("document.body.style.visibility='';R.domElement.style.visibility=''")
 lock = root / "site" / "out" / ".render.lock"
@@ -84,7 +86,7 @@ try:
             pg.on("console", lambda m: m.type == "error" and errs.append(m.text)); pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.goto(BASE + f"&at={job}"); pg.wait_for_function("window.ready===true", timeout=300000); E = pg.evaluate
             pg.locator("#uiTitle .uiB.main").click(); E("tick(.05,40,false)&&0")
-            if ARGS.get("role") == "welder" and job == "root": E("__W.bot(1);" + ("RUNROD.active=()=>false;" if "nothumb" in ARGS else "") + "__W.enter()"); E("tick(.05,20,false)&&0")  # the thumb bot runs the rod (--nothumb: Griff's own travel, for a baseline)
+            if ARGS.get("role") == "welder" and job == "root": E("__W.bot(1);" + ("RUNROD.active=()=>false;" if "nothumb" in ARGS else "") + "__W.enter()" + (";__W.G.lens=false" if ARGS.get("lens") == "0" else "")); E("tick(.05,20,false)&&0")  # the thumb bot runs the rod (--nothumb: Griff's own travel, for a baseline)
             elif job == "root": E("__P.put(.85,-.55,Math.PI/2)"); E("tick(.05,40,false)&&0"); E("__P.act()"); E("tick(.05,20,false)&&0"); E("__W.G.bot=1")
             else: E("__P.put(.85,-.55,Math.PI/2)"); E("tick(.05,40,false)&&0"); E("AMPS.amps=180;__HP.H.ph='ready';__HP.start()"); E("tick(.05,20,false)&&0"); E("__HP.bot(1)")
             took, rows, rod, last = set(), [], 0, None
