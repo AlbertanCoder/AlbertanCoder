@@ -287,7 +287,7 @@ addEventListener('DOMContentLoaded',()=>{
 const st0=PLAY.start;PLAY.start=function(){st0();apply();setTimeout(()=>STEPS.push(placeSay),0)};// placed last in each frame, after every job has shown or hidden its buttons
 // one message strip (audit findings 17-19): the caption always sits just above whatever's at the bottom of the screen (the orange button,
 // Griff's weld button, the signal pad, the amps panel), never over the middle of the work; a caption from before a job opened clears
-const LOW=['tstrip','act','wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','tpanel','tdone','hint'];
+const LOW=['tstrip','act','wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','bcpanel','tpanel','tdone','hint'];
 const RIGHT=['fpanel','ldpanel','lpanel','hpanel','rgpanel','tpanel','bpanel','wtip'];
 function placeSay(){
  /* audit 2 (sideways, buff: a two-line card ran into Done): the Done button sits just under the card, whatever the card's height */

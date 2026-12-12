@@ -47,6 +47,9 @@ void main(){vec2 px=gl_FragCoord.xy/dp,pw=wob(px,2.2);vec3 al=flat_(px);float Ln
   col=mix(k,k*.45,(1.-smoothstep(r-.06,r+.06,dt))*sh);
   vec3 sk=mix(mix(vec3(.55,.8,.98),vec3(.3,.58,.92),vy),mix(vec3(.09,.11,.22),vec3(.03,.04,.11),vy),nt);float r2=.42*smoothstep(.55,1.,vy);sk=mix(sk,sk*.78,(1.-smoothstep(r2-.06,r2+.06,dt))*step(.01,r2));
   col=mix(col,sk,sky);col=mix(col,mix(sk,col,.4),far*gnd);col=mix(col,vec3(0.),smoothstep(.16,.4,edge(pw,1.9))*(1.-.5*far)*mix(.35,1.,step(.75,lkBv)));
+  /* the beads' ripples in thin ink (L.beadInk: their normals pass writes 1 - .2 x ink in alpha); not where a bevel's .5 is near (lkBv),
+     where a reading part way between the two could pass for ink */
+  col=mix(col,vec3(.06,.05,.045),clamp((1.-texture2D(tN,pw/res).a)*5.,0.,1.)*step(.76,lkBv)*(1.-far));
   col=mix(col,vec3(1.,.82,.1),smoothstep(.1,.14,gv));col=mix(col,vec3(1.,1.,.88),smoothstep(.42,.5,gv));col=mix(col,vec3(0.),gring);}
  gl_FragColor=vec4(col,1.);}`;
 function build(){const T=THREE;
@@ -106,6 +109,30 @@ L.steel=(m,gate)=>{const T=THREE,ob=m.onBeforeCompile,own=!!ob&&ob!==P0,k0=m.cus
    .replace('#include <dithering_fragment>','#ifdef LOOK_FLAT\nlkLit=2.4*lkSteelOn*step('+(PR-.00625)+',lkRad)*step(lkRad,'+(PR-.0001)+');\n#endif\n#include <dithering_fragment>')
    .replace('#include <output_fragment>','#ifndef LOOK_FLAT\noutgoingLight=max(outgoingLight,diffuseColor.rgb*lkSteel*lkSteelOn*step('+(PR-.00625)+',lkRad)*step(lkRad,'+(PR-.0001)+'));\n#endif\n#include <output_fragment>')};
  m.customProgramCacheKey=()=>k0()+'|steel'};
+/* the beads' ripples in ink (Shad, 12 Dec: the comic look's blur took the ripples off the beads, so the fill and cap read as plain grey
+   bands). For a bead's material (m.lookN, set in play/fillcap.js): the normals pass draws its normals as before and writes, in alpha, a thin
+   line at each dark trough of the ripple texture (uv.x half a step past each whole number, so the lines space out the way the ripples do:
+   closer where a fill or cap was run slow), as 1 - .2 x ink (.8 to 1: over .75, so the outlines' lkBv rule doesn't take it for a bevel);
+   the full-screen pass draws it in ink. Each line arcs back from the way the bead was run, its middle lagging behind its ends (cos^2 across,
+   as play/fillcap.js shapes its ripples): baked, the arc the bead's own uv already carries at its 7 points across (the fill's and cap's
+   chev; the root's and hot pass's uv runs straight across, 0), which is taken out and drawn smooth; curve, how much more to add (ripples).
+   The lines taper off short of the toes. As the bead gets small on screen a hand drawing draws fewer lines: every ripple while they're 9
+   points apart or more, then every 2nd, 4th, 8th (the odd ones fading out between), then none. One shader for every bead. */
+const INK={dp:{value:1}};
+L.beadInk=(curve,baked)=>{const T=THREE,m=new T.MeshNormalMaterial(),u={lkC:{value:curve||0},lkB:{value:baked||0},lkDp:INK.dp};
+ m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,u);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 lkU;').replace('#include <begin_vertex>','#include <begin_vertex>\nlkU=uv;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <packing>','#include <packing>\n#undef OPAQUE\nvarying vec2 lkU;uniform float lkC,lkB,lkDp;')
+   .replace('gl_FragColor = vec4( packNormalToRGB( normal ), opacity );',`float ink=0.;
+#if __VERSION__>=300
+ {float q=cos(3.14159*lkU.y),j=floor(lkU.y*6.),c0=cos(.5236*j),c1=cos(.5236*(j+1.)),a=lkU.x+lkB*mix(c0*c0,c1*c1,lkU.y*6.-j),u=a-(lkB+lkC)*q*q,
+   fw=max(length(vec2(dFdx(u),dFdy(u))),1e-5),s=max(0.,log2(length(vec2(dFdx(a),dFdy(a)))*lkDp*9.)),/* how many lines: from the ripples' spacing along the bead */
+   n=exp2(floor(s)),f=fract(s),e=1.-q*q,hw=.55*lkDp*(.45+.55*e),
+   w0=(u-.5)/n,w1=w0*.5,d0=abs(w0-floor(w0+.5))*n/fw,d1=abs(w1-floor(w1+.5))*2.*n/fw;
+  ink=max(1.-smoothstep(hw,hw+1.,d1),(1.-smoothstep(hw,hw+1.,d0))*(1.-f))*smoothstep(.04,.4,e)*(1.-smoothstep(2.5,3.5,s));}
+#endif
+gl_FragColor=vec4(packNormalToRGB(normal),1.-.2*ink);`)};
+ m.customProgramCacheKey=()=>'lookInkN';return m};
 const hid=[],swp=[],glo=[],GL=7;
 // Slow phones: if the comic look runs under 24 frames a second for about 6 s, it steps down by itself, only ever down, once per level:
 // 1, the drawing passes at two-thirds size with 6-tap colour smoothing and 4-tap outlines; 2, no cast shadows (the shadow map is drawn
@@ -135,7 +162,7 @@ L.apply=function(t){if(!L.n)return;watch();if(!quad)build();size();const T=THREE
  const lm=cam.layers.mask;R.autoClear=false;for(const o of glo){o.visible=true;o.layers.enable(GL)}cam.layers.set(GL);
  R.setRenderTarget(rtG);R.setClearColor(0x000000,1);R.clear(true,false,false);R.render(scene,cam);cam.layers.mask=lm;for(const o of glo)o.layers.disable(GL);
  R.setClearColor(cc,ca);scene.background=bg;scene.fog=fog;R.toneMapping=tm;R.shadowMap.autoUpdate=au;for(const o of hid)o.visible=true;if(meOff)me.visible=true;R.setRenderTarget(null);
- u.tA.value=rtA.texture;u.tN.value=rtN.texture;u.tD.value=rtN.depthTexture;u.tG.value=rtG.texture;u.time.value=t||0;u.look.value=L.n;u.boil.value=L.boil;u.ls.value=L.ls;u.nt.value=window.SHIFT==='night'?1:0;u.lq.value=L.lvl?1:0;u.cn.value=cam.near;u.cf.value=cam.far;
+ INK.dp.value=R.getPixelRatio()*(L.lvl?2/3:1);/* the drawing passes' pixels per screen point, for the ink's width */u.tA.value=rtA.texture;u.tN.value=rtN.texture;u.tD.value=rtN.depthTexture;u.tG.value=rtG.texture;u.time.value=t||0;u.look.value=L.n;u.boil.value=L.boil;u.ls.value=L.ls;u.nt.value=window.SHIFT==='night'?1:0;u.lq.value=L.lvl?1:0;u.cn.value=cam.near;u.cf.value=cam.far;
  R.render(qs,qc);R.autoClear=ac};
 L.set=n=>{L.n=n};
 // the comic materials an object draws with (flat colour, normals), for the loading screen to build ahead (scene.js warmUp); none for the
