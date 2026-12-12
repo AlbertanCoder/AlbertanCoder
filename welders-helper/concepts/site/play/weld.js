@@ -109,7 +109,7 @@ const crewG=()=>(window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff)||null;// looked 
 function rootFresh(){if(PASS===ROOTP)return;PASS=ROOTP;Object.assign(G,{stops:[],faults:[],rodFaults:{},clampAt:null,clampLate:0,clampOff:false,calls:0,called:false,callDone:false,
  call:null,callAt:null,notice:null,cool:0,result:null,leaving:false,rodCalled:false,swapped:false,offT:0,fly:null,crater:null,stopSide:null,stopU:null,feather:null,handsOff:false,
  stubOut:false,caught:false,handed:false,tkS:null,ti:0,tacks:0,tkSideDone:false,fuIn:false})}
-function enter(){rootFresh();griff=crewG();G.gm=PLAY.welder();G.ph='rod';const FU=PLAY.job.fitup;if(FU&&FU.faults&&!G.fuIn){G.fuIn=true;for(const x of FU.faults)G.faults.push(Object.assign({},x))}/* a bad fit-up he welded anyway (fitup.js) */G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=G.t;G.rodLen=0;G.first=true;G.held=false;G.grab=false;G.want=window.AMPS?AMPS.WANT:130;
+function enter(){rootFresh();griff=crewG();G.gm=PLAY.welder();G.ph='rod';const FU=PLAY.job.fitup;if(FU&&FU.faults&&!G.fuIn){G.fuIn=true;for(const x of FU.faults)G.faults.push(Object.assign({},x))}/* a bad fit-up he welded anyway (fitup.js) */const BY=PLAY.job.bays;if(BY&&BY.faults&&!G.byIn){G.byIn=true;for(const x of BY.faults)G.faults.push(Object.assign({},x))}/* the no-tack bays are root too (tack.js) */G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=G.t;G.rodLen=0;G.first=true;G.held=false;G.grab=false;G.want=window.AMPS?AMPS.WANT:130;
  G.amps0=window.AMPS?AMPS.amps:130;PLAY.tool=TOOL;$('camb').style.display='none';
  
  if(G.gm){gmStart();PLAY.say(pick(["Helper: Rods are warm. Hood down, I've got you.","Helper: Can's full. Burn 'em in, Griff."]),4);return}
@@ -313,7 +313,7 @@ function upNext(){let e=document.getElementById('endcard');if(!e){e=document.cre
  e.innerHTML=`<div class="uiCard"><div class="uiLogo" style="font-size:clamp(24px,5vh,38px)">Root's in</div><div class="uiPanel">
   ${a.set!=null?`<div class="uiRow"><span>${PLAY.welder()?'Your amps':'Set Griff\'s amps'}</span><b>${a.set} A${a.off?` · wanted ${a.want}`:' · dialed'}</b></div>`:''}
   <div class="uiRow"><span>Rod changes</span><b>${st.length} · ${ties?ties+' cold tie-in'+(ties>1?'s':''):'all hot'} · feathered ${fl}%</b></div>
-  <div class="uiRow"><span>Clamp</span><b>${PLAY.job.clampKind==='notack'?'no-tack, on for the whole root':PLAY.job.tack?`tack clamp · ${PLAY.job.tack.tacks||4} tacks, pulled before the root`:'-'}</b></div>
+  <div class="uiRow"><span>Clamp</span><b>${PLAY.job.clampKind==='notack'?'no-tack · root between the bars, pulled, then finished':PLAY.job.tack?`tack clamp · ${PLAY.job.tack.tacks||4} tacks, pulled before the root`:'-'}</b></div>
   ${r.time!=null?`<div class="uiRow"><span>Root time</span><b>${Math.floor(r.time/60)}:${String(Math.round(r.time%60)).padStart(2,'0')}</b></div>`:''}
   <div style="margin-top:10px;color:#aab3c5;font-size:14px">Up next: grind the root before the hot pass catches you (4.5 inch grinder, 1/8 wheel, five minutes). That part's still being built.</div></div>
   <button id="endagain" class="uiB main">Play again</button><button id="endstay" class="uiB">Keep looking around</button></div>`;

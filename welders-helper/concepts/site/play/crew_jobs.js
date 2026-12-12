@@ -200,7 +200,7 @@ window.DYLAN={strike(reason){const key=reason+':'+(stage||'')+':'+(PLAY.joint||0
 function clampUp(line){PLAY.say("Kurt: Gap's good, hi-lo's out.",2.6);after(2.7,()=>{if(!(window.__H&&__H.G.on))PLAY.say(line,7)})}
 // ---------- start: after the crew's built and preheat.js has its clamp
 const st0=PLAY.start;PLAY.start=function(){st0();const C=window.CREW_S;if(!C||!C.byId)return;
- for(const id of['moose','kurt','smitty','dylan','shayne','rusty','tanner','griff'])if(C.byId[id]&&C.byId[id].drv)P[id]=C.byId[id];
+ for(const id of['moose','kurt','smitty','dylan','shayne','rusty','tanner','griff'])if(C.byId[id]&&C.byId[id].drv&&!(id==='griff'&&PLAY.welder&&PLAY.welder()))P[id]=C.byId[id];/* the welder role: Griff is you (between welds) or the weld's: the crew's scripts never walk him */
  for(const p of Object.values(P)){p.bodyPos=()=>p.bones.spine_03.getWorldPosition(V(0,0,0));p.handPos=sd=>p.bones['hand_'+sd].getWorldPosition(V(0,0,0))}
  GAP=V(0,PY,0);try{build()}catch(e){console.error('crew jobs',e);return}
  ok=true;CJ.clampUp=clampUp;CJ.say=crewSay;STEPS.push(step)};

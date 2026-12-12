@@ -27,8 +27,8 @@ if(PLAY.welder()&&!PLAY.at){PLAY.at='amps';PLAY.griffStart=true}
 if(PLAY.welder())PLAY.JOBS.splice(PLAY.JOBS.indexOf('amps')+1,0,'check');
 // the clamp sets the order (fitup.js calls this when you pick one): the tack clamp is tacked and pulled before the root; the no-tack one
 // stays on for the whole root (no 'tack' job) and comes off after it. The list is changed in place: everything holds on to PLAY.JOBS.
-PLAY.clampJobs=k=>{const J=PLAY.JOBS,rm=n=>{const i=J.indexOf(n);if(i>=0)J.splice(i,1)};rm('tack');rm('unclamp');const r=J.indexOf('root');if(r<0)return;
- if(k==='notack')J.splice(r+1,0,'unclamp');else J.splice(r,0,'tack','unclamp')};
+PLAY.clampJobs=k=>{const J=PLAY.JOBS,rm=n=>{const i=J.indexOf(n);if(i>=0)J.splice(i,1)};rm('tack');rm('bays');rm('unclamp');const r=J.indexOf('root');if(r<0)return;
+ if(k==='notack')J.splice(r,0,'bays','unclamp');else J.splice(r,0,'tack','unclamp')};/* no-tack (Shad 12 Dec): root the bays between the bars, pull it, finish the root */
 if(new URLSearchParams(location.search).get('clamp')==='notack')PLAY.clampJobs('notack');// tests and ?at= starts: the no-tack order from the start
 PLAY.before=n=>!!PLAY.at&&PLAY.JOBS.indexOf(n)>=0&&PLAY.JOBS.indexOf(n)<PLAY.JOBS.indexOf(PLAY.at);// skip this job (done before the start point)
 PLAY.ready=n=>{const i=PLAY.JOBS.indexOf(n);if(PLAY.wait&&PLAY.wait(n))return false;return i<=0||!!PLAY.job[PLAY.JOBS[i-1]]};/* PLAY.wait: a job sent back holds the ones after it (fitup.js, Griff's check) */// the job before n is done// tool: a job in your hands takes the camera and the right thumb (play/buff.js)

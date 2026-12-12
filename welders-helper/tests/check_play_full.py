@@ -7,6 +7,7 @@ the test only READS the game's state to decide what to do next, like your eyes w
 Usage (from welders-helper/): python -I tests/check_play_full.py --mode=phone [--url=https://...]  -> pictures in concepts/site/out/full_*.png"""
 import sys, pathlib, threading, functools, http.server, socketserver, time, math, json
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent)); import cdn_cache  # the engine files from a disk cache: a stalled CDN fetch hung the page load
 sys.stdout.reconfigure(encoding="utf-8")
 root = pathlib.Path(__file__).resolve().parent.parent / "concepts"; out = root / "site" / "out"; out.mkdir(exist_ok=True)
 opt = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--")); MODE = opt.get("mode", "phone")
@@ -29,6 +30,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=TOUCH, is_mobile=TOUCH)
+        cdn_cache.use(ctx)
         pg = ctx.new_page(); cdp = ctx.new_cdp_session(pg)
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
         pg.goto(url + ("&" if "?" in url else "?") + "manual=1&ui=1" + ("&role=welder" if "--role=welder" in sys.argv else "") + ("&clamp=notack" if "--role=welder" in sys.argv and "--clamp=notack" in sys.argv else "") + ("&flaw=" + opt.get("flaw", "tight") if "--role=welder" in sys.argv else "")); pg.wait_for_function("window.ready===true", timeout=300000)
@@ -251,15 +253,18 @@ try:
             if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
         else:
             ok(not pg.evaluate("PLAY.JOBS.includes('tack')"), "no tacks with the no-tack clamp")
+            ok(not pg.evaluate("PLAY.ready('root')"), "the root waits for the bays")
+            bk = bot_job("bays", None, "__W.bot(1);__TK.start('bays')", n=300); shot("5b_bays")
+            ok(bk.get("bays") == 4, f"the root goes in the four bays between the bars ({bk.get('bays')})")
+            ok(pg.evaluate("__F.G.placed"), "the clamp stays on for the bays")
+            ok(not pg.evaluate("PLAY.ready('root')"), "the rest of the root waits for the clamp to come off")
+            bot_job("unclamp", None, "0" if WELDER else "__F.bot('unclamp',1)", n=60); T(60); shot("5c_clamp_off")
+            ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
+            if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
+            ok(pg.evaluate("WELD.ROOTP.tacks===__TK.FIN"), "the root finishes the pieces that were under the bars")
         bot_job("root", None, "__W.bot(1);__W.enter()", n=400); shot("6_root")
         if WELDER:
             ok(pg.evaluate("!!PLAY.job.root&&__W.G.gm===true&&CREW_S.byId.griff.me===true"), "the root was welded as Griff and you get him back after")
-        if CLAMP == "notack":
-            ok(pg.evaluate("__F.G.placed"), "the no-tack clamp stayed on through the root")
-            ok(not pg.evaluate("PLAY.ready('rootgrind')"), "the grind waits for the clamp to come off")
-            bot_job("unclamp", None, "0" if WELDER else "__F.bot('unclamp',1)", n=60); T(60); shot("6b_clamp_off")
-            ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
-            if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
         # ---------- 6. grind the root inside the 5 minutes, Griff's hot pass, wire-brush the slag
         def helper_does(job, mode, word):  # the welder role: your helper does it on his own, nothing comes into your hands
             for i in range(600):

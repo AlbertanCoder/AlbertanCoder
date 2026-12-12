@@ -199,7 +199,7 @@ function nearEnd(){return S.x>.2&&S.x<2.6&&S.z>-1.3&&S.z<1.6}
 function nearSkid(){return Math.hypot(S.x-SKID.x,S.z-SKID.z)<1.2}
 function enter(job){if(G.on&&G.job===job&&G.dir>0)return;G.job=job;G.on=true;G.dir=1;G.endT=0;G.glide=0;g0.p.copy(cam.position);g0.q.copy(cam.quaternion);PLAY.tool=TOOL;PT.id=null;
  if(G.t0[job]==null){G.t0[job]=G.t;if(job==='hilo')G.hard=0}// hard blows count per job
- if(job==='pick'){G.ph='pick';sayOnce('which',"Kurt: Flat bars is the tack clamp: Griff tacks 'er, you pull it, then the root. Humped bars is the no-tack: he runs the whole root with it on. Your call.",6)}
+ if(job==='pick'){G.ph='pick';sayOnce('which',"Kurt: Flat bars is the tack clamp: Griff tacks 'er, you pull it, then the root. Humped bars is the no-tack: he roots it between the bars with it on, you pull it, then he finishes the root. Your call.",6)}
  else if(job==='hang'){G.ph='aim';G.carry=false}
  else if(job==='fit'){if(!G.inited)initFit();if(!JT.on)startJoint();G.ph=!G.shutDone?'shut':G.pulling?'pull':G.wAt==null?'wedge':'hammer';
   if(!G.shutDone)sayOnce('shut',"Kurt: Now pull that lever down. All the way, past centre, till she snaps.",4);else introGap();
@@ -349,7 +349,7 @@ const CP={on:false,done:false,st:0,t:0,hits:0};
 function cpStep(dt){const CH=window.CREWHAND;
  if(!CP.on){if(!CP.done&&built&&PLAY.welder()&&CH&&CH.on()&&PLAY.JOBS.includes('unclamp')&&PLAY.ready('unclamp')&&!PLAY.job.unclamp&&G.placed&&!G.on&&!PLAY.tool&&CL){
    CP.on=true;CP.st=0;CP.t=0;G.job='unclamp';G.ph=G.hw?'wout':'lift';G.rel=false;if(G.t0.unclamp==null)G.t0.unclamp=G.t;
-   CH.job('unclamp',"Your helper's pulling the clamp.",()=>CP.st<=3?.15+.45*(1-G.lev):CP.st<6?.75:1);say(PLAY.job.root?"Helper: Clamp's coming off.":"Helper: Tacked. I'll pull the clamp, Griff.",3)}return}
+   CH.job('unclamp',"Your helper's pulling the clamp.",()=>CP.st<=3?.15+.45*(1-G.lev):CP.st<6?.75:1);say(PLAY.job.bays?"Helper: Bays are in. I'll pull the clamp, Griff.":"Helper: Tacked. I'll pull the clamp, Griff.",3)}return}
  const H=CH.H();if(!H)return;CP.t+=dt;const sp=CG.spots(),piv=cageW(sp.leverPivot);
  if(CP.st===0){const s=Math.sign(H.root.position.x)||1,x=s*.6,z=-.36;CH.to(x,z,Math.atan2(piv.x-x,piv.z-z));CP.st=1;CP.t=0;return}
  if(CP.st===1){CH.look(piv);if(CH.there()&&CP.t>.3){CP.st=G.hw&&!G.hw.out?2:3;CP.t=0;CP.hits=0;H.setMode('idle');H.lean&&H.lean(.3)}return}
