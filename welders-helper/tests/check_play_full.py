@@ -301,8 +301,25 @@ try:
         if WELDER: helper_does("brush1", "brush", "brushing")
         else: bot_job("brush1", None, "__BR.bot(1)", n=300)
         shot("9_brush")
+        # ---------- 7. the fill, brushed; the cap, buffed; the weld marked. The welder role: your thumb runs the fill and cap (the
+        # thumb bot, a good weave), your helper brushes and buffs on his own, you mark it. The helper role: Griff welds and marks, you brush and buff.
+        def pass_clean(name):
+            r = bot_job(name, None, f"__FC.bot('{name}',1)", n=700); shot(f"10_{name}")
+            ok(r and not r.get("faults") and not r.get("repairs"), f"the {name} is clean ({r and r.get('line')!r})")
+            ok(pg.evaluate(f"WELD.G.ph==='done'&&!WELD.arcOn()&&!!CREW_S.byId.griff.me==={'true' if WELDER else 'false'}"), f"after the {name} the arc's out and you're {'Griff' if WELDER else 'the helper'}")  # (the brush bot may already have the wire wheel in your hands)
+        def crew_or_you(job, bot):
+            r = bot_job(job, None, "0" if WELDER else bot, n=700); shot(f"11_{job}")
+            ok(r.get("by") == "helper" if WELDER else r.get("by") != "helper", f"{job} was {'the helper' if WELDER else 'you'} ({r.get('line')!r})")
+            ok(not r.get("slagLeft"), f"{job}: nothing left on it")
+        pass_clean("fill"); crew_or_you("brush2", "__BC.bot(1)")
+        pass_clean("cap"); crew_or_you("buffcap", "__BC.bot(1)")
+        mk = bot_job("mark", None, "__MK.bot(1)", n=300); shot("12_mark")
+        ok(bool(mk.get("text")) and mk.get("by") == ("you" if WELDER else "griff"), f"the weld is marked by {'you' if WELDER else 'Griff'} ({mk.get('text')!r})")
         T(200)
         ok(pg.evaluate("(()=>{const e=document.getElementById('endcard');return!!e&&e.style.display==='flex'})()"), "the end screen comes up")
+        wc = pg.evaluate("(()=>{const e=document.getElementById('endcard');return e?e.innerText:''})()"); print("   end card:", " | ".join(l for l in wc.splitlines() if l.strip())[:400])
+        ok(all(w.lower() in wc.lower() for w in ("Root", "Hot pass", "Fill", "Cap", "X-ray", "Dylan:")), "the end card has a line per pass, the X-ray and Dylan's word")
+        ok(pg.evaluate("__WC.W.shown") == "good", f"a clean run shoots good (X-ray: {pg.evaluate('__WC.W.shown')})")
         shot("5_end")
         ok(not errs, "no console errors" + ("" if not errs else ": " + " | ".join(errs[:3])))
         b.close()

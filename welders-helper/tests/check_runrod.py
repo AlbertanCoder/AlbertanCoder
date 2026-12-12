@@ -45,11 +45,11 @@ ST = """(()=>{const G=__W.G,R=RUNROD.RR,sp=G.ph==='weld'&&R.pid!=null?RUNROD.spo
 def run(p, mode, level):
     errs = []
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-    ctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); cdn_cache.use(ctx); pg = ctx.new_page()
+    ctx = b.new_context(viewport={"width": 844, "height": 390} if opt.get("view") == "land" else {"width": 390, "height": 844}, has_touch=True, is_mobile=True); cdn_cache.use(ctx); pg = ctx.new_page()  # --view=land: a phone on its side
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text)); pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(URL + f"&level={level}"); pg.wait_for_function("window.ready===true", timeout=300000); E = pg.evaluate
     if mode.startswith("thin-"): E(f"for(const k of {THIN})__RG.G.th[k]=1"); mode = mode[5:]
-    shot = lambda n: (E("tick(.05,1,true)&&0"), pg.screenshot(path=str(OUT / f"{level}_{mode}_{n}.png")))
+    shot = lambda n: (E("tick(.05,1,true)&&0"), pg.screenshot(path=str(OUT / f"{level}_{mode}_{n}{'_land' if opt.get('view') == 'land' else ''}.png")))
     pg.locator("#uiTitle .uiB.main").tap(); E("tick(.05,10,false)&&0")
     E("__W.bot(1);RUNROD.bot('off');__W.enter()" if PASS == "root" else "__HP.bot(1);RUNROD.bot('off')" if PASS == "hot" else f"__FC.bot('{PASS}',1);RUNROD.bot('off')")  # the bot held back until the ring's up, for its picture
     ring = clear = False
@@ -95,7 +95,7 @@ with sync_playwright() as p:
             if f: ok(all(c in range(1, 13) for c in (int(x.split("@")[1].split(":")[0]) for x in f)), f"{tag}: fault clocks are clock hours")
             if mode == "good":
                 ok(not f, f"{tag}: a clean root")
-                ok(bool(leads) and max(abs(l - 56) for l in leads) < 12, f"{tag}: tip 56 px ahead of the thumb (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
+                ok(bool(leads) and (max(abs(l - 56) for l in leads) < 12 if not WEAVE else 44 < min(leads) and max(leads) < 95), f"{tag}: tip 56 px ahead of the thumb{' along the joint, the weave sideways' if WEAVE else ''} (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
                 ok((100 < s["t"] < 260) if PASS == "root" else (40 < s["t"] < 200) if PASS == "hot" else (60 < s["t"] < 300), f"{tag}: {PASS} time {s['t']:.0f} s")
             elif WEAVE:
                 if mode == "lazy": ok(not f if level == "apprentice" else (f and set(kinds) == {PILE}), f"{tag}: {'a bit slow is fine for an apprentice' if level == 'apprentice' else 'a bit slow piles it up'} ({sorted(set(kinds))})")

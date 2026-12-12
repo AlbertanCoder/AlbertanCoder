@@ -245,12 +245,14 @@ const SPOTS=(a,ok,bad)=>a&&a.length?`${bad} at ${a.slice(0,4).join(', ')} o'cloc
 JOBDEF.rootgrind.ban=r=>SPOTS([...(r.tracksLeft||[]),...(r.humpsLeft||[])],(r.thin&&r.thin.length?'ground thin at '+r.thin.join(', '):'tracks open, stops down'),'left');
 JOBDEF.hot.ban=r=>(r.late?'late start · ':'')+SPOTS(r.faults&&r.faults.map(f=>f.clock),'clean hot pass','trouble');
 JOBDEF.brush1.ban=r=>SPOTS(r.slagLeft,'slag off all round','slag left');
+for(const n of['fill','cap'])JOBDEF[n].ban=r=>SPOTS(r.faults&&r.faults.map(f=>f.clock),`clean ${n}`,'trouble')+(r.repairs&&r.repairs.length?` · ${r.repairs.length} fixed`:'');
+JOBDEF.brush2.ban=r=>SPOTS(r.slagLeft,'slag off all round','slag left');JOBDEF.buffcap.ban=r=>SPOTS(r.slagLeft,'bright all round','crust left');JOBDEF.mark.ban=r=>r.text||'marked';
 
 // the welding jobs describe themselves (play/weld.js: __W.jobs[name]={title,on(),hint(),bar(),walk}); fill in titles as they load
 function jdef(n){const d=JOBDEF[n];if(window.__W&&__W.jobs&&__W.jobs[n]){const w=__W.jobs[n];d.t=w.title||d.t;d.walk=w.walk||d.walk}return d}
 function tracker(){const list=(PLAY.JOBS||[]).filter(n=>JOBDEF[n]&&JOBDEF[n].has()),cur=PLAY._bl;
  let k,t,s,bar=null,done=false;const idx=list.findIndex(n=>!PLAY.job[n]);
- if(idx<0){k='Shift done';t='That\'s the joint so far';s='The next step of the weld is being built. More soon.';done=true}
+ if(idx<0){k='Shift done';t='Weld\'s marked';s='The X-ray crew shoots it tonight.';done=true}
  else{const n=list[idx],d=jdef(n);k=`Job ${idx+1} of ${list.length}`;t=d.t;
   let on=false;try{on=!!d.on()}catch(e){}
   if(on){try{s=d.s()}catch(e){s=''}try{const b=d.bar&&d.bar();bar=b==null||isNaN(b)?null:b}catch(e){}}
