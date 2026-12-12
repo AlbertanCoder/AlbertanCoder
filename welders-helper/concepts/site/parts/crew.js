@@ -770,7 +770,7 @@ function lifeFrame(P,t){const DB=DBG();if(DB.includes('nolife'))return;const B=P
  rotW(B.clavicle_l,az,-(.05+.015*b));rotW(B.clavicle_r,az,.05+.015*b);
  if(w.signal)signal(P,t);
  if(!DB.includes('nolook'))look(P,t);
- if(P.drv){const D=P.drv;D.drop+=capV((D.dropT-D.drop)*(1-Math.exp(-(P.dtl||.033)*3)),.3*(P.dtl||.033));if(D.drop>.002){const pel=B.pelvis,wpl=wp(pel);wpl.y-=D.drop;pel.position.copy(pel.parent.worldToLocal(wpl));pel.updateMatrixWorld(true)}}
+ if(P.drv){const D=P.drv;D.drop+=capV((D.dropT-D.drop)*(1-Math.exp(-(P.dtl||.033)*3)),.3*(P.dtl||.033));if(Math.abs(D.drop)>.002){const pel=B.pelvis,wpl=wp(pel);wpl.y-=D.drop;/* negative: stands him up out of the clip's squat (a half squat) */pel.position.copy(pel.parent.worldToLocal(wpl));pel.updateMatrixWorld(true)}}
  if(P.drv){const D=P.drv;D.kw=(D.kw||0)+capV((D.mode==='kneel'?1:0)-(D.kw||0),.65*(P.dtl||.033));/* a steady 1.5 s down onto the knee (smoothed at both ends below), not a drop */if(D.kw<.002)D.kw=0;
   if(D.kw){const pel=B.pelvis,w=wp(pel),ex=Math.max(0,w.y-KNEEL_HIP)*sm(D.kw);if(ex>.002){w.y-=ex;pel.position.copy(pel.parent.worldToLocal(w));pel.updateMatrixWorld(true)}}}
  if(P.drv)leanFrame(P);

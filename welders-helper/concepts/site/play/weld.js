@@ -158,9 +158,9 @@ function stance(ph,tip){if(!griff||G.handsOff)return;const st=G.st||'stand',c=Ma
  stanceBody(st,ph);freeHand(ph)}
 /* within a rod only the lean and the sink change, slowly: standing, his knees give from 2 o'clock as the arc goes under; squatting he sits up
    to look down at it, then leans in from 4; the reach can add a little more lean (all of it standing) */
-const KR=low=>Math.max(0,Math.min(1,(low-.66)/.3));/* the kneel's sink and sit-up: 4:25 to 5:30 */
+const SQH=.2;/* how far a half squat stands him up from the clip's full one */const KR=low=>Math.max(0,Math.min(1,(low-.66)/.3));/* the kneel's sink and sit-up: 4:25 to 5:30 */
 function stanceBody(st,ph){const c=Math.cos(ph),low=Math.max(0,-c);
- griff.drop&&griff.drop(st==='stand'?STN.stand.drop*Math.max(0,Math.min(1.6,(.5-c)/.5)):STN[st].drop*(st==='kneel'?KR(low):Math.min(1,low/.5)));/* kneeling he sinks from 4:25 to 5:30, with the lean: before that his left elbow needs the room */
+ griff.drop&&griff.drop(st==='stand'?STN.stand.drop*Math.max(0,Math.min(1.6,(.5-c)/.5)):st==='squat'&&c>0?-SQH*Math.min(1,c/.26):STN[st].drop*(st==='kneel'?KR(low):Math.min(1,low/.5)));/* squatting above 3 o'clock he's in a half squat, sinking to the full one by 3 (down on his heels at 2:30 his head was 15 cm over the joint and his hands under his hood) *//* kneeling he sinks from 4:25 to 5:30, with the lean: before that his left elbow needs the room */
  const e=STN[st],out=e.back&&!arcOn&&!G.nod&&!G.me?e.back:0;griff.lean&&griff.lean(out+e.lean+((e.lean2??e.lean)-e.lean)*(st==='kneel'?KR(low):Math.max(0,Math.min(1,(low-.5)/.37))));/* the clip is already bent over him; a negative lean sits him up to look down at the arc, easing to lean2 from 4 to 5 o'clock as it goes under */
  griff.autoMax&&griff.autoMax(st==='stand'?.45:AUTOM)}
 /* the next rod's stance: he stands up if he's down, shuffles sideways to its spot, then settles into it (0.9 s) */
@@ -169,7 +169,7 @@ function goStance(){if(!griff||!G.nx||G.me)return;const nx=G.nx,sp=spotOf(nx,G.s
   if(!far)G.nxS=3;else if(low){/* squat <-> kneel: he shifts over on his heels as he drops the knee, no standing up */G.nxG={x:griff.root.position.x,z:griff.root.position.z,ry:griff.root.rotation.y};G.nxS=4;G.nxT=0;griff.setMode(STN[nx].mode,STF);G.st=nx;if(nx==='kneel')cardboard(sp)}
   else{if(D&&D.mode!=='idle'){griff.setMode('idle',STF);if(G.st==='kneel')cardboard(null)}G.nxS=1;G.nxT=0}}
  if(G.nxS===4){const f=Math.min(1,G.nxT/STF),e=f*f*(3-2*f),g=G.nxG;griff.place(g.x+(sp.x-g.x)*e,g.z+(sp.z-g.z)*e,g.ry+Math.atan2(Math.sin(sp.ry-g.ry),Math.cos(sp.ry-g.ry))*e);if(f>=1){G.nx=null;freeHand()}return}
- if(G.nxS===1&&G.nxT>(D&&D.old&&D.old!=='idle'?STF:0)&&(!D||((D.lean||0)<.22&&(D.drop||0)<.04)||G.nxT>1.5)){/* straightened up before he walks */griff.go([[sp.x,sp.z]],sp.ry,{strafe:true});G.nxS=2}
+ if(G.nxS===1&&G.nxT>(D&&D.old&&D.old!=='idle'?STF:0)&&(!D||((D.lean||0)<.22&&Math.abs(D.drop||0)<.04)||G.nxT>1.5)){/* straightened up before he walks */griff.go([[sp.x,sp.z]],sp.ry,{strafe:true});G.nxS=2}
  if(G.nxS===2&&!griff.busy())G.nxS=3;
  if(G.nxS===3){G.st=nx;griff.setMode(STN[nx].mode,STF);if(nx==='kneel')cardboard(sp);G.nxS=5;G.nxT=0}
  if(G.nxS===5&&G.nxT>=STF){G.nx=null;freeHand()}}/* set: the strike can go */
@@ -291,7 +291,7 @@ function switchFrame(dt){const P=portrait();
  G.bendA=(G.bendA||0)+Math.max(-dt*1.2,Math.min(dt*1.2,(G.sw>=3?G.bend||0:0)-(G.bendA||0)));/* the rod's bend eases out for the carry (its side flips over there) and back in for the new side */
  if(G.sw===0&&G.swKn&&!griff.busy())griff.root.position.x=G.swX0+Math.sign(G.swX0)*.22*ss(0,1.2,G.swT);/* he pushes back off the pipe as he gets up: the kneel let go, his body came 17 cm in toward it at pipe height and the raised hood went into the steel */
  if(G.sw===0&&G.swKn)griff.lean((D.kw||0)>.25?STN.kneel.back:0);/* off his knee sat back, hood up and clear of the steel over him; upright once he's off it (straightened at once, he tipped forward still low and the hood dipped under the pipe) */
- if(G.sw===0&&(G.swT>STF+.15&&(D.lean||0)<.22&&Math.abs(D.lean||0)<.22&&(D.drop||0)<.04&&(D.kw||0)<.1||G.swT>3)){griff.go([[s*SWX,G.gz]],G.gz>0?Math.PI:0);G.sw=1}/* side-on to the pipe, facing along it toward the joint */
+ if(G.sw===0&&(G.swT>STF+.15&&(D.lean||0)<.22&&Math.abs(D.lean||0)<.22&&Math.abs(D.drop||0)<.04&&(D.kw||0)<.1||G.swT>3)){griff.go([[s*SWX,G.gz]],G.gz>0?Math.PI:0);G.sw=1}/* side-on to the pipe, facing along it toward the joint */
  if(G.sw===1&&!griff.busy()){const e=D.ry-griff.root.rotation.y;if(Math.abs(Math.atan2(Math.sin(e),Math.cos(e)))<.06){griff.over({x0:s*SWX,x1:-s*SWX,z:G.gz,back:Math.sign(G.gz),T:3.6});G.sw=2}}
  if(G.sw===2&&!griff.overing()&&(G.swOff=(G.swOff||0)+dt)>.4){/* a moment on both feet, his hand back at his side, before he turns to walk */const sp=swapSides();G.swSp=sp;G.sw=3;griff.go([[sp.x,sp.z]],sp.ry)}
  if(G.sw===3&&!griff.busy()){G.sw=4;G.swT=0;if(G.me)griff.setMode('idle');else{const n=G.st;griff.setMode(STN[n].mode,STF);if(n==='kneel')cardboard(G.swSp)}}
