@@ -10,7 +10,7 @@
 //  - Amps: once during the root he calls "Up 2!" or "Down 2!": turn exactly that much at the welder (play/welder.js).
 // You watch from beside him (Griff, the arc and the bead in view); each helper moment drops the view to your hands.
 // Rules borrowed from index.html roamRoot; the bead is a ribbon in the groove that grows as he goes (ripples per rod, as index.html beadT).
-// PLAY.job.root = {stops:[{clock,feather,late}], clampAt, faults:[{clock,kind,why}], line}. window.WELD shares the bead with the grind.
+// PLAY.job.root = {stops:[{clock,feather,late}], clampAt (always null now: the gear jobs pull the clamp), faults:[{clock,kind,why}], line}. window.WELD shares the bead with the grind.
 (function(){
 const PLAY=window.PLAY,S=PLAY.state,$=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
 const A0=.07,SPAN=Math.PI+2*A0,N=150,ROD=15,/* Griff (the real one, 2026-12-11): "taking too long to weld the 12 inch": 30 s a rod made the root ~3 min and the hot pass ~2 */RATE=SPAN/(2.5*ROD);// a side is 12 to 6 plus a tie-in past each; about 2.5 rods a side
@@ -21,7 +21,7 @@ let T=THREE,built=false,BEAD=[],GLOW_=[],ARCL=null,CORE=null,HAZE=null,CRATER=nu
 let griff=null,wb=null,cue=null,tip=null,fade=null,BMAT=null;
 // the pass Griff's running. The root by default; WELD.runPass(cfg) runs a later pass (the hot pass: play/hotpass.js) through the same
 // routine: its own ribbons, speed (rods a side), heat, and no feathering, clamp or amps call unless it asks for them.
-const ROOTP={name:'root',beads:BEAD,glows:GLOW_,rods:2.5,heat:1,feather:true,clamp:true,call:true,hump:true};let PASS=ROOTP;
+const ROOTP={name:'root',beads:BEAD,glows:GLOW_,rods:2.5,heat:1,feather:true,clamp:false,call:true,hump:true};/* clamp:false: no half-way pull any more (the gear jobs in fitup.js take it off) */let PASS=ROOTP;
 const portrait=()=>innerWidth/innerHeight<1;
 const sideSign=()=>G.side===1?1:-1;
 const phAt=(side,u)=>side===1?-A0+u*SPAN:A0-u*SPAN;// side 1 runs 12 -> 3 -> 6 (ph up), side 2 runs 12 -> 9 -> 6 (ph down)
@@ -95,7 +95,7 @@ function build(){T=THREE;RB=PR-.0034;const rt=ripTex();rt.wrapS=T.RepeatWrapping
  griff=window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff;
  mkCB();if(PLAY.before('root'))skip();built=true;STEPS.push(step)}
 // started at a later job: the root's in, the clamp's off and lying on the snow
-function skip(){for(const s of[1,2])setBead(s,1,0);later(0,()=>clampAway(1));/* fitup.js builds (and hangs its clamp) after this file */G.ph='done';PLAY.job.root={skipped:true,stops:[],clampAt:.5,faults:[],line:''};G.result=PLAY.job.root}
+function skip(){for(const s of[1,2])setBead(s,1,0);/* the clamp: fitup.js puts it where the job order says (on the skid past 'unclamp') */G.ph='done';PLAY.job.root={skipped:true,stops:[],clampAt:.5,faults:[],line:''};G.result=PLAY.job.root}
 const CL_REST=()=>({p:V(.85,.06,1.2),q:new THREE.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2)});
 // knocked off: fitup.js puts an un-hung clamp back on its skid; its own tween (G.anim) carries it there
 let clT=null;function clampAway(f){if(!CL&&window.__F&&__F.clamp)CL=__F.clamp();if(!CL)return;const F=window.__F&&__F.G;if(F){F.placed=false;F.carry=false;F.anim=f>=1?null:{t:0,dur:1.2,p0:CL.position.clone(),q0:CL.quaternion.clone()};return}const r=CL_REST();if(f>=1){CL.position.copy(r.p);CL.quaternion.copy(r.q);CL.visible=true;return}
@@ -105,7 +105,11 @@ function stepClampOff(dt){if(!clT||!CL)return;clT.f=Math.min(1,clT.f+dt/1.3);con
 // ---------- the job: walk up to Griff at the joint; you're on the root till it's in
 PLAY.ACTS.unshift({label:()=>PLAY.welder()?'Run the root':'Help Griff on the root',can:()=>built&&PLAY.ready('root')&&!PLAY.job.root&&!PLAY.tool&&!S.busy&&Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6,run:()=>enter()});
 const crewG=()=>(window.CREW_S&&CREW_S.byId&&CREW_S.byId.griff)||null;// looked up live: the crew can be built (or rebuilt) after this file
-function enter(){griff=crewG();G.me=PLAY.welder();G.ph='rod';const FU=PLAY.job.fitup;if(FU&&FU.faults&&!G.fuIn){G.fuIn=true;for(const x of FU.faults)G.faults.push(Object.assign({},x))}/* a bad fit-up he welded anyway (fitup.js) */G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=G.t;G.rodLen=0;G.first=true;G.held=false;G.grab=false;G.want=window.AMPS?AMPS.WANT:130;
+// the root starts from scratch even when the tacks (play/tack.js) ran through runPass first and left their own pass and counts behind
+function rootFresh(){if(PASS===ROOTP)return;PASS=ROOTP;Object.assign(G,{stops:[],faults:[],rodFaults:{},clampAt:null,clampLate:0,clampOff:false,calls:0,called:false,callDone:false,
+ call:null,callAt:null,notice:null,cool:0,result:null,leaving:false,rodCalled:false,swapped:false,offT:0,fly:null,crater:null,stopSide:null,stopU:null,feather:null,handsOff:false,
+ stubOut:false,caught:false,handed:false,tkS:null,ti:0,tacks:0,tkSideDone:false,fuIn:false})}
+function enter(){rootFresh();griff=crewG();G.me=PLAY.welder();G.ph='rod';const FU=PLAY.job.fitup;if(FU&&FU.faults&&!G.fuIn){G.fuIn=true;for(const x of FU.faults)G.faults.push(Object.assign({},x))}/* a bad fit-up he welded anyway (fitup.js) */G.side=1;G.u=0;G.rodN=0;G.t=0;G.stopT=G.t;G.rodLen=0;G.first=true;G.held=false;G.grab=false;G.want=window.AMPS?AMPS.WANT:130;
  G.amps0=window.AMPS?AMPS.amps:130;PLAY.tool=TOOL;$('camb').style.display='none';
  if(G.me){meStart(1);PLAY.say(pick(["Griff: Your root, bud. I'll keep you in rods. Give'r.","Griff: Stinger's yours. I'll run rods. Don't fuck it up."]),4);return}
  helperTo('hands');griffTo(1,'idle');
@@ -247,8 +251,8 @@ function handRod(){if(G.handed)return;G.handed=true;G.held=false;G.drag=false;G.
  else if(PASS.feather&&f<.67)PLAY.say(`Griff: You barely touched that stop at ${clock}. Feather it right next time.`,3.5);
  else PLAY.say(pick(["Griff: Good.","Griff: There we go.","Griff: Dialed."]),2);
  G.feather=null;
- if(G.side===1&&G.u>=1){if(G.clampOff||!PASS.clamp)toSide2();else{G.ph='clamp';G.phT=0;G.yell=0;PLAY.say(G.me?"Griff: That's half. I'll pull the clamp.":"Griff: That's half. Pull the clamp.",4)}}else{G.ph='strike';G.phT=0}}
-function knockClamp(){if(G.clampOff)return;G.clampOff=true;G.clampAt=+overall().toFixed(2);clampAway(0);
+ if(G.side===1&&(G.u>=1||G.tkSideDone)){G.tkSideDone=false;if(G.clampOff||!PASS.clamp)toSide2();else{G.ph='clamp';G.phT=0;G.yell=0;PLAY.say(G.me?"Griff: That's half. I'll pull the clamp.":"Griff: That's half. Pull the clamp.",4)}}else{G.ph='strike';G.phT=0}}
+function knockClamp(){if(G.clampOff||!PASS.clamp)return;G.clampOff=true;G.clampAt=+overall().toFixed(2);clampAway(0);
  if(G.side===1&&G.u<1){const c=clockOf(phAt(1,G.u));G.faults.push({clock:c,kind:'crack',why:'clamp early'});PLAY.say("Griff: Not yet! I'm not halfway! You'll crack my root pulling that early!",4.5)}
  else{G.clampLate=+G.phT.toFixed(1);PLAY.say(G.phT>8?"Griff: About time. Hurry up fuck.":"Kurt: Clamp's off. Keep 'er lit.",3);later(.9,()=>{if(G.ph==='clamp')toSide2()})}}
 function toSide2(){G.ph='switch';G.phT=0;G.swapped=false;G.sw=null;G.swC=null;PLAY.say("Griff: Other side.",2.5)}
@@ -308,7 +312,7 @@ function upNext(){let e=document.getElementById('endcard');if(!e){e=document.cre
  e.innerHTML=`<div class="uiCard"><div class="uiLogo" style="font-size:clamp(24px,5vh,38px)">Root's in</div><div class="uiPanel">
   ${a.set!=null?`<div class="uiRow"><span>${PLAY.welder()?'Your amps':'Set Griff\'s amps'}</span><b>${a.set} A${a.off?` · wanted ${a.want}`:' · dialed'}</b></div>`:''}
   <div class="uiRow"><span>Rod changes</span><b>${st.length} · ${ties?ties+' cold tie-in'+(ties>1?'s':''):'all hot'} · feathered ${fl}%</b></div>
-  <div class="uiRow"><span>Clamp off</span><b>${r.clampAt!=null?Math.round(r.clampAt*100)+'% of the root':'-'}${(r.faults||[]).some(f=>f.kind==='crack')?' · too early':''}</b></div>
+  <div class="uiRow"><span>Clamp</span><b>${PLAY.job.clampKind==='notack'?'no-tack, on for the whole root':PLAY.job.tack?`tack clamp · ${PLAY.job.tack.tacks||4} tacks, pulled before the root`:'-'}</b></div>
   ${r.time!=null?`<div class="uiRow"><span>Root time</span><b>${Math.floor(r.time/60)}:${String(Math.round(r.time%60)).padStart(2,'0')}</b></div>`:''}
   <div style="margin-top:10px;color:#aab3c5;font-size:14px">Up next: grind the root before the hot pass catches you (4.5 inch grinder, 1/8 wheel, five minutes). That part's still being built.</div></div>
   <button id="endagain" class="uiB main">Play again</button><button id="endstay" class="uiB">Keep looking around</button></div>`;
@@ -324,9 +328,15 @@ function finish(){if(PASS!==ROOTP){passEnd();return}G.ph='done';arcOff();tipSay(
 function passEnd(){G.ph='done';arcOff();tipSay(null);wbtn(null);const P_=PASS,r={stops:G.stops,faults:G.faults,time:Math.round(G.t)};later(1.2,()=>{leave();if(P_.done)P_.done(r)})}
 // Griff runs a later pass with you on rods (play/hotpass.js): cfg {name, beads:[side1,side2], glows:[..], rods (a side), heat, want (amps), done(result)}.
 // The same rod changes as the root; no feathering, clamp or amps call unless cfg turns them on.
+// tacks (play/tack.js): the arc runs only inside each side's tack windows [[u0,u1],...]; at the end of one it goes out and he moves to the
+// next and strikes again; after a side's last tack the rod comes out and he goes over the pipe, as after a side of root
+function tackWin(){const w=PASS.tacks[G.side-1];if(G.tkS!==G.side){G.tkS=G.side;G.ti=0}const cur=w[G.ti];if(G.u<cur[0])G.u=cur[0];
+ if(G.ph!=='weld'||G.u<cur[1])return;G.tacks=(G.tacks||0)+1;arcOff();
+ if(G.ti<w.length-1){G.ti++;G.u=w[G.ti][0];G.ph='strike';G.phT=0;G.nod=0;if(!G.me){G.nx=rodStance(G.side,G.u,6);G.nxS=0;G.nxT=0}}
+ else{G.tkSideDone=G.side===1;G.rodCalled=false;stop(G.side===2?'final':null)}}
 function runPass(cfg){PASS=Object.assign({feather:false,clamp:false,call:false,hump:false,heat:1,rods:2.5},cfg);griff=crewG();
  Object.assign(G,{ph:'rod',side:1,u:0,rodN:0,t:0,stopT:0,rodLen:0,first:true,held:false,grab:false,handed:false,stubOut:false,caught:false,want:cfg.want||(window.AMPS?AMPS.amps:130),
-  stops:[],faults:[],rodFaults:{},clampOff:true,called:true,callDone:true,call:null,callAt:null,notice:null,cool:0,leaving:false,rodCalled:false,swapped:false,offT:0,fly:null,
+  stops:[],faults:[],rodFaults:{},clampOff:true,tkS:null,ti:0,tacks:0,tkSideDone:false,called:true,callDone:true,call:null,callAt:null,notice:null,cool:0,leaving:false,rodCalled:false,swapped:false,offT:0,fly:null,
   crater:null,stopSide:null,stopU:null,phT:0,waitR:4,feather:null,handsOff:false});
  for(const s of[1,2])setBead(s,0,0);PLAY.tool=TOOL;$('camb').style.display='none';G.me=PLAY.welder();if(G.me){meStart(1);return}helperTo('hands');griffTo(1,'idle');
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove (or click the can, then his glove)')}
@@ -362,6 +372,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
  if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;if(PLAY.me)PLAY.me.root.visible=true;/* left mid-crossing: your body was out of sight over the steel */$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.gazeAt&&griff.gazeAt(null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
  G.t+=dt;G.phT=(G.phT||0)+dt;const s=sideSign();STING.visible=true;BUCKET.visible=true;BUCKET.position.set(s*1.15,0,-s*.55);placeCan(s);
  if(G.me)griffHelps(dt);else if(G.bot!=null)bot(dt);
+ if(PASS.tacks&&(G.ph==='strike'||G.ph==='weld'))tackWin();
  const ph=phAt(G.side,G.u);
  // ---- welding
  if(G.ph==='strike'&&G.nx&&griff&&!G.me){poseChange();G.phT=0}/* he strikes once he's set in the new stance */
@@ -524,8 +535,9 @@ function griffHelps(dt){if(!griff)return;const ph=G.ph,s=sideSign();GH.t+=dt;con
 // the welder's-eye view for a rod: the stretch it'll run (from the crater on, about a rod and a bit) framed from your side of the joint
 function weldView(side,u0){const s=side===1?1:-1,P=portrait(),fov=P?64:46,u1=Math.min(1,u0+.5),ua=Math.max(0,u1-.5),pts=[];
  for(let i=0;i<=6;i++)pts.push(onPipe(phAt(side,ua+(u1-ua)*i/6),PR+.003));
- const pm=phAt(side,(ua+u1)/2);_n.set(Math.sin(pm),Math.cos(pm),0);_e.copy(_n).multiplyScalar(.8).add(_c.set(0,.22,s*.62)).normalize();
- fit(pts,_e,fov,P?1.12:1.18,.28);if(_cp.y<.3)_cp.y=.3;return{p:_cp.clone(),l:_cl.clone(),fov}}
+ const pm=phAt(side,(ua+u1)/2);_n.set(Math.sin(pm),Math.cos(pm),0);const cg=!!(window.__F&&__F.G.placed);/* a clamp on the joint (tacks, or the no-tack root): look in square between its rings, from further back */
+ if(cg)_e.copy(_n).add(_c.set(0,.12,s*.3)).normalize();else _e.copy(_n).multiplyScalar(.8).add(_c.set(0,.22,s*.62)).normalize();
+ fit(pts,_e,fov,P?1.12:1.18,cg?.42:.28);if(_cp.y<.3)_cp.y=.3;return{p:_cp.clone(),l:_cl.clone(),fov}}
 function meCam(dt){const s=sideSign(),P=portrait(),c=chg();
  if(!c&&G.ph!=='weld'){const k=G.side*10+G.u;if(G.wvK!==k){G.wvK=k;G.wv=weldView(G.side,Math.min(G.u,.9))}}if(!G.wv)G.wv=weldView(G.side,Math.min(G.u,.9));
  let fov=G.wv.fov,rate=3.2;_cp.copy(G.wv.p);_cl.copy(G.wv.l);

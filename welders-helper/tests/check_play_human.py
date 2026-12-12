@@ -39,6 +39,7 @@ while True:
         if time.time() - lock.stat().st_mtime > 300: lock.rmdir()
         else: time.sleep(2)
 class Hiccup(Exception): pass
+class RanOff(Exception): pass  # Dylan ran you off (3 strikes): the next morning you head back out and pick the job up again
 fallbacks = []; log = []; shots = []
 def say(*a): s = " ".join(str(x) for x in a); log.append(s); print(s, flush=True)
 try:
@@ -63,7 +64,7 @@ try:
           const grab=['fpanel','fchip','lpanel','tpanel','ldpanel','hpanel','rgpanel','rglens','wtip','wcue','hring','guidePtr','say','uiBanner'].filter(id=>{const e=document.getElementById(id);if(!t(id))return false;
             return getComputedStyle(e).pointerEvents!=='none'||[...e.querySelectorAll('*')].some(c=>getComputedStyle(c).pointerEvents!=='none')});
           return{grab,low,card:t('uiJob'),act:t('act'),say:t('say'),ban:t('uiBanner'),done:t('tdone'),back:t('tback'),wb:t('wbtn'),end:t('endcard'),
-            tool:!!PLAY.tool,panel,cones,rings,ptr,x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,paused:!!PLAY.paused,title:UI&&UI.screen}})()"""
+            tool:!!PLAY.tool,panel,cones,rings,ptr,x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,runoff:(()=>{const r=document.getElementById('runoff');return !!r&&r.style.display==='flex'})(),paused:!!PLAY.paused,title:UI&&UI.screen}})()"""
         def look(): return E(SCREEN)
         def shot(name):
             E("tick(.05,1,true)&&0"); k = len(shots) + 1; f = out / f"{k:03d}_{name}.png"; pg.screenshot(path=str(f)); shots.append(f); return f
@@ -79,6 +80,9 @@ try:
         def watch(dt):
             if errs: hiccup("console error: " + errs[0][:200])
             s = look()
+            if s.get("runoff"):  # a running gag, not a game over: wait for the morning phone screen, head back out
+                D["runoffs"] = D.get("runoffs", 0) + 1; say(f"   run off by Dylan (time {D['runoffs']}): heading back out in the morning"); shot("runoff")
+                pg.wait_for_timeout(3800); tap_el("#runoff .uiB.main"); E("tick(.05,20,false)&&0"); D["stuck"] = 0.0; D["jobT"] = 0.0; raise RanOff()
             if s["title"] or s["paused"] or s["end"]: D["stuck"] = 0; return s
             ct = card_title(s)
             if ct != D["job"]: D["job"] = ct; D["jobT"] = 0.0
@@ -379,6 +383,40 @@ try:
                     strip_pick("drill"); q = hs["tapPt"]; swipe(q["x"] + 30, q["y"] - 60, q["x"], q["y"]); continue
                 T(10)
             hiccup("hilo: still not finished after 120 goes")
+        def unclamp():  # the hi-lo gear out, the lever up round its pivot, tap the clamp to lift it, carry it back to the skid
+            T(20); shot_lift = False
+            for _ in range(80):
+                if job_done("unclamp"): return
+                g = E("({on:__F.G.on,carry:__F.G.carry})")
+                if not g["on"] and g["carry"]:
+                    if not look()["act"]: walk_until_button("carrying the clamp back to the skid")
+                    shot("unclamp_carry"); press_act(); T(40); continue
+                sp = E("__F.spots()"); ph = sp["ph"]
+                if ph == "wout":
+                    hw = sp["hw"]
+                    if hw and hw["k"] == "jack":  # thumb round the T-handle the other way
+                        strip_pick("jack"); c = sp["jackHub"]
+                        if not c: T(10); continue
+                        circle_at(c["x"], c["y"], -1.0); T(6); continue
+                    h, i_ = sp["gap"]["head"], sp["gap"]["inn"]
+                    if not h: T(10); continue
+                    ux, uy = i_["x"] - h["x"], i_["y"] - h["y"]; L = math.hypot(ux, uy) or 1; ux, uy = ux / L, uy / L
+                    strip_pick("drill"); swipe(h["x"] + uy * 70, h["y"] - ux * 70, h["x"] - uy * 70, h["y"] + ux * 70); T(20); shot("unclamp_wedge"); continue
+                if ph == "lift":  # thumb on the grip, push it back up round its pivot
+                    P, U, D = sp["pivot"], sp["lever"], sp["up"]; R = math.hypot(U["x"] - P["x"], U["y"] - P["y"])
+                    a0 = math.atan2(U["x"] - P["x"], -(U["y"] - P["y"])); a1 = math.atan2(D["x"] - P["x"], -(D["y"] - P["y"])); span = math.atan2(math.sin(a1 - a0), math.cos(a1 - a0))
+                    if R < 20: hiccup("unclamp: the lever is too small on screen to push", fatal=False); R = 40
+                    ts("touchStart", U["x"], U["y"], 2); T(2)
+                    for k in range(1, 25):
+                        a = a0 + span * 1.15 * k / 24 * wob(); ts("touchMove", P["x"] + math.sin(a) * R, P["y"] - math.cos(a) * R, 2); T(1)
+                        if k == 12 and not shot_lift: shot_lift = True; shot("unclamp_lever")
+                    ts("touchEnd", i=2); T(20); continue
+                if ph == "off":
+                    q = sp["pivot"]
+                    if not (0 < q["x"] < W and 0 < q["y"] < H): hiccup("unclamp: the clamp isn't on screen to tap")
+                    shot("unclamp_off"); tap(q["x"] + rng.uniform(-8, 8), q["y"] + rng.uniform(-8, 8)); T(40); continue
+                T(10)
+            hiccup("unclamp: still not finished after 80 goes")
         def preheat():
             T(16); rest_second_thumb(True); g = E("__H.ring()")  # the clock ring on screen round the joint
             if not g: hiccup("preheat: no clock ring on screen to put your thumb on")
@@ -461,7 +499,7 @@ try:
         # the card's title -> what a person does once the job's in their hands
         JOBS = [("DRY THE FROST OFF", "thaw", frost), ("BUFF THE BEVEL", "buff", buff), ("TOUCH UP THE BEVEL", "buff", lambda: rim_job("touchup", 0, "!PLAY.job.buff.wantTouch", "__B.G.ph")), ("PUT THE LAND ON", "land", land),
                 ("SIGNAL THE JOINT IN", "lineup", signal), ("SET THE CLAMP", "hang", hang), ("LOCK IT", "fit", fit),
-                ("TAKE OUT THE HI-LO", "hilo", hilo), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps), ("SET YOUR AMPS", "amps", amps),
+                ("TAKE OUT THE HI-LO", "hilo", hilo), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps), ("HELP GRIFF TACK IT", "tack", lambda: helper("tack")), ("TACK IT", "tack", lambda: helper("tack")), ("PULL THE CLAMP", "unclamp", unclamp), ("SET YOUR AMPS", "amps", amps),
                 ("HELP GRIFF ON THE ROOT", "root", lambda: helper("root")), ("RUN THE ROOT", "root", lambda: helper("root")), ("GRIND THE ROOT", "rootgrind", grind),
                 ("HOT PASS", "hot", None), ("RUN THE HOT PASS", "hot", None), ("WIRE-BRUSH", "brush1", brush)]
         # ---------------- play
@@ -472,28 +510,31 @@ try:
         pg.wait_for_timeout(3500); T(40); shot("start")
         t0 = time.time(); guard = 0
         while True:
-            guard += 1
-            if guard > 80: hiccup("the run went round 80 times without reaching the end")
-            s = look()
-            if s["end"]: shot("end"); say("reached the end card"); break
-            ct = card_title(s); job = next((j for j in JOBS if ct.upper().startswith(j[0])), None)
-            if not job: T(20); continue
-            title, name, fn = job
-            if fn is None:  # the hot pass: amps first, then rods
-                fn = amps if "WELDER" in ((s["card"] or {}).get("t") or "").upper() or E("__HP.H.ph") == "amps" else (lambda: helper("hot"))
-            say(f"-- {ct} ({clock[0]:.0f} s): card says: {(s['card'] or {}).get('t','')[:120]}")
-            if s["tool"]:  # the last job's tool may still be easing out of your hands: give it a moment
-                T(40); s = look()
-            if s["tool"]:  # still in your hands from last time round: carry on
-                fn(); T(30); continue
-            if not s["act"]: walk_until_button(ct)
-            s = look(); label = s["act"]["t"]
-            if label.upper().startswith(("BUFF IT AGAIN", "TOUCH IT UP", "SIGNAL IT AGAIN")) and not ct.upper().startswith(("BUFF", "SIGNAL", "TOUCH UP")):
-                hiccup(f"the card says '{ct}' but the orange button offers '{label}'", fatal=False)
-            shot(name + "_button"); press_act(); T(30)
-            if not look()["tool"] and not look()["panel"]: hiccup(f"tapped '{label}' and nothing came into your hands")
-            shot(name + "_view"); fn(); T(30); shot(name + "_after")
-            if opt.get("stop") and ct.upper().startswith(opt["stop"].upper()): break
+          try:
+              guard += 1
+              if guard > 80: hiccup("the run went round 80 times without reaching the end")
+              s = look()
+              if s["end"]: shot("end"); say("reached the end card"); break
+              ct = card_title(s); job = next((j for j in JOBS if ct.upper().startswith(j[0])), None)
+              if not job: T(20); continue
+              title, name, fn = job
+              if fn is None:  # the hot pass: amps first, then rods
+                  fn = amps if "WELDER" in ((s["card"] or {}).get("t") or "").upper() or E("__HP.H.ph") == "amps" else (lambda: helper("hot"))
+              say(f"-- {ct} ({clock[0]:.0f} s): card says: {(s['card'] or {}).get('t','')[:120]}")
+              if s["tool"]:  # the last job's tool may still be easing out of your hands: give it a moment
+                  T(40); s = look()
+              if s["tool"]:  # still in your hands from last time round: carry on
+                  fn(); T(30); continue
+              if not s["act"]: walk_until_button(ct)
+              s = look(); label = s["act"]["t"]
+              if label.upper().startswith(("BUFF IT AGAIN", "TOUCH IT UP", "SIGNAL IT AGAIN")) and not ct.upper().startswith(("BUFF", "SIGNAL", "TOUCH UP")):
+                  hiccup(f"the card says '{ct}' but the orange button offers '{label}'", fatal=False)
+              shot(name + "_button"); press_act(); T(30)
+              if not look()["tool"] and not look()["panel"]: hiccup(f"tapped '{label}' and nothing came into your hands")
+              shot(name + "_view"); fn(); T(30); shot(name + "_after")
+              if opt.get("stop") and ct.upper().startswith(opt["stop"].upper()): break
+          except RanOff:
+              T(40); continue
         say(f"took {time.time() - t0:.0f} s real time, {clock[0]:.0f} s game time")
 except Hiccup as h:
     pass

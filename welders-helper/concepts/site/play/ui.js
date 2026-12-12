@@ -172,11 +172,12 @@ function howTo(box,done){card(box,[div('How to play','uiH'),(()=>{const p=div(`<
  <b style="color:#ffb070">1. Dry the frost off.</b> Finger on the pipe end, slide it round: the torch follows. Frost goes wet, then dry.<br>
  <b style="color:#ffb070">2. Buff the bevel.</b> 4.5" grinder with a knotted cup: slide your finger round the rim till it's bright an inch back.<br>
  <b style="color:#ffb070">3. Put the land on.</b> Grind flat on the end till there's a penny land all round, then swipe the file over each burr inside.<br>
- <b style="color:#ffb070">4. Hang the clamp.</b> Pick it up off the skid, hang it halfway over the end, crank it hand-tight.<br>
- <b style="color:#ffb070">5. Signal the joint in.</b> Hold the arrows to talk the sideboom in: up, down, swing left or right, the middle stops it. Stop early, let it settle.<br>
- <b style="color:#ffb070">6. Lock the clamp.</b> Pull the lever down till it locks, then run the screw down over the high side till the hi-lo's out.<br>
- <b style="color:#ffb070">7. Wedge the gap.</b> Set the wedge at the tight spot and hammer it to a penny gap; check all round with a rod stub.<br>
+ <b style="color:#ffb070">4. Signal the joint in.</b> Hold the arrows to talk the sideboom in: up, down, swing left or right, the middle stops it. Stop early, let it settle.<br>
+ <b style="color:#ffb070">5. Set the clamp.</b> Two on the skid: flat bars is the tack clamp, humped bars the no-tack. Pick one, tap the joint to set it over.<br>
+ <b style="color:#ffb070">6. Lock it, set the gap.</b> Pull the lever down past centre till it snaps. Spacing wedge in the tight spot: 4 lb hammer to drive it, ball-peen to trim. Check all round with a rod stub, then knock the wedge out.<br>
+ <b style="color:#ffb070">7. Take out the hi-lo.</b> Hi-lo wedge or jack screw on the high side, or tap the pipe end into line with the 4 lb hammer. Hit soft: a hard one goes past.<br>
  <b style="color:#ffb070">8. Preheat.</b> Sweep the torch round both sides till the ring is green all round (no red), then tap Temp stick.<br>
+ <b style="color:#ffb070">9. Tacks and the clamp.</b> Tack clamp: four tacks, then knock the hi-lo gear out, lever up, clamp back on the skid. No-tack: it stays on for the whole root and comes off after.<br>
  <span style="color:#ff9a8a">Never stand under the hanging joint.</span></div>`,'uiPanel');return p})(),btn('Back',done)])}
 function settings(box,done){const rows=div('','uiPanel');
  const tog=(label,key,after)=>{const r=div(`<span>${label}</span>`,'uiRow'),b=document.createElement('button');b.className='uiTog';const paint=()=>{b.classList.toggle('on',!!SET[key]);b.textContent=SET[key]?'On':'Off'};paint();
@@ -215,9 +216,12 @@ const JOBDEF={
   ban:r=>`${r.time} s · ${r.bumps?r.bumps+' bang'+(r.bumps>1?'s':''):'no bangs'}`},
  fit:{t:'Lock it, set the gap',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='fit',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'Back to the clamp.',ban:r=>`${PLAY.gapName?PLAY.gapName():'1/16"'} gap${r.hard?' · '+r.hard+' hard blow'+(r.hard>1?'s':''):''}`},
  hilo:{t:'Take out the hi-lo',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='hilo',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'Back to the clamp.',ban:r=>`worst hi-lo ${r.worst!=null?(+r.worst).toFixed(1)+' mm':'ok'}`},
+ unclamp:{t:'Pull the clamp',has:()=>!!window.__F,on:()=>{const g=__F.G;return g.job==='unclamp'&&(g.on||g.carry)&&!PLAY.job.unclamp},s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'Back to the clamp.',ban:r=>r.kind==='notack'?'no-tack clamp off, back on the skid':'clamp off, back on the skid'},
  preheat:{t:'Preheat the joint',has:()=>!!window.__H,on:()=>st_(window.__H,'on'),s:()=>(TOUCH?'Slide your finger round the clock ring. ':'Drag the mouse round the clock ring. ')+'Get it green all the way round.',bar:()=>__H.G.pct,walk:'Back to the joint.',
   ban:r=>`${r.time} s · ${r.overheats?r.overheats+' hot spot'+(r.overheats>1?'s':''):'nice and even'}`}};
 JOBDEF.amps={get t(){return PLAY.welder()?'Set your amps':'Set Griff\'s amps'},has:()=>!!window.AMPS,on:()=>AMPS.on(),s:()=>(TOUCH?'Drag the dial':'Drag the dial or use the arrows')+' to '+(PLAY.welder()?'the number for the root.':'Griff\'s number.'),walk:'Walk to the welder on Griff\'s truck.',ban:r=>`set at ${r.set} amps`};
+JOBDEF.tack={get t(){return PLAY.welder()?'Tack it':'Help Griff tack it'},has:()=>!!window.__TK,on:()=>__TK.on(),s:()=>JOBDEF.root.s(),walk:'Back to the joint. Griff\'s ready to tack.',
+ ban:r=>`${r.tacks||4} tacks`+(r.faults&&r.faults.length?` · ugly at ${[...new Set(r.faults.map(f=>f.clock))].slice(0,2).join(', ')} o'clock`:', all good')};
 JOBDEF.root={get t(){return PLAY.welder()?'Run the root':'Help Griff on the root'},has:()=>!!window.__W,on:()=>{const p=__W.G.ph;return p!=='idle'&&p!=='done'},
  s:()=>__W.G.me?({rod:'Griff\'s getting you a rod.',strike:'Hood down.',stub:'Griff\'s knocking your stub out.',final:'Griff\'s knocking your stub out.',feather:'Griff\'s feathering your stop.',clamp:'Griff\'s pulling the clamp.',switch:'Over to the far side.'})[__W.G.ph]||'Watch your puddle. Griff calls your rod.':({stub:'Catch his hot stub when he holds it out. Tap it.',final:'Catch his hot stub when he holds it out. Tap it.',rod:'Hand him a rod, butt first: drag it from the can to his glove.',feather:(TOUCH?'Circle your finger':'Drag round')+' on the stop to feather it.',clamp:'Halfway: knock the clamp off. Tap it.',switch:'Over to the other side.'})[__W.G.ph]||'Watch the puddle. Be ready when he calls "Rod!"',
  walk:'Back to the joint. Griff\'s ready to strike.',ban:r=>r.faults&&r.faults.length?`${r.faults.length} spot${r.faults.length>1?'s':''} for the X-ray to find`:'clean root, both sides'};
@@ -243,7 +247,7 @@ function tracker(){const list=(PLAY.JOBS||[]).filter(n=>JOBDEF[n]&&JOBDEF[n].has
 // ---------- "job complete" banners
 let banT=null;const seen={};
 function bannerShow(t,s){banner.style.display='';banner.innerHTML=`<div class="k">${I.check} JOB COMPLETE</div><div class="t">${t}</div><div class="s">${s}</div>`;const busy=(PLAY.JOBS||[]).some(n=>{const d=JOBDEF[n];try{return d&&d.has()&&d.on()}catch(e){return false}});banner.classList.toggle('top',true);banner.classList.add('show');clearTimeout(banT);banT=setTimeout(()=>banner.classList.remove('show'),busy?1800:2400)}
-const DONE_T={amps:'Amps set',root:'Root in',rootgrind:'Root ground',hot:'Hot pass in',brush1:'Slag off',thaw:'Frost off',buff:'Bevel buffed',land:'Land on',hang:'Clamp on',lineup:'Joint lined up',fit:'Locked and gapped',hilo:'Hi-lo out',preheat:'Joint preheated'};
+const DONE_T={amps:'Amps set',root:'Root in',rootgrind:'Root ground',hot:'Hot pass in',brush1:'Slag off',thaw:'Frost off',buff:'Bevel buffed',land:'Land on',hang:'Clamp on',lineup:'Joint lined up',fit:'Locked and gapped',hilo:'Hi-lo out',preheat:'Joint preheated',tack:'Tacked',unclamp:'Clamp off'};
 function watchJobs(){for(const n of PLAY.JOBS||[]){const r=PLAY.job[n];if(!r||r===seen[n])continue;seen[n]=r;if(r.skipped||!JOBDEF[n])continue;
  let sub=null;try{sub=JOBDEF[n].ban(r)}catch(e){}if(sub===null)continue;bannerShow(DONE_T[n]||(window.__W&&__W.jobs&&__W.jobs[n]&&__W.jobs[n].done)||jdef(n).t,sub||'')}}
 // ---------- Griff's captions get a name tag

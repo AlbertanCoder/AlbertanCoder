@@ -214,13 +214,28 @@ try:
         R.lift(); res = pg.evaluate("PLAY.job.preheat")
         ok(bool(res), f"the joint gets preheated and the temp stick melts all round ({json.dumps(res)})")
         T(160, True)
-        # ---------- 5. the welding: set Griff's amps at the truck, then help him run the root (rods, stubs, feathering, the clamp off at half)
+        # ---------- 5. the welding: set Griff's amps at the truck; tack clamp: four tacks, pull the clamp, then the root. No-tack: the root
+        # with the clamp on, then pull it
         T(60); bot_job("amps", None, "__W.bot(1);AMPS.open('set')", n=120); shot("5_amps")
         for i in range(60):  # Griff looks the fit-up over before he strikes
             if pg.evaluate("__F.CHK.done"): break
             T(10)
         fu = pg.evaluate("PLAY.job.fitup"); ok(bool(fu and fu["ok"]), f"Griff passes the fit-up ({json.dumps(fu)})")
+        if CLAMP == "tack":
+            ok(not pg.evaluate("PLAY.ready('root')"), "the root waits for the tacks")
+            tk = bot_job("tack", None, "__W.bot(1);__TK.start()", n=300); shot("5b_tacks")
+            ok(tk.get("tacks") == 4, f"four tacks ({tk.get('tacks')})")
+            ok(not pg.evaluate("PLAY.ready('root')"), "the root waits for the clamp to come off")
+            bot_job("unclamp", None, "__F.bot('unclamp',1)", n=60); T(60); shot("5c_clamp_off")
+            ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
+        else:
+            ok(not pg.evaluate("PLAY.JOBS.includes('tack')"), "no tacks with the no-tack clamp")
         bot_job("root", None, "__W.bot(1);__W.enter()", n=400); shot("6_root")
+        if CLAMP == "notack":
+            ok(pg.evaluate("__F.G.placed"), "the no-tack clamp stayed on through the root")
+            ok(not pg.evaluate("PLAY.ready('rootgrind')"), "the grind waits for the clamp to come off")
+            bot_job("unclamp", None, "__F.bot('unclamp',1)", n=60); T(60); shot("6b_clamp_off")
+            ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
         # ---------- 6. grind the root inside the 5 minutes, Griff's hot pass, wire-brush the slag
         bot_job("rootgrind", None, "__RG.bot(1)", n=400); shot("7_rootgrind")
         bot_job("hot", None, "__HP.bot(1)", n=500); shot("8_hot")

@@ -17,12 +17,13 @@ function welder(){const k=window.AMPS&&AMPS.knob&&AMPS.knob(),st=window.AMPS&&AM
 function current(){for(const n of PLAY.JOBS||[]){if(PLAY.job[n])continue;return n}return null}
 function spot(n){const F=window.__F;
  if(n==='thaw'||n==='buff'||n==='land')return END;
+ if(n==='unclamp'&&F&&F.G.carry)return{arrow:()=>V(1.05,.75,1.85),stand:{x:1.05,z:1.3},label:'The skid'};// carrying it back
  if(n==='hang'){if(F&&!F.G.carry&&!F.G.placed)return{arrow:()=>V(1.05,.75,1.85),stand:{x:1.05,z:1.3},label:'Clamps'};return{...JOINT,stand:{x:.85,z:.35},label:'The joint',arrow:()=>V(0,PY+.55,0)}}
  if(n==='lineup')return{arrow:()=>V(0,PY+.6,.25),stand:{x:2.1,z:1.0},label:'The joint'};
  if(n==='fit'||n==='hilo'||n==='preheat')return{...JOINT,stand:{x:.85,z:.35}};
  if(n==='amps')return welder();
  if(n==='hot'&&window.__HP&&__HP.H.ph==='amps')return welder();
- if(n==='root'||n==='rootgrind'||n==='hot'||n==='brush1')return JOINT;
+ if(n==='tack'||n==='unclamp'||n==='root'||n==='rootgrind'||n==='hot'||n==='brush1')return JOINT;
  return null}
 function build(){const T=THREE,mat=new T.MeshBasicMaterial({color:0xff8a2a,fog:false,transparent:true,opacity:.9,depthWrite:false});
  ARW=new T.Mesh(new T.ConeGeometry(.07,.16,16),mat);ARW.rotation.x=Math.PI;ARW.visible=false;ARW.renderOrder=5;scene.add(ARW);
