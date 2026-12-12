@@ -96,12 +96,17 @@ function card(box,nodes){box.innerHTML='';const c=document.createElement('div');
 const div=(html,cls)=>{const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=html;return d};
 function showTitle(){UI.screen='title';PLAY.paused=!!PLAY._started;title.style.display='flex';pause.style.display='none';
  const started=!!PLAY._started;
- card(title,[div("Welder's<br>Helper",'uiLogo'),div('','uiStripe'),shiftPick(),...(window.TOPGUNN?[div(TOPGUNN.svg('uiTG'),'uiTGw')]:[]),
+ card(title,[div("Welder's<br>Helper",'uiLogo'),div('','uiStripe'),shiftPick(),rolePick(),...(window.TOPGUNN?[div(TOPGUNN.svg('uiTG'),'uiTGw')]:[]),
   btn(started?'Continue':'Play',play,'main'),btn('How to play',()=>howTo(title,showTitle)),btn('Settings',()=>settings(title,showTitle))])}
 // day or night shift: the lights are built for one or the other while loading, so picking the other one restarts the game
 function shiftPick(){const w=div('','uiShift'),cur=window.SHIFT==='day'?'day':'night';
  for(const[v,label,ic]of[['day','Day shift',I.sun],['night','Night shift',I.moon]]){const b=document.createElement('button');b.className=v===cur?'on':'';b.innerHTML=ic+label;b.setAttribute('aria-pressed',v===cur);
   b.addEventListener('click',e=>{e.stopPropagation();if(v===cur)return;SET.shift=v;save();const u=new URL(location.href);if(u.searchParams.has('shift')){u.searchParams.set('shift',v);location.replace(u.href)}else location.reload()});w.appendChild(b)}
+ return w}
+// helper or welder on the welding jobs: no restart needed, it only changes who holds the stinger from the root on
+function rolePick(){const w=div('','uiShift uiRole'),cur=PLAY.role;
+ for(const[v,label]of[['helper','Helper'],['welder','Welder']]){const b=document.createElement('button');b.className=v===cur?'on':'';b.textContent=label;b.setAttribute('aria-pressed',v===cur);
+  b.addEventListener('click',e=>{e.stopPropagation();if(v===PLAY.role)return;PLAY.role=v;SET.role=v;save();try{const u=new URL(location.href);if(u.searchParams.has('role')){u.searchParams.set('role',v);history.replaceState(null,'',u.href)}}catch(e){}showTitle()});w.appendChild(b)}
  return w}
 function play(){title.style.display='none';UI.screen=null;PLAY.paused=false;if(!PLAY._started){PLAY._started=true;const q=UI.held||[];UI.held=null;let d=400;for(const h of q.slice(0,2)){setTimeout(()=>PLAY.say(h[0],h[1]),d);d+=h[1]*1000}}}
 function showPause(){if(UI.screen)return;UI.screen='pause';PLAY.paused=true;pause.style.display='flex';
@@ -150,8 +155,8 @@ const JOBDEF={
  gap:{t:'Wedge the gap',has:()=>!!window.__F,on:()=>__F.status&&__F.status().job==='gap',s:()=>__F.status().hint,bar:()=>__F.status().bar,walk:'Back to the clamp.',ban:r=>'penny gap all round'},
  preheat:{t:'Preheat the joint',has:()=>!!window.__H,on:()=>st_(window.__H,'on'),s:()=>(TOUCH?'Slide your finger round the clock ring. ':'Drag the mouse round the clock ring. ')+'Get it green all the way round.',bar:()=>__H.G.pct,walk:'Back to the joint.',
   ban:r=>`${r.time} s · ${r.overheats?r.overheats+' hot spot'+(r.overheats>1?'s':''):'nice and even'}`}};
-JOBDEF.amps={t:'Set Griff\'s amps',has:()=>!!window.AMPS,on:()=>AMPS.on(),s:()=>(TOUCH?'Drag the dial':'Drag the dial or use the arrows')+' to Griff\'s number.',walk:'Walk to the welder on Griff\'s truck.',ban:r=>`set at ${r.set} amps`};
-JOBDEF.root={t:'Help Griff on the root',has:()=>!!window.__W,on:()=>{const p=__W.G.ph;return p!=='idle'&&p!=='done'},
+JOBDEF.amps={get t(){return PLAY.welder()?'Set your amps':'Set Griff\'s amps'},has:()=>!!window.AMPS,on:()=>AMPS.on(),s:()=>(TOUCH?'Drag the dial':'Drag the dial or use the arrows')+' to '+(PLAY.welder()?'the number for the root.':'Griff\'s number.'),walk:'Walk to the welder on Griff\'s truck.',ban:r=>`set at ${r.set} amps`};
+JOBDEF.root={get t(){return PLAY.welder()?'Run the root':'Help Griff on the root'},has:()=>!!window.__W,on:()=>{const p=__W.G.ph;return p!=='idle'&&p!=='done'},
  s:()=>({stub:'Catch his hot stub when he holds it out. Tap it.',final:'Catch his hot stub when he holds it out. Tap it.',rod:'Hand him a rod, butt first: drag it from the can to his glove.',feather:(TOUCH?'Circle your finger':'Drag round')+' on the stop to feather it.',clamp:'Halfway: knock the clamp off. Tap it.',switch:'Over to the other side.'})[__W.G.ph]||'Watch the puddle. Be ready when he calls "Rod!"',
  walk:'Back to the joint. Griff\'s ready to strike.',ban:r=>r.faults&&r.faults.length?`${r.faults.length} spot${r.faults.length>1?'s':''} for the X-ray to find`:'clean root, both sides'};
 for(const n of['rootgrind','hot','brush1','fill','brush2','cap','buffcap','mark'])JOBDEF[n]={t:n,has:()=>!!(window.__W&&__W.jobs&&__W.jobs[n]),on:()=>__W.jobs[n].on(),s:()=>__W.jobs[n].hint(),bar:()=>__W.jobs[n].bar&&__W.jobs[n].bar(),walk:'',ban:r=>r.line?'':''};

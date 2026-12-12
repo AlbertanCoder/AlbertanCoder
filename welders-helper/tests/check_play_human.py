@@ -21,7 +21,7 @@ W, H = {"phone": (844, 390), "upright": (390, 844), "android": (412, 915)}.get(M
 rng = random.Random(SEED)
 STYLES = ["careful", "sloppy", "twothumbs", "backout", "straytaps"]
 STYLE = opt.get("style", "mix"); STYLE = STYLES[(SEED - 1) % len(STYLES)] if STYLE == "mix" else STYLE
-out = root / "site" / "out" / f"human_{MODE}_{SEED}"; out.mkdir(parents=True, exist_ok=True)
+out = root / "site" / "out" / (f"human_{MODE}_{SEED}" + ("_welder" if opt.get("role") == "welder" else "")); out.mkdir(parents=True, exist_ok=True)
 for f in out.glob("*.png"): f.unlink()
 srv = None; url = opt.get("url")
 if not url:
@@ -29,7 +29,8 @@ if not url:
         def log_message(self, *a): pass
     srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"
-url += ("&" if "?" in url else "?") + f"manual=1&ui=1&seed={SEED}"
+ROLE = opt.get("role", "helper")
+url += ("&" if "?" in url else "?") + f"manual=1&ui=1&seed={SEED}" + (f"&role={ROLE}" if ROLE != "helper" else "")
 lock = root / "site" / "out" / ".render.lock"
 while True:
     try: lock.mkdir(); break
@@ -436,11 +437,11 @@ try:
         # the card's title -> what a person does once the job's in their hands
         JOBS = [("DRY THE FROST OFF", "thaw", frost), ("BUFF THE BEVEL", "buff", buff), ("TOUCH UP THE BEVEL", "buff", lambda: rim_job("touchup", 0, "!PLAY.job.buff.wantTouch", "__B.G.ph")), ("PUT THE LAND ON", "land", land),
                 ("HANG THE CLAMP", "hang", hang), ("SIGNAL THE JOINT IN", "lineup", signal), ("LOCK IT", "fit", fit),
-                ("WEDGE THE GAP", "gap", gap), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps),
-                ("HELP GRIFF ON THE ROOT", "root", lambda: helper("root")), ("GRIND THE ROOT", "rootgrind", grind),
-                ("HOT PASS", "hot", None), ("WIRE-BRUSH", "brush1", brush)]
+                ("WEDGE THE GAP", "gap", gap), ("PREHEAT THE JOINT", "preheat", preheat), ("SET GRIFF'S AMPS", "amps", amps), ("SET YOUR AMPS", "amps", amps),
+                ("HELP GRIFF ON THE ROOT", "root", lambda: helper("root")), ("RUN THE ROOT", "root", lambda: helper("root")), ("GRIND THE ROOT", "rootgrind", grind),
+                ("HOT PASS", "hot", None), ("RUN THE HOT PASS", "hot", None), ("WIRE-BRUSH", "brush1", brush)]
         # ---------------- play
-        say(f"human player: {MODE} {W}x{H}, seed {SEED}, style {STYLE}")
+        say(f"human player: {MODE} {W}x{H}, seed {SEED}, style {STYLE}, role {ROLE}")
         shot("title")
         if TOUCH: pg.locator("#uiTitle .uiB.main").tap()
         else: pg.locator("#uiTitle .uiB.main").click()

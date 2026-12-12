@@ -31,7 +31,7 @@ try:
         ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=TOUCH, is_mobile=TOUCH)
         pg = ctx.new_page(); cdp = ctx.new_cdp_session(pg)
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
-        pg.goto(url + ("&" if "?" in url else "?") + "manual=1&ui=1"); pg.wait_for_function("window.ready===true", timeout=300000)
+        pg.goto(url + ("&" if "?" in url else "?") + "manual=1&ui=1" + ("&role=welder" if "--role=welder" in sys.argv else "")); pg.wait_for_function("window.ready===true", timeout=300000)
         pg.evaluate("window.__ev=[];for(const t of['pointerdown','pointerup','pointercancel','click'])addEventListener(t,e=>{__ev.push(t+':'+(e.target.id||e.target.tagName)+':'+e.pointerId);if(__ev.length>40)__ev.shift()},true)")
         T = lambda n=1, draw=False: pg.evaluate(f"tick(.05,{n},{'true' if draw else 'false'})&&0")
         st = lambda: pg.evaluate("({x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,cur:__P.cur(),tool:!!PLAY.tool})")

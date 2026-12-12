@@ -66,7 +66,7 @@ function draw(){if(!cx)return;const W=cv.width,C=W/2,k=W/240,a0=-.75*Math.PI,spa
  {const[x0,y0]=pt(ka,kr*.25),[x1,y1]=pt(ka,kr*.9);cx.strokeStyle='#f2d21a';cx.lineWidth=6*k;cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x1,y1);cx.stroke()}
  // the read-out and what Griff asked for
  const d=A.amps-A.base;rd.innerHTML=`${A.amps}<small> A</small>`+(A.mode==='call'?`<em class="${d===A.ask?'ok':Math.abs(d)>Math.abs(A.ask)?'bad':''}">${d>0?'+':''}${d}</em>`:'');
- const t=A.mode==='set'?`Griff wants <b>${A.want}</b> for the ${A.pass||'root'}`:`Griff: <b>${A.ask>0?'UP':'DOWN'} ${Math.abs(A.ask)}</b> · it was ${A.base}`;if(ask._t!==t){ask._t=t;ask.innerHTML=t}}
+ const t=A.mode==='set'?`${PLAY.welder()?'Run':'Griff wants'} <b>${A.want}</b> for the ${A.pass||'root'}`:`Griff: <b>${A.ask>0?'UP':'DOWN'} ${Math.abs(A.ask)}</b> · it was ${A.base}`;if(ask._t!==t){ask._t=t;ask.innerHTML=t}}
 function showBox(on){if(box)box.style.display=on?'flex':'none'}
 addEventListener('DOMContentLoaded',()=>{
  const css=document.createElement('style');css.textContent=`

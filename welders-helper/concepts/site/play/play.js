@@ -18,6 +18,8 @@ const PLAY=window.PLAY={tool:null,job:{},expIn:.45};
 // itself once the one before it is done. ?at=<name> starts the game at that job: every job before it marks itself done (skipped) at start.
 PLAY.JOBS=['thaw','buff','land','hang','lineup','fit','gap','preheat','amps','root','rootgrind','hot','brush1','fill','brush2','cap','buffcap','mark'];// welding from 'amps' on (Part B)
 PLAY.at=new URLSearchParams(location.search).get('at');
+// your role on the welding jobs: 'helper' (Griff welds, you help) or 'welder' (you run the rod, Griff helps). Picked on the title screen.
+PLAY.role=window.ROLE==='welder'?'welder':'helper';PLAY.welder=()=>PLAY.role==='welder';
 PLAY.before=n=>!!PLAY.at&&PLAY.JOBS.indexOf(n)>=0&&PLAY.JOBS.indexOf(n)<PLAY.JOBS.indexOf(PLAY.at);// skip this job (done before the start point)
 PLAY.ready=n=>{const i=PLAY.JOBS.indexOf(n);return i<=0||!!PLAY.job[PLAY.JOBS[i-1]]};// the job before n is done// tool: a job in your hands takes the camera and the right thumb (play/buff.js)
 const Q=new URLSearchParams(location.search);

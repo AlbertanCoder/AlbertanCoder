@@ -67,10 +67,10 @@ Facts used (from `research/welding_ref.md`):
 - **Faults:** both of you write to the same fault list, so the result shows who welded where ("your stretch 2 to 4 o'clock: too hot at 3").
 
 ## Build steps (one at a time; each ends with its checks, a local commit, and the notes updated; never push)
-0. **Keep the old plan:**
+0. [x] **Keep the old plan:**
    - Copy the audit 2 plan (kept below the line in this file) to `research/audit2_plan.md`.
    - Point `RESUME_HERE.md` at it and at this plan.
-1. **Role pick and wording:**
+1. [x] **Role pick and wording:**
    - Title pick, `PLAY.role`, `?role=`, role words on cards and the end screen.
    - The welder role still plays exactly as today at this step.
    - Checks: full check plus human runs upright, both roles.
