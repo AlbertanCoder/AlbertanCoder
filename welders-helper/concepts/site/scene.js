@@ -9,6 +9,9 @@ const T=THREE,QS=new URLSearchParams(location.search),CAP=QS.has('cap');
 // 'high' is the full look. ?gfx=low|high overrides; the play page's Settings saves the choice (wh-settings.gfx).
 const GFX=window.GFX=window.GFX||(()=>{const q=QS.get('gfx');if(q)return q;if(!window.PLAY)return'high';try{const s=JSON.parse(localStorage.getItem('wh-settings')||'{}');if(s.gfx)return s.gfx}catch(e){}
  return matchMedia('(pointer:coarse)').matches?'low':'high'})(),LOW=window.LOW_GFX=GFX==='low';
+// the Comic book look (parts/looks.js, play page only) is decided here too: on light graphics it still gets the sun's shadow, smaller and
+// cheaper, because its halftone shadow shapes are part of the look (the slow-phone step there can switch it off)
+const COMIC0=!!window.PLAY&&(()=>{if(QS.has('look'))return!!+QS.get('look');try{return JSON.parse(localStorage.getItem('wh-settings')||'{}').art!=='real'}catch(e){return true}})();
 // day or night shift: the play page sets window.SHIFT from its title card (saved) before anything builds; the stills page is night unless ?shift=day.
 // Both shifts build the very same lights (the sun is there at night at zero, the lamps are there by day at zero), so nothing rebuilds shaders later.
 const DAY=(window.SHIFT=window.SHIFT||(QS.get('shift')==='day'?'day':'night'))==='day';
@@ -18,7 +21,7 @@ T.ColorManagement.legacyMode=false;
 if(CAP)document.body.classList.add('cap');
 const A=window.ASSET_A||'../fp/assets/',PLAY=window.PLAY||null;// PLAY: the playable page drives the camera and the loop
 const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-R.setPixelRatio(Math.min(devicePixelRatio||1,CAP||LOW?1:1.5));R.physicallyCorrectLights=true;R.shadowMap.enabled=!LOW;R.shadowMap.type=T.PCFSoftShadowMap;
+R.setPixelRatio(Math.min(devicePixelRatio||1,CAP||LOW?1:1.5));R.physicallyCorrectLights=true;R.shadowMap.enabled=!LOW||COMIC0;R.shadowMap.type=LOW?T.PCFShadowMap:T.PCFSoftShadowMap;
 document.body.prepend(R.domElement);
 const scene=new T.Scene(),FOG=new T.Color(0x23272f);scene.background=FOG;scene.fog=new T.FogExp2(FOG,+(QS.get('fog')||.03));
 const cam=new T.PerspectiveCamera(62,1,.05,400);scene.add(cam);
@@ -403,7 +406,7 @@ function step(dt,draw=true){simT+=dt;const t=simT;if(PLAY)PLAY.cam(dt,t);else ca
  if(!HOARD_L.userData.flood){HOARD_L.color.setRGB(1,.6+k*.3,.32+k*.62);HOARD_L.intensity=DAY?0:16+k*46}/* (open air: it's the work light on the stand, set once in parts/hoarding.js) */ARC_SPR[0].material.color.setRGB(30*k,30*k,36*k);ARC_SPR[1].material.color.setRGB(2.2*k,2.6*k,4*k);
  const on=!DAY&&(t*1.6)%1<.18,bo=DAY?0:Math.max(0,Math.sin(t*5.2));BEACON.material.color.setRGB(5*bo+.3,2.2*bo+.12,.3*bo);STROBE_S.material.color.setRGB(...(DAY?[.25,.12,.02]:on?[9,4.2,.6]:[.6,.25,.04]));STROBE_L.intensity=on?60:0;// strobes and beacons off by day
  for(const s of VAPOUR){const u=s.userData;u.l+=dt;if(u.l>3.5)u.l-=3.5;const f=u.l/3.5;s.position.copy(RIG_STACK).add(V(f*1.2+Math.sin(u.l*2)*.08,f*1.3,f*.5));s.scale.setScalar(.15+f*1.5);s.material.opacity=.42*Math.sin(f*Math.PI)*(1-f*.3)}
- fin.uniforms.time.value=t;if(draw){if(comp)comp.render();else{R.toneMappingExposure=fin.uniforms.exp.value*.6*DAYX*(window.GRADE_EXP||1);R.render(scene,cam)}if(window.LOOK)LOOK.apply(t)/* concept drawn looks, ?look=N only (parts/looks.js) */}}
+ fin.uniforms.time.value=t;if(draw){if(window.LOOK&&LOOK.n)LOOK.apply(t);/* the Comic book look draws the frame itself (parts/looks.js) */else if(comp)comp.render();else{R.toneMappingExposure=fin.uniforms.exp.value*.6*DAYX*(window.GRADE_EXP||1);R.render(scene,cam)}}}
 window.renderAt=t=>{while(simT<t-1/30)step(1/30,false);step(1/30,true);return simT};
 function setView(v){VIEW=v;document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 // ---------- boot
@@ -421,7 +424,7 @@ function oldSky(){
 // the sun: low winter sun from the south-east (12 degrees up), warm; it shares the soft-shadow setup of high graphics. At night it's built at zero.
 let SUN;const SUN_D=new T.Vector3(.72,Math.tan(12*Math.PI/180),-.6).normalize();
 function sun(){SUN=new T.DirectionalLight(0xffdcb0,DAY?+(QS.get('sun')||15):0);const c=V(2,0,-4);SUN.target.position.copy(c);SUN.position.copy(c).addScaledVector(SUN_D,80);
- if(DAY&&!LOW){SUN.castShadow=true;const s=SUN.shadow;s.mapSize.set(2048,2048);Object.assign(s.camera,{left:-24,right:24,top:14,bottom:-10,near:20,far:150});s.camera.updateProjectionMatrix();s.bias=-.0004;s.normalBias=.03}
+ if(DAY&&(!LOW||COMIC0)){SUN.castShadow=true;const s=SUN.shadow;s.mapSize.setScalar(LOW?1024:2048);Object.assign(s.camera,{left:-24,right:24,top:14,bottom:-10,near:20,far:150});s.camera.updateProjectionMatrix();s.bias=-.0004;s.normalBias=.03}
  scene.add(SUN,SUN.target);window.SUN=SUN}
 // Each piece can be replaced by a file in parts/ that sets PARTS.<name> (same name as the built-in function); STEPS gets per-frame functions (dt,t).
 const P_=n=>PARTS[n]||{oldSky,ground,snowFence,theLine,hoarding,rig,sideboom,lightTower,farCrews,farRig,snow,crew,stepCrew,stepSnow}[n];
@@ -467,8 +470,15 @@ async function boot(){
  // browser can take a fifth of a second per shader, and building them all in one go looked like a hang. Lights stay as they are.
  async function warmUp(){const rend=[];scene.traverse(o=>{if(o.material)rend.push(o)});
   // R.compile builds shaders for everything scene.traverse hands it (hidden things too) with the scene's lights; hand it one object at a time
-  let t=performance.now();for(let k=0;k<rend.length;k++){const o=rend[k];scene.traverse=cb=>cb(o);try{R.compile(scene,cam)}catch(e){}delete scene.traverse;
-   if(performance.now()-t>60){if(window.whLoadStep)whLoadStep('Loading the site… getting the picture ready '+Math.round(100*k/rend.length)+'%');await new Promise(r=>setTimeout(r,0));t=performance.now()}}}
+  /* in comic most things draw only with their comic materials (parts/looks.js), so those are built instead */const lk=window.LOOK&&LOOK.n&&LOOK.compile;
+  let t=performance.now();for(let k=0;k<rend.length;k++){const o=rend[k];scene.traverse=cb=>cb(o);try{if(lk)LOOK.compile(o,cam);else R.compile(scene,cam)}catch(e){}delete scene.traverse;
+   if(performance.now()-t>60){if(window.whLoadStep)whLoadStep('Loading the site… getting the picture ready '+Math.round(100*k/rend.length)+'%');await new Promise(r=>setTimeout(r,0));t=performance.now()}}
+  /* in comic, the root-grind close-up still draws the plain look (play/rootgrind.js lens): build those shaders too, for what its camera can
+     see (window.LENS_OBJS), or they were built mid-job (32 of them) */
+  if(lk&&window.LENS_OBJS){for(const o of LENS_OBJS()){scene.traverse=cb=>cb(o);try{R.compile(scene,cam)}catch(e){}delete scene.traverse;
+   if(performance.now()-t>60){await new Promise(r=>setTimeout(r,0));t=performance.now()}}}
+  /* the shadow's own shaders are built the first time it's drawn: draw one frame here, behind the loading screen */
+  if(R.shadowMap.enabled){try{if(lk)LOOK.apply(0);else if(comp)comp.render();else R.render(scene,cam)}catch(e){console.warn('shadow warm-up',e)}}}
  // light graphics: no bump (normal) maps, and no clear-coat or sheen, so there are far fewer kinds of shader to build and each one is cheaper.
  // Materials with their own shader code keep everything (it may rely on them).
  function slim(){const done=new Set();scene.traverse(o=>{for(const m of[].concat(o.material||[])){if(done.has(m))continue;done.add(m);

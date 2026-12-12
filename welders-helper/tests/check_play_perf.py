@@ -4,7 +4,7 @@ Loading is measured with the network held to fast 4G (9 Mbit/s, 150 ms) and the 
 time the game's own code takes per frame (ms of script + draw submission) plus draw calls, triangles, lights and shader programs,
 standing at the start, walking in the hoarding, buffing, and signalling. (This PC draws in software, so its frame rate says little
 about a phone's graphics chip; the per-frame script time and the draw counts are what to compare.)
-Usage (from welders-helper/): python -I tests/check_play_perf.py [--size=844x390] [--url=https://...] [--label=name] [--gfx=low|high] [--max-ready=8 --max-ms=12]
+Usage (from welders-helper/): python -I tests/check_play_perf.py [--size=844x390] [--url=https://...] [--label=name] [--gfx=low|high] [--look=1|0] [--max-ready=8 --max-ms=12]
 Writes concepts/site/out/perf_<label>.json and prints a summary; with --max-* it passes or fails on them."""
 import sys, pathlib, threading, functools, http.server, socketserver, time, json
 from playwright.sync_api import sync_playwright
@@ -17,7 +17,7 @@ if not url:
         def log_message(self, *a): pass
     srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"
-q = ("&" if "?" in url else "?") + ("gfx=" + opt["gfx"] if "gfx" in opt else "")
+q = ("&" if "?" in url else "?") + ("gfx=" + opt["gfx"] if "gfx" in opt else "") + ("&look=" + opt["look"] if "look" in opt else "")  # --look=1 comic, --look=0 realistic
 R = {"size": f"{W}x{H}", "url": url}; errs = []
 def frame_cost(pg, secs=5):
     return pg.evaluate("""secs=>new Promise(done=>{const t=[];const st=window.step;let n=0,long=0,last=performance.now();

@@ -854,7 +854,8 @@ P.walkA=sampler(P,S.clips.Walk_Loop);P.idleA=sampler(P,S.clips.Idle_Loop);
  const hw=S.poses.helper_wait_watch.offsets;P.curl=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],Q().slerp(new T.Quaternion(...q),.55)]).filter(e=>e[0]);
  P.crouchA=sampler(P,S.clips.Crouch_Idle_Loop);P.cdur=S.clips.Crouch_Idle_Loop.duration;P.ct=rr(0,2);
  P.grip=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],new T.Quaternion(...q)]).filter(e=>e[0]);// a full grip, for tool handles
- PLAY.me=P;PLAY.bodyFx={ik2,rotTo,setWorldQ,rotW,wp,wq,charAxis,gripFrame,gripHand,GRIP_F,GRIP_N}}
+ PLAY.me=P;PLAY.bodyFx={ik2,rotTo,setWorldQ,rotW,wp,wq,charAxis,gripFrame,gripHand,GRIP_F,GRIP_N};
+ P.meCutOn=true;meCutMats(P)/* here, not on your first step: the loading screen then builds their shaders (in comic they were built on the walk into the hoarding, a hitch) */}
 // hands and forearms only (audit 2, Shad: "your own arms in job views: hands and forearms only"): in a job view your body draws only
 // what's within a forearm of your wrists; the shoulders and upper arms, which a wide (sideways) view used to show as a big sleeve, aren't drawn
 const ME_U=window.__ME_U={meHL:{value:new THREE.Vector3()},meHR:{value:new THREE.Vector3()},meCut:{value:0}};

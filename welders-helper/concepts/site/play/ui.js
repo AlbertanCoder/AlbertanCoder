@@ -49,6 +49,7 @@ const css=document.createElement('style');css.textContent=`
 .uiRow:last-of-type{border-bottom:0}
 .uiTog{min-width:74px;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--ink);font:800 15px var(--ui-font);letter-spacing:.06em;text-transform:uppercase}
 .uiTog.on{background:var(--hot);color:#170800;border-color:var(--hot)}
+.uiSeg{display:flex;gap:6px}.uiSeg .uiTog{min-width:0;padding:8px 10px;font-size:13px;letter-spacing:.04em}
 .uiRow input[type=range]{width:150px;accent-color:var(--hot)}
 .uiCols{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:14px;line-height:1.45}
 .uiCols b,.uiJobs b{color:var(--amber)}.uiCols h4,.uiJobs h4{margin:0 0 6px;font:800 14px var(--ui-font);letter-spacing:.14em;text-transform:uppercase;color:#9fb0d6}
@@ -134,6 +135,12 @@ function settings(box,done){const rows=div('','uiPanel');
  const r=div('<span>Look speed</span>','uiRow'),sl=document.createElement('input');sl.type='range';sl.min='.4';sl.max='2';sl.step='.1';sl.value=SET.look;
  sl.addEventListener('input',()=>{SET.look=+sl.value;save();apply()});sl.addEventListener('pointerdown',e=>e.stopPropagation());r.appendChild(sl);rows.appendChild(r);
  tog('Third-person camera','third');tog('Show frame rate','fps');
+ {// art style: Comic book (the default) or Realistic; switches straight away (parts/looks.js), saved as wh-settings.art
+  const r=div('<span>Art style</span>','uiRow'),w=div('','uiSeg'),bs=[];
+  const paint=()=>{const now=window.LOOK&&LOOK.n?'comic':'real';for(const b of bs){b.classList.toggle('on',b.dataset.k===now)}};
+  for(const[k,t]of[['comic','Comic book'],['real','Realistic']]){const b=document.createElement('button');b.className='uiTog';b.textContent=t;b.dataset.k=k;bs.push(b);w.appendChild(b);
+   b.addEventListener('click',e=>{e.stopPropagation();SET.art=k;save();if(window.LOOK)LOOK.set(k==='comic'?1:0);paint()})}
+  paint();r.appendChild(w);rows.appendChild(r)}
  {// graphics: light (phones) or the full look; changing it restarts the page
   const r=div('<span>High graphics<br><small style="font-weight:500;color:#9aa3ad">Glow, shadows, the whole crew. Restarts the game.</small></span>','uiRow'),b=document.createElement('button');b.className='uiTog';
   const hi=window.GFX!=='low';b.classList.toggle('on',hi);b.textContent=hi?'On':'Off';

@@ -143,6 +143,10 @@ function lens(){LZ.want=false;const el=LZ.el;if(!el||!G.on)return;const r=el.get
   LC.aspect=w/h;LC.updateProjectionMatrix();lensCam();R0(scene,LC)}
  catch(e){console.error('close-up',e)}
  finally{R.setScissorTest(false);R.setViewport(0,0,W,H);R.setScissor(0,0,W,H);R.autoClear=ac;R.shadowMap.autoUpdate=su;R.toneMapping=tm;R.toneMappingExposure=ex;LZ.busy=false}}
+// what the close-up can see, all the way round the joint: the loading screen builds their plain-look shaders when the game is in comic (scene.js)
+window.LENS_OBJS=()=>{const F=new THREE.Frustum(),M=new THREE.Matrix4(),out=new Set(),ph0=G.ph;LC.aspect=1.5;LC.updateProjectionMatrix();scene.updateMatrixWorld(true);
+ try{for(let i=0;i<16;i++){G.ph=i/16*Math.PI*2;lensCam();F.setFromProjectionMatrix(M.multiplyMatrices(LC.projectionMatrix,LC.matrixWorldInverse));
+  scene.traverse(o=>{if(!o.material||out.has(o))return;if(o.isSprite||o.isPoints||o.isLine||!o.geometry||!o.frustumCulled||F.intersectsObject(o))out.add(o)})}}finally{G.ph=ph0}return[...out]};
 function lensHook(){if(R0||typeof R==='undefined')return;R0=R.render.bind(R);R.render=function(sc,c){R0(sc,c);if(LZ.want&&!LZ.busy&&R.getRenderTarget()===null)lens()}}
 function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
 // your finger drags the wheel along the groove: finger travel along the root's line on screen moves the wheel the same distance
