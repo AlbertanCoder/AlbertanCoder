@@ -15,7 +15,7 @@ srv = None; url = opt.get("url")
 if not url:
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
-    srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    socketserver.ThreadingTCPServer.daemon_threads = True; srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"
 lock = out / ".render.lock"
 while True:
@@ -31,7 +31,7 @@ try:
         ctx = b.new_context(viewport={"width": W, "height": H}, has_touch=TOUCH, is_mobile=TOUCH)
         pg = ctx.new_page(); cdp = ctx.new_cdp_session(pg)
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
-        pg.goto(url + ("&" if "?" in url else "?") + "manual=1&ui=1" + ("&role=welder" if "--role=welder" in sys.argv else "") + ("&clamp=notack" if "--role=welder" in sys.argv and "--clamp=notack" in sys.argv else "")); pg.wait_for_function("window.ready===true", timeout=300000)
+        pg.goto(url + ("&" if "?" in url else "?") + "manual=1&ui=1" + ("&role=welder" if "--role=welder" in sys.argv else "") + ("&clamp=notack" if "--role=welder" in sys.argv and "--clamp=notack" in sys.argv else "") + ("&flaw=" + opt.get("flaw", "tight") if "--role=welder" in sys.argv else "")); pg.wait_for_function("window.ready===true", timeout=300000)
         pg.evaluate("window.__ev=[];for(const t of['pointerdown','pointerup','pointercancel','click'])addEventListener(t,e=>{__ev.push(t+':'+(e.target.id||e.target.tagName)+':'+e.pointerId);if(__ev.length>40)__ev.shift()},true)")
         T = lambda n=1, draw=False: pg.evaluate(f"tick(.05,{n},{'true' if draw else 'false'})&&0")
         st = lambda: pg.evaluate("({x:__P.S.x,z:__P.S.z,yaw:__P.S.yaw,cur:__P.cur(),tool:!!PLAY.tool})")
@@ -228,17 +228,27 @@ try:
         # ---------- 5. the welding: set Griff's amps at the truck; tack clamp: four tacks, pull the clamp, then the root. No-tack: the root
         # with the clamp on, then pull it
         T(60); bot_job("amps", None, "__W.bot(1);AMPS.open('set')", n=120); shot("5_amps")
-        for i in range(60):  # Griff looks the fit-up over before he strikes
-            if pg.evaluate("__F.CHK.done"): break
-            T(10)
-        fu = pg.evaluate("PLAY.job.fitup"); ok(bool(fu and fu["ok"]), f"Griff passes the fit-up ({json.dumps(fu)})")
+        if WELDER:  # you check your helper's fit-up: look all the way round, send a bad one back once, pass it
+            card = pg.evaluate("(document.getElementById('uiJob')||{}).textContent||''"); ok("Check the fit-up" in card, f"next you check the fit-up (card {card[:50]!r})")
+            for i in range(40):
+                if pg.evaluate("!!PLAY.job.check"): break
+                pg.evaluate("__F.bot('check',1)"); T(40)
+            ck = pg.evaluate("PLAY.job.check"); ok(bool(ck), f"you check the fit-up ({json.dumps(ck)})")
+            if opt.get("flaw", "tight") != "none": ok(bool(ck and ck["sentBack"] == 1 and not ck["wasted"]), "you send his bad fit-up back and he fixes it")
+            fu = pg.evaluate("PLAY.job.fitup"); ok(bool(fu and fu["ok"]), f"the fit-up you strike on is good ({json.dumps(fu)})")
+        else:
+            for i in range(60):  # Griff looks the fit-up over before he strikes
+                if pg.evaluate("__F.CHK.done"): break
+                T(10)
+            fu = pg.evaluate("PLAY.job.fitup"); ok(bool(fu and fu["ok"]), f"Griff passes the fit-up ({json.dumps(fu)})")
         if CLAMP == "tack":
             ok(not pg.evaluate("PLAY.ready('root')"), "the root waits for the tacks")
             tk = bot_job("tack", None, "__W.bot(1);__TK.start()", n=300); shot("5b_tacks")
             ok(tk.get("tacks") == 4, f"four tacks ({tk.get('tacks')})")
             ok(not pg.evaluate("PLAY.ready('root')"), "the root waits for the clamp to come off")
-            bot_job("unclamp", None, "__F.bot('unclamp',1)", n=60); T(60); shot("5c_clamp_off")
+            bot_job("unclamp", None, "0" if WELDER else "__F.bot('unclamp',1)", n=60); T(60); shot("5c_clamp_off")
             ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
+            if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
         else:
             ok(not pg.evaluate("PLAY.JOBS.includes('tack')"), "no tacks with the no-tack clamp")
         bot_job("root", None, "__W.bot(1);__W.enter()", n=400); shot("6_root")
@@ -247,8 +257,9 @@ try:
         if CLAMP == "notack":
             ok(pg.evaluate("__F.G.placed"), "the no-tack clamp stayed on through the root")
             ok(not pg.evaluate("PLAY.ready('rootgrind')"), "the grind waits for the clamp to come off")
-            bot_job("unclamp", None, "__F.bot('unclamp',1)", n=60); T(60); shot("6b_clamp_off")
+            bot_job("unclamp", None, "0" if WELDER else "__F.bot('unclamp',1)", n=60); T(60); shot("6b_clamp_off")
             ok(not pg.evaluate("__F.G.placed||__F.G.carry"), "the clamp is back on the skid")
+            if WELDER: ok(pg.evaluate("__F.CP.done===true&&PLAY.me===CREW_S.byId.griff"), "your helper pulled it, not you")
         # ---------- 6. grind the root inside the 5 minutes, Griff's hot pass, wire-brush the slag
         def helper_does(job, mode, word):  # the welder role: your helper does it on his own, nothing comes into your hands
             for i in range(600):

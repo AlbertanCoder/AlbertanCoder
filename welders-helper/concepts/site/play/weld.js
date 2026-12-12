@@ -491,7 +491,7 @@ const canTop=()=>CAN.position.clone().add(_gs.set(0,.045,0));
 // the stops and carries the can and bucket round when you change sides.
 const crewH=()=>(window.CREW_S&&CREW_S.byId&&CREW_S.byId.helper)||null;
 function hHead(){const H=crewH();return H&&H.bones&&H.bones.Head?H.bones.Head.getWorldPosition(V(0,0,0)):cam.position.clone()}
-function gmStart(){G.callDone=true;G.called=true;G.cut=true;G.lens=false;G.hs=null;G.gcKey=null;GH.a=null;GH.grind=false;GH.got=false;GH.t=0;G.walked=true;
+function gmStart(){G.callDone=true;G.called=true;G.cut=true;G.lens=true;/* Shad 12 Dec: start through the hood; the eye button flips to over the shoulder */G.hs=null;G.gcKey=null;GH.a=null;GH.grind=false;GH.got=false;GH.t=0;G.walked=true;
  const H=crewH();if(H&&H.drv){H.reach('r',null);H.reach('l',null);H.drop&&H.drop(0);H.lean&&H.lean(0);H.setMode('idle')}
  if(griff&&griff.me){/* the weld moves him now; you get him back when it's done */griff.me=false;if(window.__ME_U)__ME_U.meCut.value=0;griff.bones.Head.scale.setScalar(1);const p=griff.root.position;griff.place(p.x,p.z,griff.root.rotation.y)}
  griffTo(1,'idle');$('camb').style.display='';tipSay(null)}

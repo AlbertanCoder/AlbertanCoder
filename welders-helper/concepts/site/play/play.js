@@ -23,6 +23,8 @@ PLAY.role=window.ROLE==='welder'?'welder':'helper';PLAY.welder=()=>PLAY.role==='
 // the welder role (Shad 12 Dec: "you should be able to switch to Griff and weld"): you're Griff, and you walk up to a joint your helper's
 // already prepped and clamped, so everything before the amps is his, done before you get there (the jobs' own 'start past it' states)
 if(PLAY.welder()&&!PLAY.at){PLAY.at='amps';PLAY.griffStart=true}
+// ...and you check his fit-up at the joint once your amps are set, before you strike (play/fitup.js: the check job)
+if(PLAY.welder())PLAY.JOBS.splice(PLAY.JOBS.indexOf('amps')+1,0,'check');
 // the clamp sets the order (fitup.js calls this when you pick one): the tack clamp is tacked and pulled before the root; the no-tack one
 // stays on for the whole root (no 'tack' job) and comes off after it. The list is changed in place: everything holds on to PLAY.JOBS.
 PLAY.clampJobs=k=>{const J=PLAY.JOBS,rm=n=>{const i=J.indexOf(n);if(i>=0)J.splice(i,1)};rm('tack');rm('unclamp');const r=J.indexOf('root');if(r<0)return;
