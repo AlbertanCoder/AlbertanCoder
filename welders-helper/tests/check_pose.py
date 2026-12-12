@@ -12,7 +12,7 @@ Plays the root and the hot pass (the test helper does your jobs) and measures Gr
   facing     his face within 45 deg of the arc while welding
   pops       no stinger, hand, elbow or head jump over 6 cm in a frame (his walking taken out); no jump of his whole body over 25 cm
   fade       no screen fade (the side change is walked, in view)
-  pipe       no hand, forearm, head, chest or hood shell inside the pipe
+  pipe       no hand, forearm, head, chest, hood shell, thigh or shin inside the pipe
 
 Usage (from welders-helper/): python -I tests/check_pose.py [--label=after] [--jobs=root,hot] [--photos]
   -> concepts/site/out/pose_check/<label>.json (+ photos at the top, side and bottom: front, side and hands views, with --photos)
@@ -42,6 +42,7 @@ M = r"""(()=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new T.Q
  const face=V(0,0,1).applyQuaternion(wq(g.sock.Head)),H=wp(B.Head),look=Math.acos(Math.max(-1,Math.min(1,face.dot(tip.clone().sub(H).normalize()))))*D;
  const inP=['hand_l','hand_r','Head','spine_03'].filter(k=>{const p=wp(B[k]);return Math.abs(p.z)<6&&pd(p)<-.01});let hg=null;if(g.hoodG){const hs=g.hoodG.children[0],m=hs&&hs.children[0];if(m&&m.geometry){m.updateMatrixWorld(true);const ps=m.geometry.attributes.position,q=new THREE.Vector3();for(let i=0;i<ps.count;i+=3){q.fromBufferAttribute(ps,i).applyMatrix4(m.matrixWorld);if(Math.abs(q.z)<6){const d=pd(q);if(hg==null||d<hg)hg=d}}if(hg!=null&&hg<-.005)inP.push('hood')}}
  for(const k of['l','r']){const p=wp(B['lowerarm_'+k]).add(wp(B['hand_'+k])).multiplyScalar(.5);if(Math.abs(p.z)<6&&pd(p)<-.01)inP.push('forearm_'+k)}
+ for(const k of['l','r'])for(const[n,a,b]of[['thigh',B['thigh_'+k],B['calf_'+k]],['shin',B['calf_'+k],B['foot_'+k]]]){const A=wp(a),C=wp(b);for(let i=1;i<=3;i++){const p=A.clone().lerp(C,i/4);if(Math.abs(p.z)<6&&pd(p)<-.01){inP.push(n+'_'+k);break}}}/* step 5: his legs, climbing over */
  const knee=Math.min(wp(B.calf_l).y,wp(B.calf_r).y),cb=window.__CB?__CB():null;
  return{ph:G.ph,side:G.side,u:+G.u.toFixed(3),clock:WELD.clockOf(ph),deg:Math.round(((ph*D)%360+360)%360),arc:WELD.arcOn(),drag:Math.round(drag),lean:Math.round(lean),
   grip:{perp:+(perp-.015).toFixed(3),along:+along.toFixed(3)},wrist:wr.r,wristL:wr.l,elbow:el.r,elbowL:el.l,

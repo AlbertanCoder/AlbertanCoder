@@ -58,7 +58,7 @@ ANAT = """(who=>{const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Qt=()=>new 
    r.neckTurn=Math.round(Math.abs(Math.atan2(f.dot(rN),f.dot(fN)))*D);const pt=Math.asin(Math.max(-1,Math.min(1,f.dot(uN))))*D;r.neckNod=Math.round(Math.max(0,-pt));r.neckUp=Math.round(Math.max(0,pt));
    const u0=uN.clone().addScaledVector(f,-uN.dot(f)).normalize(),uc=u.clone().addScaledVector(f,-u.dot(f)).normalize();r.neckTilt=Math.round(Math.abs(Math.atan2(f.dot(V().crossVectors(u0,uc)),u0.dot(uc)))*D)}rel('pelvis','spine_03','spine');
   const hd=wp(B.Head),ch=wp(B.spine_03),pl=wp(B.pelvis),cf=toWorld(fw0,'spine_03'),pd=p=>Math.abs(p.z)<6?Math.hypot(p.x,p.y-PY)-PR:9;
-  r.headPipe=Math.round(pd(hd)*100);r.chestPipe=Math.round(pd(ch)*100);r.pelvisPipe=Math.round(pd(pl)*100);
+  r.headPipe=Math.round(pd(hd)*100);r.chestPipe=Math.round(pd(ch)*100);r.pelvisPipe=Math.round(pd(pl)*100);r.sitPipe=Math.abs(pl.z)<6&&pl.y>PY+PR&&Math.abs(pl.x)<PR;
   const seg=(p,a,b)=>{const ab=b.clone().sub(a),t=Math.max(0,Math.min(1,p.clone().sub(a).dot(ab)/(ab.lengthSq()||1)));return a.clone().addScaledVector(ab,t).distanceTo(p)};
   for(const s of['l','r']){const h=wp(B['hand_'+s]),e=wp(B['lowerarm_'+s]),sh=wp(B['upperarm_'+s]);r['handChest_'+s]=Math.round(seg(h,pl,ch)*100);r['handHead_'+s]=Math.round(h.distanceTo(hd)*100);
    r['elbowBody_'+s]=Math.round(seg(e,pl,ch)*100);const un='upperarm_'+s;if(bd[un]&&bd.spine_03&&bd['lowerarm_'+s]){/* upper arm turned on its own axis, from hanging at the side (elbow crease forward) */
@@ -95,7 +95,7 @@ def faults(r):
     if r.get("spineNod", 0) > 110: f.append("back bent past 110 (about 75 past standing)")  # the rig reads ~35 standing
     if r.get("spineTilt", 0) > 40: f.append("back leaned sideways past 40")
     if r.get("headPipe", 99) < 11: f.append("head in the pipe")
-    if min(r.get("chestPipe", 99), r.get("pelvisPipe", 99)) < 14: f.append("body in the pipe")
+    if r.get("chestPipe", 99) < 14 or r.get("pelvisPipe", 99) < (9 if r.get("sitPipe") else 14): f.append("body in the pipe")  # sat astride it (climbing over, step 5) his hip bones are ~10 cm over his seat on the steel
     return f
 
 rows, shots, errs, photographed = [], [], [], set()

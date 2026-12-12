@@ -198,13 +198,13 @@ const BENDL=.1,_d2=V(0,0,0),_z1=V(0,0,1);
 function placeSting(tipP,d,len){const bent=!G.me&&(G.bendA||0)>.01&&len>BENDL+.02,b=bent?BENDL:0,bend=o=>bent?o.copy(d).applyAxisAngle(_z1,G.bendA*sideSign()):o.copy(d);
  bend(_d2);_j.copy(tipP).addScaledVector(d,b).addScaledVector(_d2,len-b);let sd=stingDir(_d2);
  if(!G.me&&griff){/* Griff's stinger: glides to each new spot at STV m/s at most and turns at 5 rad/s at most; under the arc it lags the rod by a millimetre or two */
-  if(!SMG.on){SMG.j.copy(_j);SMG.d.copy(d);SMG.sd.copy(sd);SMG.on=true}else{const k=1-Math.exp(-WDT*16),dv=V(0,0,0).copy(_j).sub(SMG.j),l=dv.length(),mv=Math.min(l*k,(G.ph==='weld'?STV:.45)*WDT);/* to the joint for the strike and between rods it moves slower */
-   if(l>1e-6)SMG.j.addScaledVector(dv,mv/l);const tr=(G.ph==='weld'||G.ph==='strike'?5:3)*WDT;turnTo(SMG.d,d,k,tr);turnTo(SMG.sd,sd,k,tr);SMG.err=Math.max(0,l-mv)+.1*(SMG.d.angleTo(d)+SMG.sd.angleTo(sd))}
+  if(!SMG.on){SMG.j.copy(_j);SMG.d.copy(d);SMG.sd.copy(sd);SMG.on=true}else{const k=1-Math.exp(-WDT*16),dv=V(0,0,0).copy(_j).sub(SMG.j),l=dv.length(),mv=Math.min(l*k,(G.ph==='weld'?STV:G.ph==='switch'&&G.sw>=1&&G.sw<4?1.1:.45)*WDT);/* to the joint for the strike and between rods it moves slower */
+   if(l>1e-6)SMG.j.addScaledVector(dv,mv/l);const tr=(G.ph==='weld'||G.ph==='strike'?5:G.ph==='switch'?4:3)*WDT;turnTo(SMG.d,d,k,tr);turnTo(SMG.sd,sd,k,tr);SMG.err=Math.max(0,l-mv)+.1*(SMG.d.angleTo(d)+SMG.sd.angleTo(sd))}
   _j.copy(SMG.j);d=SMG.d;sd=SMG.sd;bend(_d2);tipP=V(0,0,0).copy(_j).addScaledVector(_d2,b-len).addScaledVector(d,-b)}
  STING.position.copy(_j);STING.quaternion.setFromUnitVectors(Z1,sd);(G.tipD||(G.tipD=V(0,0,0))).copy(d);
  RODM.visible=len>.001&&STING.visible;if(RODM.visible){RODM.position.copy(tipP).addScaledVector(d,b);RODM.quaternion.setFromUnitVectors(Y1,_d2);RODM.scale.set(1,(len-b)/.355,1)}
  RODB.visible=bent&&RODM.visible;if(RODB.visible){RODB.position.copy(tipP);RODB.quaternion.setFromUnitVectors(Y1,d);RODB.scale.set(1,b,1)}
- _h.copy(_j).addScaledVector(sd,.13);G.jaw.copy(_j);if(G.me)myHands(_h,sd);else if(griff)griff.reach('r',_h,{dir:_tp.copy(sd).negate(),v:G.ph==='weld'?1:.7,tight:1});/* the handle across his palm, index side toward the jaws */return _j}
+ _h.copy(_j).addScaledVector(sd,.13);G.jaw.copy(_j);if(G.me)myHands(_h,sd);else if(griff)griff.reach('r',_h,{dir:_tp.copy(sd).negate(),v:G.ph==='weld'?1:G.ph==='switch'&&G.sw>=1&&G.sw<4?2:.7,tight:1});/* the handle across his palm, index side toward the jaws */return _j}
 // ---------- input: taps on the stub / can / glove, circling on the crater, dragging the rod
 const _p=V(0,0,0);
 function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
@@ -250,7 +250,57 @@ function handRod(){if(G.handed)return;G.handed=true;G.held=false;G.drag=false;G.
 function knockClamp(){if(G.clampOff)return;G.clampOff=true;G.clampAt=+overall().toFixed(2);clampAway(0);
  if(G.side===1&&G.u<1){const c=clockOf(phAt(1,G.u));G.faults.push({clock:c,kind:'crack',why:'clamp early'});PLAY.say("Griff: Not yet! I'm not halfway! You'll crack my root pulling that early!",4.5)}
  else{G.clampLate=+G.phT.toFixed(1);PLAY.say(G.phT>8?"Griff: About time. Hurry up fuck.":"Kurt: Clamp's off. Keep 'er lit.",3);later(.9,()=>{if(G.ph==='clamp')toSide2()})}}
-function toSide2(){G.ph='switch';G.phT=0;G.swapped=false;PLAY.say("Griff: Other side.",2.5)}
+function toSide2(){G.ph='switch';G.phT=0;G.swapped=false;G.sw=null;G.swC=null;PLAY.say("Griff: Other side.",2.5)}
+/* ---------- the side change (pose fix step 5, Shad's Q6: no fade). Griff stands, walks a metre along the line from his end of the
+   joint, climbs over the pipe there (right leg, sat across it a moment, left leg) and walks back to the far side of the joint; you go
+   over at your own end carrying the rod can and the stub bucket. All in view, nothing jumps. */
+const SWZ=1.0,SWX=.44,sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x),ss=(a,b,x)=>sm((x-a)/(b-a));
+function swapSides(){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);G.ph2=true;
+ if(G.me){const x=-.66,z=.6;return{x,z,ry:Math.atan2(-.12-x,-z)}}/* where griffHelp puts him on side 2 */
+ G.nextMax=rnd(14,16);const n=rodStance(2,0,G.nextMax);G.st=n;G.nx=null;G.bend=rodBend(n,2,0,G.nextMax);return spotOf(n,2)}
+/* your eyes over the pipe at z=zc: along your own side first and over at the far end (helping), or over at once and along the far side (welding) */
+function swPath(A,B,zc,along){const sx=Math.sign(A.x)||1,y=A.y,xa=sx*Math.max(Math.abs(A.x)+(G.me?.3:0),.8),/* welder role: a step wide of Griff as you pass him (at .57 m his head filled half the screen) */xb=-sx*Math.max(Math.abs(B.x),.8),over=[V(sx*.42,y+.1,zc),V(0,y+.2,zc),V(-sx*.42,y+.1,zc)];
+ const c=new T.CatmullRomCurve3(along?[A.clone(),V(xa,y,(A.z+zc)/2),V(xa,y,zc),...over,B.clone()]:[A.clone(),...over,V(xb,y,zc*.6+B.z*.4),V(xb,y,zc*.25+B.z*.75),B.clone()],false,'centripetal');c.L=c.getLength();return c}
+function swCamFrame(cp,cl){const C=G.swC,u=C.u;cp.copy(C.p);
+ const g=griff?griff.bones.spine_03.getWorldPosition(_tp):C.l1;/* Griff while he's ahead of you, the way you're going once he's behind you, then the joint from your new spot */
+ _e.set(g.x-C.p.x,0,g.z-C.p.z).normalize();const ah=C.t>0?ss(-.17,.5,_e.dot(C.f)):1;_c.copy(C.p).addScaledVector(C.f,2);_c.y=.9;g.lerp(_c,1-ah);
+ cl.copy(C.l0).lerp(g,ss(0,1,G.phT)).lerp(C.l1,ss(.65,1,u))}
+function swMe(){/* your body under your eyes (no clamp off the pipe), out of sight while you're over the steel */const C=G.swC,f=C.f;S.x=C.p.x-f.x*.3;S.z=C.p.z-f.z*.3;S.yaw=Math.atan2(-f.x,-f.z);
+ if(PLAY.me)PLAY.me.root.visible=!(G.swC&&G.swC.t>0&&G.swC.u<1)}
+function swCarry(){/* the rod can and the stub bucket: picked up as you set off, carried low at your sides (below the view), set down on your new spot */
+ const C=G.swC;if(!C)return;
+ if(G.me){/* welding, they're Griff's (at his end): they go over while neither spot is on screen, or once you're there */if(!C.moved&&(C.u>=1||!inView(V(1.15,.15,-.55))&&!inView(V(-1.15,.15,.55))&&!inView(V(.03,PY+PR+.05,-.62))&&!inView(V(-.03,PY+PR+.05,.62))))C.moved=true;
+  const s2=C.moved?-1:1;BUCKET.position.set(s2*1.15,0,-s2*.55);CAN.position.set(s2*.03,PY+PR+.046,-s2*.62);return}
+ const f=C.f,rx=-f.z,rz=f.x,c=C.p,k1=ss(0,.8,C.t),k2=ss(C.T-1,C.T,C.t);
+ const put=(o,p1,p2,side,y)=>{_a.set(c.x-f.x*.15+rx*side*.22,c.y-y,c.z-f.z*.15+rz*side*.22);if(k2>0)o.position.copy(_a).lerp(p2,k2);else o.position.copy(p1).lerp(_a,k1)};
+ put(BUCKET,V(1.15,0,-.55),V(-1.15,0,.55),-1,1.15);put(CAN,V(.03,PY+PR+.046,-.62),V(-.03,PY+PR+.046,.62),1,.95)}
+const _fr=new T.Frustum(),_pm=new T.Matrix4(),_sph=new T.Sphere();
+function inView(p){cam.updateMatrixWorld();_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);_fr.setFromProjectionMatrix(_pm);_sph.set(p,.3);return _fr.intersectsSphere(_sph)}
+function swSting(){/* Griff carries his stinger low in front of him, his elbow bent, the rod forward and up, clear of his legs and the steel */
+ const r=griff.root,a=r.rotation.y,fx=Math.sin(a),fz=Math.cos(a);if(G.sw===0)bodyAt(.28,.3,r.position.y+1.0,_h);/* getting up off his knee: in front of his hip where he'll stand (from his low shoulder it pulled him forward under the pipe) */else{const S=griff.bones.upperarm_r.getWorldPosition(_tp),k=G.swUp||0,f=.12+.1*k,o=.14-.08*k;_h.set(S.x+fx*f-fz*o,S.y-.46+.2*k,S.z+fz*f+fx*o)}/* climbing over (k): held up in front of him, or it trailed across the top of the pipe behind him *//* at his side by his hip, the arm hanging near straight (in front of him, the elbow wandered in across his belly) *//* hung from his shoulder, not his feet: bent over to climb, a point fixed to his feet folded his arm back into his side */_d.set(-.8*fx,-.6,-.8*fz).normalize();
+ _j.copy(_h).addScaledVector(_d,-.15);return placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
+function switchFrame(dt){const P=portrait();
+ if(!griff){if(!G.swapped&&G.phT>.5)swapSides();if(G.phT>1){G.ph='strike';G.phT=0}return}
+ const D=griff.drv,s=1;
+ if(G.sw==null){G.sw=0;G.swT=0;G.swUp=0;G.swOff=0;G.gz=(G.me?1/* his helping spot over there is at that end */:Math.sign(griff.root.position.z)||1)*SWZ;if(!G.me)window.CREW_JOBS&&CREW_JOBS.side2&&CREW_JOBS.side2()/* helping, your new spot is where Kurt and Smitty stand: they step back to the other end (welding, that other end is yours: they stay put) */;
+  griff.reach('l',null,{k:3});griff.lean&&griff.lean(0);griff.drop&&griff.drop(0);if(D.mode!=='idle')griff.setMode('idle',STF);G.swKn=G.st==='kneel';G.swX0=griff.root.position.x;if(G.swKn)cardboard(null);if(!G.me)G.st='stand';
+  const A=G.me?V(P?1.05:.95,P?1.6:1.5,P?1.15:1.0):V(P?.7:.55,P?1.4:1.1,-(P?1.45:1.15)),B=G.me?V(-(P?1.05:.95),P?1.6:1.5,-(P?1.15:1.0)):V(-(P?.7:.55),P?1.4:1.1,P?1.45:1.15),zc=B.z+Math.sign(B.z)*.5;/* along your own side to the end your new spot's at, and over well past where he does (the view eases in behind the path and cut the corner past his back) */
+  const curve=swPath(A,B,zc,true);G.swC={curve,t:0,u:0,T:curve.L/.9,p:A.clone(),f:V(0,0,1),l0:G.me?V(.32,.8,-.12):V(.12,PY+(P?-.05:.02),.02),l1:G.me?V(.32*-1,.8,.12):V(-.12,PY+(P?-.05:.02),-.02)}}
+ G.swT+=dt;const C=G.swC;if(G.me?G.phT>.6:G.sw>=2)C.t+=dt;/* helping, you set off once he's climbing; welding, straight away */
+ C.u=sm(Math.min(1,C.t/C.T));C.curve.getPointAt(C.u,C.p);{const tg=C.curve.getTangentAt(Math.min(.999,C.u),_c);tg.y=0;if(C.t>0&&tg.lengthSq()>1e-6)C.f.lerp(tg.normalize(),.2).normalize();else if(C.t<=0)C.f.set(C.l0.x-C.p.x,0,C.l0.z-C.p.z).normalize()}
+ G.bendA=(G.bendA||0)+Math.max(-dt*1.2,Math.min(dt*1.2,(G.sw>=3?G.bend||0:0)-(G.bendA||0)));/* the rod's bend eases out for the carry (its side flips over there) and back in for the new side */
+ if(G.sw===0&&G.swKn&&!griff.busy())griff.root.position.x=G.swX0+Math.sign(G.swX0)*.22*ss(0,1.2,G.swT);/* he pushes back off the pipe as he gets up: the kneel let go, his body came 17 cm in toward it at pipe height and the raised hood went into the steel */
+ if(G.sw===0&&G.swKn)griff.lean((D.kw||0)>.25?STN.kneel.back:0);/* off his knee sat back, hood up and clear of the steel over him; upright once he's off it (straightened at once, he tipped forward still low and the hood dipped under the pipe) */
+ if(G.sw===0&&(G.swT>STF+.15&&(D.lean||0)<.22&&Math.abs(D.lean||0)<.22&&(D.drop||0)<.04&&(D.kw||0)<.1||G.swT>3)){griff.go([[s*SWX,G.gz]],G.gz>0?Math.PI:0);G.sw=1}/* side-on to the pipe, facing along it toward the joint */
+ if(G.sw===1&&!griff.busy()){const e=D.ry-griff.root.rotation.y;if(Math.abs(Math.atan2(Math.sin(e),Math.cos(e)))<.06){griff.over({x0:s*SWX,x1:-s*SWX,z:G.gz,back:Math.sign(G.gz),T:3.6});G.sw=2}}
+ if(G.sw===2&&!griff.overing()&&(G.swOff=(G.swOff||0)+dt)>.4){/* a moment on both feet, his hand back at his side, before he turns to walk */const sp=swapSides();G.swSp=sp;G.sw=3;griff.go([[sp.x,sp.z]],sp.ry)}
+ if(G.sw===3&&!griff.busy()){G.sw=4;G.swT=0;if(G.me)griff.setMode('idle');else{const n=G.st;griff.setMode(STN[n].mode,STF);if(n==='kneel')cardboard(G.swSp)}}
+ {const lk=G.sw<2?V(s*.2,PY+PR,G.gz):G.sw===2?V(-s*.6,.4,G.gz):V(0,PY,0);griff.lookAt(lk);griff.gazeAt&&griff.gazeAt(lk)}/* his eyes on where he's going (let go all at once, his head jumped back) */
+ if(G.me){/* your stinger comes with you, low in your right hand, and is back in the hold for the new side as you get there */const f=C.f,cp=C.p;
+  _h.set(.42,PY+.3,.12).lerp(_tp.set(cp.x+f.x*.3-f.z*.2,cp.y-.8,cp.z+f.z*.3+f.x*.2),ss(0,1.3,C.t)).lerp(_tp.set(-.42,PY+.3,-.12),ss(.75,1,C.u));const s2=1-2*ss(.3,.75,C.u);/* out of the hold to your side as you set off, into the new side's hold as you get there; its angle turns over on the way */_d.set(_h.x-s2*.52,_h.y-1.2,_h.z+s2*.3).normalize();_j.copy(_h).addScaledVector(_d,-.13);placeSting(_j.clone().addScaledVector(_d,-G.rodLen),_d,G.rodLen)}
+ else if(G.sw>=4)poseChange();else{G.swUp=(G.swUp||0)+Math.max(-dt/.8,Math.min(dt/.8,(G.sw===2||G.sw===1&&!griff.busy()?1:0)-(G.swUp||0)));swSting()}
+ swCarry();
+ if(G.sw===4&&C.u>=1&&(G.me||G.swT>=STF)){if(!G.me)freeHand();else griffHelp(2);if(PLAY.me)PLAY.me.root.visible=true;G.swC=null;G.ph='strike';G.phT=0}}
 // the end of what's built: an honest card in lineup.js's endCard style (same #endcard element and classes)
 function upNext(){let e=document.getElementById('endcard');if(!e){e=document.createElement('div');e.id='endcard';e.className='ui';document.body.appendChild(e)}
  const a=PLAY.job.amps||{},r=PLAY.job.root||{},st=r.stops||[],ties=(r.faults||[]).filter(f=>f.kind==='tie').length,fl=st.length?Math.round(100*st.reduce((s,x)=>s+(x.feather||0),0)/st.length):100;
@@ -308,7 +358,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
  if(G.fly){G.fly.f+=dt/.55;const f=Math.min(1,G.fly.f),b=V(sideSign()*1.15,.2,-.55);STUB.visible=true;STUB.position.lerpVectors(G.fly.p,b,f);STUB.position.y+=Math.sin(f*Math.PI)*.18;STUB.rotation.set(f*9,f*4,0);if(f>=1){G.fly=null;STUB.visible=false}}
  if(G.cool>0){G.cool=Math.max(0,G.cool-dt/8)}
  if(G.ph==='idle'||G.ph==='done'&&!G.leaving){arcOff();if(G.ph==='done'&&PASS.beads[0].mesh.visible&&G.cool>0)setBead(G.side,1,0);return}
- if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.gazeAt&&griff.gazeAt(null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
+ if(G.leaving){G.lt+=dt;if(G.lt>.1){G.leaving=false;PLAY.tool=null;if(PLAY.me)PLAY.me.root.visible=true;/* left mid-crossing: your body was out of sight over the steel */$('camb').style.display='';STING.visible=RODM.visible=false;if(griff){griff.reach('r',null);griff.reach('l',null);griff.gazeAt&&griff.gazeAt(null);griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);griff.setMode('idle');griff.lookAt(null);griff.go([[1.15,.9]],2.5)}}return}
  G.t+=dt;G.phT=(G.phT||0)+dt;const s=sideSign();STING.visible=true;BUCKET.visible=true;BUCKET.position.set(s*1.15,0,-s*.55);placeCan(s);
  if(G.me)griffHelps(dt);else if(G.bot!=null)bot(dt);
  const ph=phAt(G.side,G.u);
@@ -363,9 +413,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
  // ---- the clamp, then Griff goes round to the far side
  if(G.ph==='clamp'&&G.me)poseChange();
  else if(G.ph==='clamp'){poseChange();if(!G.clampOff)wbtn('Knock the clamp off',knockClamp);else wbtn(null);if(G.phT-G.yell>7){G.yell=G.phT;PLAY.say(pick(["Griff: CLAMP! Get it off, I'm waiting!","Griff: Pull the clamp! Hurry up fuck!"]),3)}}
- if(G.ph==='switch'){wbtn(null);const f=G.phT;fade.style.opacity=f<.6?f/.6:f<1.2?1:Math.max(0,1-(f-1.2)/.6);
-  if(f>=.6&&!G.swapped){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);if(G.me){griffHelp(2,true);G.cut=true}else{griffTo(2,'idle');helperTo('watch')}G.ph2=true;window.CREW_JOBS&&CREW_JOBS.side2&&CREW_JOBS.side2()/* the crew clear your end of the joint */}
-  poseWeld(arcPoint(_a),phAt(G.side,G.u));if(f>=1.8){fade.style.opacity=0;G.ph='strike';G.phT=0}}
+ if(G.ph==='switch'){wbtn(null);fade.style.opacity=0;switchFrame(dt)}
  // ---- cues on screen
  if(G.ph!=='weld'&&G.ph!=='clamp')wbtn(null);
  stepCue(t)}
@@ -410,11 +458,12 @@ function rootCam(dt,t){const s=sideSign(),P=portrait();let fov=P?72:50,hands=fal
    if(!G.fDir)G.fDir=was||_e.copy(_n).multiplyScalar(.7).add(_c.set(0,.4,-s*.8)).normalize().clone()}
   _cl.copy(G.crater);_cp.copy(G.crater).addScaledVector(G.fDir,D);_cp.y=Math.max(_cp.y,.26)}
  else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());const B=G.camB||clearDir(pts,s,P);fit(pts,_e.set(s*B[0],B[1],s*B[2]).normalize(),fov,G.camM||(P?1.45:1.2),G.camN||(P?.62:.45))}// from across the joint and above: the stub, can and glove show against the snow, clear of Griff's arm (audit finding 16)
+ else if(G.ph==='switch'&&G.swC)swCamFrame(_cp,_cl);
  else{_cp.set(s*(P?.7:.55),P?1.4:1.1,-s*(P?1.45:1.15));/* the same view on both sides: side 2 is side 1 turned half round the joint */_cl.set(s*.12,PY+(P?-.05:.02),s*.02);if(G.ph==='weld')_cl.lerp(arcPoint(_a),.3)}
  if(_cp.y<.22)_cp.y=.22;
  const k=1-Math.exp(-dt*(G.cut?30:3.2));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);LO.lookAt(_cl);cam.quaternion.slerp(LO.quaternion,k);
  if(Math.abs(cam.fov-fov)>.01){cam.fov+=(fov-cam.fov)*k;cam.updateProjectionMatrix()}
- G.handsV=hands;helperAt(_cp,_cl);S.headHidden=true;TOOL.crouch=true}
+ G.handsV=hands;if(G.ph==='switch'&&G.swC)swMe();else helperAt(_cp,_cl);S.headHidden=true;TOOL.crouch=true}
 // ---------- you on the stinger (PLAY.role 'welder', Shad 11 Dec: "you can pick if you want to be a welder or the welder helper").
 // You stand where Griff stood; he works your rod changes from across the joint: knocks the stub out, feathers the stop, hands you a
 // rod butt first, pulls the clamp at half. One welder's-eye view per rod, picked at the stop, so it holds still while the arc's on.
@@ -475,10 +524,11 @@ function meCam(dt){const s=sideSign(),P=portrait(),c=chg();
  if(!c&&G.ph!=='weld'){const k=G.side*10+G.u;if(G.wvK!==k){G.wvK=k;G.wv=weldView(G.side,Math.min(G.u,.9))}}if(!G.wv)G.wv=weldView(G.side,Math.min(G.u,.9));
  let fov=G.wv.fov,rate=3.2;_cp.copy(G.wv.p);_cl.copy(G.wv.l);
  if(c){fov=P?66:48;_cp.set(s*(P?1.05:.95),P?1.6:1.5,s*(P?1.15:1.0));_cl.set(s*.32,.8,-s*.12)}/* hood up for the change: one steady view from where you stand, your stinger, Griff and the stop all in it */
+ if(G.ph==='switch'&&G.swC){fov=P?66:48;swCamFrame(_cp,_cl)}
  if(_cp.y<.26)_cp.y=.26;
  const k=1-Math.exp(-dt*(G.cut?30:rate));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);LO.lookAt(_cl);cam.quaternion.slerp(LO.quaternion,k);
  if(Math.abs(cam.fov-fov)>.01){cam.fov+=(fov-cam.fov)*k;cam.updateProjectionMatrix()}
- helperAt(cam.position,_cl);S.headHidden=true;TOOL.crouch=true}
+ if(G.ph==='switch'&&G.swC)swMe();else helperAt(cam.position,_cl);S.headHidden=true;TOOL.crouch=true}
 // Griff's hood (Shad's Q5): up whenever the arc's off, a nod drops it just before he strikes (the strike phase), back up half a second
 // after the arc breaks (he looks at the crater first). In the welder role he's the helper: hood up
 function griffHood(dt){if(!griff||!griff.hood)return;if(G.me||G.ph==='idle'||G.ph==='done'||G.leaving){G.nod=0;griff.hood(1);return}
@@ -523,7 +573,7 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
 window.WELD={G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
  beadGeo,beadMat:()=>BMAT,runPass,pass:()=>PASS,ROOTP,ROD,arcOn:()=>arcOn,arcPoint,later};
-window.__W={sting:()=>STING,G,STN,spotOf,SMG,fh:(a,z,m)=>{FHA=a;FHZ=z;if(m!=null)AUTOM=m},put:(n,side,u)=>{/* tests: Griff in a stance at a spot on the weld */G.side=side;G.u=u;G.st=n;G.bend=G.bendA=STN[n].bend||(n==='stand'&&u>.5?.4:0);G.nx=null;G.ph='weld';const sp=spotOf(n,side);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);griff.drv.fade=1;cardboard(n==='kneel'?sp:null);freeHand();SMG.on=false},enter,hood:()=>HOOD,gh:()=>GH,finish,knockClamp,catchStub,handRod,stop,
+window.__W={sting:()=>STING,can:()=>CAN,bucket:()=>BUCKET,G,STN,spotOf,SMG,fh:(a,z,m)=>{FHA=a;FHZ=z;if(m!=null)AUTOM=m},put:(n,side,u)=>{/* tests: Griff in a stance at a spot on the weld */G.side=side;G.u=u;G.st=n;G.bend=G.bendA=STN[n].bend||(n==='stand'&&u>.5?.4:0);G.nx=null;G.ph='weld';const sp=spotOf(n,side);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);griff.drv.fade=1;cardboard(n==='kneel'?sp:null);freeHand();SMG.on=false},enter,hood:()=>HOOD,gh:()=>GH,finish,knockClamp,catchStub,handRod,stop,
  spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test
  bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m);for(const k of['__RG','__HP','__BR'])if(window[k])window[k].bot(m)},amps:window.AMPS,jobs:(window.__W&&__W.jobs)||{}};
 })();

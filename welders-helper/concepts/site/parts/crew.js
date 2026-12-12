@@ -409,7 +409,7 @@ let _tB=null;function ik2(a,b,c,target,elbow,st){_tB=null;const arm=/^upperarm/.
  // and an arm never locks dead straight (a soft bend of ~20 deg stays; the lean makes up the last centimetre)
  const at=target.clone().sub(A),mf=arm?2.53:2.8,d=Math.max(Math.min(at.length(),(la+lb)*(arm?.985:.999)),Math.sqrt(la*la+lb*lb-2*la*lb*Math.cos(Math.PI-mf))),dir=at.normalize();
  target=A.clone().addScaledVector(dir,d);
- let pole=Bp.clone().sub(A);
+ let pole=!arm&&elbow?elbow.clone():Bp.clone().sub(A);
  if(arm){const sp=a.parent&&a.parent.parent?wp(a.parent.parent):null,out=sp?A.clone().sub(sp):new T.Vector3();out.y=0;
   const p2=elbow?elbow.clone():new T.Vector3(0,-1,0).addScaledVector(out.lengthSq()>1e-8?out.normalize():out,ARM_OUT);
   p2.addScaledVector(dir,-p2.dot(dir));if(p2.lengthSq()>1e-4)pole=p2}
@@ -570,6 +570,9 @@ function setupJob(P){const c=S.clips,hand=()=>({t:new T.Vector3(),s:null,on:0,w:
  P.wsp=walkSpeed(P)*(P.w.scale||.96);
  const D=P.drv={path:[],ry:P.root.rotation.y,mode:P.w.mode||'idle',old:null,fade:1,wg:0,wt:rr(0,1),bt:{},moving:false,hands:{r:hand(),l:hand()},look:null,sitAt:null,sitFix:false,repin:false,spd:0};
  P.go=(pts,ry,o)=>{D.path=pts.map(q=>new T.Vector3(q[0],0,q[1]));if(ry!=null)D.ry=ry;D.strafe=!!(o&&o.strafe)};// strafe: short steps sideways, still facing ry
+ /* over a pipe lying along z at x=0 (Shad's Q6, no fade): o={x0,x1,z,back,T}: from x0 to x1 at z, side-on to it; see overFrame.
+    P.overing() while it runs */
+ P.over=o=>{D.path=[];D.wg=0;D.repin=true;D.ov=Object.assign({t:0,T:3},o)};P.overing=()=>!!D.ov;
  P.place=(x,z,ry)=>{P.root.position.set(x,0,z);P.root.rotation.y=ry;D.ry=ry;D.path=[];D.wg=0;D.repin=true;D.sitFix=false};
  P.setMode=(m,ft)=>{if(m!==D.mode){D.old=D.mode;D.mode=m;D.fade=0;D.fadeT=ft||.6;D.sitFix=false}};/* ft: how long the change blends, s */
  P.reach=(sd,v,o)=>{const h=D.hands[sd];h.k=o&&o.k||0;h.v=o&&o.v||0;h.tight=!!(o&&o.tight);/* o.tight: the target's already smoothed (a stinger he's carrying): track it at the speed cap, no extra easing to lag behind *//* o.k: how fast the hand takes hold or lets go (per s, default 5); o.v: glide speed, m/s */if(v){h.t.copy(v);h.on=1;h.bone=null;h.dir=o&&o.dir?(h.dir||new T.Vector3()).copy(o.dir).normalize():null;h.flat=o&&o.flat?(h.flat||new T.Vector3()).copy(o.flat).normalize():null;h.r=o&&o.r||0;h.arm=null}else if(o&&o.arm){h.on=1;h.arm=o.arm;h.f=o.f;h.flat=null;h.r=.015;/* palm onto the sleeve (at .025 it sat 3.5 cm off kneeling) */h.bone=null;if(!h.dir)h.dir=new T.Vector3();armHold(P,sd,h)}else if(o&&o.bone){/* o.bone: rest flat on that bone's joint (a knee: 'calf_l'), lifted o.up m, following it */h.on=1;h.arm=null;h.dir=null;h.r=0;h.bone=o.bone;h.bone2=o.to||null;h.bf=o.f||0;h.bup=o.up||.06;h.flat=(h.flat||new T.Vector3()).set(0,1,0);boneRest(P,h)}else{h.on=0;h.dir=null;h.flat=null;h.arm=null;h.bone=null}};/* o.arm: 'r' = hold that forearm just behind the wrist *//* o.dir: a grip on a handle running that way (pinky to index) */
@@ -597,7 +600,32 @@ function jobFrame(P,dt){const D=P.drv,r=P.root;let tw=0,moved=0;
  r.updateMatrixWorld(true);
  if(md==='sit'&&D.sitAt&&!D.sitFix&&D.fade>=1){r.position.add(D.sitAt.clone().sub(wp(P.sock.Head)));r.updateMatrixWorld(true);D.sitFix=true}
  // stopped (and settled into the stance): pin the feet where they are now
- const mv=D.wg>.01||D.path.length>0;/* a stance change on the spot keeps the feet planted (the hips dropped while they were free: feet in the snow) */if((D.moving&&!mv)||D.repin){D.repin=false;for(const f of P.feet||[]){f.p=wp(f.ft);f.q=wq(f.ft)}}D.moving=mv}
+ const mv=D.wg>.01||D.path.length>0;/* a stance change on the spot keeps the feet planted (the hips dropped while they were free: feet in the snow) */if((D.moving&&!mv)||D.repin){D.repin=false;for(const f of P.feet||[]){f.p=wp(f.ft);f.q=wq(f.ft)}}D.moving=mv
+ if(D.ov)overFrame(P,dt)}
+/* the crossing: his feet are planted targets moved along arcs over the steel (the leg solver bends the knees), the root carries his hips
+   across and a little up (sat on the pipe for a moment), he leans onto his hands; his left hand on the top here, his right is on the
+   stinger, which the weld lays on the pipe under it */
+function overFrame(P,dt){const D=P.drv,o=D.ov,r=P.root;
+ /* side-on to the pipe, facing along it (his swinging leg goes back away from the joint, o.back = +1/-1 along z); the leg on the pipe's
+    side goes first, swung back and up over the top like getting on a bike, he sits across it a moment, then the other leg the same way */
+ if(!o.f0){o.X=Math.sign(o.x1-o.x0);o.ry=o.back>0?Math.PI:0;o.near=-Math.cos(o.ry)*o.X>0?1:0;/* 0 his left on the pipe's side, 1 his right */
+  o.f0=P.feet.map(f=>f.p.clone());o.q0=P.feet.map(f=>f.q.clone());o.f1=o.f0.map(p=>new T.Vector3(p.x+o.x1-o.x0,p.y,p.z));o.top=(typeof PY!=='undefined'?PY+PR:.82)}
+ o.t+=dt;const c=Math.min(1,o.t/o.T),bz=o.back,x=o.x0*(1-ss(.1,.36,c))+o.x1*ss(.55,.9,c);
+ /* his hips: over the middle of the pipe while the first leg goes over (it comes down the far side with him sat astride, legs either
+    side of the steel, not across it), then on over as the second leg follows; up a little while they're over the top */
+ r.position.set(x,(o.up??.1)*sm(Math.max(0,Math.min(1,(.3-Math.abs(x))/.15))),o.z);r.rotation.y=o.ry;D.ry=o.ry;
+ r.updateMatrixWorld(true);
+ /* each leg a pendulum from his hip, swung back long and straight to just over hip height (any bend drops the knee into the steel: a
+    leg swung back points its knee down), carried across over the top, and down on the far side; eased out of and into its planted spot */
+ const swing=(i,a,b)=>{const e=ss(a,b,c),f=P.feet[i],sn=Math.sin(Math.PI*e),ex=ss(.3,.72,e),th=1.72*sn,hp=wp(f.th),L=.82;
+  const pend=new T.Vector3(o.f0[i].x+(o.f1[i].x-o.f0[i].x)*ex,hp.y-L*Math.cos(th),hp.z+bz*L*Math.sin(th));
+  f.p.copy(e<.5?o.f0[i]:o.f1[i]).lerp(pend,sm(Math.min(1,2*sn)));f.q.copy(o.q0[i]);f.pole=e>0&&e<1?new T.Vector3(0,-.3,-bz):null;return sn};
+ const b1=swing(o.near,.04,.46),b2=swing(1-o.near,.52,.94);
+ P.lean(.12+.45*Math.max(b1,b2));/* he tips forward as each leg goes up behind him */
+ /* the hand on the pipe's side on the top, a little ahead of him, till he's over (the other hand keeps what it has) */
+ const nh=o.near?'r':'l';if(c<.84){P.reach(nh,new T.Vector3(0,o.top+.012,o.z-bz*.2),{flat:new T.Vector3(0,1,0),k:5,v:1.2});o.hand=1}else if(o.hand){o.hand=0;P.reach(nh,null,{k:5})}/* let go while the second leg lands, so it's back at his side before he turns to walk (later, it was pulled across his belly) */
+ r.updateMatrixWorld(true);
+ if(c>=1){D.ov=null;r.position.y=0;D.repin=true;P.lean(0);for(const f of P.feet)f.pole=null}}
 // a hand to a point (eased on and off): the pipe, a clamp, a lever, the torch wand
 // eyes on the work (audit 2, Shad: "he should always be looking at the weld"): after the body and arms are posed, the upper
 // chest, neck and head turn the face straight at P.drv.gaze, within what a neck can do measured from the chest (not the feet),
@@ -728,7 +756,7 @@ function relax(P,sd){const B=P.bones,u=B['upperarm_'+sd],l=B['lowerarm_'+sd],h=B
 function lifeFrame(P,t){const DB=DBG();if(DB.includes('nolife'))return;const B=P.bones,w=P.w,crouch=P.pose&&/crouch|brace/.test(P.w.pose);
  const ax=charAxis(P,1,0,0),az=charAxis(P,0,0,1);
  const still=!w.loop&&!(P.drv&&(P.drv.moving||P.drv.mode==='sit'));
- if(still&&!DB.includes('nosway')){
+ if(still&&!DB.includes('nosway')&&!(P.drv&&P.drv.ov)){
   // weight shift: pelvis slides over one foot and back, hips tip, the spine leans back over the feet
   const s=Math.sin(t*2*Math.PI/P.sw+P.ph),s2=Math.sin(t*2*Math.PI/(P.sw*1.7)+P.ph*2);
   const amp=crouch?.012:.028,pel=B.pelvis,wpel=wp(pel).addScaledVector(ax,s*amp).addScaledVector(az,(crouch?.012:.006)*s2).add(new T.Vector3(0,-Math.abs(s)*(crouch?0:.008),0));
@@ -746,7 +774,7 @@ function lifeFrame(P,t){const DB=DBG();if(DB.includes('nolife'))return;const B=P
  if(P.drv){const D=P.drv;D.kw=(D.kw||0)+capV((D.mode==='kneel'?1:0)-(D.kw||0),.65*(P.dtl||.033));/* a steady 1.5 s down onto the knee (smoothed at both ends below), not a drop */if(D.kw<.002)D.kw=0;
   if(D.kw){const pel=B.pelvis,w=wp(pel),ex=Math.max(0,w.y-KNEEL_HIP)*sm(D.kw);if(ex>.002){w.y-=ex;pel.position.copy(pel.parent.worldToLocal(w));pel.updateMatrixWorld(true)}}}
  if(P.drv)leanFrame(P);
- if(still&&!DB.includes('noik'))for(const f of P.feet){ik2(f.th,f.ca,f.ft,f.p);setWorldQ(f.ft,f.q)}
+ if(still&&!DB.includes('noik'))for(const f of P.feet){ik2(f.th,f.ca,f.ft,f.p,f.pole);setWorldQ(f.ft,f.q)}
  if(P.drv&&P.drv.kw&&still)kneelLeg(P,sm(P.drv.kw));
  if(P.drv&&P.drv.gaze)gaze(P);/* pose fix: the chest turns to the work first, then the arms are solved from where the shoulders are (solved before, the chest's turn carried the hands 2-5 cm off what they held) */
  if(P.drv)handsFrame(P);else if(!P.w.loop&&!P.pose&&!P.me){relax(P,'l');relax(P,'r')}
