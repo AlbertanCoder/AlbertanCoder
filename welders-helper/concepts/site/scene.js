@@ -429,7 +429,9 @@ function sun(){SUN=new T.DirectionalLight(0xffdcb0,DAY?+(QS.get('sun')||15):0);c
 // Each piece can be replaced by a file in parts/ that sets PARTS.<name> (same name as the built-in function); STEPS gets per-frame functions (dt,t).
 const P_=n=>PARTS[n]||{oldSky,ground,snowFence,theLine,hoarding,rig,sideboom,lightTower,farCrews,farRig,snow,crew,stepCrew,stepSnow}[n];
 async function boot(){
- P_('oldSky')();
+ /* window.BTEST (play.html, ?mode=btest): the B pressure test. A welding test booth in a shop (parts/booth.js) is built instead of the
+    right-of-way: no sky, snow, line, trucks, sideboom, tower or far crews; parts/crew.js builds only Griff and the examiner */
+ if(!window.BTEST)P_('oldSky')();
  M.weaveN=tex('denim_fabric_03_nor',[6,4]);
  M.coat=pbr('green_metal_rust',[2,12],{color:0xa9b8a2,roughness:.62,metalness:.05});
  // audit 2: the cutback is plain grey mill scale; 'metal_plate' is diamond tread plate, which read as a truck deck right next to the joint
@@ -458,8 +460,9 @@ async function boot(){
  M.sling=new T.MeshStandardMaterial({color:0x8fcf2a,roughness:.75});
  M.tower=new T.MeshStandardMaterial({color:0xdedbd2,roughness:.5,metalness:.2});M.mast=new T.MeshStandardMaterial({color:0x9aa0a6,roughness:.4,metalness:.7});
  for(const m of[M.paint,M.yellow,M.welder,M.cw2,M.tower])grime(m);
- for(const n of['ground','snowFence','theLine','hoarding','rig','sideboom','lightTower','farCrews','farRig','snow'])try{P_(n)()}catch(e){if(n==='farRig')console.error('farRig',e);else throw e}
- if(PARTS.night)PARTS.night();
+ if(window.BTEST)PARTS.booth();/* the booth also stands in for the hoarding's light and the arc, tower and rig sprites that step() drives */
+ else for(const n of['ground','snowFence','theLine','hoarding','rig','sideboom','lightTower','farCrews','farRig','snow'])try{P_(n)()}catch(e){if(n==='farRig')console.error('farRig',e);else throw e}
+ if(PARTS.night&&!window.BTEST)PARTS.night();
  scene.add(DAY?new T.HemisphereLight(0xc4d6f2,0xe8ecf2,+(QS.get('hemi')||.6)):new T.HemisphereLight(0x3a4660,0x1c1a18,.08));// by day: blue sky above, light thrown back off the snow below
  sun();
  try{await P_('crew')()}catch(e){console.error('crew',e)}

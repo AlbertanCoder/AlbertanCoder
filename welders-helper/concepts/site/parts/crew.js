@@ -38,10 +38,18 @@ const JOB_=[
 // the play page can stand Griff aside (no arc yet): GRIFF_WAIT={at:[x,z],ry}. There you signal the sideboom yourself, so the stills'
 // spotter stays home; phones skip the far-off people (each one is about 20 draw calls)
 const ME_GRIFF=()=>!!(window.PLAY&&PLAY.welder&&PLAY.welder());// who's under your thumb: Griff in the welder role, the helper otherwise
+/* the B test (window.BTEST, parts/booth.js): indoors in a test shop, only Griff (you) and the examiner. The examiner's made up (no real person, no name tag, no
+   logos): a Safety Codes Officer in a plain white hard hat, safety glasses, a navy jacket over grey work pants, bare face and hands. Options
+   only he uses: jacket (torso and sleeves colour), bare (his own face and hands, no balaclava or gloves), plainHat (no stickers or band).
+   Indoors nobody gets frost on their shoulders or breath in the air (INDOOR). booth.js stands him outside the curtains with a clipboard. */
+const INDOOR=!!window.BTEST;
+const EXAMINER={id:'examiner',job:1,scale:.99,at:[1.85,.4],ry:-Math.PI/2,cov:0x4a4d52,jacket:0x1b2742,hat:0xf3f2ec,head:'bare',bare:1,plainHat:1,boot:0x2b2420,knit:0x1b2742,glove:0xb98a6c};
 const WHO=WHO_.concat(window.PLAY?JOB_:[]).filter(w=>!(window.PLAY&&w.id==='spotter')&&!(window.LOW_GFX&&/^(walker|talk1|talk2|rusty|tanner)$/.test(w.id)))
  .map(w=>w.id==='griff'&&window.GRIFF_WAIT?Object.assign({},w,{pose:null,clip:'Idle_Loop',t0:.9,at:GRIFF_WAIT.at,ry:GRIFF_WAIT.ry,look:'helper',job:1}):w)
  /* the welder role (Shad 12 Dec): you're Griff, and the helper's a crew hand the game runs, waiting by the joint he's prepped */
- .map(w=>w.id==='helper'&&ME_GRIFF()?Object.assign({},w,{pose:null,clip:'Idle_Loop',t0:.4,at:[.8,-1.05],ry:Math.atan2(.1-.8,1.05),look:null,job:1})/* on his own side of the joint, by the rod can: Griff's spot is the other side */:w);
+ .map(w=>w.id==='helper'&&ME_GRIFF()?Object.assign({},w,{pose:null,clip:'Idle_Loop',t0:.4,at:[.8,-1.05],ry:Math.atan2(.1-.8,1.05),look:null,job:1})/* on his own side of the joint, by the rod can: Griff's spot is the other side */:w)
+ /* the B test: Griff as he's built for the welder role (the weld code poses him as you) and the examiner; nobody else */
+ .filter(w=>!window.BTEST||w.id==='griff').concat(window.BTEST?[EXAMINER]:[]);
 
 // the eye slot of the balaclava, in head-socket metres (x his left, y up, z forward; origin at the head bone in the bind pose)
 const SLOT={y:.1,w:.061,h:.027};
@@ -93,7 +101,7 @@ vec3 tri(sampler2D t,vec3 p,vec3 n,float s){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w
 function crewMat(P){const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,normalMap:S.tex.canN,normalScale:new T.Vector2(1,1)});
  m.customProgramCacheKey=()=>'crew-v4';
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tSkin:{value:S.tex.skin},tCanD:{value:S.tex.canD},tLeaD:{value:S.tex.leaD},tLeaN:{value:S.tex.leaN},tGlD:{value:S.tex.glD},
-   uTape:P.uTape,uVest:P.uVest,uLP:P.uLP,uLC:P.uLC,uHasVest:{value:P.w.vest!=null?1:0},uFrost:{value:P.w.head==='hood'?0:.32},uLth:{value:P.w.lth!=null?1:0}});
+   uTape:P.uTape,uVest:P.uVest,uLP:P.uLP,uLC:P.uLC,uHasVest:{value:P.w.vest!=null?1:0},uFrost:{value:P.w.head==='hood'||INDOOR?0:.32},uLth:{value:P.w.lth!=null?1:0}});
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float puff;attribute vec4 ka;attribute vec2 kb,kc;varying vec4 vKa;varying vec2 vKb,vKc;varying vec3 vB,vBN;varying vec2 vUv0;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normalize(normal)*puff;vB=position;vBN=normal;vKa=ka;vKb=kb;vKc=kc;vUv0=uv;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+FS_PARS)
@@ -149,14 +157,17 @@ function dress(root,w,P){let body=null;
   const n=BN[bi].name,x=Pp.getX(i),y=Pp.getY(i),z=Pp.getZ(i),ax=Math.abs(x);let c=cov,p=.026,k=[0,0,0,0,0,0],hide=0,gl=0;// tape vest leather skin knit boot
   const arm=/upperarm|lowerarm/.test(n),torso=/spine|clavicle/.test(n)||(n==='pelvis'&&y>.97);
   if(n==='Head'){v.set(x,y,z).sub(hb);// the shell covers the head; skin shows only round the eyes (a margin under the rim)
-   if(v.z>.02&&slotD(v.x*.82,SLOT.y+(v.y-SLOT.y)*.66)<1){c=white;p=0;k=[0,0,0,1,0,0]}else{hide=1;p=0}}
-  else if(n==='neck_01'){if(y<1.548)p=.032;else{c=knit;p=.009;k[4]=1}}// the coverall's stand-up collar, the balaclava's neck
+   if(w.bare){c=v.y>.155||v.y>.1&&v.z<.05||v.y>.02&&v.z<-.03?C(0x5e5249):white;p=0;k=[0,0,0,1,0,0]}/* bare (the B test's examiner, indoors): his own face, no balaclava, short hair under the hat */
+   else if(v.z>.02&&slotD(v.x*.82,SLOT.y+(v.y-SLOT.y)*.66)<1){c=white;p=0;k=[0,0,0,1,0,0]}else{hide=1;p=0}}
+  else if(n==='neck_01'){if(y<1.548)p=.032;else if(w.bare){c=white;p=0;k=[0,0,0,1,0,0]}else{c=knit;p=.009;k[4]=1}}// the coverall's stand-up collar, the balaclava's neck
+  else if(w.bare&&/hand|index|middle|ring|pinky|thumb/.test(n)){c=white;p=.0015;k=[0,0,0,1,0,0]}/* bare hands */
   else if(/hand|index|middle|ring|pinky|thumb/.test(n)){c=glv;p=(/hand/.test(n)?.0062:.0042)*(w.gauntlet?1.2:1);gl=1;
    // a crease where two finger bones share the vertex about equally (the knuckles of the glove)
    const ws=[0,1,2,3].map(q=>[SW['get'+'XYZW'[q]](i),BN[SI['get'+'XYZW'[q]](i)].name]).sort((a,b)=>b[0]-a[0]);if(/index|middle|ring|pinky|thumb/.test(ws[1][1])&&ws[1][0]>.05)gl+=Math.max(0,1-Math.abs(ws[0][0]-ws[1][0])*2.2)}
   else if(/foot|ball/.test(n)||(/calf/.test(n)&&y<.17)){c=boot;p=.017+(y<.035?.008:0);k[5]=1}
   else{p=arm?.024:torso?.032:.028;cloth[i]=1;
    if(n.startsWith('lowerarm'))p*=1-.62*ss(w.gauntlet?.5:.63,w.gauntlet?.6:.68,ax);// the sleeve tucks into the glove's cuff
+   if(w.jacket!=null&&(torso||arm))c=C(w.jacket);/* a jacket over the work pants (the examiner) */
    if(lth&&(torso||arm)){c=lth;p=.03*(n.startsWith('lowerarm')?1-.6*ss(.5,.6,ax):1);k[2]=1}
    else if(vest&&torso&&ax<.19&&y<1.53){c=vest;p=.04;k[1]=1}}
   col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;puff[i]=p;ka.set(k.slice(0,4),i*4);kb.set(k.slice(4),i*2);kc[i*2]=hide;kc[i*2+1]=gl}
@@ -263,18 +274,18 @@ function hatTex(colr,stk){return canvasTex(256,128,(g,w,h)=>{g.fillStyle='#'+new
   if(s[6]){g.fillStyle=s[6];g.fillRect(-s[4]*h*.6,-s[4]*h*.15,s[4]*h*1.2,s[4]*h*.3);if(s[5])g.fillRect(-s[4]*h*.15,-s[4]*h*.6,s[4]*h*.3,s[4]*h*1.2)}g.restore()}
  for(let i=0;i<220;i++){g.fillStyle=`rgba(${rr(0,1)<.5?'0,0,0':'255,255,255'},${rr(.02,.08)})`;g.fillRect(rr(0,w),rr(0,h),rr(1,6),rr(1,2))}// scuffs
  g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,h*.9,w,h*.1)})}
-function hardHat(colr,i){const g=new T.Group();
- const stk=[[.25,.62,.2,'#2e8b3a',.11,1,'#f4f4f4'],[.45,.7,-.3,'#1d1d1d',.1,0,'#e8c21a'],[.62,.55,.1,'#c81e1e',.09,0,'#f4f4f4'],[.9,.66,.4,'#2a4fae',.1,1],[.08,.72,-.2,'#f4f4f4',.08,0,'#c81e1e']].filter((s,j)=>(j+i)%5<3+i%2);
+function hardHat(colr,i,plain){const g=new T.Group();
+ const stk=plain?[]:[[.25,.62,.2,'#2e8b3a',.11,1,'#f4f4f4'],[.45,.7,-.3,'#1d1d1d',.1,0,'#e8c21a'],[.62,.55,.1,'#c81e1e',.09,0,'#f4f4f4'],[.9,.66,.4,'#2a4fae',.1,1],[.08,.72,-.2,'#f4f4f4',.08,0,'#c81e1e']].filter((s,j)=>(j+i)%5<3+i%2);
  const m=std(0xffffff,{roughness:.38,map:hatTex(colr,stk)});m.map.encoding=T.sRGBEncoding;
  const d=addM(new T.SphereGeometry(.125,28,12,0,Math.PI*2,0,Math.PI/2),m,0,0,0,g);d.scale.set(.95,.95,1.13);
  const rg=new T.TorusGeometry(.124,.008,6,24,Math.PI*.8);rg.rotateZ(Math.PI*.1);rg.rotateY(Math.PI/2);addM(rg,m,0,0,0,g).scale.set(1,.96,1.13);
  const rim=addM(new T.CylinderGeometry(.128,.132,.012,28),m,0,.003,0,g);rim.scale.set(.97,1,1.15);
  const pk=addM(new T.CylinderGeometry(.12,.125,.01,20,1,false,-Math.PI*.42,Math.PI*.84),m,0,.002,.03,g);pk.scale.set(1,1,1.32);pk.rotation.x=.12;
  addM(new T.CircleGeometry(.118,20),std(0x121212,{roughness:.9,side:T.DoubleSide}),0,-.002,0,g).rotation.x=Math.PI/2;
- if(i%2===0){const st=addM(new T.CylinderGeometry(.1205,.1205,.018,28,1,true),std(0xcfd2d0,{roughness:.3,metalness:.3}),0,.03,0,g);st.scale.set(.95,1,1.13)}// a reflective band
+ if(i%2===0&&!plain){const st=addM(new T.CylinderGeometry(.1205,.1205,.018,28,1,true),std(0xcfd2d0,{roughness:.3,metalness:.3}),0,.03,0,g);st.scale.set(.95,1,1.13)}// a reflective band
  return g}
 // wrap safety glasses: two clear lenses on a cylinder round the face, a brow bar and short arms
-function glasses(hg){const R=.094,zc=.036,y0=SLOT.y,bend=(geo,dz)=>{const a=geo.attributes.position;for(let i=0;i<a.count;i++){const s=a.getX(i),th=s/R;a.setXYZ(i,Math.sin(th)*(R+dz),a.getY(i)+y0,zc+Math.cos(th)*(R+dz))}geo.computeVertexNormals();return geo};
+function glasses(hg,dy=0){const R=.094,zc=.036,y0=SLOT.y+dy,bend=(geo,dz)=>{const a=geo.attributes.position;for(let i=0;i<a.count;i++){const s=a.getX(i),th=s/R;a.setXYZ(i,Math.sin(th)*(R+dz),a.getY(i)+y0,zc+Math.cos(th)*(R+dz))}geo.computeVertexNormals();return geo};
  const lens=new T.Shape();lens.moveTo(-.076,.016);lens.quadraticCurveTo(-.078,-.014,-.055,-.021);lens.quadraticCurveTo(-.02,-.024,-.011,-.006);lens.quadraticCurveTo(0,.003,.011,-.006);
  lens.quadraticCurveTo(.02,-.024,.055,-.021);lens.quadraticCurveTo(.078,-.014,.076,.016);lens.quadraticCurveTo(0,.026,-.076,.016);
  const lg=bend(new T.ShapeGeometry(lens,12),.0);
@@ -285,10 +296,11 @@ function glasses(hg){const R=.094,zc=.036,y0=SLOT.y,bend=(geo,dz)=>{const a=geo.
  for(const sd of[-1,1]){const th=.079/R,A=new T.Vector3(sd*Math.sin(th)*R,0,zc+Math.cos(th)*R),B=new T.Vector3(sd*.102,0,-.03),d=B.clone().sub(A);
   const arm=addM(new T.BoxGeometry(.0045,.009,d.length()),fm,(A.x+B.x)/2,y0+.017,(A.z+B.z)/2,hg);arm.rotation.y=Math.atan2(d.x,d.z)}}
 function headgear(P,w){const s=P.sock.Head,hg=new T.Group();s.add(hg);P.hg=hg;
- shell(P,w);
+ if(!w.bare)shell(P,w);/* bare: no balaclava shell, his own face shows */
  if(w.head==='hood'){glasses(hg);pipelinerHood(P,w,hg);return}/* safety glasses under the hood, like every pipeliner */
- glasses(hg);
- const hat=hardHat(w.hat,P.i);hat.position.set(0,.148,.016);hat.rotation.x=-.06;hg.add(hat);
+ glasses(hg,w.bare?-.012:0);/* a bare face's eyes sit a little lower than the balaclava's slot */
+ const hat=hardHat(w.hat,P.i,w.plainHat);hat.position.set(0,.148,.016);hat.rotation.x=-.06;hg.add(hat);
+ if(w.head==='bare')return;/* just the hard hat and glasses: no liner or toque indoors */
  if(w.head==='liner'){// winter liner: quilted flaps hanging from the hat round the ears and the back of the neck
   const lm=std(w.liner,{roughness:1,side:T.DoubleSide,normalMap:S.tex.canN});
   const l=addM(new T.CylinderGeometry(.113,.106,.15,26,4,true,Math.PI*.3,Math.PI*1.4),lm,0,.07,-.004,hg);l.scale.set(1,1,1.08);
@@ -493,7 +505,7 @@ async function makePerson(gltf,w,i){
  root.traverse(o=>{if(o.isBone)P.bones[o.name]=o});root.updateMatrixWorld(true);
  for(const n of['Head','hand_r','hand_l','lowerarm_r','lowerarm_l']){const b=P.bones[n],s=new T.Object3D();s.quaternion.copy(wq(b).invert());b.add(s);P.sock[n]=s}
  root.updateMatrixWorld(true);
- dress(root,w,P);hinges(P);headgear(P,w);cuffs(P,w);mergeByMat(P.hg);for(const c of P.hg.children)if(c.isGroup)mergeByMat(c);
+ dress(root,w,P);hinges(P);headgear(P,w);if(!w.bare)cuffs(P,w);mergeByMat(P.hg);for(const c of P.hg.children)if(c.isGroup)mergeByMat(c);
  root.scale.setScalar(w.scale||.96);scene.add(root);
  const pose=w.pose&&S.poses[w.pose];P.pose=pose;
  const clipName=pose?pose.clip:(w.clip||'Idle_Loop');P.act=sampler(P,S.clips[clipName]);P.t0=pose?pose.t:(w.t0||0);P.dur=S.clips[clipName].duration;
@@ -900,6 +912,6 @@ PARTS.stepCrew=function(dt){simT+=dt;const t=simT;cam.updateMatrixWorld();
   if(P.lens)P.lens.emissiveIntensity=arcK*.3;
   if(P.lead&&!P.leadDone){P.layLead();P.leadDone=true}
   const bp=P.breath;if(P.lastB!=null&&P.lastB<.5&&bp>=.5){P.puffN=3;P.puffT=0}// exhale starts as the chest falls
-  if(P.puffN>0){P.puffT-=dt;if(P.puffT<=0){spawnPuff(P);P.puffN--;P.puffT=.14}}P.lastB=bp}
+  if(P.puffN>0&&!INDOOR){P.puffT-=dt;if(P.puffT<=0){spawnPuff(P);P.puffN--;P.puffT=.14}}P.lastB=bp}
  stepPuffs(dt)};
 })();
