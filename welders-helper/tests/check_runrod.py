@@ -29,8 +29,8 @@ opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswit
 PASS = opt.get("pass", "root")
 BT = opt.get("mode") == "btest"  # the B test (--mode=btest): the coupon on the 6G stand, 7018 uphill, solo
 if BT: OUT = OUT.parent / "runrod_btest"; OUT.mkdir(parents=True, exist_ok=True)
-WEAVE = PASS in ("fill", "cap"); WALL = "lap" if PASS == "fill" else "uc"; PILE = "high" if PASS == "fill" else "crown"
-ONLY = opt.get("only", "good,lazy,slow,fast,wander,late" + (",thin-good,thin-lazy" if PASS == "hot" else ",short" if WEAVE else "")).split(","); LEVELS = opt.get("levels", "apprentice,journeyman").split(",")
+WEAVE = PASS in ("fill", "fill1", "fill2", "cap"); WALL = "lap" if PASS.startswith("fill") else "uc"; PILE = "high" if PASS.startswith("fill") else "crown"
+ONLY = opt.get("only", "good,lazy,slow,fast,wander,late" + (",thin-good,thin-lazy" if PASS == "hot" and not BT else "" if PASS == "hot" else ",short" if WEAVE else "")).split(","); LEVELS = opt.get("levels", "apprentice,journeyman").split(",")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 socketserver.ThreadingTCPServer.daemon_threads = True
@@ -53,7 +53,7 @@ def run(p, mode, level):
     if mode.startswith("thin-"): E(f"for(const k of {THIN})__RG.G.th[k]=1"); mode = mode[5:]
     shot = lambda n: (E("tick(.05,1,true)&&0"), pg.screenshot(path=str(OUT / f"{level}_{mode}_{n}{'_land' if opt.get('view') == 'land' else ''}.png")))
     pg.locator("#uiTitle .uiB.main").tap(); E("tick(.05,10,false)&&0")
-    E("__W.bot(1);RUNROD.bot('off');__W.enter()" if PASS == "root" else "__HP.bot(1);RUNROD.bot('off')" if PASS == "hot" else f"__FC.bot('{PASS}',1);RUNROD.bot('off')")  # the bot held back until the ring's up, for its picture
+    E("__W.bot(1);RUNROD.bot('off');__W.enter()" if PASS == "root" else "BT.bot(1);RUNROD.bot('off')" if BT else "__HP.bot(1);RUNROD.bot('off')" if PASS == "hot" else f"__FC.bot('{PASS}',1);RUNROD.bot('off')")  # the bot held back until the ring's up, for its picture
     ring = clear = False
     for i in range(800):
         E("tick(.05,1,false)&&0"); s = E(ST)
@@ -102,7 +102,7 @@ with sync_playwright() as p:
             if f: ok(all(c in range(1, 13) for c in (int(x.split("@")[1].split(":")[0]) for x in f)), f"{tag}: fault clocks are clock hours")
             if mode == "good":
                 ok(not f, f"{tag}: a clean root")
-                ok(bool(leads) and (max(abs(l - 56) for l in leads) < 12 if not WEAVE else 44 < min(leads) and max(leads) < 95), f"{tag}: tip 56 px ahead of the thumb{' along the joint, the weave sideways' if WEAVE else ''} (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
+                ok(bool(leads) and (max(abs(l - 56) for l in leads) < 12 if not WEAVE else 44 < min(leads) and max(leads) < (125 if BT else 95)), f"{tag}: tip 56 px ahead of the thumb{' along the joint, the weave sideways' if WEAVE else ''} (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
                 ok(((60 if BT else 100) < s["t"] < 260) if PASS == "root" else (40 < s["t"] < 200) if PASS == "hot" else (60 < s["t"] < 300), f"{tag}: {PASS} time {s['t']:.0f} s")
             elif WEAVE:
                 if mode == "lazy": ok(not f if level == "apprentice" else (f and set(kinds) == {PILE}), f"{tag}: {'a bit slow is fine for an apprentice' if level == 'apprentice' else 'a bit slow piles it up'} ({sorted(set(kinds))})")

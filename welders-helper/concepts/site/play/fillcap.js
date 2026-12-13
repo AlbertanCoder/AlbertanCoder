@@ -22,13 +22,14 @@ const PLAY=window.PLAY,Q=new URLSearchParams(location.search);
 const WT=window.BTEST?.01097:.00635,LAND=.0016,TB=Math.tan((window.BTEST?37.5:30)*Math.PI/180),/* the B test coupon: 6" schedule 80, 37.5 deg bevels */DEEP=WT-LAND;// the bevel (play/buff.js): 1/4 inch wall, 1/16 land, 30 degrees
 // base: how far the toes sit under the pipe's outside; crown: the bead's height over its toes (fill) or over the pipe (cap);
 // over: past the wall at the toes (fill, hidden in the steel) or past the bevel edge (cap); rip: ripple spacing along the joint
-const P={fill:{base:.0008,crown:.0012,over:.0003,rip:.0034,chev:.8,pw:.8},cap:{base:.0005,crown:.0010,over:.0015,rip:.0022,chev:1.6,pw:.55}};
+const P=window.BTEST?{/* the coupon's 11 mm wall: two fills, then the cap */fill1:{base:.0045,crown:.0022,over:.0003,rip:.0034,chev:.8,pw:.8},fill2:{base:.0021,crown:.0017,over:.0003,rip:.0034,chev:.8,pw:.8},
+ cap:{base:.0005,crown:.0012,over:.0015,rip:.0022,chev:1.6,pw:.55}}:{fill:{base:.0008,crown:.0012,over:.0003,rip:.0034,chev:.8,pw:.8},cap:{base:.0005,crown:.0010,over:.0015,rip:.0022,chev:1.6,pw:.55}};
 const K={},M=7;let built=false,SEED=null,pending=null;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const gapM=ph=>{const F=window.__F;let g=F&&F.gapAt?F.gapAt(ph):1.6;if(!(g>.2&&g<6))g=1.6;return g/1000};
+const gapM=ph=>{const F=window.__F;let g=window.BT&&BT.gapAt?BT.gapAt(ph):F&&F.gapAt?F.gapAt(ph):1.6;if(!(g>.2&&g<6))g=1.6;return g/1000};
 function dims(name,side,i){const W=window.WELD,p=P[name],ph=W.phAt(side,i/W.N),g=gapM(ph);
- const hw=name==='fill'?g/2+(DEEP-p.base)*TB+p.over:g/2+DEEP*TB+p.over;
- return{c:-g/2,hw,rb:PR-p.base,h:name==='fill'?p.crown:p.base+p.crown,ph}}
+ const fl=name!=='cap',hw=fl?g/2+(DEEP-p.base)*TB+p.over:g/2+DEEP*TB+p.over;
+ return{c:window.BTEST?0/* the coupon's gap sits on z 0 */:-g/2,hw,rb:PR-p.base,h:fl?p.crown:p.base+p.crown,ph}}
 // one point across: the crown fuller than a half-ellipse (sin^pw: the cap flatter on top, wetting in at its toes), the ripples' middles lag behind their edges, so each one points back up the joint the way the puddle's tail froze (chev)
 function shape(name,side,i,o={}){const W=window.WELD,k=K[name];if(!k)return;const B=k.B[side-1],p=P[name],D=dims(name,side,i);
  const fw=clamp(o.w??1,.3,1.6),fh=clamp(o.h??1,.15,2.2),c=D.c+(o.off||0),hw=D.hw*fw,h=D.h*fh,sn=Math.sin(D.ph),cs=Math.cos(D.ph);
@@ -54,15 +55,15 @@ function show(name,o={}){const W=window.WELD,k=K[name];if(!k)return;const wv={sh
    shape(name,s,i,{w:wv*(1+.035*n),h:sp*(1+.06*n),off:(o.off||0)+.00012*n})}}
  normals(name);paint(name,()=>o.slag??0);for(const B of k.B){B.mesh.visible=true;B.g.setDrawRange(0,W.N*36)}}
 function build(){const W=window.WELD;if(!W||!W.beadMat()||built)return;const gm=W.GLOW[0].material;
- for(const name of['fill','cap']){const p=P[name],k=K[name]={B:[],L:[],u:[[],[]],last:[-1,-1],dirty:false};
+ for(const name of Object.keys(P)){const p=P[name],k=K[name]={B:[],L:[],u:[[],[]],last:[-1,-1],dirty:false};
   for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-p.base,h:p.crown,w:.003});B.mesh=new THREE.Mesh(B.g,W.beadMat());B.mesh.visible=false;B.mesh.renderOrder=1;WELD.jf().add(B.mesh);
    const L=new THREE.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;WELD.jf().add(L);k.B.push(B);k.L.push(L)}}
- SEED=new Float32Array(K.fill.B[0].g.attributes.position.count);for(let i=0;i<SEED.length;i++)SEED[i]=Math.random();
+ SEED=new Float32Array(K[Object.keys(P)[0]].B[0].g.attributes.position.count);for(let i=0;i<SEED.length;i++)SEED[i]=Math.random();
  built=true;reset();STEPS.push(step);
  for(const n of['fill','cap'])if(PLAY.before(n)){JS[n].ph='done';JS[n].skip=true;PLAY.job[n]={skipped:true,faults:[],repairs:[],line:''}}
  const sh=Q.get('show');if(sh==='fill'||sh==='cap')pending={name:sh,o:{weave:Q.get('weave')||'good',speed:Q.get('speed')||'good'}}}
 // once a frame: normals after the thumb code's shape() calls; a ?show= pass waits for the first frame (the fit-up sets the gap after this file's build)
-function step(dt){jobs(dt||0);if(pending){const p=pending;pending=null;if(p.name==='cap')show('fill');show(p.name,p.o)}for(const n in K)if(K[n].dirty)normals(n)}
+function step(dt){if(!window.BTEST)jobs(dt||0);/* the B test runs its own passes (play/btest.js) */if(pending){const p=pending;pending=null;if(p.name==='cap')show('fill');show(p.name,p.o)}for(const n in K)if(K[n].dirty)normals(n)}
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('fillcap',e)}};
 // ---------- the jobs (Shad 12 Dec: "run the root/bead, hot pass, fill and cap"): after the hot pass is brushed, the fill; after the fill is
 // brushed, the cap. Each: dial the amps on the truck, then run it at the joint. In the welder role you run them with your thumb and weave
