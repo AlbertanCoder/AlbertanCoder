@@ -19,7 +19,11 @@ function frame(){const W=window.WELD;if(!W)return;const J=joint();W.setFrame(J.p
  W.kit=(can,bucket,s)=>{const J=joint(),O=window.BOOTH&&BOOTH.oven;can.rotation.set(0,0,0);
   if(O&&O.mouth){can.position.copy(O.mouth()).sub(V(0,0,.21));can.visible=false}else can.position.set(J.pos.x+s*.45,J.pos.y-.25,J.pos.z-.21);
   bucket.position.set(J.pos.x+s*.5,0,J.pos.z+.3);return true}}
-const st0=PLAY.start;PLAY.start=function(){st0();try{frame()}catch(e){console.error('btest',e)}};
+// the pipeline's open pipe ends (thaw, buff, land) and its bore are built at the old joint, which is where the coupon hangs: out of the scene
+function clearPipe(){const B=window.BOOTH,J=joint().pos,keep=new Set([B&&B.group,window.WELD&&WELD.jf()]),box=new THREE.Box3();
+ for(const o of scene.children.slice())if(o.isMesh&&!keep.has(o)&&o.geometry&&/^(Lathe|Cylinder)Geometry$/.test(o.geometry.type)&&box.setFromObject(o).distanceToPoint(J)<.6)scene.remove(o)}
+let first=true;function step(){if(first){first=false;try{clearPipe()}catch(e){console.error('btest',e)}}}
+const st0=PLAY.start;PLAY.start=function(){st0();try{frame();STEPS.push(step)}catch(e){console.error('btest',e)}};
 // the coupon's root gap round the joint, mm at each clock hour: set with a 3/32 rod stub (3/32 = 2.4 mm until the prep's in)
 const gaps=Array(12).fill(2.4);
 window.BT={frame,joint,gaps,gapSeen:()=>gaps.slice()};
