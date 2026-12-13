@@ -9,7 +9,7 @@ const PLAY=window.PLAY,S=PLAY.state,V=(x,y,z)=>new THREE.Vector3(x,y,z);
 // your thumb (play/runrod.js), side 1 then side 2, 6 up to 12. The root's a 3/32 rod; the rest are 1/8, so the amps go up after it.
 const PASSES={hot:{t:'Run the hot pass',done:'Hot pass in',want:115,rods:2.4,heat:1.15},fill1:{t:'Run the first fill',done:'First fill in',want:120,rods:2.4,heat:1.25},
  fill2:{t:'Run the second fill',done:'Second fill in',want:120,rods:2.4,heat:1.25},cap:{t:'Run the cap',done:'Cap in',want:115,rods:2.6,heat:1.2}};
-const SEQ=['root','hot','fill1','fill2','cap'];
+const PASSN=['root','hot','fill1','fill2','cap'],SEQ=PASSN.flatMap(n=>[n,'clean_'+n]);/* chip and brush after every pass (play/btchip.js) */
 // the test's jobs in order, changed in place (everything holds on to PLAY.JOBS); ?at= starts part way as on the pipeline
 PLAY.JOBS.splice(0,PLAY.JOBS.length,...SEQ);
 PLAY.at=new URLSearchParams(location.search).get('at')||'root';PLAY.griffStart=false;
@@ -44,10 +44,10 @@ function end(n,r){const f=r.faults.map(x=>({clock:x.clock,kind:x.kind,why:x.why}
  const res={faults:f,repairs:r.repairs||[],rods:r.stops.length,time:r.time,line,ban:f.length?`${f.length} spot${f.length>1?'s':''} the bends could find`:'clean, both sides'};
  PLAY.job[n]=res;if(n!=='hot')FILLCAP.paint(n,()=>1);setTimeout(()=>PLAY.say(line,4),400)}
 // a start part way (?at=): the passes before it are in, brushed
-function skipTo(){const i=SEQ.indexOf(PLAY.at);for(let k=1;k<i;k++){const n=SEQ[k];JS[n].ph='done';PLAY.job[n]={skipped:true,faults:[],repairs:[],line:''};
+function skipTo(){const i=SEQ.indexOf(PLAY.at);for(let k=1;k<i;k++){const n=SEQ[k];if(n.startsWith('clean_')){PLAY.job[n]={skipped:true,slagLeft:[],left:null,time:0,line:''};continue}JS[n].ph='done';PLAY.job[n]={skipped:true,faults:[],repairs:[],line:''};
   if(n==='hot'){for(const B of hotBeads().beads){B.mesh.visible=true;B.g.setDrawRange(0,WELD.N*36)}}else{FILLCAP.show(n);FILLCAP.paint(n,()=>0)}}}
 // each pass is a job: the orange button when it's next, and its card (play/ui.js reads __W.jobs)
-for(const n of SEQ)PLAY.ACTS.unshift({label:()=>n==='root'?'Run the root':PASSES[n].t,
+for(const n of PASSN)PLAY.ACTS.unshift({label:()=>n==='root'?'Run the root':PASSES[n].t,
  can:()=>!!window.WELD&&PLAY.ready(n)&&!PLAY.job[n]&&(n==='root'?WELD.G.ph==='idle':JS[n].ph==='idle')&&!PLAY.tool&&!S.busy,run:()=>n==='root'?__W.enter():run(n)});
 function jobs(){const W_=window.__W;if(!W_)return;W_.jobs=W_.jobs||{};
  for(const n in PASSES)W_.jobs[n]={title:PASSES[n].t,done:PASSES[n].done,on:()=>JS[n].ph==='weld',walk:'Back to the stand.',
@@ -59,7 +59,7 @@ function clearPipe(){const B=window.BOOTH,J=joint().pos,keep=new Set([B&&B.group
 let first=true;
 function step(){if(first){first=false;try{clearPipe();jobs();skipTo()}catch(e){console.error('btest',e)}}
  if(BOT==null||PLAY.tool)return;const n=SEQ.find(x=>!PLAY.job[x]);if(!n||!PLAY.ready(n))return;
- if(n==='root'){if(WELD.G.ph==='idle'){__W.enter();WELD.G.bot=BOT}}else if(JS[n].ph==='idle')run(n)}
+ if(n==='root'){if(WELD.G.ph==='idle'){__W.enter();WELD.G.bot=BOT}}else if(n.startsWith('clean_')){if(window.BTC)BTC.start(n.slice(6),BOT)}else if(JS[n].ph==='idle')run(n)}
 const st0=PLAY.start;PLAY.start=function(){st0();try{frame();STEPS.push(step)}catch(e){console.error('btest',e)}};
-window.BT={frame,joint,gaps,gapAt,gapSeen:()=>gaps.slice(),PASSES,JS,SEQ,run,bot:m=>{BOT=m;if(window.WELD&&WELD.G.ph!=='idle'&&WELD.G.ph!=='done')WELD.G.bot=m}};
+window.BT={frame,joint,gaps,gapAt,gapSeen:()=>gaps.slice(),PASSES,JS,SEQ,run,hot:hotBeads,bot:m=>{BOT=m;if(window.WELD&&WELD.G.ph!=='idle'&&WELD.G.ph!=='done')WELD.G.bot=m}};
 })();
