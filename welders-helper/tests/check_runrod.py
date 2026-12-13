@@ -27,13 +27,15 @@ sys.stdout.reconfigure(encoding="utf-8")
 root = pathlib.Path(__file__).resolve().parent.parent / "concepts"; OUT = root / "site" / "out" / "runrod"; OUT.mkdir(parents=True, exist_ok=True)
 opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--"))
 PASS = opt.get("pass", "root")
+BT = opt.get("mode") == "btest"  # the B test (--mode=btest): the coupon on the 6G stand, 7018 uphill, solo
+if BT: OUT = OUT.parent / "runrod_btest"; OUT.mkdir(parents=True, exist_ok=True)
 WEAVE = PASS in ("fill", "cap"); WALL = "lap" if PASS == "fill" else "uc"; PILE = "high" if PASS == "fill" else "crown"
 ONLY = opt.get("only", "good,lazy,slow,fast,wander,late" + (",thin-good,thin-lazy" if PASS == "hot" else ",short" if WEAVE else "")).split(","); LEVELS = opt.get("levels", "apprentice,journeyman").split(",")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 socketserver.ThreadingTCPServer.daemon_threads = True
 srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
-URL = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at={PASS}&shift=day&role=welder"
+URL = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at={PASS}&shift=day&role=welder" + ("&mode=btest" if BT else "")
 THIN = [15, 16, 17, 18, 19]  # the grind's 96 slices round the joint: these sit about 2 o'clock
 fails = []
 def ok(c, msg): print(("ok  " if c else "FAIL"), msg, flush=True); c or fails.append(msg)
@@ -57,13 +59,14 @@ def run(p, mode, level):
         E("tick(.05,1,false)&&0"); s = E(ST)
         if s["ph"] == "strike" and s["ring"] == "block" and E("WELD.pass().name") == PASS: ring = True; clear = s["hood"] < .1; shot("ring"); break
     E(f"RUNROD.bot('{mode}')")
-    leads, hoods, meter, ring2, shots, t0 = [], [], False, False, set(), time.time(); rp = dict(hole=False, grind=False, back=None)
+    leads, hoods, meter, ring2, shots, t0 = [], [], False, False, set(), time.time(); rp = dict(hole=False, grind=False, back=None, ys=[])
     while True:
         E("tick(.05,2,false)&&0"); s = E(ST)
         if s["ph"] == "lift" and s["ring"] == "block": ring2 = True
         if s["rep"] and s["hole"] and not rp["hole"]: rp["hole"] = True; shot("hole"); rp["u_at"] = s["u"]
-        if s["rep"] and s["ph"] == "feather" and not rp["grind"] and E("__W.GH.grind"): E("tick(.05,20,false)&&0"); rp["grind"] = True; shot("grind")
+        if s["rep"] and s["ph"] == "feather" and not rp["grind"] and E("__W.GH.grind||(!!__W.G.solo&&__W.G.fa>0)"): E("tick(.05,20,false)&&0"); rp["grind"] = True; shot("grind")
         if rp["hole"] and rp["back"] is None and not s["rep"]: rp["back"] = (rp["u_at"], s["u"], s["hole"])
+        if BT and s["arc"]: rp["ys"].append((s["side"], s["u"], E("WELD.arcPoint(new THREE.Vector3()).y")))
         if s["ph"] == "weld" and s["down"]:
             meter = meter or s["meter"] == "block"
             if s["arc"]: hoods.append(s["hood"])
@@ -78,7 +81,7 @@ with sync_playwright() as p:
         for mode in ONLY:
             s, leads, hoods, ring, clear, ring2, meter, errs = run(p, mode, level)
             f = s["faults"]; kinds = [x.split("@")[0] for x in f]; tag = f"{level} {mode}"
-            print(f"-- {tag}: {s['ph']} side {s['side']} u {s['u']:.2f} t {s['t']:.0f} s | {len(f)} faults {sorted(set(kinds))} | {s['reps']} repairs")
+            print(f"-- {tag}: {s['ph']} side {s['side']} u {s['u']:.2f} t {s['t']:.0f} s | {len(f)} faults {f if BT else sorted(set(kinds))} | {s['reps']} repairs")
             thin = mode.startswith("thin-"); m = mode[5:] if thin else mode
             blew = not WEAVE and (m == "slow" or (m == "lazy" and (level == "journeyman" or thin)))
             ok((s["reps"] > 0) == blew, f"{tag}: {'blew through and got repaired' if blew else 'no repairs'} ({s['reps']})")
@@ -87,6 +90,10 @@ with sync_playwright() as p:
                 ok(rp["back"] is not None and rp["back"][1] < rp["back"][0] and not rp["back"][2], f"{tag}: the bead cut back to sound metal, the hole gone ({rp['back']})")
                 ok("bt" not in kinds and s["rr"] == s["reps"] and "blow-through" in s["line"], f"{tag}: a repair, not an X-ray fault, and said at the end ({s['line']!r})")
             ok(not errs, f"{tag}: no console errors {errs[:3]}")
+            if BT:
+                for sd in (1, 2):
+                    y = sorted((u, h) for d, u, h in s["rp"]["ys"] if d == sd)
+                    ok(len(y) > 5 and y[-1][1] - y[0][1] > .06, f"{tag}: side {sd} runs uphill, 6 to 12 ({y[0][1] if y else 0:.3f} m to {y[-1][1] if y else 0:.3f} m)")
             ok(ring, f"{tag}: the green ring showed where to strike"); ok(clear, f"{tag}: the hood clear before the strike (you can see where to put your thumb)")
             ok(meter == (level == "apprentice"), f"{tag}: the meter {'showed' if level == 'apprentice' else 'stayed off'} while welding")
             ok(bool(hoods) and sum(h > .9 for h in hoods) / len(hoods) > .9, f"{tag}: hood dark under the arc ({sum(h > .9 for h in hoods)} of {len(hoods)})")
@@ -96,7 +103,7 @@ with sync_playwright() as p:
             if mode == "good":
                 ok(not f, f"{tag}: a clean root")
                 ok(bool(leads) and (max(abs(l - 56) for l in leads) < 12 if not WEAVE else 44 < min(leads) and max(leads) < 95), f"{tag}: tip 56 px ahead of the thumb{' along the joint, the weave sideways' if WEAVE else ''} (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
-                ok((100 < s["t"] < 260) if PASS == "root" else (40 < s["t"] < 200) if PASS == "hot" else (60 < s["t"] < 300), f"{tag}: {PASS} time {s['t']:.0f} s")
+                ok(((60 if BT else 100) < s["t"] < 260) if PASS == "root" else (40 < s["t"] < 200) if PASS == "hot" else (60 < s["t"] < 300), f"{tag}: {PASS} time {s['t']:.0f} s")
             elif WEAVE:
                 if mode == "lazy": ok(not f if level == "apprentice" else (f and set(kinds) == {PILE}), f"{tag}: {'a bit slow is fine for an apprentice' if level == 'apprentice' else 'a bit slow piles it up'} ({sorted(set(kinds))})")
                 elif mode == "slow": ok(f and set(kinds) == {PILE}, f"{tag}: too slow piles it up, nothing else")

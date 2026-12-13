@@ -131,7 +131,7 @@ function step(dt){if(!built)return;const show=on();
  const ar=W.arcOn&&W.arcOn()&&active();PUD.visible=KEY.visible=!!ar;
  if(ar){const ap=W.arcPoint(_a),ph=W.phAt(G.side,G.u),s=G.side===1?1:-1;W.toWD(_n.set(Math.sin(ph),Math.cos(ph),0));
   PUD.position.copy(ap).addScaledVector(_n,.0015);const k=Math.max(.3,Math.min(2.2,RR.k)),fl=.85+.15*Math.sin(performance.now()*.03);PUD.scale.setScalar((.006+.006*k)*fl);PUD.material.color.setRGB(40*fl,15*fl,3);
-  const tv=W.toWD(_q.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s));KEY.position.copy(ap).addScaledVector(_n,.003).addScaledVector(tv,.002+.002*k);KEY.scale.setScalar(.0025+.003*k);
+  const tv=W.toWD(_q.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(window.BTEST?-s:s));KEY.position.copy(ap).addScaledVector(_n,.003).addScaledVector(tv,.002+.002*k);KEY.scale.setScalar(.0025+.003*k);
   const[x1,y1]=scr(ap),[x2,y2]=scr(_p.copy(ap).add(tv));KEY.material.rotation=Math.atan2(-(y2-y1),x2-x1)-Math.PI/2/* the V's point leads, the way you're running */}
  if(show){const w=WIN(),f=Math.max(0,Math.min(1,RR.k/2));mk.style.bottom=(f*100).toFixed(1)+'%';mk.style.background=RR.k>w.bt||RR.k<w.cold?'#ff4a3a':RR.k>w.hi||RR.k<w.lo?'#ffd23a':'#fff'}
  // the ring: where to put your thumb so the rod strikes on the crater
@@ -143,7 +143,7 @@ function step(dt){if(!built)return;const show=on();
  if(rv){ring.style.display='block';ring.style.left=rv.x+'px';ring.style.top=rv.y+'px';ring.style.transform=`scale(${1+.12*Math.sin(performance.now()*.006)})`}else ring.style.display='none'}
 // the job card while your thumb runs it (play/ui.js for the root, play/hotpass.js for the hot pass)
 function card(){if(!active())return;const ph=G.ph,jm=JM();
- return{strike:'Thumb on the green ring, then drag it down the joint. Not too slow, not too fast.',lift:'Arc\'s out. Thumb back on your crater, quick.',
+ return{strike:`Thumb on the green ring, then drag it ${window.BTEST?'up':'down'} the joint. Not too slow, not too fast.`,lift:'Arc\'s out. Thumb back on your crater, quick.',
   weld:WEAVE()?(pass().name==='fill'?'Zigzag your thumb wall to wall as you go down.':'Zigzag out past both edges as you go down.')+(jm?'':' Keep the meter green.'):
    (jm?'Read the puddle.':'Keep the meter green.')+(RR.thin?' Thin here: keep moving!':' Lift your thumb to stop.'),
   stub:G.repair?'You blew through. Your helper\'s knocking your stub out.':undefined,feather:G.repair?'Your helper\'s grinding out the hole. Fresh rod next.':undefined}[ph]}
