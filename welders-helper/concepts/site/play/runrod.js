@@ -32,12 +32,12 @@ const on=()=>!!(active()&&PLAY.tool&&(G.ph==='strike'||G.ph==='lift'||G.ph==='we
 const JM=()=>!!(PLAY.level&&PLAY.level()==='journeyman');
 // the windows: keyhole green lo..hi; past bt for btT s blows through, under cold for coldT s won't burn in; off centre past wan for wanT s is on the bevel
 const WIN=()=>JM()?{lo:.75,hi:1.3,bt:1.5,btT:.8,cold:.55,coldT:1,wan:.002,wanT:.6}:{lo:.6,hi:1.5,bt:1.75,btT:1.1,cold:.5,coldT:1.4,wan:.003,wanT:.9};
-function jointPt(u,out){const ph=W.phAt(G.side,u);return out.set(Math.sin(ph)*(PR+.0005),PY+Math.cos(ph)*(PR+.0005),0)}
+const _jw=V(0,0,0);function jointPt(u,out){/* in the joint's own space: W.toW takes it to the screen */const ph=W.phAt(G.side,u);return out.set(Math.sin(ph)*(PR+.0005),PY+Math.cos(ph)*(PR+.0005),0)}
 // the joint on screen, from behind the crater to the end of the side: points with their u, and which way a millimetre across the gap goes
 // Behind the crater it carries straight on back the way you're dragging: over the top of the pipe the real joint runs away from you and
 // bunches up on screen, where a thumb a little to one side would read as pulled back (the rod stalls and blows through).
 function line(){const L=RR.line;L.length=0;const u0=G.u,u1=Math.min(1.02,G.u+.7),n=56;
- for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n;jointPt(u,_q);const[x,y,ok]=scr(_q);if(!ok)continue;_q.z=.001;const[x2,y2]=scr(_q);L.push({u,x,y,ax:x2-x,ay:y2-y})}
+ for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n;jointPt(u,_q);const[x,y,ok]=scr(W.toW(_jw.copy(_q)));if(!ok)continue;_q.z=.001;const[x2,y2]=scr(W.toW(_q));L.push({u,x,y,ax:x2-x,ay:y2-y})}
  if(L.length<2)return;const a=L[0];let k=1;while(k<L.length-1&&Math.hypot(L[k].x-a.x,L[k].y-a.y)<24)k++;
  const c=L[k],dx=a.x-c.x,dy=a.y-c.y,dl=Math.hypot(dx,dy)||1,du=(c.u-a.u)/dl,bk=[];
  for(let j=12;j>=1;j--){const s=j*14;bk.push({u:a.u-du*s,x:a.x+dx/dl*s,y:a.y+dy/dl*s,ax:a.ax,ay:a.ay})}L.unshift(...bk)}
@@ -129,9 +129,9 @@ function step(dt){if(!built)return;const show=on();
  if(RR.pid===77&&!show)ptr('up',{pointerId:77});
  meter.style.display=show&&!JM()?'block':'none';/* the journeyman reads the puddle */
  const ar=W.arcOn&&W.arcOn()&&active();PUD.visible=KEY.visible=!!ar;
- if(ar){const ap=W.arcPoint(_a),ph=W.phAt(G.side,G.u),s=G.side===1?1:-1;_n.set(Math.sin(ph),Math.cos(ph),0);
+ if(ar){const ap=W.arcPoint(_a),ph=W.phAt(G.side,G.u),s=G.side===1?1:-1;W.toWD(_n.set(Math.sin(ph),Math.cos(ph),0));
   PUD.position.copy(ap).addScaledVector(_n,.0015);const k=Math.max(.3,Math.min(2.2,RR.k)),fl=.85+.15*Math.sin(performance.now()*.03);PUD.scale.setScalar((.006+.006*k)*fl);PUD.material.color.setRGB(40*fl,15*fl,3);
-  const tv=_q.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s);KEY.position.copy(ap).addScaledVector(_n,.003).addScaledVector(tv,.002+.002*k);KEY.scale.setScalar(.0025+.003*k);
+  const tv=W.toWD(_q.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s));KEY.position.copy(ap).addScaledVector(_n,.003).addScaledVector(tv,.002+.002*k);KEY.scale.setScalar(.0025+.003*k);
   const[x1,y1]=scr(ap),[x2,y2]=scr(_p.copy(ap).add(tv));KEY.material.rotation=Math.atan2(-(y2-y1),x2-x1)-Math.PI/2/* the V's point leads, the way you're running */}
  if(show){const w=WIN(),f=Math.max(0,Math.min(1,RR.k/2));mk.style.bottom=(f*100).toFixed(1)+'%';mk.style.background=RR.k>w.bt||RR.k<w.cold?'#ff4a3a':RR.k>w.hi||RR.k<w.lo?'#ffd23a':'#fff'}
  // the ring: where to put your thumb so the rod strikes on the crater

@@ -25,7 +25,7 @@ R.setPixelRatio(Math.min(devicePixelRatio||1,CAP||LOW?1:1.5));R.physicallyCorrec
 document.body.prepend(R.domElement);
 const scene=new T.Scene(),FOG=new T.Color(0x23272f);scene.background=FOG;scene.fog=new T.FogExp2(FOG,+(QS.get('fog')||.03));
 const cam=new T.PerspectiveCamera(62,1,.05,400);scene.add(cam);
-const PR=.1619,PY=.66,JL=12,SZ=+(QS.get('sz')||-10);// NPS 12 pipe radius, pipe centre height on the skids, joint length
+const PR=window.BTEST?.08415:.1619,PY=window.BTEST?1.05:.66,JL=12,/* the B test (play.html ?mode=btest): a 6" schedule 80 coupon on the stand */SZ=+(QS.get('sz')||-10);// NPS 12 pipe radius, pipe centre height on the skids, joint length
 const rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 let seed=7;const srnd=(a,b)=>{seed=(seed*16807)%2147483647;return a+(seed/2147483647)*(b-a)};// repeatable layout
 // ---------- textures and materials

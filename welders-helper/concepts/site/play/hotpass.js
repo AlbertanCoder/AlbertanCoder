@@ -17,8 +17,8 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const list=a=>[...new Set(a)].slice(0,3).map(c=>c+" o'clock").join(', ').replace(/, ([^,]*)$/,' and $1');
 // ---------- the hot pass bead: one ribbon a side like the root's, wider and fuller, sitting in the ground U
 function build(){const W=window.WELD;if(!W||!W.beadMat())return;const RB=W.RB(),gm=W.GLOW[0].material;
- for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-.0012,h:.0013,w:.0026});B.mesh=new THREE.Mesh(B.g,W.beadMat());B.mesh.visible=false;scene.add(B.mesh);
-  const L=new THREE.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;scene.add(L);HB.push(B);HG.push(L)}
+ for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-.0012,h:.0013,w:.0026});B.mesh=new THREE.Mesh(B.g,W.beadMat());B.mesh.visible=false;WELD.jf().add(B.mesh);
+  const L=new THREE.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;WELD.jf().add(L);HB.push(B);HG.push(L)}
  SEED=new Float32Array(HB[0].g.attributes.position.count);for(let i=0;i<SEED.length;i++)SEED[i]=Math.random();
  paint(()=>1);
  if(PLAY.before('hot')){for(const B of HB){B.mesh.visible=true;B.g.setDrawRange(0,W.N*36)}H.ph='done';PLAY.job.hot={skipped:true,faults:[],late:false,line:''}}
@@ -66,7 +66,7 @@ function step(dt){if(!built||H.ph==='done')return;const W=window.WELD,RG=window.
   if(H.hotAt>LIMIT){PLAY.say(W.G.gm?"Helper: That's way past five minutes, Griff. Root's sat there cooling.":"Griff: That's way past five minutes. Root's sat there cooling. Fuck.",4);window.DYLAN&&DYLAN.strike('slow')}}
  // a spot ground paper thin: the hot pass blows through it (Griff hollers, a burst out the back)
  if(G.ph==='weld'&&RG&&RG.thinAt&&!(W.TH&&W.TH())){const ph=W.phAt(G.side,G.u),c=RG.thinAt(ph);if(c&&!H.thin[c]){H.thin[c]=1;PLAY.say(`Griff: Fuck! It's thin at ${c}, I'm blowing through!`,3);
-  const p=W.arcPoint(new THREE.Vector3());W.emit(p,new THREE.Vector3(Math.sin(ph),Math.cos(ph),-.3),1,3,40)}}}
+  const p=W.arcPoint(new THREE.Vector3());W.emit(p,W.toWD(new THREE.Vector3(Math.sin(ph),Math.cos(ph),-.3)),1,3,40)}}}
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('hot pass',e)}};
 // the job card (play/ui.js) and the test hooks
 const fmt=s=>{const a=Math.abs(Math.round(s));return Math.floor(a/60)+':'+String(a%60).padStart(2,'0')};

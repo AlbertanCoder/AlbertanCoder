@@ -27,6 +27,16 @@ const sideSign=()=>G.side===1?1:-1;
 const phAt=(side,u)=>side===1?-A0+u*SPAN:A0-u*SPAN;// side 1 runs 12 -> 3 -> 6 (ph up), side 2 runs 12 -> 9 -> 6 (ph down)
 const clockOf=ph=>{const c=Math.round(((ph/TAU)*12%12+12)%12);return c===0?12:c};
 const onPipe=(ph,r,out)=>(out||V()).set(Math.sin(ph)*r,PY+Math.cos(ph)*r,0);
+/* the joint frame: the welding code works in the joint's own space, the pipeline's (the joint in the x-y plane round (0,PY,0), the
+   pipe along z), and JF carries that into the world. On the pipeline it never moves, so nothing changes; the B test (play/btest.js)
+   sets it to hang the coupon at 45 deg on the test stand. Meshes built in joint space hang off JF; points handed to the world (the
+   arc, the crater, the camera, the sparks) go through toW, directions through toWD (toL and toLD come back). */
+let JF=null,JFI=true;const JFM=new THREE.Matrix4(),JFQ=new THREE.Quaternion();
+const jf=()=>{if(!JF){JF=new THREE.Group();JF.name='joint frame';scene.add(JF)}return JF},
+ toW=v=>JFI?v:v.applyMatrix4(JF.matrixWorld),toWD=v=>JFI?v:v.applyQuaternion(JF.quaternion),
+ toL=v=>JFI?v:v.applyMatrix4(JFM),toLD=v=>JFI?v:v.applyQuaternion(JFQ);
+function setFrame(pos,quat){/* the joint's centre goes to pos, the pipe's axis turned by quat */const f=jf();f.quaternion.copy(quat);
+ f.position.copy(pos).sub(V(0,PY,0).applyQuaternion(quat));f.updateMatrixWorld(true);JFM.copy(f.matrixWorld).invert();JFQ.copy(quat).invert();JFI=false}
 const overall=()=>G.side===1?G.u/2:.5+G.u/2;
 // ---------- the bead: one ribbon per side, samples along the groove (outer loop) so drawRange grows it as Griff goes
 const ripTex=()=>canvasTex(64,16,(d,w,h)=>{for(let x=0;x<w;x++){const k=.5+.5*Math.cos(x/w*TAU),v=Math.round(120+k*90);d.fillStyle=`rgb(${v},${v+3},${v+8})`;d.fillRect(x,0,1,h)}
@@ -61,7 +71,7 @@ function emit(p,dir,spread,speed,n){for(let k=0;k<n;k++){const s=SPK[spI=(spI+1)
 function stepSparks(dt){let any=false;const cm=!!(window.LOOK&&LOOK.n);for(let i=0;i<SN;i++){const s=SPK[i],o=i*6;if(s.life>=s.max){if(SP[o+1]!==0){SP.fill(0,o,o+6);SC.fill(0,o,o+6);any=true}continue}any=true;
   s.life+=dt;s.v.y-=9.8*dt;s.v.multiplyScalar(1-.6*dt);s.p.addScaledVector(s.v,dt);
    /* Shad's photos: the spray skips along the pipe (up to three times), then off the snow once and dies */
-   {const rx=s.p.x,ry=s.p.y-PY,rr=Math.hypot(rx,ry);if(rr<PR+.002&&rr>.02&&Math.abs(s.p.z)<6){const nx=rx/rr,ny=ry/rr,vn=s.v.x*nx+s.v.y*ny;if(vn<0){s.v.x-=1.55*vn*nx;s.v.y-=1.55*vn*ny;s.v.multiplyScalar(.6);if(++s.b>3)s.life=s.max}s.p.x=nx*(PR+.002);s.p.y=PY+ny*(PR+.002)}}
+   {toL(s.p);toLD(s.v);const rx=s.p.x,ry=s.p.y-PY,rr=Math.hypot(rx,ry);if(rr<PR+.002&&rr>.02&&Math.abs(s.p.z)<(JFI?6:.15)){const nx=rx/rr,ny=ry/rr,vn=s.v.x*nx+s.v.y*ny;if(vn<0){s.v.x-=1.55*vn*nx;s.v.y-=1.55*vn*ny;s.v.multiplyScalar(.6);if(++s.b>3)s.life=s.max}s.p.x=nx*(PR+.002);s.p.y=PY+ny*(PR+.002)}toW(s.p);toWD(s.v)}
    if(s.p.y<.01&&s.v.y<0){if(s.g)s.life=s.max;s.p.y=.01;s.v.y*=-.3;s.v.x*=.5;s.v.z*=.5;s.g=1}
   const k=1-s.life/s.max,sp=s.v.length()||1,len=.03+sp*.024;SP[o]=s.p.x;SP[o+1]=s.p.y;SP[o+2]=s.p.z;SP[o+3]=s.p.x-s.v.x/sp*len;SP[o+4]=s.p.y-s.v.y/sp*len;SP[o+5]=s.p.z-s.v.z/sp*len;
   if(cm){const w=k>.85?.62:.36;SC[o]=w;SC[o+1]=.8*w;SC[o+2]=.2*w;SC[o+3]=.3;SC[o+4]=.24;SC[o+5]=.06}/* the comic look paints glow over .26 flat yellow and over .5 white (under .24 it inks a black ring): yellow streaks, white when fresh */
@@ -111,7 +121,7 @@ function kit(){const mat=new T.MeshStandardMaterial({vertexColors:true,roughness
 // ---------- build at load: every light and material now, so the loading warm-up compiles them (the arc light starts at zero)
 function build(){T=THREE;RB=PR-.0034;const rt=ripTex();rt.wrapS=T.RepeatWrapping;
  const bm=BMAT=new T.MeshStandardMaterial({vertexColors:true,map:rt,roughness:.5,metalness:.3}),gm=new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false});
- for(const s of[1,2]){const B=beadGeo(s);B.mesh=new T.Mesh(B.g,bm);B.mesh.visible=false;BEAD.push(B);scene.add(B.mesh);const L=new T.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;GLOW_.push(L);scene.add(L)}
+ for(const s of[1,2]){const B=beadGeo(s);B.mesh=new T.Mesh(B.g,bm);B.mesh.visible=false;BEAD.push(B);jf().add(B.mesh);const L=new T.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;GLOW_.push(L);jf().add(L)}
  ARCL=new T.PointLight(0xd6e6ff,0,4.5,2);ARCL.position.set(.3,PY+.3,-.2);scene.add(ARCL);
  CORE=glowSprite([30,30,36],.05,V(0,PY+PR,0));HAZE=glowSprite([2,2.4,3.6],.5,V(0,PY+PR,0));CRATER=glowSprite([3,1,.2],.04,V(0,PY+PR,0));for(const s of[CORE,HAZE,CRATER])s.visible=false;
  sparks();smoke();clouds();kit();
@@ -151,13 +161,13 @@ function helperTo(v){const s=sideSign();S.x=s*.75;S.z=-s*1.0;/* Shad 11 Dec: on 
 function helperAt(cp,cl){let hx=cl.x-cp.x,hz=cl.z-cp.z;const l=Math.hypot(hx,hz)||1;hx/=l;hz/=l;let x=cp.x-hx*.3,z=cp.z-hz*.3;if(Math.abs(x)<.45)x=(x<0?-1:1)*.45;S.x=x;S.z=z;S.yaw=Math.atan2(-hx,-hz);S.pitch=-.3}
 // ---------- Griff's stinger: welding (tip on the arc) or held up for a rod change (the stub pointing at you)
 const _d=V(0,0,0),_n=V(0,0,0),_tv=V(0,0,0),_j=V(0,0,0),_h=V(0,0,0),_q=new THREE.Quaternion(),Z1=V(0,0,1),Y1=V(0,1,0);
-function arcPoint(out){const p=onPipe(phAt(G.side,G.u),PR+.0005,out);if(G.off)p.z+=G.off;return p}/* G.off: your thumb across the joint (play/runrod.js), 0 when Griff runs it himself */
+function arcPoint(out){const p=onPipe(phAt(G.side,G.u),PR+.0005,out);if(G.off)p.z+=G.off;return toW(p)}/* G.off: your thumb across the joint (play/runrod.js), 0 when Griff runs it himself */
 /* the welder role, a pass you run with your thumb (play/runrod.js): the strike waits for your thumb, travel follows it, lifting it breaks the arc ('lift') */
 const TH=()=>!!(G.gm&&window.RUNROD&&RUNROD.active()),WELDING=()=>G.ph==='weld'||G.ph==='lift'&&TH();
 function poseWeld(tipP,ph){const s=sideSign();G.phNow=ph;_n.set(Math.sin(ph),Math.cos(ph),0);_tv.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s);
  {/* drag, all the way round (Shad's Q2): the stinger end leans the way he's travelling and the tip trails, 27 deg over the top and
    down the sides, easing to 10 deg at 6 so the rod points up into the joint from below; a 4 deg lean toward his own side; never a push */
-  const e=Math.max(0,Math.min(1,(Math.abs(ph)-2)/(Math.PI-2))),a=(27-17*e*e*(3-2*e))*Math.PI/180;_d.copy(_n).multiplyScalar(Math.cos(a)).addScaledVector(_tv,Math.sin(a)).add(_r.set(0,0,s*.07)).normalize()}
+  const e=Math.max(0,Math.min(1,(Math.abs(ph)-2)/(Math.PI-2))),a=(27-17*e*e*(3-2*e))*Math.PI/180;_d.copy(_n).multiplyScalar(Math.cos(a)).addScaledVector(_tv,Math.sin(a)).add(_r.set(0,0,s*.07)).normalize();toWD(_d)}
  const j=placeSting(tipP,_d,G.rodLen);stance(ph,tipP);return j}
 /* pose fix step 3 (Shad's Q3, Q4, Q17): one stance a rod, picked when the rod before it stops, from the clock the next rod will run through:
    stand bent at the hips for 11-1 (free hand flat on the pipe), squat on his heels for 2-4, one knee down on a piece of cardboard for 5-6
@@ -280,7 +290,7 @@ const TOOL={body:true,crouch:true,meCut:.24/* only your gloves and wrists in the
 function circle(x,y){const[cx,cy]=scr(G.crater);const a=Math.atan2(x-cx,cy-y),c=G.circ;if(Math.hypot(x-cx,y-cy)<10)return;
  if(c.a!=null){let d=a-c.a;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;if(Math.abs(d)<1.2){G.fa+=Math.abs(d);G.wob=(G.wob||0)+d}}c.a=a}
 // ---------- the rod change, step by step
-function stop(end){if(TH())RUNROD.lift();const s=sideSign(),ph=phAt(G.side,G.u),cr=onPipe(ph,PR+.001);G.crater=cr;G.stopT=G.t;G.stopPh=ph;G.stopSide=G.side;G.stopU=G.u;G.caught=false;G.stubOut=true;
+function stop(end){if(TH())RUNROD.lift();const s=sideSign(),ph=phAt(G.side,G.u),cr=toW(onPipe(ph,PR+.001));G.crater=cr;G.stopT=G.t;G.stopPh=ph;G.stopSide=G.side;G.stopU=G.u;G.caught=false;G.stubOut=true;
  G.fa=0;G.handed=false;G.held=false;G.drag=false;G.cool=1;if(PASS.hump)hump(G.side,G.u);G.rodLen=.055;G.ph=end==='final'?'final':'stub';G.phT=0;
  if(end!=='final'&&G.u<1){G.nextMax=rnd(14,16);const n=rodStance(G.side,G.u,G.nextMax);G.nx=n;G.nxS=0;G.nxT=0}
  G.stubTip=V(0,0,0);tipSay(G.gm?null:TOUCH?'Tap the hot stub to catch it':'Click the hot stub to catch it');arcOff()}
@@ -396,11 +406,11 @@ function thumbOn(dt){const r=RUNROD.weld(dt);if(r){G.u=r.u;G.off=r.off;if(RUNROD
 let HOLE=null;
 function holeAt(side,u){if(!HOLE){HOLE=new THREE.Group();const d=new THREE.Mesh(new THREE.CircleGeometry(.0042,20),new THREE.MeshBasicMaterial({color:0x050302})),
   r=new THREE.Mesh(new THREE.RingGeometry(.0042,.0068,24),new THREE.MeshBasicMaterial({color:0xff8a2a,transparent:true,depthWrite:false}));d.renderOrder=r.renderOrder=3;HOLE.add(d,r);HOLE.userData.rim=r;scene.add(HOLE)}
- const ph=phAt(side,u),n=V(Math.sin(ph),Math.cos(ph),0);HOLE.position.copy(onPipe(ph,PR+.0009));HOLE.lookAt(HOLE.position.clone().add(n));HOLE.visible=true;HOLE.userData.t=0}
+ const ph=phAt(side,u),n=toWD(V(Math.sin(ph),Math.cos(ph),0));HOLE.position.copy(toW(onPipe(ph,PR+.0009)));HOLE.lookAt(HOLE.position.clone().add(n));HOLE.visible=true;HOLE.userData.t=0}
 function holeStep(dt){if(!HOLE||!HOLE.visible)return;const r=HOLE.userData.rim;HOLE.userData.t+=dt;r.material.opacity=Math.max(0,1-HOLE.userData.t/2.5);r.visible=r.material.opacity>0}
 function blowOut(){const b=RUNROD.RR.blown;RUNROD.RR.blown=null;const u0=Math.max(RUNROD.RR.strikeU||0,G.u-.03);/* back to sound bead, never behind where this arc started */
  G.repairs.push({clock:b.clock,side:G.side});holeAt(G.side,G.u);G.repair={u0,u1:G.u};arcOff();stop();
- const pm=phAt(G.side,(u0+G.u)/2);G.crater=onPipe(pm,PR+.001);G.stopPh=pm}/* the grinder works the whole spot */
+ const pm=phAt(G.side,(u0+G.u)/2);G.crater=toW(onPipe(pm,PR+.001));G.stopPh=pm}/* the grinder works the whole spot */
 // the arc's warm light on Griff's hood and clothes (no new light: a little warm glow on his hood shell and his clothes while it burns)
 let warmK=0;function warm(k){if(!griff||!k&&!warmK)return;warmK=k;const hs=griff.hoodG&&griff.hoodG.children[0],hm=hs&&hs.children[0]&&hs.children[0].material,bm=griff.body&&griff.body.material;
  if(hm&&hm.emissive)hm.emissive.setRGB(.3*k,.12*k,.035*k);if(bm&&bm.emissive)bm.emissive.setRGB(.07*k,.03*k,.009*k)}
@@ -464,7 +474,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
   if(!G.call)wbtn(null);
   if(G.u>=1){G.rodCalled=false;stop(G.side===2?'final':null)}else if(G.rodT>=G.rodMax){G.rodCalled=false;stop()}
   // the arc itself: light, core, haze, sparks, the hot tail, the sound
-  if(arcOn){const fl=Math.random(),k=(.62+.16*Math.sin(t*37)*Math.sin(t*13.1)+.4*fl*fl+(fl>.94?.45:0))*(1+G.flash*4);/* a stick arc crackles: hard, uneven, with pops */G.flash=Math.max(0,G.flash-dt);_n.set(Math.sin(ph),Math.cos(ph),0);
+  if(arcOn){const fl=Math.random(),k=(.62+.16*Math.sin(t*37)*Math.sin(t*13.1)+.4*fl*fl+(fl>.94?.45:0))*(1+G.flash*4);/* a stick arc crackles: hard, uneven, with pops */G.flash=Math.max(0,G.flash-dt);toWD(_n.set(Math.sin(ph),Math.cos(ph),0));
    ARCL.position.copy(ap).addScaledVector(_n,.06);ARCL.intensity=(window.LOW_GFX?5.5:7.5)*k*Math.sqrt(PASS.heat);ARCL.color.setRGB(.78,.87,1);/* blue-white on the pipe and the joint */CORE.visible=HAZE.visible=true;CORE.position.copy(ap).addScaledVector(_n,.004);HAZE.position.copy(CORE.position);
    const gl=G.gm&&G.lens,hb=1+11*HOOD,hz=gl?1:1+3*HOOD;/* through the hood the arc still burns white (Griff's hood is right over it: a small haze, or it fills the lens) */const cm=!!(window.LOOK&&LOOK.n);/* the comic look paints every glow over .1 as a flat yellow and white burst: there the haze is kept small and dim, a thin yellow ring round the white */
    CORE.scale.setScalar((gl&&cm?.5:1)*(.02+.016*k));CORE.material.color.setRGB(20*k*hb,25*k*hb,36*k*hb);HAZE.scale.setScalar(cm?(gl?.05+.03*k:.07+.04*k):gl?.1+.05*k:.16+.12*k);if(cm)HAZE.material.color.setRGB(.35*k,.45*k,.6*k);else HAZE.material.color.setRGB(1.2*k*hz,1.7*k*hz,3.4*k*hz);/* Shad's photos: a small blue-white arc with a blue bloom, not a big yellow glow */
@@ -505,11 +515,11 @@ function engine(on){const L=window.SITE_SOUND&&SITE_SOUND.live,n=L&&L.nodes&&L.n
 function placeCan(s){CAN.position.set(s*.03,PY+PR+.046,-s*.62);CAN.rotation.set(0,0,0);CAN.visible=true}
 // feathering: the grinder's thin wheel rides the groove on the stop, rocking a little with your finger
 function stepFeather(dt,t){const ph=G.stopPh,s=sideSign();GR.visible=true;
- const rock=Math.sin(G.fa*1.0)*.012,phr=ph+rock/PR;_n.set(Math.sin(phr),Math.cos(phr),0);const dc=onPipe(phr,PR-.004+(GR.userData.discR||.06),_a);
- const ax=_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s*.5).addScaledVector(_n,.85).normalize().clone(),ay=(G.gm&&crewH())?(()=>{const rn=G.gm?crewH():griff,g=V(rn.root.position.x-G.crater.x,0,rn.root.position.z-G.crater.z),a=_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s*.5).addScaledVector(_n,.85).normalize();return g.addScaledVector(a,-a.dot(g)).normalize()})():V(0,0,-1)/* toward whoever holds it: you, or Griff feathering your stop */,az=V().crossVectors(ax,ay);GR.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax,ay,az));GR.position.set(0,0,0);GR.updateMatrixWorld(true);
+ const rock=Math.sin(G.fa*1.0)*.012,phr=ph+rock/PR;_n.set(Math.sin(phr),Math.cos(phr),0);const dc=toW(onPipe(phr,PR-.004+(GR.userData.discR||.06),_a));
+ const ax=toWD(_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s*.5).addScaledVector(_n,.85).normalize()).clone(),ay=(G.gm&&crewH())?(()=>{const rn=G.gm?crewH():griff,g=V(rn.root.position.x-G.crater.x,0,rn.root.position.z-G.crater.z),a=toWD(_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s*.5).addScaledVector(_n,.85).normalize());return g.addScaledVector(a,-a.dot(g)).normalize()})():toWD(V(0,0,-1))/* toward whoever holds it: you, or Griff feathering your stop */,az=V().crossVectors(ax,ay);GR.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax,ay,az));GR.position.set(0,0,0);GR.updateMatrixWorld(true);
  const off=GR.localToWorld(V(0,-.072,0));GR.position.copy(dc).sub(off);GR.updateMatrixWorld(true);
  const spin=G.pid!=null||G.bot!=null||((G.gm)&&GH.grind);if(GR.userData.disc)GR.userData.disc.rotation.y+=dt*(spin?60:4);
- if(spin){emit(G.crater,_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s).add(_c.set(0,-.3,-.35)),.35,4,Math.round(dt*500));G.cool=Math.max(G.cool,.35)}
+ if(spin){emit(G.crater,toWD(_e.set(Math.cos(phr),-Math.sin(phr),0).multiplyScalar(-s).add(_c.set(0,-.3,-.35))),.35,4,Math.round(dt*500));G.cool=Math.max(G.cool,.35)}
  window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',spin,1.06,spin?94:86,G.crater);
  // your hands on the grinder
  const P=PLAY.me,F=PLAY.bodyFx;const rn=G.gm?crewH():null;if(rn&&GR.userData.grips){const u=GR.userData;rn.reach('r',GR.localToWorld(u.grips.rear.c.clone()));rn.reach('l',GR.localToWorld((u.grips.side||u.grips.rear).c.clone()))}
@@ -536,11 +546,11 @@ function clearDir(pts,s,P,zs=1){const key=G.ph+':'+G.rodN+':'+G.side+':'+zs;if(G
 function rootCam(dt,t){const s=sideSign(),P=portrait();let fov=P?72:50,hands=false;
  if(G.ph==='feather'&&G.crater){hands=true;fov=P?50:38;_n.set(Math.sin(G.stopPh),Math.cos(G.stopPh),0);const D=P?1.05:.9/* back far enough that your forearms stay low in the view */,k0=G.side+':'+G.rodN+':'+G.stopU,key=k0+(G.phT>.8?':up':'');
   if(G.fKey!==key){G.cut=!G.fKey||!G.fKey.startsWith(k0);G.fKey=key;const was=G.fDir;G.fDir=null;/* picked again once Griff has stood up *//* Shad 11 Dec: the camera sat inside Griff's arm; now it looks at the stop from your end of the joint */
-   for(const[a,b,c,x]of FDIRS){_e.copy(_n).multiplyScalar(a).add(_c.set(s*x,b,-s*c)).normalize();const eye=G.crater.clone().addScaledVector(_e,D);eye.y=Math.max(eye.y,.26);
+   for(const[a,b,c,x]of FDIRS){toWD(_e.copy(_n).multiplyScalar(a).add(_c.set(s*x,b,-s*c)).normalize());const eye=G.crater.clone().addScaledVector(_e,D);eye.y=Math.max(eye.y,.26);
     if(!blocked(eye,[G.crater])){G.fDir=_e.clone();break}}
-   if(!G.fDir)G.fDir=was||_e.copy(_n).multiplyScalar(.7).add(_c.set(0,.4,-s*.8)).normalize().clone()}
+   if(!G.fDir)G.fDir=was||toWD(_e.copy(_n).multiplyScalar(.7).add(_c.set(0,.4,-s*.8)).normalize()).clone()}
   _cl.copy(G.crater);_cp.copy(G.crater).addScaledVector(G.fDir,D);_cp.y=Math.max(_cp.y,.26)}
- else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());const B=G.camB||clearDir(pts,s,P);fit(pts,_e.set(s*B[0],B[1],s*B[2]).normalize(),fov,G.camM||(P?1.45:1.2),G.camN||(P?.62:.45))}// from across the joint and above: the stub, can and glove show against the snow, clear of Griff's arm (audit finding 16)
+ else if(G.ph==='stub'||G.ph==='final'||G.ph==='rod'){hands=true;fov=P?70:50;const pts=[GLOVE(),RODM.visible?RODM.position.clone():_j.clone()];if(G.ph==='rod')pts.push(CANM());const B=G.camB||clearDir(pts,s,P);fit(pts,toWD(_e.set(s*B[0],B[1],s*B[2]).normalize()),fov,G.camM||(P?1.45:1.2),G.camN||(P?.62:.45))}// from across the joint and above: the stub, can and glove show against the snow, clear of Griff's arm (audit finding 16)
  else if(G.ph==='switch'&&G.swC)swCamFrame(_cp,_cl);
  else{_cp.set(s*(P?.7:.55),P?1.4:1.1,-s*(P?1.45:1.15));/* the same view on both sides: side 2 is side 1 turned half round the joint */_cl.set(s*.12,PY+(P?-.05:.02),s*.02);if(G.ph==='weld')_cl.lerp(arcPoint(_a),.3)}
  if(_cp.y<.22)_cp.y=.22;
@@ -607,7 +617,7 @@ function hSwitch(H,dt,to,s,look){
 const _ge=V(0,0,0),GCAM=[[.75,.8,-1.0],[.75,.8,1.0],[.2,1.0,-1.15],[.2,1.0,1.15],[1.3,1.1,0],[.6,0,-1.2],[.6,0,1.2]];/* from the arc: back (behind him), up, right (m). Rear quarters first, like Shad's photos; level with it for the bottom *//* back, up, right (m) from his head */
 function eyeAt(o,c,fx,fz,rx,rz,out){return out.set(c.x-fx*o[0]+rx*o[2],c.y+o[1],c.z-fz*o[0]+rz*o[2])}
 const gcOk=(e,ap)=>e.y>=.26&&!blocked(e,[ap])&&!pipeHit(e,ap);
-function pipeHit(a,b){for(let i=1;i<10;i++){_o2.lerpVectors(a,b,i/10);if(_o2.distanceTo(b)>.03&&Math.hypot(_o2.x,_o2.y-PY)<PR-.004)return true}return false}
+function pipeHit(a,b){for(let i=1;i<10;i++){_o2.lerpVectors(a,b,i/10);if(_o2.distanceTo(b)>.03&&(toL(_o2),Math.hypot(_o2.x,_o2.y-PY)<PR-.004&&(JFI||Math.abs(_o2.z)<.15)))return true}return false}
 function hMid(){const H=crewH(),j=G.jaw||_j;if(!H||!H.bones)return j.clone();return H.bones.spine_03.getWorldPosition(V(0,0,0)).lerp(j,.6)}
 /* the view while your thumb runs the rod (play/runrod.js): still for the whole rod, so the joint stays put under your thumb and the puddle runs down it.
    Out from the pipe over the middle of the stretch this rod will cover, off to Griff's side of the joint (his stinger glove sits right over the
@@ -618,7 +628,7 @@ function rodView(lens,P){const key=G.side+':'+G.rodN+':'+(G.ti||0)+':'+(lens?1:0
  const left=Math.max(.06,Math.min(1-G.u,((G.rodMax||15)-(G.rodT||0))/(PASS.rods*ROD))),A=onPipe(phAt(G.side,G.u),PR,V()),B=onPipe(phAt(G.side,G.u+left),PR,V()),
   M=A.clone().add(B).multiplyScalar(.5),dn=B.clone().sub(A),L=Math.max(.03,dn.length()),n=V(M.x,M.y-PY,0).normalize(),zs=griff?Math.sign(griff.root.position.z)||1:1,fv=P?58:42,tn=Math.tan(fv*Math.PI/360);
  dn.normalize();const d=Math.max(.18,Math.min(.55,L/(1.28*tn)))*(lens?1:1.25),X=M.clone().addScaledVector(dn,-.2*d*tn);/* the middle of the stretch 10% below the centre of the screen */
- G.tc={p:X.clone().addScaledVector(n,d).add(V(0,0,zs*d*(lens?.35:.45))),l:X,up:dn.clone().negate(),fov:fv}}
+ G.tc={p:toW(X.clone().addScaledVector(n,d).add(V(0,0,zs*d*(lens?.35:.45)))),l:toW(X),up:toWD(dn.clone().negate()),fov:fv}}
  _cp.copy(G.tc.p);_cl.copy(G.tc.l)}
 function gmCam(dt,t){const g=griff,P=portrait();if(!g||!g.bones){rootCam(dt,t);return}
  let fov=P?60:44;const sw=G.ph==='switch',lens=!!G.lens&&!sw,hd=g.bones.Head.getWorldPosition(_tp).clone(),a=g.root.rotation.y,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
@@ -679,7 +689,7 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
  if(ph==='clamp'&&G.phT>(good?1:9))knockClamp()}
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
 window.WELD={G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
- beadGeo,beadMat:()=>BMAT,runPass,pass:()=>PASS,ROOTP,ROD,arcOn:()=>arcOn,arcPoint,later,TH,hole:()=>HOLE};
+ beadGeo,beadMat:()=>BMAT,runPass,onPipe,toW,toWD,toL,toLD,jf,setFrame,frameOn:()=>!JFI,pass:()=>PASS,ROOTP,ROD,arcOn:()=>arcOn,arcPoint,later,TH,hole:()=>HOLE};
 window.__W={sting:()=>STING,can:()=>CAN,bucket:()=>BUCKET,G,GH,STN,spotOf,SMG,fh:(a,z,m)=>{FHA=a;FHZ=z;if(m!=null)AUTOM=m},put:(n,side,u)=>{/* tests: Griff in a stance at a spot on the weld */G.side=side;G.u=u;G.st=n;G.bend=G.bendA=STN[n].bend||(n==='stand'&&u>.5?.4:0);G.nx=null;G.ph='weld';const sp=spotOf(n,side);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);griff.drv.fade=1;cardboard(n==='kneel'?sp:null);freeHand();SMG.on=false},enter,hood:()=>HOOD,gh:()=>GH,finish,knockClamp,catchStub,handRod,stop,
  spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test
  bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m);for(const k of['__RG','__HP','__BR'])if(window[k])window[k].bot(m)},amps:window.AMPS,jobs:(window.__W&&__W.jobs)||{}};

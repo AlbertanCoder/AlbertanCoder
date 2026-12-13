@@ -19,7 +19,7 @@
 //  show(name, {weave, speed, slag})  a finished pass round the whole joint, for pictures (?show=fill|cap&weave=short|good|wide&speed=slow|good|fast)
 (function(){
 const PLAY=window.PLAY,Q=new URLSearchParams(location.search);
-const WT=.00635,LAND=.0016,TB=Math.tan(30*Math.PI/180),DEEP=WT-LAND;// the bevel (play/buff.js): 1/4 inch wall, 1/16 land, 30 degrees
+const WT=window.BTEST?.01097:.00635,LAND=.0016,TB=Math.tan((window.BTEST?37.5:30)*Math.PI/180),/* the B test coupon: 6" schedule 80, 37.5 deg bevels */DEEP=WT-LAND;// the bevel (play/buff.js): 1/4 inch wall, 1/16 land, 30 degrees
 // base: how far the toes sit under the pipe's outside; crown: the bead's height over its toes (fill) or over the pipe (cap);
 // over: past the wall at the toes (fill, hidden in the steel) or past the bevel edge (cap); rip: ripple spacing along the joint
 const P={fill:{base:.0008,crown:.0012,over:.0003,rip:.0034,chev:.8,pw:.8},cap:{base:.0005,crown:.0010,over:.0015,rip:.0022,chev:1.6,pw:.55}};
@@ -55,8 +55,8 @@ function show(name,o={}){const W=window.WELD,k=K[name];if(!k)return;const wv={sh
  normals(name);paint(name,()=>o.slag??0);for(const B of k.B){B.mesh.visible=true;B.g.setDrawRange(0,W.N*36)}}
 function build(){const W=window.WELD;if(!W||!W.beadMat()||built)return;const gm=W.GLOW[0].material;
  for(const name of['fill','cap']){const p=P[name],k=K[name]={B:[],L:[],u:[[],[]],last:[-1,-1],dirty:false};
-  for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-p.base,h:p.crown,w:.003});B.mesh=new THREE.Mesh(B.g,W.beadMat());B.mesh.visible=false;B.mesh.renderOrder=1;scene.add(B.mesh);
-   const L=new THREE.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;scene.add(L);k.B.push(B);k.L.push(L)}}
+  for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-p.base,h:p.crown,w:.003});B.mesh=new THREE.Mesh(B.g,W.beadMat());B.mesh.visible=false;B.mesh.renderOrder=1;WELD.jf().add(B.mesh);
+   const L=new THREE.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;WELD.jf().add(L);k.B.push(B);k.L.push(L)}}
  SEED=new Float32Array(K.fill.B[0].g.attributes.position.count);for(let i=0;i<SEED.length;i++)SEED[i]=Math.random();
  built=true;reset();STEPS.push(step);
  for(const n of['fill','cap'])if(PLAY.before(n)){JS[n].ph='done';JS[n].skip=true;PLAY.job[n]={skipped:true,faults:[],repairs:[],line:''}}
