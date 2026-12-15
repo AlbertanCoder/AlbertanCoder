@@ -249,10 +249,8 @@ for(const n of['fill','cap'])JOBDEF[n].ban=r=>SPOTS(r.faults&&r.faults.map(f=>f.
 JOBDEF.brush2.ban=r=>SPOTS(r.slagLeft,'slag off all round','slag left');JOBDEF.buffcap.ban=r=>SPOTS(r.slagLeft,'bright all round','crust left');JOBDEF.mark.ban=r=>r.text||'marked';
 
 // the welding jobs describe themselves (play/weld.js: __W.jobs[name]={title,on(),hint(),bar(),walk}); fill in titles as they load
-// a job that only describes itself (the B test's: play/btest.js) gets a plain entry the first time it's asked for
-const jd=n=>JOBDEF[n]||(window.__W&&__W.jobs&&__W.jobs[n]?(JOBDEF[n]={t:n,has:()=>!!(__W.jobs&&__W.jobs[n]),on:()=>__W.jobs[n].on(),s:()=>__W.jobs[n].hint(),bar:()=>__W.jobs[n].bar&&__W.jobs[n].bar(),walk:'',ban:r=>r.ban||''}):null);
-function jdef(n){const d=jd(n);if(window.__W&&__W.jobs&&__W.jobs[n]){const w=__W.jobs[n];d.t=w.title||d.t;d.walk=w.walk||d.walk}return d}
-function tracker(){const list=(PLAY.JOBS||[]).filter(n=>jd(n)&&jd(n).has()),cur=PLAY._bl;
+function jdef(n){const d=JOBDEF[n];if(window.__W&&__W.jobs&&__W.jobs[n]){const w=__W.jobs[n];d.t=w.title||d.t;d.walk=w.walk||d.walk}return d}
+function tracker(){const list=(PLAY.JOBS||[]).filter(n=>JOBDEF[n]&&JOBDEF[n].has()),cur=PLAY._bl;
  let k,t,s,bar=null,done=false;const idx=list.findIndex(n=>!PLAY.job[n]);
  if(idx<0){k='Shift done';t='Weld\'s marked';s='The X-ray crew shoots it tonight.';done=true}
  else{const n=list[idx],d=jdef(n);k=`Job ${idx+1} of ${list.length}`;t=d.t;
@@ -267,12 +265,12 @@ function tracker(){const list=(PLAY.JOBS||[]).filter(n=>jd(n)&&jd(n).has()),cur=
 let banT=null;const seen={};
 function bannerShow(t,s){banner.style.display='';banner.innerHTML=`<div class="k">${I.check} JOB COMPLETE</div><div class="t">${t}</div><div class="s">${s}</div>`;const busy=(PLAY.JOBS||[]).some(n=>{const d=JOBDEF[n];try{return d&&d.has()&&d.on()}catch(e){return false}});banner.classList.toggle('top',true);banner.classList.add('show');clearTimeout(banT);banT=setTimeout(()=>banner.classList.remove('show'),busy?1800:2400)}
 const DONE_T={amps:'Amps set',root:'Root in',rootgrind:'Root ground',hot:'Hot pass in',brush1:'Slag off',thaw:'Frost off',buff:'Bevel buffed',land:'Land on',hang:'Clamp on',lineup:'Joint lined up',fit:'Locked and gapped',hilo:'Hi-lo out',preheat:'Joint preheated',tack:'Tacked',unclamp:'Clamp off',check:'Fit-up checked',bays:'Bays rooted'};
-function watchJobs(){for(const n of PLAY.JOBS||[]){const r=PLAY.job[n];if(!r||r===seen[n])continue;seen[n]=r;if(r.skipped||!jd(n))continue;
+function watchJobs(){for(const n of PLAY.JOBS||[]){const r=PLAY.job[n];if(!r||r===seen[n])continue;seen[n]=r;if(r.skipped||!JOBDEF[n])continue;
  let sub=null;try{sub=JOBDEF[n].ban(r)}catch(e){}if(sub===null)continue;bannerShow(DONE_T[n]||(window.__W&&__W.jobs&&__W.jobs[n]&&__W.jobs[n].done)||jdef(n).t,sub||'')}}
 // ---------- Griff's captions get a name tag
 let sayAt=0,lastTool=null;const say0=PLAY.say;
 PLAY.say=function(text,secs=4){if(UI.screen==='title'&&!PLAY._started){(UI.held=UI.held||[]).push([text,secs]);return}
- say0(text,secs);sayAt=performance.now();const e=document.getElementById('say'),m=/^(.*?)\b(Griff|Dylan|Operator|Examiner):\s*(.*)$/.exec(text);if(e&&m){e.textContent='';if(m[1])e.appendChild(document.createTextNode(m[1]));
+ say0(text,secs);sayAt=performance.now();const e=document.getElementById('say'),m=/^(.*?)\b(Griff|Dylan|Operator):\s*(.*)$/.exec(text);if(e&&m){e.textContent='';if(m[1])e.appendChild(document.createTextNode(m[1]));
   const w=document.createElement('span');w.className='who';w.textContent=m[2].toUpperCase();e.appendChild(w);e.appendChild(document.createTextNode(m[3]))}};
 // ---------- build, and keep it in step every frame
 addEventListener('DOMContentLoaded',()=>{
