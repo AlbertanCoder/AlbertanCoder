@@ -23,7 +23,7 @@ Windows of 2 s with the arc on and nobody talking, 17 videos, 1,400 windows. A "
 - Wagon tracks: some knock the top off and leave them for the hot pass to float out (ADrIzMpxAdM), pipeline crews grind them (AWLIpB26L5I, 9D1UpvFnp2w). Differs by crew.
 
 ## Look
-- Through a lens (r_XEsimCQ-o, mWji8Ckwh3A): white oval about twice the rod's width, thick dark rod nearly in line with the joint, flat dull-red bead, fine hairlines where slag starts, steady rusty plume.
+- Through a lens (r_XEsimCQ-o, mWji8Ckwh3A): white oval that looks about twice the rod's width on camera (likely part glare: Griff, a real pipe welder, says a root puddle isn't much bigger than the rod, and the bevel is only 7 mm across; the game uses 6.5 mm against a 5.6 mm rod), thick dark rod nearly in line with the joint, flat dull-red bead, fine hairlines where slag starts, steady rusty plume.
 - Phone camera, 8010 (f2g9yHgp7vA): the flame is a sheet that curls and tears off puffs, yellow by the arc; pinpoint sparks everywhere; a second flame out ahead of the rod through the gap; thin curling smoke trails.
 
 ## Not confirmed

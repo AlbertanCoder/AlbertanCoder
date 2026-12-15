@@ -41,7 +41,7 @@ const quad=()=>new T.PlaneGeometry(1,1);
 const SN=window.LOW_GFX?50:80,SPK=[],SP=new Float32Array(SN*6),SS=new Float32Array(SN*2);let spi=0;
 function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpdate=false;NS=W().N+1;
  HD=new Float32Array(NS*2*4);HT=new T.DataTexture(HD,NS,2,T.RGBAFormat,T.FloatType);HT.magFilter=HT.minFilter=T.NearestFilter;HT.needsUpdate=true;
- U={uA:{value:V(0,0,0)},uF:{value:V(0,0,0)},uE:{value:V(0,0,0)},uI:{value:0},uFl:{value:0},uLift:{value:1},uT:{value:0},uH:{value:HT},uSide:{value:0},uKH:{value:.0012},uPh:{value:0},uPx:{value:0},uBal:{value:0},uRun:{value:0},uSag:{value:0},uCh:{value:0},uRL:{value:.1},uRH:{value:0},uTv:{value:V(0,1,0)}};
+ U={uA:{value:V(0,0,0)},uF:{value:V(0,0,0)},uE:{value:V(0,0,0)},uI:{value:0},uFl:{value:0},uLift:{value:1},uT:{value:0},uH:{value:HT},uSide:{value:0},uKH:{value:.0012},uPw:{value:1},uPh:{value:0},uPx:{value:0},uBal:{value:0},uRun:{value:0},uSag:{value:0},uCh:{value:0},uRL:{value:.1},uRH:{value:0},uTv:{value:V(0,1,0)}};
  const jf=new T.Group();jf.name='hood joint';HS.add(jf);M.jf=jf;
  // pipe ends: dull scale outside, ground bright on the bevel with the wheel's fine scratches running round the joint
  M.steel=new T.Mesh(steelGeo(),mat(`void main(){float z=abs(vU.y),bev=step(z,${(HW+.00005).toFixed(5)});vec3 N=normalize(vN);
@@ -69,10 +69,10 @@ function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpda
   gl_FragColor=vec4(c,1.);}`,{side:T.DoubleSide,uniforms:Object.assign({},U,{uSide:{value:s===1?.25:.75}}),vertexShader:VS.replace('void main(){','float b1(float x){return fract(sin(x*91.7)*43758.5);}float bn(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(b1(i),b1(i+1.),f);}void main(){vec3 bp=position;bp.z=bp.z*(.94+.30*(bn(uv.x*.83)-.5)+.16*(bn(uv.x*.31+4.)-.5))+.0007*(bn(uv.x*.47+9.)-.5);').replace('vec4(position,1.)','vec4(bp,1.)')}));m.frustumCulled=false;jf.add(m);return m});
  // the puddle: a white pool filling the groove, swirling, going to dull red at the back. The keyhole is a black bite out of its front edge with
  // a bright melting rim: that edge is what you steer by. uv in mm: x across, y along (+ is the way you're travelling), the rod's tip at 0
- M.pud=new T.Mesh(quad(),mat(`uniform float uKH,uPh,uPx,uCh,uBal,uRun,uSag;
-  void main(){vec2 p=(vU-.5)*vec2(16.,40.);p.x-=uPx*smoothstep(-12.,2.,p.y);p.y-=uRun*2.6*smoothstep(-9.,1.,p.y);p.x*=1.-.18*uSag*(1.+.4*sin(uT*17.));float y=p.y,x=p.x,k=uKH*1000.,y0=3.1+k*.8;
+ M.pud=new T.Mesh(quad(),mat(`uniform float uKH,uPh,uPx,uCh,uBal,uRun,uSag,uPw;
+  void main(){vec2 p=(vU-.5)*vec2(16.,40.);p.x-=uPx*smoothstep(-12.,2.,p.y);p.y-=uRun*2.6*smoothstep(-9.,1.,p.y);p.x*=1.-.18*uSag*(1.+.4*sin(uT*17.));float y=p.y<0.?p.y/uPw:p.y,x=p.x,k=uKH*1000.,y0=3.1+k*.8;
    float n1=fb(vec2(x*.9,y*.5+uT*2.3)),n2=fb(vec2(x*1.4+5.,y*.9+uT*3.1));
-   float back=smoothstep(-13.,mix(-4.,-9.,smoothstep(0.,.3,uI)),y+(n1-.5)*2.),w=4.55*sqrt(clamp(1.-pow(clamp((-1.6-y)/(y<-1.6?11.5:99.),0.,1.),2.4),0.,1.))+(fb(vec2(y*.42+uT*.4,x>0.?3.:21.))-.5)*.5-.9*uCh;w=mix(w,k*.80+.1,smoothstep(y0-k*1.1-1.4,y0+k*.50,y));
+   float back=smoothstep(-13.,mix(-4.,-9.,smoothstep(0.,.3,uI)),y+(n1-.5)*2.),w=4.55*uPw*sqrt(clamp(1.-pow(clamp((-1.6-y)/(y<-1.6?11.5:99.),0.,1.),2.4),0.,1.))+(fb(vec2(y*.42+uT*.4,x>0.?3.:21.))-.5)*.5-.9*uCh;w=mix(w,k*.80+.1,smoothstep(y0-k*1.1-1.4,y0+k*.50,y));
    w*=1.+.42*uBal*sign(x)*smoothstep(0.,1.2,abs(x));vec2 hp=vec2((x-uBal*k*.75)*(1.-.22*uBal*sign(x)),(y-y0)*.92-uBal*x*.28);float ka=atan(hp.x,hp.y),kd=length(hp*vec2(1.+.10*sin(uT*1.3),hp.y>0.?.86:1.06))+k*(.12*sin(ka*2.+uT*1.1+1.)+.07*sin(ka*3.-uT*1.7)+.16*(ns(vec2(ka*1.6+9.,uT*1.6))-.5));
    float px=max(fwidth(x),.03),body=smoothstep(px,-px,abs(x)-w)*smoothstep(px,-px,y-(y0+k*.42)),hole=smoothstep(px,-px,kd-k);
    float rim=smoothstep(.42,.02,abs(kd-k-.06))*smoothstep(y0+k*.30,y0-k*.55,y)*(.55+.45*smoothstep(.15,.9,abs(x)/k));
@@ -174,7 +174,7 @@ function draw(t){const w=W(),G=w.G,arc=w.arcOn(),P=innerWidth/innerHeight<1;fram
  // the flame goes up; where up is into the pipe it spills out round it, and it always trails back over the bead a little
  _u.copy(Y);const dn=_u.dot(_n);if(dn<.15)_u.addScaledVector(_n,.15-dn);_u.multiplyScalar(.75).addScaledVector(_tv,-.95).normalize();U.uF.value.copy(_a).addScaledVector(_u,.02).addScaledVector(_n,.008);
  // the puddle and keyhole lie along the joint
- const rr=RR(),k=rr&&rr.kh!=null?Math.max(.1,rr.kh)*.001:.0019;U.uKH.value=k;
+ const rr=RR(),k=rr&&rr.kh!=null?Math.max(.1,rr.kh)*.001:.0019;U.uKH.value=k;U.uPw.value=wpN()?.71:1;/* Griff: a root puddle's not much bigger than the rod. 6.5 mm, down inside a 7 mm bevel, 5.6 mm rod */
  _x.crossVectors(_tv,_n).normalize();_m.makeBasis(_x,_tv,_n);M.pud.quaternion.setFromRotationMatrix(_m);M.pud.position.copy(_a0).addScaledVector(_n,.0011);M.pud.scale.set(.016,.040,1);M.pud.visible=hPh>.02;
  for(const i of[0,1])M.bead[i].visible=w.BEAD[i].mesh.visible;M.jf.matrixAutoUpdate=false;M.jf.matrix.copy(w.jf().matrixWorld);M.jf.matrixWorldNeedsUpdate=true;
  // the rod, with its bend for the bottom
