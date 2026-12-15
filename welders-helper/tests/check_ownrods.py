@@ -22,7 +22,7 @@ with sync_playwright() as p:
     ev = pg.evaluate; pg.locator("#uiTitle .uiB.main").tap(); tk = lambda n=1: ev(f"tick(.05,{n},false)&&0"); tk(10); ev("__W.bot(1);RUNROD.bot('good');__W.enter()")
     for _ in range(4000):
         if ev("(tick(.05,1,false),__W.G.ph==='strike'&&RUNROD.RR.settled)"): break
-    ev("RUNROD.bot(null);__W.bot(null)"); cdp = ctx.new_cdp_session(pg); down = [False]; extra = [0.0]; pace = 1 / (2.5 * 27); ph = lambda: ev("WELD.G.ph")
+    ev("RUNROD.bot(null);__W.bot(null)"); cdp = ctx.new_cdp_session(pg); down = [False]; extra = [0.0]; pace = 1 / (2.5 * ev('WELD.ROD')); ph = lambda: ev("WELD.G.ph")
     def T(k, x=0, y=0): cdp.send("Input.dispatchTouchEvent", {"type": k, "touchPoints": [] if k == "touchEnd" else [{"x": x, "y": y}]}); down[0] = k != "touchEnd"
     def up():
         if down[0]: T("touchEnd")
@@ -53,7 +53,7 @@ with sync_playwright() as p:
         for _ in range(260):
             if not ev("MYROD.demoing()"): break
             tk()
-        ok(not ev("MYROD.demoing()") and .08 < ev("WELD.G.u") < .2, f"then it's yours, a few inches in ({ev('WELD.G.u'):.2f} of the side)")
+        ok(not ev("MYROD.demoing()") and .08 * 27 / ev("WELD.ROD") < ev("WELD.G.u") < .2, f"then it's yours, a few inches in ({ev('WELD.G.u'):.2f} of the side)")
     ring(); n = 0; done = False
     while n < 9 and not done:
         n += 1
@@ -83,7 +83,7 @@ with sync_playwright() as p:
         ring(); rush = RUSH and n == 1; k = 0; back = ev("(WELD.G.top-WELD.G.u)*Math.PI*.1619*1000")
         while ev("WELD.G.top>0&&WELD.G.ph==='weld'") and k < 300: k += 1; finger(2.6 if rush else .9); tk()
         took = ev("WELD.G.t") - t0; f = ev(f"WELD.G.faults.slice({f0}).map(x=>x.why)")
-        ok(took <= 12 and 12 < back < 45, f"rod change {n}: {took:.1f} s, struck {back:.0f} mm back on the bead")
+        ok(took <= (15 if LV == 'journeyman' else 12) and 12 < back < 45, f"rod change {n}: {took:.1f} s, struck {back:.0f} mm back on the bead")
         ok(f == (["rushed the tie-in"] if rush else []), f"rod change {n}: {'rushed, a cold tie-in' if rush else 'tied in clean'} ({f})")
         if rush: break
     if not RUSH: r = ev("PLAY.job.root&&[PLAY.job.root.line,PLAY.job.root.faults.length]"); ok(done and r and r[1] == 0, f"the root's in, clean, all yours ({r})")

@@ -96,7 +96,7 @@ with sync_playwright() as p:
             if mode == "good":
                 ok(not f, f"{tag}: a clean root")
                 ok(bool(leads) and (max(abs(l - 56) for l in leads) < 12 if not WEAVE else 44 < min(leads) and max(leads) < 95), f"{tag}: tip 56 px ahead of the thumb{' along the joint, the weave sideways' if WEAVE else ''} (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
-                ok((100 < s["t"] < 260) if PASS == "root" else (40 < s["t"] < 200) if PASS == "hot" else (60 < s["t"] < 300), f"{tag}: {PASS} time {s['t']:.0f} s")
+                ok((100 < s["t"] < 260 or level == "journeyman" and 220 < s["t"] < 520) if PASS == "root" else (40 < s["t"] < (440 if level == "journeyman" else 200)) if PASS == "hot" else (60 < s["t"] < (660 if level == "journeyman" else 300)), f"{tag}: {PASS} time {s['t']:.0f} s")
             elif WEAVE:
                 if mode == "lazy": ok(not f if level == "apprentice" else (f and set(kinds) == {PILE}), f"{tag}: {'a bit slow is fine for an apprentice' if level == 'apprentice' else 'a bit slow piles it up'} ({sorted(set(kinds))})")
                 elif mode == "slow": ok(f and set(kinds) == {PILE}, f"{tag}: too slow piles it up, nothing else")
