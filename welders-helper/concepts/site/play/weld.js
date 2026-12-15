@@ -13,7 +13,7 @@
 // PLAY.job.root = {stops:[{clock,feather,late}], clampAt (always null now: the gear jobs pull the clamp), faults:[{clock,kind,why}], line}. window.WELD shares the bead with the grind.
 (function(){
 const PLAY=window.PLAY,S=PLAY.state,$=id=>document.getElementById(id),V=(x,y,z)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
-const A0=.07,SPAN=Math.PI+2*A0,N=150,ROD=15,/* Griff (the real one, 2026-12-11): "taking too long to weld the 12 inch": 30 s a rod made the root ~3 min and the hot pass ~2 */RATE=SPAN/(2.5*ROD);// a side is 12 to 6 plus a tie-in past each; about 2.5 rods a side
+const A0=.07,SPAN=Math.PI+2*A0,N=150,ROD=27,/* seconds a rod: the one number for rod time (Shad 15 Dec 2026: 25 to 30; a real one is about 60). It was 15: on 11 Dec the real Griff found 30 too long */rodSecs=()=>ROD*(.95+Math.random()*.1),RATE=SPAN/(2.5*ROD);// a side is 12 to 6 plus a tie-in past each; about 2.5 rods a side
 let RB=.158;const H0=.0028,W0=.0045;// the root ribbon: its base down in the groove, crown height, half-width across the gap
 const G={ph:'idle',side:1,u:0,rodT:0,rodLen:.33,rodN:0,t:0,stopT:0,stops:[],faults:[],repairs:[],clampAt:null,clampLate:0,clampOff:false,
  want:130,calls:0,call:null,callAt:null,notice:null,hot:0,said:{},bot:null,botT:0,cool:0,result:null,amps0:null,rodFaults:{},flash:0,jaw:V(0,0,0),me:false};
@@ -157,7 +157,7 @@ const rodTip=()=>G.solo?(TOUCH?'Drag a rod from the can to your glove (or tap th
 const SOLO=()=>!!G.solo&&(G.ph==='stub'||G.ph==='final'||G.ph==='feather'||G.ph==='rod');/* solo, between rods: the helper's touches, the helper's camera */
 // where Griff and you are: Griff crouched at the joint on the side he's running, facing it; you beside him
 function griffTo(side){if(!griff)return;SMG.on=false;/* moved bodily: his stinger comes with him */G.lnA=0;griff.drop&&griff.drop(0);griff.lean&&griff.lean(0);
- G.nextMax=rnd(14,16);const n=rodStance(side,side===G.side?G.u:0,G.nextMax),sp=spotOf(n,side);G.st=n;G.nx=null;G.bend=G.bendA=rodBend(n,side,side===G.side?G.u:0,G.nextMax);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);if(griff.drv)griff.drv.fade=1;/* he's just been moved round to this side: no slow blend from the old stance */
+ G.nextMax=rodSecs();const n=rodStance(side,side===G.side?G.u:0,G.nextMax),sp=spotOf(n,side);G.st=n;G.nx=null;G.bend=G.bendA=rodBend(n,side,side===G.side?G.u:0,G.nextMax);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);if(griff.drv)griff.drv.fade=1;/* he's just been moved round to this side: no slow blend from the old stance */
  cardboard(n==='kneel'?sp:null);freeHand()}
 function helperTo(v){const s=sideSign();S.x=s*.75;S.z=-s*1.0;/* Shad 11 Dec: on the far side you stood behind his back; now you face him across the joint on both sides */S.yaw=Math.atan2(S.x-s*.1,S.z);S.pitch=-.3}
 // first person: your body kneels just behind the camera, facing where you look (your arms reach into view for the helper moments)
@@ -182,10 +182,10 @@ const STF=1.5;/* seconds to get up or down: quicker reads as a lurch */const STN
    3:30, squatting 2:30 to 4:45 (sat back off his hands, his stinger hand comes up short past that), kneeling 3:30 to 6 and the tie-in past it; a long rod over the top stands, one that ends at 6 kneels */
 const REACH={stand:[0,3.5],squat:[2.5,4.75],kneel:[3.5,6.3]};
 const mclk=(side,u)=>{const c=Math.abs(phAt(side,u))/TAU*12;return c};
-function rodStance(side,u0,mx){const a=mclk(side,u0),b=mclk(side,Math.min(1,u0+(mx||15)/(PASS.rods*ROD)));let best='stand',bv=-1;
+function rodStance(side,u0,mx){const a=mclk(side,u0),b=mclk(side,Math.min(1,u0+(mx||ROD)/(PASS.rods*ROD)));let best='stand',bv=-1;
  for(const n of['stand','squat','kneel']){const r=REACH[n],v=Math.min(b,r[1])-Math.max(a,r[0]);if(v>bv+1e-6){bv=v;best=n}}return best}
 /* the rod's bend, set when he loads it: the stance's own, or a slight one for a standing rod that will run on past 3 o'clock */
-function rodBend(n,side,u0,mx){const e=STN[n].bend;if(e||n!=='stand')return e;let c=((phAt(side,Math.min(1,u0+(mx||15)/(PASS.rods*ROD)))/TAU)*12%12+12)%12;if(c>6)c=12-c;return c>=3?.4:0}
+function rodBend(n,side,u0,mx){const e=STN[n].bend;if(e||n!=='stand')return e;let c=((phAt(side,Math.min(1,u0+(mx||ROD)/(PASS.rods*ROD)))/TAU)*12%12+12)%12;if(c>6)c=12-c;return c>=3?.4:0}
 function spotOf(n,side){const s=side===1?1:-1,e=STN[n],c=toW(V(0,PY,0));return{x:c.x+s*e.d,z:c.z+s*e.z,ry:-s*Math.PI/2-e.yaw}}
 const _lw=V(0,0,0),_ln=V(0,0,0);let FHA=.6,FHZ=.2,AUTOM=.15;/* free hand: angle round from the top toward him, and along the pipe from where he stands */
 function bodyAt(fw,rt,y,o){/* a point in his own frame where he stands now: fw ahead, rt to his right */const r=griff.root,a=r.rotation.y;return(o||V(0,0,0)).set(r.position.x+Math.sin(a)*fw-Math.cos(a)*rt,y,r.position.z+Math.cos(a)*fw+Math.sin(a)*rt)}
@@ -295,15 +295,15 @@ function circle(x,y){const[cx,cy]=scr(G.crater);const a=Math.atan2(x-cx,cy-y),c=
 // ---------- the rod change, step by step
 function stop(end){if(TH())RUNROD.lift();const s=sideSign(),ph=phAt(G.side,G.u),cr=toW(onPipe(ph,PR+.001));G.crater=cr;G.stopT=G.t;G.stopPh=ph;G.stopSide=G.side;G.stopU=G.u;G.caught=false;G.stubOut=true;
  G.fa=0;G.handed=false;G.held=false;G.drag=false;G.cool=1;if(PASS.hump)hump(G.side,G.u);G.rodLen=.055;G.ph=end==='final'?'final':'stub';G.phT=0;
- if(end!=='final'&&G.u<1){G.nextMax=rnd(14,16);const n=rodStance(G.side,G.u,G.nextMax);G.nx=n;G.nxS=0;G.nxT=0}
+ if(end!=='final'&&G.u<1){G.nextMax=rodSecs();const n=rodStance(G.side,G.u,G.nextMax);G.nx=n;G.nxS=0;G.nxT=0}
  G.stubTip=V(0,0,0);tipSay(G.gm&&!G.solo?null:G.solo?(TOUCH?'Tap the hot stub to knock it out':'Click the hot stub to knock it out'):TOUCH?'Tap the hot stub to catch it':'Click the hot stub to catch it');arcOff()}
 function catchStub(){G.caught=true;G.stubOut=false;G.fly={p:G.stubTip.clone(),f:0};G.rodLen=0;
  G.stubCaughtT=G.t-G.stopT;if(G.ph==='final'){G.phT=0;return}
  later(.45,()=>{if(G.ph!=='stub')return;if(!PASS.feather&&!G.repair){G.feather=1;G.ph='rod';G.phT=0;if(!G.gm||G.solo)tipSay(rodTip());return}G.ph='feather';G.phT=0;G.fa=0;if(!G.gm||G.solo)tipSay(TOUCH?'Circle your finger round the stop to feather it':'Drag the mouse round the stop to feather it')},450)}
-function featherDone(){if(G.repair){const R=G.repair;G.repair=null;G.u=R.u0;G.stopU=R.u0;setBead(G.side,G.u,0);if(HOLE)HOLE.visible=false;G.fa=3*TAU;if(!G.solo)PLAY.say("Helper: Ground out. Tie in on the taper.",2.5)}
+function featherDone(){if(G.repair){const R=G.repair;G.repair=null;G.u=R.u0;G.stopU=R.u0;setBead(G.side,G.u,0);if(HOLE)HOLE.visible=false;if(LUMP)LUMP.visible=false;G.fa=3*TAU;if(!G.solo)PLAY.say("Helper: Ground out. Tie in on the taper.",2.5)}
  const f=clamp(G.fa/(3*TAU),0,1);G.feather=f;G.ph='rod';G.phT=0;GR.visible=false;window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false);
  if(!G.gm||G.solo)tipSay(rodTip())}
-function handRod(){if(G.handed)return;G.handed=true;G.held=false;G.drag=false;G.rodLen=.33;G.rodN++;G.rodT=0;G.rodMax=G.nextMax??rnd(14,16);G.nextMax=null;G.bend=G.bendA=rodBend(G.nx||G.st||'stand',G.side,G.u,G.rodMax);/* the rod comes bent */tipSay(null);
+function handRod(){if(G.handed)return;G.handed=true;G.held=false;G.drag=false;G.rodLen=.33;G.rodN++;G.rodT=0;G.rodMax=G.nextMax??rodSecs();G.nextMax=null;G.bend=G.bendA=rodBend(G.nx||G.st||'stand',G.side,G.u,G.rodMax);/* the rod comes bent */tipSay(null);
  if(G.first){G.first=false;G.ph='strike';G.phT=0;return}
  const took=G.t-G.stopT,late=(!G.gm&&took>12||G.solo&&took>20)/* as Griff, your crew hand's pace isn't counted against you; with your own hands a feathered stop keeps 20 s */,f=G.feather??0,clock=clockOf(G.stopPh);G.stops.push({clock,feather:+f.toFixed(2),late,secs:+took.toFixed(1),ph:+G.stopPh.toFixed(3)});
  if(late)G.faults.push({clock,kind:'tie',why:'late'});else if(PASS.feather&&f<.67)G.faults.push({clock,kind:'tie',why:'feather'});
@@ -324,7 +324,7 @@ function toSide2(){G.ph='switch';G.phT=0;G.swapped=false;G.sw=null;G.swC=null;PL
 const SWZ=1.0,SWX=.44,sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x),ss=(a,b,x)=>sm((x-a)/(b-a));
 function swapSides(){G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);G.ph2=true;
  
- G.nextMax=rnd(14,16);const n=rodStance(2,0,G.nextMax);G.st=n;G.nx=null;G.bend=rodBend(n,2,0,G.nextMax);return spotOf(n,2)}
+ G.nextMax=rodSecs();const n=rodStance(2,0,G.nextMax);G.st=n;G.nx=null;G.bend=rodBend(n,2,0,G.nextMax);return spotOf(n,2)}
 /* your eyes over the pipe at z=zc: along your own side first and over at the far end (helping), or over at once and along the far side (welding) */
 function swPath(A,B,zc,along){const sx=Math.sign(A.x)||1,y=A.y,xa=sx*Math.max(Math.abs(A.x),.8),xb=-sx*Math.max(Math.abs(B.x),.8),over=[V(sx*.42,y+.1,zc),V(0,y+.2,zc),V(-sx*.42,y+.1,zc)];
  const c=new T.CatmullRomCurve3(along?[A.clone(),V(xa,y,(A.z+zc)/2),V(xa,y,zc),...over,B.clone()]:[A.clone(),...over,V(xb,y,zc*.6+B.z*.4),V(xb,y,zc*.25+B.z*.75),B.clone()],false,'centripetal');c.L=c.getLength();return c}
@@ -379,7 +379,7 @@ function upNext(){let e=document.getElementById('endcard');if(!e){e=document.cre
  e.style.display='flex';e.querySelector('#endagain').onclick=()=>location.reload();e.querySelector('#endstay').onclick=()=>{e.style.display='none'}}
 function finish(){if(PASS!==ROOTP){passEnd();return}G.ph='done';arcOff();tipSay(null);wbtn(null);const f=G.faults,ties=f.filter(x=>x.kind==='tie').map(x=>x.clock),cr=f.some(x=>x.kind==='crack'),hot=f.filter(x=>x.kind==='bt'&&x.why!=='open gap').map(x=>x.clock),cold=f.filter(x=>x.kind==='lof'&&x.why!=='tight gap').map(x=>x.clock),fuT=f.filter(x=>x.why==='tight gap').map(x=>x.clock),fuO=f.filter(x=>x.why==='open gap').map(x=>x.clock),fuH=f.filter(x=>x.kind==='hilo').map(x=>x.clock);
  const list=a=>[...new Set(a)].slice(0,3).map(c=>c+" o'clock").join(', ').replace(/, ([^,]*)$/,' and $1');
- const rep=(G.repairs||[]).map(x=>x.clock),rps=rep.length?`grind out a blow-through at ${list(rep)}`:'';
+ const rq=k=>(G.repairs||[]).filter(x=>(x.kind||'bt')===k).map(x=>x.clock),rep=rq('bt'),rst=rq('stick'),rps=[rep.length?`grind out a blow-through at ${list(rep)}`:'',rst.length?`grind out a stuck rod at ${list(rst)}`:''].filter(Boolean).join(' and ');
  let line;if(!f.length)line=rps?`Griff: Root's in. Had to ${rps}, but she's fixed. Grind it.`:"Griff: Root's in. Fucking dialed. Now grind it.";
  else{const bits=[];if(ties.length)bits.push(`stops went cold at ${list(ties)}`);if(cr)bits.push('you pulled my clamp early');if(hot.length)bits.push(`too hot at ${list(hot)}`);if(rps)bits.push(`had to ${rps}`);if(cold.length)bits.push(`too cold at ${list(cold)}`);if(fuT.length)bits.push(`no penetration where the gap was tight at ${list(fuT)}`);if(fuO.length)bits.push(`burned through where it was open at ${list(fuO)}`);if(fuH.length)bits.push(`lack of fusion on the high side at ${list(fuH)}`);
   line=`Griff: Root's in. ${bits.join(', ').replace(/^./,c=>c.toUpperCase())}. X-ray'll tell us. Grind it.`}
@@ -394,7 +394,7 @@ function passEnd(){G.ph='done';arcOff();tipSay(null);wbtn(null);const P_=PASS,r=
 // next and strikes again; after a side's last tack the rod comes out and he goes over the pipe, as after a side of root
 function tackWin(){const w=PASS.tacks[G.side-1];if(G.tkS!==G.side){G.tkS=G.side;G.ti=0}const cur=w[G.ti];if(G.u<cur[0])G.u=cur[0];
  if(G.ph!=='weld'||G.u<cur[1])return;G.tacks=(G.tacks||0)+1;arcOff();
- if(G.ti<w.length-1){G.ti++;G.u=w[G.ti][0];G.ph='strike';if(TH())RUNROD.lift();G.phT=0;G.nod=0;{if(PASS.name!=='tack')G.rodMax=Math.max(G.rodMax||15,(G.rodT||0)+3);/* no restrike on a sliver of rod: it lit for 4 frames and needed changing */const mx=PASS.name==='tack'?6:Math.min(G.rodMax-(G.rodT||0),(w[G.ti][1]-G.u)*PASS.rods*ROD);G.nx=rodStance(G.side,G.u,mx);G.bend=rodBend(G.nx,G.side,G.u,mx);G.nxS=0;G.nxT=0;G.nodFirst=PASS.name!=='tack'}/* the no-tack bays and the finishing root: a stance for what's left of this piece or this rod, not a 6 s tack, and the rod bent for it (he ran out of reach at 5 and 7 o'clock) */}
+ if(G.ti<w.length-1){G.ti++;G.u=w[G.ti][0];G.ph='strike';if(TH())RUNROD.lift();G.phT=0;G.nod=0;{if(PASS.name!=='tack')G.rodMax=Math.max(G.rodMax||ROD,(G.rodT||0)+3);/* no restrike on a sliver of rod: it lit for 4 frames and needed changing */const mx=PASS.name==='tack'?6:Math.min(G.rodMax-(G.rodT||0),(w[G.ti][1]-G.u)*PASS.rods*ROD);G.nx=rodStance(G.side,G.u,mx);G.bend=rodBend(G.nx,G.side,G.u,mx);G.nxS=0;G.nxT=0;G.nodFirst=PASS.name!=='tack'}/* the no-tack bays and the finishing root: a stance for what's left of this piece or this rod, not a 6 s tack, and the rod bent for it (he ran out of reach at 5 and 7 o'clock) */}
  else{G.tkSideDone=G.side===1;G.rodCalled=false;stop(G.side===2?'final':null)}}
 function runPass(cfg){G.off=0;window.RUNROD&&RUNROD.reset();PASS=Object.assign({feather:false,clamp:false,call:false,hump:false,heat:1,rods:2.5},cfg);griff=crewG();
  Object.assign(G,{ph:'rod',side:1,u:0,rodN:0,t:0,stopT:0,rodLen:0,first:true,held:false,grab:false,handed:false,stubOut:false,caught:false,want:cfg.want||(window.AMPS?AMPS.amps:130),
@@ -404,14 +404,20 @@ function runPass(cfg){G.off=0;window.RUNROD&&RUNROD.reset();PASS=Object.assign({
  tipSay(TOUCH?'Drag a rod from the can to Griff\'s glove (or tap the can, then his glove)':'Drag a rod from the can to Griff\'s glove (or click the can, then his glove)')}
 function leave(){G.leaving=true;G.lt=0;GR.visible=HELD.visible=false;for(const m of[CAN])m.visible=true;cue.style.display='none'}
 // ---------- the arc
-function thumbOn(dt){const r=RUNROD.weld(dt);if(r){G.u=r.u;G.off=r.off;if(RUNROD.RR.blown){blowOut();return false}return true}arcOff();G.ph='lift';G.phT=0;return false}
+function thumbOn(dt){const r=RUNROD.weld(dt);if(r){G.u=r.u;G.off=r.off;if(RUNROD.RR.blown){blowOut();return false}if(RUNROD.RR.snapped){stickOut();return false}if(RUNROD.RR.stuck&&arcOn)arcOff();return true}arcOff();G.ph='lift';G.phT=0;return false}
 /* a blow-through (Shad: "grind out, fix it"): the hole opens at the tip, the arc's out; your helper knocks the stub out and grinds the spot back
    (the feather, about 6 s, over the last inch of bead), then you strike on the taper with a fresh rod. It costs time, not an X-ray spot: G.repairs. */
 let HOLE=null;
 function holeAt(side,u){if(!HOLE){HOLE=new THREE.Group();const d=new THREE.Mesh(new THREE.CircleGeometry(.0042,20),new THREE.MeshBasicMaterial({color:0x050302})),
   r=new THREE.Mesh(new THREE.RingGeometry(.0042,.0068,24),new THREE.MeshBasicMaterial({color:0xff8a2a,transparent:true,depthWrite:false}));d.renderOrder=r.renderOrder=3;HOLE.add(d,r);HOLE.userData.rim=r;scene.add(HOLE)}
  const ph=phAt(side,u),n=toWD(V(Math.sin(ph),Math.cos(ph),0));HOLE.position.copy(toW(onPipe(ph,PR+.0009)));HOLE.lookAt(HOLE.position.clone().add(n));HOLE.visible=true;HOLE.userData.t=0}
-function holeStep(dt){if(!HOLE||!HOLE.visible)return;const r=HOLE.userData.rim;HOLE.userData.t+=dt;r.material.opacity=Math.max(0,1-HOLE.userData.t/2.5);r.visible=r.material.opacity>0}
+function holeStep(dt){if(LUMP&&LUMP.visible){LUMP.userData.t+=dt;LUMP.material.emissiveIntensity=1.6*Math.exp(-LUMP.userData.t/1.6)}if(!HOLE||!HOLE.visible)return;const r=HOLE.userData.rim;HOLE.userData.t+=dt;r.material.opacity=Math.max(0,1-HOLE.userData.t/2.5);r.visible=r.material.opacity>0}
+/* the rod froze to the weld and you snapped it off: the bit it left gets ground out, then a fresh rod and you tie back in */
+let LUMP=null;const isStuck=()=>!!(window.RUNROD&&RUNROD.RR.stuck);
+function stickOut(){const b=RUNROD.RR.snapped;RUNROD.RR.snapped=null;const u0=Math.max(RUNROD.RR.strikeU||0,G.u-.018);G.repairs.push({clock:b.clock,side:G.side,kind:'stick'});
+ if(!LUMP){LUMP=new THREE.Mesh(new THREE.CylinderGeometry(.0013,.0021,.0075,9,3),new THREE.MeshStandardMaterial({color:0x2a2420,roughness:.8,metalness:.4,emissive:0xff3a08}));const P=LUMP.geometry.attributes.position;for(let i=0;i<P.count;i++)P.setX(i,P.getX(i)*(.75+.5*Math.random()));LUMP.geometry.computeVertexNormals();scene.add(LUMP)}
+ const ph=phAt(G.side,G.u),n=toWD(V(Math.sin(ph),Math.cos(ph),0));LUMP.position.copy(toW(onPipe(ph,PR+.0012)));LUMP.quaternion.setFromUnitVectors(V(0,1,0),n.add(V(.2,.1,.25)).normalize());LUMP.visible=true;LUMP.userData.t=0;
+ G.repair={u0,u1:G.u,stick:true};arcOff();stop();const pm=phAt(G.side,(u0+G.u)/2);G.crater=toW(onPipe(pm,PR+.001));G.stopPh=pm}
 function blowOut(){const b=RUNROD.RR.blown;RUNROD.RR.blown=null;const u0=Math.max(RUNROD.RR.strikeU||0,G.u-.03);/* back to sound bead, never behind where this arc started */
  G.repairs.push({clock:b.clock,side:G.side});holeAt(G.side,G.u);G.repair={u0,u1:G.u};arcOff();stop();
  const pm=phAt(G.side,(u0+G.u)/2);G.crater=toW(onPipe(pm,PR+.001));G.stopPh=pm}/* the grinder works the whole spot */
@@ -463,7 +469,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
   else{G.nod=0;G.nodFirst=false;strike();G.ph='weld';G.phT=0;const am=window.AMPS?AMPS.amps:G.want;if(G.rodN===1&&Math.abs(am-G.want)>2)later(1.5,()=>PLAY.say(G.gm?`Helper: ${am}? That's ${am<G.want?'cold':'hot'} for a ${PASS===ROOTP?'root':PASS.name==='tack'?'tack':'hot pass'}, Griff.`:`Griff: That's not ${G.want}. ${am<G.want?'Freezing up':'Way too hot'}. Whatever, I'm running it.`,4))}}}
  else if(G.ph==='weld'&&TH()&&!thumbOn(dt)){/* you lifted: the arc's out ('lift') */}
  else if(G.ph==='lift'){G.bendA=G.bend||0;poseWeld(arcPoint(_a),ph);if(griff){griff.lookAt(_a);griff.gazeAt&&griff.gazeAt(_a)}setBead(G.side,G.u,Math.max(0,1-G.phT/3));/* the crater cools */if(!TH()||RUNROD.strike(dt)){strike();G.ph='weld';G.phT=0}}
- else if(G.ph==='weld'){G.rodT+=dt;G.bendA=G.bend||0;if(!TH())G.u=Math.min(1,G.u+dt/(PASS.rods*ROD));const ap=arcPoint(_a);poseWeld(ap,phAt(G.side,G.u));/* this frame's clock, not last frame's */
+ else if(G.ph==='weld'){if(!isStuck())G.rodT+=dt;if(PASS.name!=='tack')G.rodLen=.33-.275*clamp(G.rodT/(G.rodMax||ROD),0,1);/* it burns down to a stub in your stinger */G.bendA=G.bend||0;if(!TH())G.u=Math.min(1,G.u+dt/(PASS.rods*ROD));const ap=arcPoint(_a);poseWeld(ap,phAt(G.side,G.u));/* this frame's clock, not last frame's */
   if(griff){griff.lookAt(ap);griff.gazeAt&&griff.gazeAt(ap)}
   if(!G.rodCalled&&G.rodT>G.rodMax-5&&G.u<.97){G.rodCalled=true;if(!G.solo)PLAY.say(pick(["Griff: Rod!","Griff: Rod, bud!","Griff: Gimme a rod!"]),2.5)}
   // amps: once a root he calls a change; wrong amps for a while on a rod is a fault at that clock
@@ -472,7 +478,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
   if(G.callAt!=null&&G.t>=G.callAt&&!G.call){G.callAt=null;const ask=G.nextAsk||2;G.nextAsk=null;ampsCall(ask)}
   if(G.call&&!(window.AMPS&&AMPS.on())){G.call.t+=dt;if(G.call.t>10&&!G.call.y1){G.call.y1=1;PLAY.say(`Griff: ${G.call.ask>0?'UP':'DOWN'} ${Math.abs(G.call.ask)}! Are you deaf?!`,3)}if(G.call.t>24){const a=G.call.ask;G.call=null;wbtn(null);G.faults.push({clock:clockOf(ph),kind:a>0?'lof':'bt',why:'amps call missed'});PLAY.say("Griff: Forget it. I'll run it like this.",3)}}
   if(G.notice&&!(window.AMPS&&AMPS.on())){G.notice.t-=dt;if(G.notice.t<=0)noticed()}
-  const off=(window.AMPS?AMPS.amps:130)-G.want,key=G.side+':'+G.rodN;G.offT=Math.abs(off)>=3?(G.offT||0)+dt:0;
+  const off=(window.AMPS?AMPS.amps:130)-G.want,key=G.side+':'+G.rodN;G.offT=Math.abs(off)>=3&&!TH()?(G.offT||0)+dt:0;/* your own thumb: the amps show in the keyhole (runrod.js), not as a fault of their own */
   if(G.offT>4&&!G.rodFaults[key]){G.rodFaults[key]=1;G.faults.push({clock:clockOf(ph),kind:off>0?'bt':'lof',why:`${off>0?'+':''}${off} A`});if(!G.call&&!G.solo)PLAY.say(off>0?"Griff: I'm blowing through! Too hot!":"Griff: It's freezing up! Too cold!",3)}
   // the clamp: the button comes up only when Griff calls for it at half (Shad 11 Dec: offered from a third of the way, every tap was "too early")
   if(!G.call)wbtn(null);
@@ -486,7 +492,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
    {const ns=dt*(window.LOW_GFX?70:130)*Math.min(1.4,PASS.heat)*(.6+.5*k),nn=Math.floor(ns)+(Math.random()<ns%1?1:0);if(nn)emit(ap,_e.copy(_n).multiplyScalar(.65).add(_c.set(0,-.25,-.2)),.85,2.4*Math.sqrt(PASS.heat),nn)}/* a steady spray, whatever the frame rate */
     if(Math.random()<dt*(window.LOW_GFX?9:16))puff(ap);if(cm&&!gl&&Math.random()<dt*3.2)cloud(ap);
    if(griff&&griff.lens)griff.lens.emissiveIntensity=.35*k;warm(k);
-   window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',true,1,94,ap);engine(true)}
+   window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',!(G.gm&&window.ARCSND),1,94,ap);/* your own arc: play/arcsound.js, set from hood.js */engine(true)}
   setBead(G.side,G.u,1+6*HOOD)}/* through your hood the hot tail is about all you see */
  else{if(griff&&griff.lens)griff.lens.emissiveIntensity=0;warm(0);engine(false)}
  if(G.side===2&&G.ph!=='switch')setBead(1,1,0);
@@ -579,7 +585,7 @@ function gmStart(){G.callDone=true;G.called=true;G.cut=true;G.lens=true;/* Shad 
  const H=crewH();if(H&&H.drv){H.reach('r',null);H.reach('l',null);H.drop&&H.drop(0);H.lean&&H.lean(0);H.setMode('idle')}
  if(griff&&griff.me){/* the weld moves him now; you get him back when it's done */griff.me=false;if(window.__ME_U)__ME_U.meCut.value=0;griff.bones.Head.scale.setScalar(1);const p=griff.root.position;griff.place(p.x,p.z,griff.root.rotation.y)}
  griffTo(1,'idle');$('camb').style.display='';tipSay(G.solo?rodTip():null)}
-function gmLeave(){G.lens=false;const g=griff;if(g&&!g.me){g.bones.Head.scale.setScalar(1);g.hood&&g.hood(1);const p=g.root.position,sx=Math.sign(p.x)||1;S.x=sx*Math.max(1.5,Math.abs(p.x));S.z=Math.max(-.9,Math.min(.9,p.z));S.yaw=Math.atan2(S.x,S.z);S.pitch=-.3;g.me=true}/* he stands back off the pipe facing the joint: stood where he welded, your helper crouched in your face to grind */
+function gmLeave(){G.lens=false;const g=griff;if(g&&!g.me){bareView(g,false);g.bones.Head.scale.setScalar(1);g.hood&&g.hood(1);const p=g.root.position,sx=Math.sign(p.x)||1;S.x=sx*Math.max(1.5,Math.abs(p.x));S.z=Math.max(-.9,Math.min(.9,p.z));S.yaw=Math.atan2(S.x,S.z);S.pitch=-.3;g.me=true}/* he stands back off the pipe facing the joint: stood where he welded, your helper crouched in your face to grind */
  const H=crewH();if(H&&H.drv){H.reach('r',null);H.reach('l',null);H.drop&&H.drop(0);H.lean&&H.lean(0);H.setMode('idle');H.lookAt(null);H.gazeAt&&H.gazeAt(null)}HELD.visible=false}
 function crewHelps(dt){const H=crewH();if(!H||!H.drv)return;const ph=G.ph,s=sideSign();GH.t+=dt;const to=a=>GH.a!==a&&(GH.a=a,GH.t=0,true);
  const free=()=>!H.busy(),go=(x,z,ry)=>{const p=H.root.position;if(Math.hypot(p.x-x,p.z-z)>.05)H.go([[x,z]],ry);else H.drv.ry=ry},look=v=>{H.lookAt(v);H.gazeAt&&H.gazeAt(v)};
@@ -626,17 +632,21 @@ function hMid(){const H=crewH(),j=G.jaw||_j;if(!H||!H.bones)return j.clone();ret
 /* the view while your thumb runs the rod (play/runrod.js): still for the whole rod, so the joint stays put under your thumb and the puddle runs down it.
    Out from the pipe over the middle of the stretch this rod will cover, off to Griff's side of the joint (his stinger glove sits right over the
    joint: from his own eyes it hid the puddle), turned so the way you're welding goes down the screen. Close through the hood, wider over the shoulder. */
-const rodCam=()=>TH()&&(G.ph==='strike'||WELDING()||!!G.repair&&G.ph==='stub');/* after a blow-through the view holds on the hole while your stub comes out */
+const rodCam=()=>TH()&&(HOOD>.5&&!!G.tc&&G.ph!=='switch'||G.ph==='strike'||WELDING()||!!G.repair&&G.ph==='stub'||!SOLO()&&!!G.lens&&!!G.tc&&(G.ph==='stub'||G.ph==='feather'||G.ph==='rod')&&!!G.stopSide);/* between rods your eyes stay on the bead while it cools *//* after a blow-through the view holds on the hole while your stub comes out */
 function rodView(lens,P){const key=G.side+':'+G.rodN+':'+(G.ti||0)+':'+(lens?1:0);if(G.tcKey!==key){G.tcKey=key;G.cut=true;
  /* the stretch this rod will cover, crater A to the rod's end B, fitted between about 28% and 92% down the screen (clear of the job card, the ring above the crater too) */
- const left=Math.max(.06,Math.min(1-G.u,((G.rodMax||15)-(G.rodT||0))/(PASS.rods*ROD))),A=onPipe(phAt(G.side,G.u),PR,V()),B=onPipe(phAt(G.side,G.u+left),PR,V()),
+ const left=Math.max(.06,Math.min(1-G.u,((G.rodMax||ROD)-(G.rodT||0))/(PASS.rods*ROD))),A=onPipe(phAt(G.side,G.u),PR,V()),B=onPipe(phAt(G.side,G.u+left),PR,V()),
   M=A.clone().add(B).multiplyScalar(.5),dn=B.clone().sub(A),L=Math.max(.03,dn.length()),n=V(M.x,M.y-PY,0).normalize(),zs=griff?Math.sign(griff.root.position.z)||1:1,fv=P?58:42,tn=Math.tan(fv*Math.PI/360);
  dn.normalize();const d=Math.max(.18,Math.min(.55,L/(1.28*tn)))*(lens?1:1.25),X=M.clone().addScaledVector(dn,-.2*d*tn);/* the middle of the stretch 10% below the centre of the screen */
- G.tc={p:toW(X.clone().addScaledVector(n,d).add(V(0,0,zs*d*(lens?.35:.45)))),l:toW(X),up:toWD(dn.clone().negate()),fov:fv}}
+ G.tc={p:toW(X.clone().addScaledVector(n,d).add(V(0,0,zs*d*(lens?.1:.45)))),l:toW(X),up:toWD(dn.clone().negate()),fov:fv}}
  _cp.copy(G.tc.p);_cl.copy(G.tc.l)}
+// your body and everything you're wearing, out of the close view of the rod (layers, so whatever shows or hides a piece of gear still works);
+// the stinger too: on a full rod over the top of the pipe it's 9 cm from your eyes and fills the screen. The rod stays
+function bareView(g,on){if(G.bare===on||!g)return;G.bare=on;const f=o=>{if(o===RODM||o===RODB)return;if(o.isMesh||o.isLine)on?o.layers.disable(0):o.layers.enable(0);for(const c of o.children)f(c)};f(g.root);f(STING)}
 function gmCam(dt,t){const g=griff,P=portrait();if(!g||!g.bones||SOLO()&&!rodCam()){rootCam(dt,t);return}
  let fov=P?60:44;const sw=G.ph==='switch',lens=!!G.lens&&!sw,hd=g.bones.Head.getWorldPosition(_tp).clone(),a=g.root.rotation.y,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
  g.bones.Head.scale.setScalar(lens?.001:1);/* inside his hood his own head's out of the way */
+ bareView(g,lens&&rodCam());/* close on the rod: bent over the top of the pipe his chest was between you and the joint */
  const ap=chg()?(G.ph==='feather'&&G.crater?G.crater.clone():hMid()):arcPoint(V(0,0,0));
  if(sw){/* from high over the helper's end, looking past the joint to where they both go over */const s0=G.hS0||1;fov=P?72:52;_cp.set(s0*1.7,2.4,-s0*.7);g.bones.spine_03.getWorldPosition(_cl);_cl.lerp(_c.set(0,.7,s0*1.3),.5)}
  else if(rodCam()){rodView(lens,P);fov=G.tc.fov}/* you run the rod: the view holds still for each rod */
@@ -657,7 +667,7 @@ function griffHood(dt){if(!griff||!griff.hood)return;if(G.ph==='idle'||G.ph==='d
  if(arcOn){G.gOff=0;griff.hood(0);return}G.gOff=(G.gOff??9)+dt;if(G.ph==='strike'&&G.nod)return;
  const bk=STN[G.st||'stand'].back;if(bk?G.gOff>.25&&(Math.abs(griff.drv.leanT-griff.drv.lean)<.25||G.gOff>.55):G.gOff>.45)griff.hood(1)}/* kneeling: once he's sat back out from under, or by .55 s (a stance change on top of sitting back takes longer) */
 // the hood: down as you strike (the screen drops to a dark green lens; the arc, the puddle and the hot bead still burn through), up a second after the arc breaks
-function hood(dt){const down=(G.gm&&G.lens&&G.ph!=='switch')&&G.ph!=='idle'&&G.ph!=='done'&&!G.leaving&&(arcOn||G.ph==='strike'&&!TH());G.hoodT=down?0:(G.hoodT??9)+dt;const ht=G.hoodT<1?1:0;
+function hood(dt){const down=(G.gm&&G.lens&&G.ph!=='switch')&&G.ph!=='idle'&&G.ph!=='done'&&!G.leaving&&(arcOn||isStuck()||G.ph==='strike'&&!TH());G.hoodT=down?0:(G.hoodT??9)+dt;const ht=G.hoodT<1?1:0;
  HOOD+=(ht-HOOD)*(1-Math.exp(-dt*(ht?18:7)));if(HOOD<.003)HOOD=0;if(HOOD&&typeof fin!=='undefined'&&fin)fin.uniforms.exp.value*=1-.95*HOOD;
  if(hoodEl){const o=HOOD?HOOD.toFixed(3):'0';if(hoodEl._o!==o){hoodEl._o=o;hoodEl.style.opacity=o}}}
 // the ring on what to tap, the hint at the top, the action button
@@ -692,7 +702,7 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
  if(ph==='weld'){if(G.call&&!AMPS.on()&&G.call.t>(good?.8:3))openCall();if(!good&&!G.clampOff&&overall()>.38)knockClamp();return}
  if(ph==='clamp'&&G.phT>(good?1:9))knockClamp()}
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
-window.WELD={G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
+window.WELD={get glowBits(){return[CRATER].concat(GLOW_.map(g=>g))},get spans(){return{A0,SPAN}},G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
  beadGeo,beadMat:()=>BMAT,runPass,onPipe,toW,toWD,toL,toLD,jf,setFrame,frameOn:()=>!JFI,pass:()=>PASS,ROOTP,ROD,arcOn:()=>arcOn,arcPoint,later,TH,hole:()=>HOLE};
 window.__W={sting:()=>STING,can:()=>CAN,bucket:()=>BUCKET,G,GH,STN,spotOf,SMG,fh:(a,z,m)=>{FHA=a;FHZ=z;if(m!=null)AUTOM=m},put:(n,side,u)=>{/* tests: Griff in a stance at a spot on the weld */G.side=side;G.u=u;G.st=n;G.bend=G.bendA=STN[n].bend||(n==='stand'&&u>.5?.4:0);G.nx=null;G.ph='weld';const sp=spotOf(n,side);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);griff.drv.fade=1;cardboard(n==='kneel'?sp:null);freeHand();SMG.on=false},enter,hood:()=>HOOD,gh:()=>GH,finish,knockClamp,catchStub,handRod,stop,
  spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test

@@ -90,7 +90,7 @@ function start(n){const J=JS[n],W=window.WELD;if(J.ph!=='ready'||!W)return;J.ph=
  W.runPass({name:n,beads:k.beads,glows:k.glows,rods:JB[n].rods,heat:JB[n].heat,want:JB[n].want,done:r=>end(n,r)});if(J.bot!=null)W.G.bot=J.bot;
  PLAY.say(pick(W.G.gm?(n==='fill'?["Helper: Fill. Weave 'er wall to wall, Griff.","Helper: Can's full. Fill 'er up."]:["Helper: Cap. Make it pretty, Griff.","Helper: Last one. Stack of dimes."])
   :(n==='fill'?["Griff: Fill pass. Rod.","Griff: Let's fill 'er. Rod, butt first."]:["Griff: Cap. Rod.","Griff: Cap pass. Keep 'em coming."])),4)}
-function end(n,r){const J=JS[n],f=r.faults.map(x=>({clock:x.clock,kind:x.kind,why:x.why})),rep=(r.repairs||[]).map(x=>x.clock),of=k=>f.filter(x=>x.kind===k).map(x=>x.clock),bits=[];
+function end(n,r){const J=JS[n],f=r.faults.map(x=>({clock:x.clock,kind:x.kind,why:x.why})),rep=(r.repairs||[]).filter(x=>x.kind!=='stick').map(x=>x.clock),of=k=>f.filter(x=>x.kind===k).map(x=>x.clock),bits=[];
  if(n==='fill'){if(of('lap').length)bits.push(`cold lap at ${list(of('lap'))}`);if(of('high').length)bits.push(`she's sagging high at ${list(of('high'))}`);if(of('low').length)bits.push(`low at ${list(of('low'))}, the cap has to make that up`)}
  else{if(of('uc').length)bits.push(`undercut at ${list(of('uc'))}`);if(of('crown').length)bits.push(`crown's too tall at ${list(of('crown'))}`);if(of('low').length)bits.push(`underfilled at ${list(of('low'))}`)}
  if(of('tie').length)bits.push(`stops went cold at ${list(of('tie'))}`);if(rep.length)bits.push(`had to grind out a blow-through at ${list(rep)}`);

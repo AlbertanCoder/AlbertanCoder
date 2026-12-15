@@ -48,7 +48,7 @@ function end(r){const RG=PLAY.job.rootgrind||{},f=[];
  for(const x of r.faults)f.push({clock:x.clock,kind:x.kind==='lof'?'slag':x.kind,why:x.kind==='lof'?'too cold: '+x.why:x.why});
  const late=H.hotAt!=null&&H.hotAt>LIMIT;if(late)f.push({clock:6,kind:'crack',why:'hot pass late'});// the bottom carries the most strain
  const of=k=>f.filter(x=>x.kind===k).map(x=>x.clock),bits=[];
- if(of('slag').length)bits.push(`slag's trapped at ${list(of('slag'))}`);if(of('bt').length)bits.push(`blew through at ${list(of('bt'))}`);const rep=(r.repairs||[]).map(x=>x.clock);if(rep.length)bits.push(`had to grind out a blow-through at ${list(rep)}`);
+ if(of('slag').length)bits.push(`slag's trapped at ${list(of('slag'))}`);if(of('bt').length)bits.push(`blew through at ${list(of('bt'))}`);const rep=(r.repairs||[]).filter(x=>x.kind!=='stick').map(x=>x.clock);if(rep.length)bits.push(`had to grind out a blow-through at ${list(rep)}`);
  if(of('tie').length)bits.push(`stops went cold at ${list(of('tie'))}`);if(late)bits.push('and that root sat too long, it can crack');
  const line=PLAY.welder()?(bits.length?`Helper: That's in, Griff. ${bits.join(', ').replace(/^./,c=>c.toUpperCase())}. I'll brush it.`:pick(["Helper: Hot pass is in. Fuckin' dialled, Griff. I'll brush it.","Helper: That's in clean. Wire wheel time."])):/* the welder role: you're Griff, your helper says it */
   bits.length?`Griff: Hot pass is in. ${bits.join(', ').replace(/^./,c=>c.toUpperCase())}. Brush it.`:pick(["Griff: Hot pass is in. Burned 'er in clean. Brush it.","Griff: That's in. Fucking dialed. Wire wheel, brush it."]);
