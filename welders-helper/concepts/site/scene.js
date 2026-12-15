@@ -11,7 +11,7 @@ const GFX=window.GFX=window.GFX||(()=>{const q=QS.get('gfx');if(q)return q;if(!w
  return matchMedia('(pointer:coarse)').matches?'low':'high'})(),LOW=window.LOW_GFX=GFX==='low';
 // the Comic book look (parts/looks.js, play page only) is decided here too: on light graphics it still gets the sun's shadow, smaller and
 // cheaper, because its halftone shadow shapes are part of the look (the slow-phone step there can switch it off)
-const COMIC0=!!window.PLAY&&(()=>{if(QS.has('look'))return!!+QS.get('look');try{return JSON.parse(localStorage.getItem('wh-settings')||'{}').art!=='real'}catch(e){return true}})();
+const COMIC0=!!window.PLAY&&(()=>{if(QS.has('look'))return!!+QS.get('look');try{return JSON.parse(localStorage.getItem('wh-settings')||'{}').style==='comic'}catch(e){return false}})();
 // day or night shift: the play page sets window.SHIFT from its title card (saved) before anything builds; the stills page is night unless ?shift=day.
 // Both shifts build the very same lights (the sun is there at night at zero, the lamps are there by day at zero), so nothing rebuilds shaders later.
 const DAY=(window.SHIFT=window.SHIFT||(QS.get('shift')==='day'?'day':'night'))==='day';

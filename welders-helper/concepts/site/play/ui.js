@@ -190,11 +190,11 @@ function settings(box,done){const rows=div('','uiPanel');
  const r=div('<span>Look speed</span>','uiRow'),sl=document.createElement('input');sl.type='range';sl.min='.4';sl.max='2';sl.step='.1';sl.value=SET.look;
  sl.addEventListener('input',()=>{SET.look=+sl.value;save();apply()});sl.addEventListener('pointerdown',e=>e.stopPropagation());r.appendChild(sl);rows.appendChild(r);
  tog('Third-person camera','third');tog('Show frame rate','fps');
- {// art style: Comic book (the default) or Realistic; switches straight away (parts/looks.js), saved as wh-settings.art
+ {// art style: Realistic (the default) or Comic book; switches straight away (parts/looks.js), saved as wh-settings.style
   const r=div('<span>Art style</span>','uiRow'),w=div('','uiSeg'),bs=[];
   const paint=()=>{const now=window.LOOK&&LOOK.n?'comic':'real';for(const b of bs){b.classList.toggle('on',b.dataset.k===now)}};
   for(const[k,t]of[['comic','Comic book'],['real','Realistic']]){const b=document.createElement('button');b.className='uiTog';b.textContent=t;b.dataset.k=k;bs.push(b);w.appendChild(b);
-   b.addEventListener('click',e=>{e.stopPropagation();SET.art=k;save();if(window.LOOK)LOOK.set(k==='comic'?1:0);apply();paint()})}
+   b.addEventListener('click',e=>{e.stopPropagation();SET.style=k;save();if(window.LOOK)LOOK.set(k==='comic'?1:0);apply();paint()})}
   paint();r.appendChild(w);rows.appendChild(r)}
  {// welding (Shad 12 Dec): Apprentice (wider windows, the HOT/COLD meter, your helper calls it) or Journeyman (real tolerances, read the puddle)
   const r=div('<span>Welding<br><small style="font-weight:500;color:#9aa3ad">Journeyman: real tolerances, no meter.</small></span>','uiRow'),w=div('','uiSeg'),bs=[];
