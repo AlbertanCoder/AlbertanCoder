@@ -1,5 +1,5 @@
 """Play the game on a phone over home Wi-Fi, and measure how smoothly it runs while welding.
-Two addresses: /now/ is the game as it is in this folder, /before/ is the copy saved before the real weld was built
+Three addresses: /root/ goes straight to running the root, /now/ is the game as it is in this folder, /before/ is the copy saved before the real weld was built
 (concepts/site/out/before_realweld). Nothing is cached, so a reload always gets the newest files. While the arc's on, the page counts its own
 frames and sends the average back here; each report is printed and kept in concepts/site/out/phone_fps.jsonl.
 
@@ -16,6 +16,9 @@ if(on&&last){const d=now-last;n++;t+=d;worst=Math.max(worst,d);if(t>=5000){fetch
 pass:WELD.pass?WELD.pass().name:'',w:innerWidth,h:innerHeight,pixels:window.R&&R.getPixelRatio?+R.getPixelRatio().toFixed(2):null})}).catch(()=>{});n=t=worst=0}}
 last=on?now:0};requestAnimationFrame(go)})()</script>"""
 
+# the /root/ address: once you've tapped Play, step straight up to the weld instead of walking over
+GO = """<script>(()=>{if(!/[?&]go=1/.test(location.search))return;const k=setInterval(()=>{if(window.PLAY&&PLAY._started&&window.__W&&WELD.G.ph==='idle'&&!PLAY.job.root){clearInterval(k);setTimeout(()=>__W.enter(),600)}},200)})()</script>"""
+
 class Phone(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def translate_path(self, path):
@@ -27,12 +30,13 @@ class Phone(http.server.SimpleHTTPRequestHandler):
     def end_headers(self): self.send_header("Cache-Control", "no-store"); super().end_headers()
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
+        if path.strip("/") == "root": self.send_response(302); self.send_header("Location", "/now/site/play.html?at=root&role=welder&shift=day&go=1"); self.end_headers(); return  # straight to the root, on the stinger
         if path.strip("/") in ROOTS: self.send_response(302); self.send_header("Location", f"/{path.strip('/')}/site/play.html"); self.end_headers(); return
         if path.endswith("/play.html"):
             f = pathlib.Path(self.translate_path(self.path))
             if f.is_file():
-                body = f.read_text(encoding="utf-8").replace("</body>", COUNT + "</body>", 1)
-                if COUNT not in body: body += COUNT
+                body = f.read_text(encoding="utf-8").replace("</body>", COUNT + GO + "</body>", 1)
+                if COUNT not in body: body += COUNT + GO
                 body = body.encode("utf-8"); self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         super().do_GET()
     def do_POST(self):
@@ -54,4 +58,4 @@ if __name__ == "__main__":
         try: s.connect(("192.0.2.1", 9)); ip = s.getsockname()[0]  # picks this computer's Wi-Fi address; nothing is sent
         finally: s.close()
     with Server((ip, PORT), Phone) as srv:
-        print(f"New game:    http://{ip}:{PORT}/now/\nBefore:      http://{ip}:{PORT}/before/", flush=True); srv.serve_forever()
+        print(f"The root:    http://{ip}:{PORT}/root/\nNew game:    http://{ip}:{PORT}/now/\nBefore:      http://{ip}:{PORT}/before/", flush=True); srv.serve_forever()

@@ -6,7 +6,7 @@
 // ground out and you re-welded costs time only, never an X-ray spot (Shad's pick).
 (function(){
 const PLAY=window.PLAY;
-const XR={lof:'lack of fusion',bt:'burn-through',slag:'slag',tie:'cold tie-in',lap:'cold lap',crack:'crack',hilo:'hi-lo'};
+const XR={lof:'lack of fusion',bt:'burn-through',slag:'slag',tie:'cold tie-in',lap:'cold lap',crack:'crack',drip:'a drip inside',hilo:'hi-lo'};
 const LOOKS={uc:'undercut',crown:'crown too high',low:'underfilled',high:'sagged high'};
 const PASSES=[['root','Root'],['hot','Hot pass'],['fill','Fill'],['cap','Cap']];
 const pick=a=>a[Math.floor(Math.random()*a.length)];

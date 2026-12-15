@@ -5,6 +5,7 @@
 // arc recording the game already had (parts/snd/CREDITS.txt).
 //  kh     the keyhole, mm: open, and more of the arc blows through and roars inside the pipe
 //  chill  0..1 too cold: it stutters, spits and drops out, duller and lower
+//  lng    0..1 the arc pulled long: loud, harsh and out in the open instead of down in the pipe
 //  stuck  the rod's frozen to the weld: no arc, the machine grunting into a dead short
 // make(ctx,dest,rec) builds it on any audio context, so the test clips are made with the very same sound: {set(p,t), pop(t,k), snap(t)}
 (function(){
@@ -34,8 +35,8 @@ function make(c,dest,rec){const G=(v,to)=>{const g=c.createGain();g.gain.value=v
  const to=(p,v,t,k)=>p.setTargetAtTime(v,t,k);
  return{out,set(p,t){const dt=lt<0?.05:Math.min(.2,t-lt);lt=t;const ch=p.chill||0,kh=Math.max(0,Math.min(1.3,((p.kh||1.6)-1.5)/2.4)),a=!!p.on&&!p.stuck;
    if(drop>0)drop-=dt;else if(a&&r()<dt*9*ch*ch)drop=.04+r()*.16;
-   const br=a&&!(drop>0)?.85+.3*r()-.25*ch:a?.10:0;to(gate.gain,br,t,a?.02:.018);if(on&&!a)to(tail.gain,p.stuck?.05:.20,t,.01);else if(!a)to(tail.gain,0,t,.75);else to(tail.gain,0,t,.05);on=a;
-   to(lp.frequency,11000-6500*ch,t,.08);to(send.gain,.30+.55*kh,t,.10);to(jet.gain,a&&!(drop>0)?(.16+.95*kh*kh)*(.8+.4*r())*(1-.7*ch):0,t,.05);to(bc.gain,.7+1.3*ch,t,.1);to(hum.gain,p.stuck?.9:0,t,p.stuck?.03:.05)},
+   const lg=p.lng||0,br=a&&!(drop>0)?(.85+.3*r()-.25*ch)*(1+.75*lg)*(1+(r()-.5)*.9*lg):a?.10:0;to(gate.gain,br,t,a?.02:.018);if(on&&!a)to(tail.gain,p.stuck?.05:.20,t,.01);else if(!a)to(tail.gain,0,t,.75);else to(tail.gain,0,t,.05);on=a;
+   to(lp.frequency,9000-4500*ch+7000*lg,t,.08);to(send.gain,(.34+.55*kh)*(1-.75*lg),t,.10);to(jet.gain,a&&!(drop>0)?(.16+.95*kh*kh)*(1-.8*lg)*(.8+.4*r())*(1-.7*ch):0,t,.05);to(bc.gain,.7+1.3*ch,t,.1);to(hum.gain,p.stuck?.9:0,t,p.stuck?.03:.05)},
   pop(t,k=1){const s=c.createBufferSource(),g=c.createGain();s.buffer=bb;g.gain.setValueAtTime(1.5*k,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);s.playbackRate.value=.55+r()*.4;s.connect(g);g.connect(out);g.connect(cv);s.start(t,r()*6,.14)},
   snap(t){const s=c.createBufferSource(),g=c.createGain();s.buffer=nz;g.gain.setValueAtTime(3.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.06);s.connect(g);g.connect(out);g.connect(cv);s.start(t,r()*3,.08)}}}
 // live: made the first time your arc lights after the phone's let sound start

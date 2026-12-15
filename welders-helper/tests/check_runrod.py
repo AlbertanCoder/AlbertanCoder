@@ -8,7 +8,7 @@ welder would expect:
   A blow-through (Shad: "grind out, fix it"): the hole opens, the arc stops, your helper knocks the stub out and grinds the spot out,
   the bead's cut back, you strike on the taper with a fresh rod and finish. It's a repair (PLAY.job.root.repairs, said at the end), not an
   X-ray fault. The bot runs at the right pace after its first repair, the way a person would.
-  fast   : 2.3 times the pace: lack of fusion (lof, "too fast") at both
+  fast   : 2.3 times the pace: lack of fusion (lof, "too fast") at both; on the root it also runs up its restarts too quick (tie, "rushed the tie-in")
   wander : 3.5 mm off the centre of the gap: lof, "wandered onto the bevel"
   late   : lifts mid-rod and waits 7.5 s: one cold tie-in (tie, "crater went cold"), nothing else
 Also: the green ring shows before the strike; the HOT/COLD meter shows for the apprentice only; the hood is clear until the arc lights
@@ -106,7 +106,7 @@ with sync_playwright() as p:
             elif mode == "lazy" and level == "apprentice": ok(not f, f"{tag}: a bit slow is still a clean pass for an apprentice")
             elif mode == "thin-good": ok(not f and not s["reps"], f"{tag}: the right pace gets over the thin spot")
             elif mode == "thin-lazy" and level == "apprentice": ok(s["repc"] and s["repc"][0] in (1, 2, 3), f"{tag}: a bit slow blows through right at the thin spot ({s['repc']} o'clock)")  # a journeyman's lazy pace blows through anywhere
-            elif mode == "fast": ok(f and set(kinds) == {"lof"} and all("too fast" in x for x in f), f"{tag}: lack of fusion only")
+            elif mode == "fast": ok("lof" in kinds and all("too fast" in x or PASS == "root" and "rushed the tie-in" in x for x in f), f"{tag}: lack of fusion{', and the tie-ins rushed too' if PASS == 'root' else ' only'}")
             elif mode == "wander": ok(any("wandered" in x for x in f) and set(kinds) <= {"lof"}, f"{tag}: wandered onto the bevel")
             elif mode == "late":
                 ok(kinds == ["tie"] and "went cold" in f[0], f"{tag}: one cold tie-in, nothing else")
