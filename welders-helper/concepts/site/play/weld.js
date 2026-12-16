@@ -110,7 +110,7 @@ function painted(parts){const gs=[];for(const[geo,hex,m]of parts){const g=(geo.i
 const MX=(x,y,z,rx=0,ry=0,rz=0)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(1,1,1));
 function kit(){const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.35});
  // stinger: origin at the jaw, +z back along the handle
- STING=new T.Mesh(painted([[new T.BoxGeometry(.026,.024,.055),0x8a5a2e,MX(0,0,.02)],[new T.CylinderGeometry(.018,.02,.15,10),0x1b1c1e,MX(0,0,.12,Math.PI/2)],[new T.CylinderGeometry(.011,.011,.12,6),0x111111,MX(0,-.02,.25,Math.PI/2+.4)]]),mat);
+ STING=new T.Mesh(window.TOOLS&&TOOLS.stinger?TOOLS.stinger():painted([[new T.BoxGeometry(.026,.024,.055),0x8a5a2e,MX(0,0,.02)],[new T.CylinderGeometry(.018,.02,.15,10),0x1b1c1e,MX(0,0,.12,Math.PI/2)],[new T.CylinderGeometry(.011,.011,.12,6),0x111111,MX(0,-.02,.25,Math.PI/2+.4)]]),mat);
  // a 5/32" 6010 rod, 14" long: bare butt (grey steel) then the flux (tan); local +y from the tip (0) to the butt (1)
  const rodG=()=>painted([[new T.CylinderGeometry(.0028,.0028,.32,6),0xc9b49a,MX(0,.16,0)],[new T.CylinderGeometry(.002,.002,.035,6),0x9a9da2,MX(0,.3375,0)]]);
  RODM=new T.Mesh(rodG(),mat);RODB=new T.Mesh(painted([[new T.CylinderGeometry(.0028,.0028,1,6),0xc9b49a,MX(0,.5,0)]]),mat);/* the tip end of a bent rod */HELD=new T.Mesh(rodG(),mat);
@@ -434,7 +434,7 @@ function blowOut(){const b=RUNROD.RR.blown;RUNROD.RR.blown=null;const u0=Math.ma
  const pm=phAt(G.side,(u0+G.u)/2);G.crater=toW(onPipe(pm,PR+.001));G.stopPh=pm}/* the grinder works the whole spot */
 // the arc's warm light on Griff's hood and clothes (no new light: a little warm glow on his hood shell and his clothes while it burns)
 let warmK=0;function warm(k){if(!griff||!k&&!warmK)return;warmK=k;const hs=griff.hoodG&&griff.hoodG.children[0],hm=hs&&hs.children[0]&&hs.children[0].material,bm=griff.body&&griff.body.material;
- if(hm&&hm.emissive)hm.emissive.setRGB(.3*k,.12*k,.035*k);if(bm&&bm.emissive)bm.emissive.setRGB(.07*k,.03*k,.009*k)}
+ if(hm&&hm.emissive)hm.emissive.setRGB(.045*k,.022*k,.009*k)/* a black hood takes the light as a shine, not a copper glow */;if(bm&&bm.emissive)bm.emissive.setRGB(.07*k,.03*k,.009*k)}
 let arcOn=false;function arcOff(){arcOn=false;CORE.visible=HAZE.visible=CRATER.visible=false;ARCL.intensity=0;warm(0);window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('arc_6010.mp3',false)}
 /* never weld a bad gap (Shad 12 Dec: "in real life a welder would never weld pipe with a gap that big"): any root-pass strike across a gap
    outside 1/16 to 3/32 inch (with a little measuring slack) is a bug, and every test fails on the console error */

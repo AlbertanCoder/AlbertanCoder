@@ -119,6 +119,24 @@ function small(o={}){const T=THREE,K=.68,g=new T.Group();g.name='grinder';g.user
  g.userData={...g.userData,disc,discs,guard,paddle:pad,squeeze,setDisc,setSide,cord,size:4.5,grips:{rear:{c:V(.232,0,0),ax:V(1,0,0),up:V(0,1,0),r:.0435}}};
  g.scale.setScalar(K);setDisc(o.disc||'wheel');setSide(o.side||'left');return g}
 
+// ---------------- the stinger: a 10 inch tong-style rod holder off photos. Copper jaws with black fibre covers, the squeeze lever on top, a ribbed
+// handle, and the heavy lead coming out the back. One geometry, coloured by vertex; origin where the jaws bite the rod, +z back along the handle
+function stinger(){const T=THREE,gs=[],MM=(x,y,z,rx=0,ry=0,rz=0)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(1,1,1));
+ const add=(g,hex,m)=>{g=g.index?g.toNonIndexed():g;if(m)g.applyMatrix4(m);const c=new T.Color(hex),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++){const k=.88+.24*((Math.sin(Math.floor(i/3)*12.9898)*43758.5453)%1+1)%1;a[i*3]=c.r*k;a[i*3+1]=c.g*k;a[i*3+2]=c.b*k}g.setAttribute('color',new T.BufferAttribute(a,3));for(const k of Object.keys(g.attributes))if(!/^(position|normal|color)$/.test(k))g.deleteAttribute(k);gs.push(g)};
+ const lz=st=>{const g=loftX(st,18);g.rotateY(-PI/2);return g},lt=p=>{const g=latheX(p,18);g.rotateY(-PI/2);return g},CU=0x8f5e34,BK=0x161617,ST=0x86898c;
+ for(const q of[1,-1]){const r=q>0?.035:-.06;// the top jaw is part of the body, the bottom one swings: a rod's width apart at the front
+  add(lz([[-.013,0,0,4],[-.013,.0036,.0085,4],[-.008,.0048,.0105,4],[.03,.0058,.0112,4],[.056,.0062,.0105,4],[.056,0,0,4]]),CU,MM(0,q*.0078,0,r*.4));
+  add(lz([[-.0105,0,0,5],[-.0105,.0032,.0098,5],[-.006,.0046,.0126,5],[.03,.0056,.0136,5],[.058,.006,.0130,5],[.058,0,0,5]]),BK,MM(0,q*.0142,0,r*.4));
+  for(let i=0;i<4;i++)add(new T.BoxGeometry(.0218,.0022,.0022),0x3a2a1c,MM(0,q*.0034,-.006+i*.0075))}
+ add(new T.CylinderGeometry(.0038,.0038,.031,10),ST,MM(0,-.002,.05,0,0,PI/2));for(let i=0;i<5;i++)add(new T.TorusGeometry(.006,.0011,5,12),ST,MM(0,-.013,.047+i*.0032,.25));
+ // lever: up off the hinge and back over the front of the handle
+ add(lz([[0,0,0,4],[0,.0032,.0085,4],[.02,.0036,.0095,4],[.044,.0034,.0105,4],[.058,.0030,.0100,3],[.061,0,0,3]]),BK,MM(0,.0165,.034,-.30));add(new T.BoxGeometry(.008,.003,.03),CU,MM(0,.0185,.048,-.30));
+ // handle: a heat flange, then ribbed fibre, then the lead
+ add(lt([[.052,0],[.052,.0150],[.058,.0165],[.0605,.0212],[.0645,.0212],[.067,.0172],[.186,.0182],[.192,.0204],[.1965,.0200],[.199,.0135],[.212,.0118],[.212,0]]),0x1d1c1b);
+ for(let i=0;i<11;i++)add(new T.TorusGeometry(.0176+i*.00008,.0013,5,20),0x232221,MM(0,0,.076+i*.0098));add(new T.CylinderGeometry(.0034,.0034,.037,8),ST,MM(0,0,.181,0,0,PI/2));
+ {const c=new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0,0,.205),new T.Vector3(0,-.002,.235),new T.Vector3(0,-.014,.272),new T.Vector3(0,-.04,.306)]),14,.0092,9);add(c,0x121213)}
+ return T.BufferGeometryUtils.mergeBufferGeometries(gs)}
+
 // ---------------- the 7" grinder (180 mm): frame x along the motor toward the back handle, y up the spindle (the disc is on -y), z out to the left side handle
 function grinder(o={}){if(o.size===4.5)return small(o);const T=THREE,g=new T.Group();g.name='grinder';
  // gear head: a cast block, rounded nose over the spindle, ribs on top, the spindle-lock button, bosses for the side handle (left, right, top)
@@ -170,4 +188,4 @@ function grinder(o={}){if(o.size===4.5)return small(o);const T=THREE,g=new T.Gro
  g.userData.k=o.size===4.5?.68:1;g.scale.setScalar(g.userData.k);g.userData.size=o.size||7;
  setDisc(o.disc||'flap');setSide(o.side||'left');
  return g}
-return{grinder,M,latheX}})();
+return{stinger,grinder,M,latheX}})();
