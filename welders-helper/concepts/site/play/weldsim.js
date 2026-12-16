@@ -7,7 +7,7 @@
 if(window.MODE!=='weld')return;
 const PLAY=window.PLAY,S=PLAY.state,SEQ=['root','rootgrind','hot','brush1','fill','brush2','cap','buffcap'];
 const D={t:0,wait:0,up:0,on:true,log:[]};
-const free=()=>!PLAY.tool&&!S.busy&&!(window.AMPS&&AMPS.on())&&!(window.LOOKIN&&LOOKIN.on())&&!(window.UI&&UI.screen)&&!PLAY.paused;
+const free=()=>!PLAY.tool&&!S.busy&&!(window.AMPS&&AMPS.on())&&!(window.LOOKIN&&LOOKIN.on())&&!(window.CUTAWAY&&CUTAWAY.on())&&!(window.UI&&UI.screen)&&!PLAY.paused;
 const cur=()=>SEQ.find(j=>!PLAY.job[j]);
 // what starts each job, once nothing's in your hands. Returns true when it did something
 function go(j){const H=window.__HP,F=window.__FC;
