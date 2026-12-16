@@ -16,7 +16,7 @@ const bin=(a,ph)=>{if(!a)return 0;const n=a.length;return a[((Math.floor(((ph/TA
 // ---------- what's in there at one spot round the pipe
 function rootAt(ph){const b=B();if(!b)return null;const j=job('root');
  if(!b.L||!b.at('set',ph))return j?{pen:1.1,ip:0,lf:[0,0],uc:[0,0],tr:0,w:1,por:0,drip:0}:null;const k=n=>b.at(n,ph)||0;
- return{pen:k('pen'),ip:k('ip'),lf:[k('lf0'),k('lf1')],uc:[k('uc0'),k('uc1')],tr:k('tr'),w:k('w'),por:k('por'),drip:k('drip')}}
+ return{pen:k('pen'),ip:k('ip'),lf:[k('lf0'),k('lf1')],uc:[k('uc0'),k('uc1')],tr:k('tr'),w:k('w'),por:k('por'),drip:k('drip'),v:k('v'),amp:k('amp'),air:k('air'),err:k('err')}}
 const upAt=(n,ph)=>{const r=B()&&B().rec(n,ph);return r||(job(n)?{e:1,lng:0,s0:0,s1:0,h:1,off:0}:null)};
 // the layers, bottom up. live: {name,q}: the pass you're on now, as it is at the arc this moment
 function section(ph,live){const g=gap(ph),RG=window.__RG&&__RG.G,SL=window.__BC&&__BC.SL,L=[],ground=!!job('rootgrind'),upto=live?PASS.indexOf(live.name):4;
@@ -93,6 +93,7 @@ function live(dt){const on_=welding()&&!on,k=on_?(want?2:1):0;if(ui._k!==k){ui._
 let el=null,fc=null,rc=null,lab=null,txt=null,fl=null,title=null,on=false,ph=.8,tp=.8,pid=null,px=0,py=0,ring=false,key='',marks=null,wait=0;const seen={};
 const clock=p=>{const c=Math.round((((p/TAU)*12)%12+12)%12);return c||12};
 function open(n){if(on||!el||PLAY.tool)return false;on=true;ph=tp=.8;key='';title.textContent=n?`Inside: ${NAME[n].toLowerCase()}`:'Inside the weld';fl.style.display=window.LOOKIN&&LOOKIN.ready()?'':'none';const last=PASS.filter(k=>job(k)).pop();fl.parentNode.classList.toggle('two',fl.style.display==='');
+ const les=el.querySelector('.l');les.textContent=n&&window.LESSONS&&PLAY.lessons&&PLAY.lessons()?LESSONS.why(n):'';
  /* on Apprentice the ring shows where to look */marks=null;if(!(PLAY.level&&PLAY.level()==='journeyman')){marks=[];for(let i=0;i<96;i++){const p=i/96*TAU;marks.push(wrong(section(p)).length>0)}/* the film wants about half an inch of it before it counts */marks=marks.map((m,i)=>m&&(marks[(i+1)%96]||marks[(i+95)%96]));/* and it opens on the worst of it */let best=0,at=-1;for(let i=0;i<96;i++){let n=0;while(n<96&&marks[(i+n)%96])n++;if(n>best){best=n;at=i}}if(at>=0&&best<96)ph=tp=(at+best/2)/96*TAU}
  el.style.display='block';document.body.classList.add('cton');size();draw();return!!last}
 function close(){if(!on)return;on=false;pid=null;el.style.display='none';document.body.classList.remove('cton')}
@@ -100,7 +101,7 @@ function size(){const d=Math.min(2.5,devicePixelRatio||1);for(const c of[fc,rc])
 function draw(){const k=ph.toFixed(3)+fc.width;if(k===key)return;key=k;const S=section(ph),C=fc.getContext('2d'),w=fc.width,h=fc.height,s=Math.min(w/15.5,h/13.5),y0=h*.5-WT*s*.42;C.clearRect(0,0,w,h);paint(C,S,s,w/2,y0,{wide:w/s/2+1});
  // the names, out on the pipe beside each pass
  const f=Math.max(11,s*.62);C.font=`800 ${f}px system-ui,sans-serif`;C.textBaseline='middle';S.L.forEach((l,i)=>{const b=l.n==='root'?WT-.7:S.L[i-1].top,d=(l.top+b)/2-(l.n==='cap'?.35:0),x=w/2+(hwAt(S.g,d)-.5)*s,y=y0+d*s,lx=w-C.measureText(NAME[l.n]).width-.5*s,ly=y0+[5.5,3.75,2.05,.55][PASS.indexOf(l.n)]*s;C.strokeStyle='rgba(20,22,26,.8)';C.lineWidth=Math.max(1,s*.05);C.beginPath();C.moveTo(x,y);C.lineTo(lx-.25*s,ly);C.stroke();C.fillStyle='#14161a';C.beginPath();C.arc(x,y,s*.11,0,TAU);C.fill();C.fillText(NAME[l.n],lx,ly)});
- C.fillStyle='rgba(242,239,232,.55)';C.font=`600 ${f*.9}px system-ui,sans-serif`;C.textAlign='center';C.fillText('outside of the pipe',w/2,y0-2.9*s);C.fillText('inside',w/2,y0+(WT+2.9)*s);C.textAlign='left';
+ C.fillStyle='rgba(242,239,232,.55)';C.font=`600 ${f*.9}px system-ui,sans-serif`;C.textAlign='center';C.fillText('outside of the pipe',w/2,y0-2.2*s);C.fillText('inside',w/2,y0+(WT+2.9)*s);C.textAlign='left';
  // the ring: where you are round the pipe
  const r=rc.getContext('2d'),R=rc.width/2,a=p=>p-Math.PI/2;r.clearRect(0,0,rc.width,rc.height);r.lineCap='butt';r.lineWidth=R*.16;for(let i=0;i<96;i++){r.beginPath();r.arc(R,R,R*.74,a(i/96*TAU),a((i+1.08)/96*TAU));r.strokeStyle=marks&&marks[i]?'#ff7a5c':'#8b9097';r.stroke()}
  r.beginPath();r.arc(R+Math.sin(ph)*R*.74,R-Math.cos(ph)*R*.74,R*.15,0,TAU);r.fillStyle='#ffb13b';r.fill();r.lineWidth=R*.04;r.strokeStyle='#170800';r.stroke();r.fillStyle='#f2efe8';r.font=`800 ${R*.3}px system-ui,sans-serif`;r.textAlign='center';r.textBaseline='middle';r.fillText(clock(ph),R,R*.94);r.font=`600 ${R*.17}px system-ui,sans-serif`;r.fillText("o'clock",R,R*1.2);
@@ -111,14 +112,14 @@ function build(){const css=document.createElement('style');css.textContent=`body
 #ctL button{display:block;margin-left:auto;height:38px;padding:0 14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(14,16,18,.7);color:#f2efe8;font:800 13px/1 system-ui,sans-serif}#ctL.open button{display:none}#ctL .p{display:none;position:relative;width:140px;border-radius:16px;border:2px solid rgba(255,255,255,.28);background:#101216;overflow:hidden}
 #ctL.open .p{display:block}#ctL .p:after{content:'\\00d7';position:absolute;right:7px;top:2px;font:800 18px/1 system-ui,sans-serif;color:rgba(242,239,232,.75)}#ctL canvas{display:block;width:136px;height:121px}#ctL .w{height:20px;text-align:center;font:800 12px/16px system-ui,sans-serif}
 #ctE{position:fixed;inset:0;z-index:30;display:none;touch-action:none;background:radial-gradient(ellipse at 50% 38%,#24272d 0%,#0d0e11 75%);color:#f2efe8;user-select:none;-webkit-user-select:none}
-#ctE .t{position:absolute;left:0;right:0;top:max(18px,env(safe-area-inset-top));text-align:center;font:800 22px/1.2 system-ui,sans-serif}#ctE .f{position:absolute;left:0;top:9%;width:100%;height:46%}
-#ctE .x{position:absolute;left:20px;right:20px;top:56%;min-height:44px;text-align:center;font:700 17px/1.3 system-ui,sans-serif}#ctE .r{position:absolute;left:50%;top:64.5%;transform:translateX(-50%);width:min(40vw,18vh);height:min(40vw,18vh)}
+#ctE .t{position:absolute;left:0;right:0;top:max(18px,env(safe-area-inset-top));text-align:center;font:800 22px/1.2 system-ui,sans-serif}#ctE .l{position:absolute;left:22px;right:22px;top:calc(max(18px,env(safe-area-inset-top)) + 36px);text-align:center;font:600 16px/1.35 system-ui,sans-serif;color:#ffd9a0}#ctE .f{position:absolute;left:0;top:15%;width:100%;height:41%}
+#ctE .x{position:absolute;left:20px;right:20px;top:57.5%;min-height:44px;text-align:center;font:700 17px/1.3 system-ui,sans-serif}#ctE .r{position:absolute;left:50%;top:64.5%;transform:translateX(-50%);width:min(40vw,18vh);height:min(40vw,18vh)}
 #ctE .h{position:absolute;left:0;right:0;top:84%;text-align:center;font:600 14px/1.3 system-ui,sans-serif;color:rgba(242,239,232,.65)}#ctE .b{position:absolute;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:12px;justify-content:center}
 #ctE button{height:50px;padding:0 26px;border:0;border-radius:14px;font:800 16px/1 system-ui,sans-serif;background:#ffb13b;color:#170800}#ctE button.fl{background:rgba(14,16,18,.85);color:#f2efe8;border:2px solid rgba(255,177,59,.8)}
-@media (orientation:landscape){#ctE .f{top:13%;width:62%;height:76%}#ctE .x{left:62%;top:16%;right:14px}#ctE .r{left:80%;top:34%;width:30vh;height:30vh}#ctE .h{left:60%;top:68%}#ctE .b{left:60%}}`;document.head.appendChild(css);
+@media (orientation:landscape){#ctE .t{right:38%}#ctE .l{right:40%}#ctE .f{top:24%;width:62%;height:70%}#ctE .x{left:62%;top:16%;right:14px}#ctE .r{left:80%;top:34%;width:30vh;height:30vh}#ctE .h{left:60%;top:68%}#ctE .b{left:60%}}`;document.head.appendChild(css);
  ui=document.createElement('div');ui.id='ctL';ui.innerHTML='<div class="p"><canvas></canvas><div class="w"></div></div><button>Inside</button>';document.body.appendChild(ui);lc=ui.querySelector('canvas');lc.width=288;lc.height=256;cap=ui.querySelector('.w');btn=ui.querySelector('button');
  const tog=e=>{e.preventDefault();e.stopPropagation();want=!want;try{localStorage.setItem('wh_cut',want?'1':'0')}catch(_){}ui._k=-1};ui.addEventListener('pointerdown',tog);for(const k of['pointermove','pointerup','pointercancel','click'])ui.addEventListener(k,e=>e.stopPropagation());
- el=document.createElement('div');el.id='ctE';el.innerHTML='<div class="t"></div><canvas class="f"></canvas><div class="x"></div><canvas class="r"></canvas><div class="h">Drag to go round the pipe</div><div class="b"><button class="fl">Flashlight</button><button class="dn">Done</button></div>';document.body.appendChild(el);
+ el=document.createElement('div');el.id='ctE';el.innerHTML='<div class="t"></div><div class="l"></div><canvas class="f"></canvas><div class="x"></div><canvas class="r"></canvas><div class="h">Drag to go round the pipe</div><div class="b"><button class="fl">Flashlight</button><button class="dn">Done</button></div>';document.body.appendChild(el);
  const $=q=>el.querySelector(q);title=$('.t');fc=$('.f');rc=$('.r');txt=$('.x');fl=$('.fl');
  const turn=e=>{const r=rc.getBoundingClientRect(),a=Math.atan2(e.clientX-r.left-r.width/2,-(e.clientY-r.top-r.height/2));let d=a-tp;d=Math.atan2(Math.sin(d),Math.cos(d));tp+=d};
  el.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target.tagName==='BUTTON')return;pid=e.pointerId;px=e.clientX;py=e.clientY;ring=e.target===rc;if(ring)turn(e);try{el.setPointerCapture(pid)}catch(_){}});
@@ -131,5 +132,5 @@ function step(dt){dt=dt||0;live(dt);if(on){const d=tp-ph;ph+=d*(1-Math.exp(-dt*1
  if(window.MODE!=='weld'||bot())return;const n=PASS.find(k=>job(k)&&!job(k).skipped&&!seen[k]);if(!n){wait=0;return}
  if(PLAY.tool||PLAY.state.busy||PLAY.paused||window.AMPS&&AMPS.on()||window.LOOKIN&&LOOKIN.on()){wait=0;return}wait+=dt;if(wait>1.6){seen[n]=true;wait=0;open(n)}}
 const st=PLAY.start;PLAY.start=function(){st();try{build()}catch(e){console.error('cutaway',e)}};
-window.CUTAWAY={on:()=>on,ph:()=>ph,open,close,section,wrong,go:p=>{ph=tp=p;key=''},set:v=>{want=!!v;if(ui)ui._k=-1},cost:()=>cost,seen};
+window.CUTAWAY={at:(n,p)=>{const l=section(p).L.find(x=>x.n===n);return l?{q:l.q,s:l.s,slag:l.slag}:null},TOL,on:()=>on,ph:()=>ph,open,close,section,wrong,go:p=>{ph=tp=p;key=''},set:v=>{want=!!v;if(ui)ui._k=-1},cost:()=>cost,seen};
 })();

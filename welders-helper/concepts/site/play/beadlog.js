@@ -6,7 +6,7 @@
 //  drip 0..1 an icicle hanging inside                                  w   how wide it went in against a good one
 (function(){
 const PLAY=window.PLAY,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),S=(x,a,b)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)};
-let N=0,L=null;const K=['pen','ip','lf0','lf1','uc0','uc1','tr','drip','w','por','set'];
+let N=0,L=null;const K=['pen','ip','lf0','lf1','uc0','uc1','tr','drip','w','por','air','v','amp','err','set'];
 function fresh(){P2={};const W=window.WELD;N=W.N+1;L=[0,1].map(()=>{const o={};for(const k of K)o[k]=new Float32Array(N);return o});return L}
 // one bit of root, from u0 to u1: e how hard it dug in (1 good), bal which bevel took the heat, lng a long arc, c hours from 12, over: push against what it wants
 function add(side,u0,u1,q){if(!L)fresh();const o=L[side-1],W=window.WELD,a=cl(Math.round(u0*(N-1)),0,N-1),b=cl(Math.round(u1*(N-1)),0,N-1),r=calc(q);
@@ -15,9 +15,9 @@ function add(side,u0,u1,q){if(!L)fresh();const o=L[side-1],W=window.WELD,a=cl(Ma
 // what that makes: the record above and the live cutaway (play/cutaway.js) both read it
 function calc(q){const bot=S(q.c,4.6,5.4),e=q.e,ab=Math.abs(q.bal);let pen=1.1+(e>1?(e-1)*2.1:(e-1)*3.9)-1.2*q.lng-bot*(1.5*Math.max(0,-q.over-.1)+.6*q.lng)+(1-bot)*.25*Math.max(0,q.over);
  const ip=S(.62-e+.35*q.lng*(e<1?1:0),0,.14),cold=S(ab,.62,.95),u=.75*S(ab,.5,1)+.55*q.lng+.35*S(e,1.45,1.9),tr=cl(.75+.55*u+.6*S(.8-e,0,.35)+.35*Math.max(0,q.err||0),.4,1.7);
- return{pen:cl(pen,-1.8,3.6),ip,lf0:q.bal>0?cold:0,lf1:q.bal<0?cold:0,uc0:q.bal<0?u:.55*q.lng,uc1:q.bal>0?u:.55*q.lng,tr,w:cl(.75+.3*e+.25*q.lng,.6,1.5),por:S(q.air||0,.5,.8)}}
+ return{pen:cl(pen,-1.8,3.6),ip,lf0:q.bal>0?cold:0,lf1:q.bal<0?cold:0,uc0:q.bal<0?u:.55*q.lng,uc1:q.bal>0?u:.55*q.lng,tr,w:cl(.75+.3*e+.25*q.lng,.6,1.5),por:S(q.air||0,.5,.8),air:q.air||0,v:q.v??1,amp:q.amp??1,err:q.err||0}}
 // the passes over the root (hot, fill, cap), the same every few mm: e how hard it bit, lng a long arc, s0 s1 how short of each wall it fell (mm; minus z, plus z), h how high it built
-const PK=['e','lng','air','s0','s1','h','off','set'];let P2={};
+const PK=['e','lng','air','v','amp','err','s0','s1','h','off','set'];let P2={};
 function put(name,side,u0,u1,q){const W=window.WELD,n=W.N+1,p=P2[name]=P2[name]||[0,1].map(()=>{const o={};for(const k of PK)o[k]=new Float32Array(n);return o}),o=p[side-1],a=cl(Math.round(u0*(n-1)),0,n-1),b=cl(Math.round(u1*(n-1)),0,n-1);
  for(let i=a;i<=b;i++){const f=o.set[i]?.5:1;for(const k of PK)if(k!=='set')o[k][i]+=((q[k]||0)-o[k][i])*f;o.set[i]=1}}
 function rec(name,ph){const p=P2[name];if(!p)return null;const W=window.WELD,A=W.spans,t=Math.atan2(Math.sin(ph),Math.cos(ph));let out=null;for(const s of[1,2]){let u=s===1?(t+A.A0)/A.SPAN:(A.A0-t)/A.SPAN;if(u<0||u>1)u=s===1?(t+2*Math.PI+A.A0)/A.SPAN:(A.A0-t+2*Math.PI)/A.SPAN;if(u<0||u>1)continue;

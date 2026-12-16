@@ -23,7 +23,7 @@ let W=null,G=null,PUD=null,KEY=null,meter=null,mk=null,ring=null,lane=null,built
 const _p=V(0,0,0),_q=V(0,0,0),_a=V(0,0,0),_n=V(0,0,0);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function scr(v){_p.copy(v).project(W&&W.thumbCam?W.thumbCam():cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
-const PAD=()=>KEYED()&&window.RODPAD||null;/* your second thumb: the root only, so far */
+const PAD=()=>pass().name!=='tack'&&window.RODPAD||null;/* your second thumb: rod angle and arc length, on every pass */
 const pass=()=>W.pass(),v0=()=>1/(pass().rods*W.ROD),SPM=()=>W.SPAN*PR;// Griff's pace in sides a second; metres in a side
 const PASSES=['root','tack','bays','hot','fill','cap'];// the passes your thumb runs
 // the fill and cap (Shad: "weave it yourself", zigzag side to side): your thumb swings across the joint as you drag down. How far it swings
@@ -92,11 +92,11 @@ function weld(dt){bot(dt);if(RR.stuck){stuck(dt);return{u:G.u,off:RR.off}}if(!RR
  RR.v+=((u-G.u)/dt-RR.v)*(1-Math.exp(-dt/.25));follow(dt);if(G.top&&u<G.top){/* on the bead: warming it. The arc's not down in the gap here, so it's bright and loud */RR.warm=Math.min(1,RR.warm+dt/(G.cold?3.2:2.4));RR.lng=Math.max(RR.lng,.55);RR.k=1;RR.kh=1.2;return{u,off:RR.off}}if(G.top){const w=RR.warm,c=W.clockOf(W.phAt(G.side,u));G.top=0;if(w<(JM()?.8:.6))fault('tie',c,'rushed the tie-in','r');else if(!JM()){PLAY.say(pick(LINES.tied),1.6);RR.nagT=3}}heat(dt,u);
  if(WEAVE()){const c=weave(dt,u);return{u,off:c+RR.off}}
  if(!KEYED())logPass(pass().name,u);
- if(KEYED()&&window.BEADLOG&&!RR.stuck){const p=PAD()||{};BEADLOG.add(G.side,RR.logU!=null&&RR.logU<u&&u-RR.logU<.05?RR.logU:u,u,{air:RR.air||0,e:RR.k*(p.dig||1),bal:RR.bal,lng:RR.lng,c:Math.abs(W.phAt(G.side,u))*6/Math.PI,over:p.over||0,err:p.err||0});RR.logU=u}
+ if(KEYED()&&window.BEADLOG&&!RR.stuck){const p=PAD()||{};BEADLOG.add(G.side,RR.logU!=null&&RR.logU<u&&u-RR.logU<.05?RR.logU:u,u,{air:RR.air||0,v:RR.v/v0(),amp:(window.AMPS?AMPS.amps:G.want)/(G.want||1),e:RR.k*(p.dig||1),bal:RR.bal,lng:RR.lng,c:Math.abs(W.phAt(G.side,u))*6/Math.PI,over:p.over||0,err:p.err||0});RR.logU=u}
  return{u,off:RR.off}}
 // the hot pass, fill and cap go in the record too (play/beadlog.js)
-function logPass(n,u){if(!window.BEADLOG||RR.stuck||!['hot','fill','cap'].includes(n))return;const q=RR.wv&&WEAVE()?RR.wv:{/* off to one side, it's the other wall that's left cold */s0:Math.max(0,RR.bal-.62)*2.2,s1:Math.max(0,-RR.bal-.62)*2.2,h:Math.pow(RR.k,.8),off:RR.off*1000};
- BEADLOG.put(n,G.side,RR.logU!=null&&RR.logU<u&&u-RR.logU<.05?RR.logU:u,u,{e:RR.k,lng:RR.lng,air:RR.air||0,...q});RR.logU=u}
+function logPass(n,u){if(!window.BEADLOG||RR.stuck||!['hot','fill','cap'].includes(n))return;const amp=(window.AMPS?AMPS.amps:G.want)/(G.want||1),v=RR.v/v0(),er=PAD()?PAD().err:0;const q=RR.wv&&WEAVE()?{...RR.wv,s0:RR.wv.s0+(n==='cap'?1.5*(RR.air||0):0),s1:RR.wv.s1+(n==='cap'?1.5*(RR.air||0):0)/* a long arc on the cap eats the edges */}:{/* off to one side, it's the other wall that's left cold */s0:Math.max(0,RR.bal-.62)*2.2,s1:Math.max(0,-RR.bal-.62)*2.2,h:Math.pow(RR.k,.8),off:RR.off*1000};
+ BEADLOG.put(n,G.side,RR.logU!=null&&RR.logU<u&&u-RR.logU<.05?RR.logU:u,u,{e:RR.k,lng:RR.lng,air:RR.air||0,v,amp,err:er,...q});RR.logU=u}
 // ---------- the root's a drag with small moves (Shad, 15 Dec): the puddle goes where your hand goes, a moment behind it. Off to one side, that
 // bevel takes the heat (RR.bal, -1..1 across the gap) and the other one's left cold; come back and it evens out. Get ahead of it and the arc
 // pulls long (RR.lng, 0..1): brighter, harsher, and not down in the gap any more.
@@ -114,8 +114,8 @@ function weave(dt,u){const FC=window.FILLCAP,name=pass().name;if(!FC)return 0;co
   if(WV.short[s]>.8)fault(name==='fill'?'lap':'uc',c,name==='fill'?'cold lap: the weave didn\'t reach the wall':'undercut: the weave fell short of the edge',s?'n':'p')}}
  return D.c}
 // ---------- the keyhole
-function heat(dt,u){const A=window.AMPS?AMPS.amps:G.want,ar=Math.pow(Math.max(.5,A/(G.want||A)),2.2),kt=Math.min(3,ar/Math.max(.25,RR.v/v0())*(1+(KEYED()&&JM()?.12*RR.run:0)));if(PAD())PAD().step(dt,Math.abs(W.phAt(G.side,u))*6/Math.PI);place(dt,u);
- RR.k+=(kt-RR.k)*(1-Math.exp(-dt/.45));cold(dt,A/(G.want||A));if(RR.stuck)return;const c=W.clockOf(W.phAt(G.side,u));
+function heat(dt,u){const A=window.AMPS?AMPS.amps:G.want,ar=Math.pow(Math.max(.5,A/(G.want||A)),2.2),kt=Math.min(3,ar/Math.max(.25,RR.v/v0())*(1+(KEYED()&&JM()?.12*RR.run:0)));if(PAD())PAD().step(dt,Math.abs(W.phAt(G.side,u))*6/Math.PI,KEYED());place(dt,u);
+ /* past the root there's no keyhole to dig: angle and arc length go straight into how hot it runs */RR.k+=(kt*(!KEYED()&&PAD()?PAD().dig:1)-RR.k)*(1-Math.exp(-dt/.45));cold(dt,A/(G.want||A));if(RR.stuck)return;const c=W.clockOf(W.phAt(G.side,u));
  const w=WIN(),RG=window.__RG,thin=pass().name==='hot'&&RG&&RG.thinAt&&RG.thinAt(W.phAt(G.side,u))?1:0;/* the hot pass over a spot the grind left thin: it goes through quicker, keep moving */
  const root=KEYED(),cl=Math.abs(Math.sin(W.phAt(G.side,u)));keyhole(dt,w,root,cl);
  const bt=w.bt*(thin?.82:1),btT=w.btT*(thin?.6:1);RR.thin=thin;RR.hot=root?(RR.kh>=KHB?btT+1:0):RR.k>bt?RR.hot+dt:0;RR.cold=RR.k<w.cold?RR.cold+dt:0;RR.wan=Math.abs(RR.off)>w.wan?RR.wan+dt:0;
@@ -195,7 +195,7 @@ function step(dt){if(!built)return;const show=on();stepCalls(dt||0);if(CALL.el){
   PUD.position.copy(ap).addScaledVector(_n,.0015);const k=Math.max(.3,Math.min(2.2,RR.k)),fl=.85+.15*Math.sin(performance.now()*.03);PUD.scale.setScalar((.006+.006*k)*fl);PUD.material.color.setRGB(40*fl,15*fl,3);
   const tv=W.toWD(_q.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s));KEY.position.copy(ap).addScaledVector(_n,.003).addScaledVector(tv,.002+.002*k);KEY.scale.setScalar(.0025+.003*k);
   const[x1,y1]=scr(ap),[x2,y2]=scr(_p.copy(ap).add(tv));KEY.material.rotation=Math.atan2(-(y2-y1),x2-x1)-Math.PI/2/* the V's point leads, the way you're running */}
- if(show){const w=WIN(),f=Math.max(0,Math.min(1,RR.k*(PAD()?PAD().dig:1)/2));mk.style.bottom=(f*100).toFixed(1)+'%';mk.style.background=RR.k>w.bt||RR.k<w.cold?'#ff4a3a':RR.k>w.hi||RR.k<w.lo?'#ffd23a':'#fff'}
+ if(show){const w=WIN(),f=Math.max(0,Math.min(1,RR.k*(KEYED()&&PAD()?PAD().dig:1)/2));mk.style.bottom=(f*100).toFixed(1)+'%';mk.style.background=RR.k>w.bt||RR.k<w.cold?'#ff4a3a':RR.k>w.hi||RR.k<w.lo?'#ffd23a':'#fff'}
  // the ring: where to put your thumb so the rod strikes on the crater
  let rv=null;if(show&&RR.settled&&(G.ph==='strike'||G.ph==='lift')&&!RR.down&&(!JM()||G.ph==='strike'&&G.rodT<.05||G.ph==='lift'&&RR.liftT<-1/* Griff just handed it to you */)){line();const rb=RUNBACK();rv=back(G.u-rb,LEAD);if(!rv&&rb)rv=back(G.u,LEAD+30)}
  let lanes=null;if(show&&WEAVE()&&!JM()&&G.ph==='weld'&&window.FILLCAP){line();const n=pass().name,D=FILLCAP.dims(n,G.side,Math.max(0,Math.min(W.N,Math.round(G.u*W.N)))),A=Math.max(0,D.hw-PW[n])*1000*PXW,b=back(G.u,LEAD);
@@ -229,6 +229,6 @@ addEventListener('DOMContentLoaded',()=>{
  {const a=CALL.el=document.createElement('div');a.id='rrA';for(const f of[()=>callAmps(CALL.by),nextBy,()=>callAmps(-CALL.by)]){const b=document.createElement('button');for(const ev of['pointerup','pointermove','click'])b.addEventListener(ev,e=>e.stopPropagation());b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();f()});a.appendChild(b)}a.children[1].className='by';showBy();document.body.appendChild(a)}
  lane=document.createElementNS('http://www.w3.org/2000/svg','svg');lane.id='rrL';lane.innerHTML='<polyline/><polyline/>';document.body.appendChild(lane)});
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('runrod',e)}};
-window.RUNROD={jabbed,dig:()=>PAD()?PAD().dig||1:1,jabLine:()=>pick(LINES.jab),RR,WV,callAmps,KHB,KHW,ptr,strike,weld,reset,lift,active,WIN,card,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},LEAD,PXMM,
+window.RUNROD={jabbed,dig:()=>KEYED()&&PAD()?PAD().dig||1:1,jabLine:()=>pick(LINES.jab),RR,WV,callAmps,KHB,KHW,ptr,strike,weld,reset,lift,active,WIN,card,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},LEAD,PXMM,
  spots:()=>{if(!G)return null;line();const r=back(G.u,LEAD),ap=W.arcPoint(V(0,0,0)),[ax,ay]=scr(ap);return{ring:r?[r.x,r.y]:null,tip:[ax,ay],line:RR.line.map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.u.toFixed(4)])}}};
 })();
