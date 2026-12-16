@@ -809,7 +809,7 @@ function habit(P,t){const dt=P.dtl||.033,H=P.hab||(P.hab={k:Math.floor(rr(0,HABI
   if(name==='hips'){g=at('pelvis',s*.215,.10,.035);pole=ax.clone().multiplyScalar(s).addScaledVector(fw,-.35)}
   else if(name==='rub'){const q=Math.sin(t*7+P.ph)*.028;g=at('spine_03',s*.052,-.13+q*s,.33);pole=ax.clone().multiplyScalar(s*.8).addScaledVector(up,-1)}
   else if(name==='clasp'){g=at('pelvis',s*.065,.07+(s>0?.02:0),.27);pole=ax.clone().multiplyScalar(s).addScaledVector(up,-.5)}
-  else if(name==='hat'&&sd==='r'){g=at('Head',-.15,.10,.12);pole=ax.clone().multiplyScalar(-1).addScaledVector(up,-.6)}
+  else if(name==='hat'&&sd==='r'){g=at('Head',-.17,.13,.12);pole=ax.clone().multiplyScalar(-1).addScaledVector(up,-.6)}
   if(!g){/* arms hanging: a soft bend, a little out from his sides, swaying with his weight */const sway=Math.sin(t*2*Math.PI/P.sw+P.ph)*.02;g=a.clone().addScaledVector(up,-L*.965).addScaledVector(ax,s*(.075+.015*Math.sin(P.ph*3))).addScaledVector(fw,.055+sway*s+.03*Math.sin(P.ph*5+s))}
   const o=H[sd]||(H[sd]=P.root.worldToLocal(c.clone())),gl=P.root.worldToLocal(g),st=gl.sub(o),m=st.length(),mx=Math.min(1,(1-Math.exp(-dt*4.5)),m>1e-5?.9*dt/m*1.0:1);o.addScaledVector(st,mx);
   const q0=wq(h);ik2(u,l,h,c.lerp(P.root.localToWorld(o.clone()),kw),pole);setWorldQ(h,wq(h).slerp(q0,name==='hips'||name==='hang'?.15:0))}
