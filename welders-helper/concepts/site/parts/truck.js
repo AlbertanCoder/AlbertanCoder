@@ -501,9 +501,13 @@ PARTS.rig=function(){
  // leads: off the reels, over the tailgate, across the snow to the hoarding; ground lead to the pipe
  // each lead comes off the bottom of its drum, along the bed, up over the tailgate cap, down the tailgate and bumper, then away on the snow
  const lm=M.tk_lead,drape=(x,z)=>[[x,1.13,z],[x-.3,.996,z],[.2,.996,z+.01],[.11,1.12,z+.01],[.085,1.37,z+.02],[.03,1.44,z+.02],[-.04,1.425,z+.025],[-.072,1.28,z+.03],[-.078,.95,z+.035],[-.1,.74,z+.04],[-.19,.676,z+.05],[-.26,.664,z+.06],[-.32,.55,z+.07],[-.42,.25,z+.08]].map(p=>W(...p));
- const lead=(pts)=>{const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts,false,'centripetal'),220,.018,6),lm);m.castShadow=true;scene.add(m)};
- lead([...drape(.75,.42),W(-.7,.03,.6),V(6.2,.03,-.2),V(3.5,.03,1.2),V(1.9,.03,.6),V(1.0,.3,.6)]);
- lead([...drape(1.55,.6),W(-.8,.03,.85),V(6.6,.03,-1.4),V(4.2,.03,-1.6),V(1.8,.03,-2.3),V(.6,.04,-1.9),...(window.MODE==='weld'?[V(PR+.16,PY-.2,-1.87),V(PR+.17,PY+.06,-1.86),V(PR+.1,PY+.13,-1.85)]:[V(.18,PY,-1.85)])]);
+ /* slack: between two points on the snow the lead wanders the way it fell; coil: a couple of loose turns dropped behind the truck */
+ const slack=(pts,sd)=>{const o=[];for(let i=0;i<pts.length;i++){o.push(pts[i]);const a=pts[i],b=pts[i+1];if(!b||a.y>.06||b.y>.06)continue;const d=b.clone().sub(a),L=d.length();if(L<.9)continue;const n=Math.max(2,Math.round(L/.62)),nx=-d.z/L,nz=d.x/L;
+   for(let k=1;k<n;k++){const u=k/n,w=Math.sin(Math.PI*u)*(.13*Math.sin(k*1.9+sd)+.08*Math.sin(k*3.7+sd*2.3))*Math.min(1,L/2.5);o.push(V(a.x+d.x*u+nx*w,.022+.006*Math.sin(k*2.1+sd),a.z+d.z*u+nz*w))}}return o};
+ const coil=(c,r,n,a0)=>{const o=[];for(let i=0;i<=n*9;i++){const a=a0+i/9*Math.PI*2,q=r*(1+.10*Math.sin(i*1.3)+.05*Math.sin(i*2.9));o.push(V(c.x+Math.cos(a)*q,.022+.0021*i,c.z+Math.sin(a)*q*.86))}return o};
+ const lead=(pts,sd)=>{pts=slack(pts,sd||1);const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts,false,'centripetal'),Math.min(420,pts.length*9),.0125,7),lm);m.castShadow=true;scene.add(m)};
+ lead([...drape(.75,.42),W(-.7,.03,.6),...coil(W(-1.25,0,.35),.34,2,-.4),V(6.2,.03,-.2),V(3.5,.03,1.2),V(1.9,.03,.6),V(1.0,.3,.6)],1.4);
+ lead([...drape(1.55,.6),W(-.8,.03,.85),V(6.6,.03,-1.4),V(4.2,.03,-1.6),V(1.8,.03,-2.3),V(.6,.04,-1.9),...(window.MODE==='weld'?[V(PR+.2,PY-.36,-1.74),V(PR+.13,PY-.12,-1.755),V(PR*.913+.085,PY+PR*.41-.05,-1.79),V(PR*.913+.062,PY+PR*.41-.016,-1.826)]:[V(.18,PY,-1.85)])],4.2);
  // diesel exhaust off the truck's own tailpipe (it idles all shift), passenger side behind the rear wheels
  const TP=W(.0,.36,.62),tv=[];for(let i=0;i<10;i++){const s=new T.Sprite(new T.SpriteMaterial({map:vm,transparent:true,depthWrite:false,opacity:0,color:0xa8acb4}));s.userData={l:i/10*3};scene.add(s);tv.push(s)}
  const back=W(-1,0,0).sub(W(0,0,0));

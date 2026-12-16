@@ -64,7 +64,11 @@ function build(){T=THREE;root=new T.Group();root.position.set(0,PY+PR,ZS);
  ground();knob();built=true}
 // ---------- the ground: a spring clamp biting the string back of the joint, the lead off the truck made up to it (parts/truck.js runs the lead there)
 function ground(){const g=new T.Group(),z=-1.85,a=1.15;g.position.set(Math.sin(a)*PR,PY+Math.cos(a)*PR,z);g.rotation.z=-a;const s=new T.Group();
- for(const k of[-1,1]){bx(s,.012,.07,.03,V(k*.03,.03,0),'brass',[0,0,k*.35]);bx(s,.014,.12,.026,V(k*.03,.115,0),'plate',[0,0,-k*.2])}rod(s,V(-.03,.066,0),V(.03,.066,0),.011,'mag');bx(s,.05,.012,.034,V(0,.004,0),'brass');bake(s,g);scene.add(g);STAND.ground=g}
+ for(const k of[-1,1]){const sh=new T.Shape();sh.moveTo(.006,.004);sh.quadraticCurveTo(.044,.012,.040,.046);sh.quadraticCurveTo(.037,.066,.012,.074);sh.lineTo(.004,.066);sh.quadraticCurveTo(.026,.056,.027,.040);sh.quadraticCurveTo(.027,.022,.003,.016);sh.lineTo(.006,.004);
+   const e=new T.ExtrudeGeometry(sh,{depth:.024,bevelEnabled:true,bevelThickness:.003,bevelSize:.0022,bevelSegments:2,curveSegments:8});e.translate(0,0,-.012);const j=new T.Mesh(e,mat('brass'));if(k<0)j.rotation.y=PI;s.add(j);for(let i=0;i<4;i++)bx(s,.004,.003,.028,V(k*(.008+i*.006),.0085+i*.0016,0),'bar',[0,0,k*.25]);
+   /* the arm up to the grip, then the dipped grip */const a=V(k*.010,.070,0),b=V(k*.030,.112,0),c=V(k*.040,.178,0);rod(s,a,b,.0075,'brass');const gr=rod(s,b,c,.0105,'rub');for(let i=0;i<6;i++){const t=new T.Mesh(new T.TorusGeometry(.0108,.0012,5,14),mat('rub'));t.position.copy(b).lerp(c,.1+i*.15);t.quaternion.setFromUnitVectors(V(0,0,1),c.clone().sub(b).normalize());s.add(t)}}
+  rod(s,V(0,.070,-.02),V(0,.070,.02),.0055,'bar');for(let i=0;i<6;i++){const t=new T.Mesh(new T.TorusGeometry(.0105,.0016,6,16),mat('cast'));t.position.set(0,.070,-.0125+i*.005);s.add(t)}
+  bx(s,.016,.026,.004,V(.040,.048,.016),'bar');const lg=new T.Mesh(new T.CylinderGeometry(.0058,.0058,.008,6),mat('bar'));lg.rotation.x=PI/2;lg.position.set(.040,.050,.02);s.add(lg);bake(s,g);scene.add(g);STAND.ground=g}
 // the truck's dial is out of it: the one on the box is yours
 function knob(){if(!window.AMPS||!AMPS.place)return;const p=box.localToWorld(V(0,.0338,.001)),q=new T.Quaternion();box.getWorldQuaternion(q);AMPS.place({p,n:V(0,0,1).applyQuaternion(q),s:V(1,0,0).applyQuaternion(q),u:V(0,1,0).applyQuaternion(q),k:.32})}
 let out=null;function take(k){if(k===out)return;out=k;for(const n in GRN){GRN[n].g.visible=n!==k;GRN[n].out.visible=n===k}}

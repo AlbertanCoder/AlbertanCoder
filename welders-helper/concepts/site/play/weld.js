@@ -112,9 +112,9 @@ function kit(){const mat=new T.MeshStandardMaterial({vertexColors:true,roughness
  // stinger: origin at the jaw, +z back along the handle
  STING=new T.Mesh(window.TOOLS&&TOOLS.stinger?TOOLS.stinger():painted([[new T.BoxGeometry(.026,.024,.055),0x8a5a2e,MX(0,0,.02)],[new T.CylinderGeometry(.018,.02,.15,10),0x1b1c1e,MX(0,0,.12,Math.PI/2)],[new T.CylinderGeometry(.011,.011,.12,6),0x111111,MX(0,-.02,.25,Math.PI/2+.4)]]),mat);
  // a 5/32" 6010 rod, 14" long: bare butt (grey steel) then the flux (tan); local +y from the tip (0) to the butt (1)
- const rodG=()=>painted([[new T.CylinderGeometry(.0028,.0028,.32,6),0xc9b49a,MX(0,.16,0)],[new T.CylinderGeometry(.002,.002,.035,6),0x9a9da2,MX(0,.3375,0)]]);
- RODM=new T.Mesh(rodG(),mat);RODB=new T.Mesh(painted([[new T.CylinderGeometry(.0028,.0028,1,6),0xc9b49a,MX(0,.5,0)]]),mat);/* the tip end of a bent rod */HELD=new T.Mesh(rodG(),mat);
- STUB=new T.Mesh(painted([[new T.CylinderGeometry(.0028,.0028,.03,6),0x6a5a4a,MX(0,.015,0)],[new T.CylinderGeometry(.002,.002,.03,6),0x9a9da2,MX(0,.045,0)]]),mat);
+ const rodG=()=>painted([[new T.CylinderGeometry(.0028,.0019,.004,12),0x8f8474,MX(0,.002,0)],[new T.CylinderGeometry(.0028,.0028,.31,12,1,true),0xb3a48f,MX(0,.159,0)],[new T.CylinderGeometry(.0021,.0028,.004,12,1,true),0x7d7264,MX(0,.316,0)],[new T.CylinderGeometry(.002,.002,.037,12),0x9a9da2,MX(0,.3365,0)]]);
+ RODM=new T.Mesh(rodG(),mat);RODB=new T.Mesh(painted([[new T.CylinderGeometry(.0028,.0028,1,12),0xb3a48f,MX(0,.5,0)]]),mat);/* the tip end of a bent rod */HELD=new T.Mesh(rodG(),mat);
+ STUB=new T.Mesh(painted([[new T.CylinderGeometry(.0030,.0026,.008,12),0x2a2521,MX(0,.004,0)],[new T.CylinderGeometry(.0028,.0029,.022,12),0x6f6252,MX(0,.019,0)],[new T.CylinderGeometry(.002,.002,.03,12),0x8d8f93,MX(0,.045,0)]]),mat);
  // the rod can: a steel tube lying on top of the pipe, lid open, rod butts showing; the stub bucket on the snow
  const cg=[[new T.CylinderGeometry(.045,.045,.42,14,1,true),0x7d8287,MX(0,0,0,Math.PI/2)],[new T.CircleGeometry(.045,14),0x5d6267,MX(0,0,-.21,0,Math.PI)]];
  for(let i=0;i<7;i++){const a=i/7*TAU;cg.push([new T.CylinderGeometry(.002,.002,.05,5),0x9a9da2,MX(Math.cos(a)*.022,Math.sin(a)*.022,.2,Math.PI/2)])}
