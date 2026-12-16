@@ -27,7 +27,11 @@ function build(){const T=THREE;
  if(PLAY.before('amps'))skip();built=true;STEPS.push(step)}
 // the painted scale runs 40 to 300 A over 270 degrees: the pointer sits where the amps are
 let SP=null;/* the remote at the pipe (play/stand.js): its dial instead of the truck's */
-function place(o){SP=o;A.spot=true;KP=o.p;KN=o.n;KS=o.s;KU=o.u;KNOB.scale.setScalar(o.k);KNOB.position.copy(KP).addScaledVector(KN,.033*o.k);setKnob()}
+// the remote's knob: a polished pointer you can get a glove on, standing on a black skirt
+function pointer(){const T=THREE,s=new T.Shape();s.moveTo(0,.112);s.quadraticCurveTo(.012,.098,.015,.06);s.quadraticCurveTo(.03,.03,.026,-.01);s.quadraticCurveTo(.024,-.05,0,-.056);s.quadraticCurveTo(-.024,-.05,-.026,-.01);s.quadraticCurveTo(-.03,.03,-.015,.06);s.quadraticCurveTo(-.012,.098,0,.112);
+ const g=new T.ExtrudeGeometry(s,{depth:.026,bevelEnabled:true,bevelThickness:.012,bevelSize:.009,bevelOffset:-.006,bevelSegments:5,curveSegments:10});g.translate(0,0,-.02);const sk=new T.CylinderGeometry(.058,.064,.016,36);sk.rotateX(Math.PI/2);sk.translate(0,0,-.024);KNOB.geometry.dispose();KNOB.geometry=sk;
+ const m=new T.Mesh(g,new T.MeshStandardMaterial({color:0xc9ccd0,roughness:.28,metalness:.75}));m.castShadow=true;KNOB.add(m);PTR.geometry.dispose();PTR.geometry=new T.BoxGeometry(.0045,.046,.003);PTR.geometry.translate(0,.066,.0185);PTR.material=new T.MeshStandardMaterial({color:0x9c1c14,roughness:.6})}
+function place(o){if(!SP)pointer();SP=o;A.spot=true;KP=o.p;KN=o.n;KS=o.s;KU=o.u;KNOB.scale.setScalar(o.k);KNOB.position.copy(KP).addScaledVector(KN,.033*o.k);setKnob()}
 function setKnob(){if(!KNOB)return;if(SP){KNOB.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(KS,KU,KN));KNOB.rotateZ(-(-2.36+(A.amps-40)/260*4.72));return}KNOB.rotation.z=0;KNOB.quaternion.setFromUnitVectors(V(0,0,1),KN);KNOB.rotateZ(-(-2.36+(A.amps-40)/260*4.72))}
 function skip(){A.amps=WANT;setKnob();PLAY.job.amps={skipped:true,set:WANT,want:WANT,off:0,time:0,line:''}}
 // ---------- the job
