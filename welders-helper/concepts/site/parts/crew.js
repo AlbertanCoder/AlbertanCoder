@@ -91,7 +91,7 @@ vec2 tailor(vec3 p,float kV){float ax=abs(p.x),d=0.,h=0.;
  return vec2(clamp(d,0.,1.),h);}
 vec3 tri(sampler2D t,vec3 p,vec3 n,float s){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z+1e-4;return texture2D(t,p.yz*s).rgb*w.x+texture2D(t,p.xz*s).rgb*w.y+texture2D(t,p.xy*s).rgb*w.z;}`;
 function crewMat(P){const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,normalMap:S.tex.canN,normalScale:new T.Vector2(1,1)});
- m.customProgramCacheKey=()=>'crew-v4';
+ m.customProgramCacheKey=()=>'crew-v5';
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{tSkin:{value:S.tex.skin},tCanD:{value:S.tex.canD},tLeaD:{value:S.tex.leaD},tLeaN:{value:S.tex.leaN},tGlD:{value:S.tex.glD},
    uTape:P.uTape,uVest:P.uVest,uLP:P.uLP,uLC:P.uLC,uHasVest:{value:P.w.vest!=null?1:0},uFrost:{value:P.w.head==='hood'?0:.32},uLth:{value:P.w.lth!=null?1:0}});
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float puff;attribute vec4 ka;attribute vec2 kb,kc;varying vec4 vKa;varying vec2 vKb,vKc;varying vec3 vB,vBN;varying vec2 vUv0;')
@@ -103,7 +103,7 @@ function crewMat(P){const m=new T.MeshStandardMaterial({vertexColors:true,roughn
     float fade=ss(26.,4.,length(vViewPosition));
     float fold=folds(vB)*(kC+kV*.6+kL*.75+kB*.3+kK*.2)*fade;vec2 tl=tailor(vB,kV)*(kC+kV+kL*.6)*fade;
     float canL=mix(1.,dot(texture2D(tCanD,vUv).rgb,vec3(.333))/.5,.6);
-    float leaT=clamp(1.+(dot(tri(tLeaD,vB,vBN,4.),vec3(.333))-.304)*11.,.4,1.6),leaL=leaT;
+    float leaT=clamp(1.+(dot(tri(tLeaD,vB,vBN,4.),vec3(.333))-.304)*3.6,.72,1.26),leaL=leaT;/* split leather, not fur (the grain was pushed three times too hard) */
     float glL=clamp(1.+(dot(tri(tGlD,vB,vBN,13.),vec3(.333))-.323)*5.,.6,1.35);// finer, softer grain: it's seen close up in your own hands
     vec3 sk=vec3(.52,.29,.2);// skin in the eye slot: wind-reddened over the cheekbones and the bridge of the nose, shadowed in the sockets
     {float ch=exp(-pow(length(vec2(abs(vB.x)-.042,(vB.y-1.672)*1.4))/.02,2.)),br=exp(-pow(length(vec2(vB.x,(vB.y-1.688)*.7))/.011,2.));
@@ -116,8 +116,13 @@ function crewMat(P){const m=new T.MeshStandardMaterial({vertexColors:true,roughn
      gr*=ss(.3,.72,gn)*(kC+kV+kL*.6);
      float gg=kG*(ss(.25,-.6,vBN.y)*.55+ss(.8,.9,abs(vB.x))*.4)*ss(.2,.7,vn(vB*90.));
      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.5+vec3(.03,.024,.017),clamp(gr*.85+gg,0.,1.));
-     diffuseColor.rgb*=1.-.55*kG*gCr;// creases across the finger joints
-     diffuseColor.rgb*=1.-kL*step(.93,h3(floor(vB*320.)))*step(-.2,vBN.z)*.6;// spatter burns on the leathers
+     diffuseColor.rgb*=1.-.6*kG*gCr;// creases across the finger joints
+     {float ax=abs(vB.x),fg=ss(.765,.80,ax),sd=abs(vBN.z);// between the fingers it's dark, with a raised seam down each side; three darts run back over the hand; the wrist bunches
+      float gap=fg*ss(.55,.98,sd),seam=fg*exp(-pow((sd-.62)/.07,2.)),back=ss(.2,.7,vBN.y)*(1.-fg)*ss(.69,.715,ax);
+      float dz=abs(fract((vB.z+.2)/.0225)-.5)*.0225,dart=back*exp(-pow(dz/.0011,2.)),wr=kG*(1.-ss(.70,.735,ax))*ss(.35,.8,sin(ax*720.+vn(vB*55.)*5.)*.5+.5);
+      diffuseColor.rgb*=1.-kG*clamp(gap*.62+seam*.3+dart*.45+wr*.3,0.,.8);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.5,.46,.43),kG*ss(.42,.78,vn(vB*38.)*.65+vn(vB*140.)*.35)*.6);}// grease and soot worked into the leather
+     diffuseColor.rgb*=1.-kL*ss(.80,.88,vn(vB*210.))*ss(.45,.6,vn(vB*31.))*step(-.2,vBN.z)*.6;// spatter burns on the leathers
      diffuseColor.rgb*=1.+kG*ss(.5,.9,vBN.y)*ss(.8,.86,abs(vB.x))*.35*ss(.4,.8,vn(vB*120.));}// scuffed knuckles
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.52,.52)*(.9+.1*canL),kT);
     diffuseColor.rgb*=1.-kK*(.3*pow(.5+.5*sin(atan(vB.x,vB.z+.017)*38.),2.)+.15*smoothstep(.3,.9,sin(vB.y*260.)));// knit ribs
@@ -151,7 +156,7 @@ function dress(root,w,P){let body=null;
   if(n==='Head'){v.set(x,y,z).sub(hb);// the shell covers the head; skin shows only round the eyes (a margin under the rim)
    if(v.z>.02&&slotD(v.x*.82,SLOT.y+(v.y-SLOT.y)*.66)<1){c=white;p=0;k=[0,0,0,1,0,0]}else{hide=1;p=0}}
   else if(n==='neck_01'){if(y<1.548)p=.032;else{c=knit;p=.009;k[4]=1}}// the coverall's stand-up collar, the balaclava's neck
-  else if(/hand|index|middle|ring|pinky|thumb/.test(n)){c=glv;p=(/hand/.test(n)?.0062:.0042)*(w.gauntlet?1.2:1);gl=1;
+  else if(/hand|index|middle|ring|pinky|thumb/.test(n)){c=glv;p=(/hand/.test(n)?.0056:.0026)*(w.gauntlet?1.15:1);gl=1;/* thinner on the fingers: fatter, they ran together into a mitten */
    // a crease where two finger bones share the vertex about equally (the knuckles of the glove)
    const ws=[0,1,2,3].map(q=>[SW['get'+'XYZW'[q]](i),BN[SI['get'+'XYZW'[q]](i)].name]).sort((a,b)=>b[0]-a[0]);if(/index|middle|ring|pinky|thumb/.test(ws[1][1])&&ws[1][0]>.05)gl+=Math.max(0,1-Math.abs(ws[0][0]-ws[1][0])*2.2)}
   else if(/foot|ball/.test(n)||(/calf/.test(n)&&y<.17)){c=boot;p=.017+(y<.035?.008:0);k[5]=1}
@@ -492,12 +497,13 @@ function cuffs(P,w){const bg=P.body.geometry,BP=bg.attributes.position,BNm=bg.at
  for(let i=0;i<BP.count;i++){if(P.dom[i]!==ai&&P.dom[i]!==hi)continue;v.fromBufferAttribute(BP,i).addScaledVector(new T.Vector3().fromBufferAttribute(BNm,i),PF.getX(i)).sub(hw);
   const t=v.dot(dir)+.012;if(t<-.005||t>L+.01)continue;const rv=v.clone().addScaledVector(dir,-v.dot(dir)),an=Math.atan2(rv.dot(ex),rv.dot(ez)),r=rv.length();
   const ti=Math.max(0,Math.min(NT,Math.round(t/L*NT))),si=((Math.round((an/(2*Math.PI)+.5)*NS)%NS)+NS)%NS;for(const dt of[-1,0,1])for(const ds of[-1,0,1]){const tt=ti+dt,s2=(si+ds+NS)%NS;if(tt<0||tt>NT)continue;const k=tt*NS+s2;R[k]=Math.max(R[k],r)}}
+ for(let n=0;n<3;n++)for(let t=0;t<=NT;t++){const o=R.slice(t*NS,t*NS+NS);for(let k=0;k<NS;k++)R[t*NS+k]=Math.max(o[k]*.96,(o[(k+NS-1)%NS]+2*o[k]+o[(k+1)%NS])/4)}/* a round cuff, not a lumpy box */
  const geo=new T.CylinderGeometry(1,1,L,NS,NT,true),a=geo.attributes.position;
  for(let j=0;j<a.count;j++){const x=a.getX(j),y=a.getY(j),z=a.getZ(j),an=Math.atan2(x,z),f=(y+L/2)/L,ti=Math.round(f*NT),si=((Math.round((an/(2*Math.PI)+.5)*NS)%NS)+NS)%NS;
-  let r=R[ti*NS+si]*1.04+.004+(G?.016:.004)*f*f;r*=1+(G?.05:.02)*Math.sin(an*5+f*7)*Math.sin(f*Math.PI);a.setXYZ(j,x*r,y,z*r)}
+  let r=R[ti*NS+si]*1.04+.004+(G?.016:.004)*f*f;r*=1+(G?.035:.02)*Math.sin(an*5+f*7)*Math.sin(f*Math.PI);r*=1-.17*Math.pow(1-Math.min(1,f/.3),2);/* drawn in where it's sewn to the hand */a.setXYZ(j,x*r,y,z*r)}
  geo.translate(0,L/2-.012,0);geo.computeVertexNormals();
  const m=new T.MeshStandardMaterial({color:w.cuff||w.glove,map:S.tex.glDs,normalMap:S.tex.glN,normalScale:new T.Vector2(.8,.8),roughness:.72,side:T.DoubleSide});
- m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=clamp(1.+(dot(texture2D(map,vUv).rgb,vec3(.333))-.323)*4.,.65,1.3);').replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=1.-.35*smoothstep(.55,1.,vUv.y)*(.6+.4*sin(vUv.x*40.))-.25*(1.-smoothstep(0.,.12,abs(vUv.y-.06)));')};
+ m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=clamp(1.+(dot(texture2D(map,vUv).rgb,vec3(.333))-.323)*4.,.65,1.3);').replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=1.-.35*smoothstep(.55,1.,vUv.y)*(.6+.4*sin(vUv.x*40.))-.4*(1.-smoothstep(0.,.035,abs(vUv.y-.10)))-.45*(1.-smoothstep(0.,.02,abs(vUv.y-.93)))*step(.25,fract(vUv.x*46.));')};
  const c=new T.Mesh(geo,m);c.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir);c.position.copy(wr0);c.castShadow=true;sock.add(c)}}
 
 // ---------- one person
@@ -515,7 +521,8 @@ async function makePerson(gltf,w,i){
  if(pose){// offsets copied from the pose library: clip at its time, then per-bone turns
   P.off=Object.entries(pose.offsets).map(([n,q])=>[P.bones[n],new T.Quaternion(...q)]).filter(e=>e[0]);P.pel=new T.Vector3(...pose.pelvisLocal)}
  else{// gloved hands at rest: half the curled grip from the pose library, so fingers and thumb sit loosely closed
-  const hw=S.poses.helper_wait_watch.offsets;P.curl=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],Q().slerp(new T.Quaternion(...q),.55)]).filter(e=>e[0])}
+  const hw=S.poses.helper_wait_watch.offsets;P.curl=Object.entries(hw).filter(([n])=>/(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n)).map(([n,q])=>[P.bones[n],Q().slerp(new T.Quaternion(...q),.55)]).filter(e=>e[0]);
+  /* the crew's empty hands: loose, each finger a little different (they stood about in clenched fists) */P.loose=P.curl.map(([b,q],k)=>[b,q.clone().invert(),/thumb/.test(b.name)?.35:.62+.12*Math.sin(k*2.3+i)])}
  if(w.pose==='griff_side_crouch'||w.pose==='griff_brace_two_hand'){// pose world: pipe along x, Griff's side +z. Site: pipe along z, Griff on the -x side facing the lane
   const p=pose.root.pos;root.position.set(-p[2],0,p[0]);root.rotation.y=(pose.root.yaw-90)*Math.PI/180}
  else if(w.loop){P.idleAct=sampler(P,S.clips.Idle_Loop);P.ws=rr(0,5);P.sp=walkSpeed(P)*(w.scale||.96);
@@ -621,6 +628,7 @@ function jobFrame(P,dt){const D=P.drv,r=P.root;let tw=0,moved=0;
  if(D.fade<1&&D.old){sample(A[D.old],D.bt[D.old],1);D.fade=Math.min(1,D.fade+dt/(D.fadeT||.6));sample(A[md],D.bt[md],sm(D.fade))}else sample(A[md],D.bt[md],1);
  if(D.wg>0){D.wt=(D.wt+(moved>0?moved/P.wsp:dt*.7))%P.cd.walk;sample(A.walk,D.wt,D.wg)}
  if(P.curl)for(const[b,q]of P.curl)b.quaternion.multiply(q);
+ loosen(P,D.hands.l.on||D.hands.r.on||md!=='idle'?0:1);{const fr=!D.hands.l.on&&!D.hands.r.on&&D.hands.l.w<.02&&D.hands.r.w<.02&&md==='idle'&&!P.stinger&&D.fade>=1?1:0;/* eases in and out, so letting go mid-step never jerks him */P.sk=(P.sk||0)+clampN(fr-(P.sk||0),-dt*2.2,dt*1.4);if(P.sk>.01&&D.wg>.01)stroll(P,sm(P.sk)*sm(D.wg))}
  r.updateMatrixWorld(true);
  if(md==='sit'&&D.sitAt&&!D.sitFix&&D.fade>=1){r.position.add(D.sitAt.clone().sub(wp(P.sock.Head)));r.updateMatrixWorld(true);D.sitFix=true}
  // stopped (and settled into the stance): pin the feet where they are now
@@ -768,10 +776,46 @@ function handsFrame(P){const D=P.drv,B=P.bones,dt=P.dtl||.033,k=1-Math.exp(-dt*5
 // ---------- the walker: walks a long loop up the lane and back (no turning on the spot), at the clip's own stride so his feet plant
 function walkFrame(P,dt,t){P.ws+=dt*P.sp;const u=(P.ws/P.plen)%1,pos=P.path.getPointAt(u),tg=P.path.getTangentAt(u);
  P.root.position.copy(pos);P.root.rotation.y=Math.atan2(tg.x,tg.z);
- sample(P.act,(P.ws/P.sp)%P.dur,1);if(P.curl)for(const[b,q]of P.curl)b.quaternion.multiply(q);
+ sample(P.act,(P.ws/P.sp)%P.dur,1);if(P.curl)for(const[b,q]of P.curl)b.quaternion.multiply(q);loosen(P,1);
  // lean a touch into the bends
  const tg2=P.path.getTangentAt((u+.01)%1),turn=Math.atan2(tg.x*tg2.z-tg.z*tg2.x,tg.x*tg2.x+tg.z*tg2.z)/(P.plen*.01);
- P.root.rotation.z=0;P.root.updateMatrixWorld(true);rotW(P.bones.pelvis,charAxis(P,0,0,1),-Math.max(-.12,Math.min(.12,turn*.18)));P.walking=true}
+ P.root.rotation.z=0;P.root.updateMatrixWorld(true);rotW(P.bones.pelvis,charAxis(P,0,0,1),-Math.max(-.12,Math.min(.12,turn*.18)));stroll(P,1);P.walking=true}
+
+// empty hands fall open (k eases in and out, so a hand that takes hold of something closes first)
+function loosen(P,k){if(!P.loose||P.me)return;if(P.bones.hand_r.children.length>(P.kids?P.kids[1]:99)||P.bones.hand_l.children.length>(P.kids?P.kids[0]:99))k=0;P.lk=(P.lk??k)+(k-(P.lk??k))*(1-Math.exp(-(P.dtl||.033)*6));if(P.lk<.01)return;
+ for(const[b,q,a]of P.loose)b.quaternion.multiply(_lq.identity().slerp(q,a*P.lk))}
+const _lq=new THREE.Quaternion();
+// loosens the walk clip's march: the arms hang and swing from the shoulder instead of pumping with the elbows bent, the shoulders turn against the
+// hips, and everyone carries himself a bit differently (k: how much he's walking)
+function stroll(P,k){if(!(k>.02))return;const B=P.bones,g=P.gait||(P.gait={len:rr(.955,.985),dn:rr(.2,.36),hip:rr(.04,.08),hunch:rr(-.01,.07),out:rr(.02,.05)});P.root.updateMatrixWorld(true);
+ const up=new T.Vector3(0,1,0),fw=charAxis(P,0,0,1),ax=charAxis(P,1,0,0),sp=wp(B.foot_l).sub(wp(B.foot_r)).dot(fw)*.9;/* which leg's ahead, about -.5 to .5 */
+ rotW(B.pelvis,up,clampN(-sp,-.5,.5)*g.hip*2*k);rotW(B.spine_02,up,clampN(sp,-.5,.5)*g.hip*3.2*k);rotW(B.spine_03,ax,g.hunch*k);P.root.updateMatrixWorld(true);
+ for(const sd of['l','r']){const u=B['upperarm_'+sd],l=B['lowerarm_'+sd],h=B['hand_'+sd],q=wq(h),a=wp(u),e=wp(l),c=wp(h),L=a.distanceTo(e)+e.distanceTo(c),d=c.clone().sub(a),n=d.length();d.multiplyScalar(1/n);
+  const s=sd==='l'?1:-1,sw=d.dot(fw),t=d.clone().addScaledVector(up,-1.15).normalize();t.addScaledVector(fw,sw*g.dn-.03).addScaledVector(ax,s*g.out).normalize();
+  const tg=a.clone().addScaledVector(t,n+(L*g.len-n)*.95);ik2(u,l,h,c.lerp(tg,k),fw.clone().negate().addScaledVector(ax,s*.25));
+  const q2=wq(h),q3=q2.clone().slerp(q,.25);setWorldQ(h,q3)}
+ P.root.updateMatrixWorld(true)}
+// ---------- cold-day habits while a man stands with nothing to do: hands on his hips, rubbing his gloves together, hands warming in front of him, a tug at
+// his hat, stamping his feet. Never with something in his hands, never while the job has him (a hand on a hold, walking, crouched, crossing the pipe)
+const HABITS=['hang','hips','rub','hang','clasp','stomp','hat','hang'];
+function habitFree(P){const D=P.drv;if(P.me||P.w.loop||P.pose||P.w.signal||P.w.clip==='Idle_Talking_Loop')return false;if(P.kids==null)P.kids=['l','r'].map(s=>P.bones['hand_'+s].children.length);
+ for(const[i,s]of['l','r'].entries())if(P.bones['hand_'+s].children.length>P.kids[i])return false;
+ return!D||(D.mode==='idle'&&D.fade>=1&&!D.moving&&!D.ov&&!D.path.length&&!D.hands.l.on&&!D.hands.r.on&&D.hands.l.w<.02&&D.hands.r.w<.02&&Math.abs(D.lean||0)<.03&&Math.abs(D.drop||0)<.01)}
+function habit(P,t){const dt=P.dtl||.033,H=P.hab||(P.hab={k:Math.floor(rr(0,HABITS.length)),n:t+rr(2,7),w:0,l:null,r:null,t0:t});if(!habitFree(P)){H.w=Math.max(0,H.w-dt*2.5);if(!(H.w>0)){H.l=H.r=null;return}}else H.w=Math.min(1,H.w+dt*1.2);
+ if(H.force){const k=HABITS.indexOf(H.force);if(k!==H.k){H.k=k;H.t0=t}H.n=t+3}/* tests pick one */
+ if(t>H.n){let k;do k=Math.floor(rr(0,HABITS.length));while(HABITS[k]===HABITS[H.k]);H.k=k;H.t0=t;H.n=t+({hat:2.6,stomp:4.2,rub:5}[HABITS[k]]||rr(6,13))}
+ const B=P.bones,name=HABITS[H.k],up=new T.Vector3(0,1,0),fw=charAxis(P,0,0,1),ax=charAxis(P,1,0,0),at=(b,x,y,z)=>wp(B[b]).addScaledVector(ax,x).addScaledVector(up,y).addScaledVector(fw,z),e=t-H.t0,kw=sm(H.w);
+ for(const sd of['l','r']){const s=sd==='l'?1:-1,u=B['upperarm_'+sd],l=B['lowerarm_'+sd],h=B['hand_'+sd],a=wp(u),c=wp(h),L=a.distanceTo(wp(l))+wp(l).distanceTo(c);let g=null,pole=fw.clone().multiplyScalar(-1).addScaledVector(ax,s*.35);
+  if(name==='hips'){g=at('pelvis',s*.215,.10,.035);pole=ax.clone().multiplyScalar(s).addScaledVector(fw,-.35)}
+  else if(name==='rub'){const q=Math.sin(t*7+P.ph)*.028;g=at('spine_03',s*.052,-.13+q*s,.33);pole=ax.clone().multiplyScalar(s*.8).addScaledVector(up,-1)}
+  else if(name==='clasp'){g=at('pelvis',s*.065,.07+(s>0?.02:0),.27);pole=ax.clone().multiplyScalar(s).addScaledVector(up,-.5)}
+  else if(name==='hat'&&sd==='r'){g=at('Head',-.15,.10,.12);pole=ax.clone().multiplyScalar(-1).addScaledVector(up,-.6)}
+  if(!g){/* arms hanging: a soft bend, a little out from his sides, swaying with his weight */const sway=Math.sin(t*2*Math.PI/P.sw+P.ph)*.02;g=a.clone().addScaledVector(up,-L*.965).addScaledVector(ax,s*(.075+.015*Math.sin(P.ph*3))).addScaledVector(fw,.055+sway*s+.03*Math.sin(P.ph*5+s))}
+  const o=H[sd]||(H[sd]=P.root.worldToLocal(c.clone())),gl=P.root.worldToLocal(g),st=gl.sub(o),m=st.length(),mx=Math.min(1,(1-Math.exp(-dt*4.5)),m>1e-5?.9*dt/m*1.0:1);o.addScaledVector(st,mx);
+  const q0=wq(h);ik2(u,l,h,c.lerp(P.root.localToWorld(o.clone()),kw),pole);setWorldQ(h,wq(h).slerp(q0,name==='hips'||name==='hang'?.15:0))}
+ H.stomp=name==='stomp'&&H.w>.9?e:null}
+// how far each foot is off the ground while he stamps the cold out (0 left, 1 right)
+function stompUp(P,i){const e=P.hab&&P.hab.stomp;if(e==null||e<.5||e>3.9)return 0;const c=((e-.5)/.85),k=c%1;return(Math.floor(c)%2===i)?.075*Math.sin(Math.PI*Math.min(1,k*1.5)):0}
 
 // ---------- life on top of the base: weight shift with the feet pinned, breathing, cold shoulders, signals, head turns
 // a hanging arm keeps a soft bend (audit 2: the idle clip hangs them dead straight): the hand comes up and forward a few cm
@@ -799,10 +843,10 @@ function lifeFrame(P,t){const DB=DBG();if(DB.includes('nolife'))return;const B=P
  if(P.drv){const D=P.drv;D.kw=(D.kw||0)+capV((D.mode==='kneel'?1:0)-(D.kw||0),.65*(P.dtl||.033));/* a steady 1.5 s down onto the knee (smoothed at both ends below), not a drop */if(D.kw<.002)D.kw=0;
   if(D.kw){const pel=B.pelvis,w=wp(pel),ex=Math.max(0,w.y-KNEEL_HIP)*sm(D.kw);if(ex>.002){w.y-=ex;pel.position.copy(pel.parent.worldToLocal(w));pel.updateMatrixWorld(true)}}}
  if(P.drv)leanFrame(P);
- if(still&&!DB.includes('noik'))for(const f of P.feet){ik2(f.th,f.ca,f.ft,f.p,f.pole);setWorldQ(f.ft,f.q)}
+ if(still&&!DB.includes('noik'))for(const[i,f]of P.feet.entries()){const u=stompUp(P,i);ik2(f.th,f.ca,f.ft,u?f.p.clone().add(new T.Vector3(0,u,0)):f.p,f.pole);setWorldQ(f.ft,f.q)}
  if(P.drv&&P.drv.kw&&still)kneelLeg(P,sm(P.drv.kw));
  if(P.drv&&P.drv.gaze)gaze(P);/* pose fix: the chest turns to the work first, then the arms are solved from where the shoulders are (solved before, the chest's turn carried the hands 2-5 cm off what they held) */
- if(P.drv)handsFrame(P);else if(!P.w.loop&&!P.pose&&!P.me){relax(P,'l');relax(P,'r')}
+ habit(P,t);if(P.drv)handsFrame(P);else if(!P.w.loop&&!P.pose&&!P.me&&!(P.hab&&P.hab.w>0)){relax(P,'l');relax(P,'r')}
  neckLimit(P);hoodFrame(P);
  if(P.stinger&&!DB.includes('noarc'))onTheArc(P)}
 
