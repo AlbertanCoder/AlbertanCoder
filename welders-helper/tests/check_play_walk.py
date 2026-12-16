@@ -23,7 +23,7 @@ try:
         b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         pg = b.new_page(viewport={"width": W, "height": H})
         pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
-        pg.goto(f"http://127.0.0.1:{port}/site/play.html?manual=1")
+        pg.goto(f"http://127.0.0.1:{port}/site/play.html?mode=crew&manual=1")
         pg.wait_for_function("window.ready===true", timeout=240000)
         T = lambda n, dt=.05: pg.evaluate(f"(()=>{{const s=tick({dt},{n});return {{x:s.x,z:s.z,y:s.y,speed:s.speed,exp:s.exp,fp:s.fp}}}})()")
         shot = lambda name: pg.screenshot(path=str(out / f"play_{name}_{W}x{H}.png"))

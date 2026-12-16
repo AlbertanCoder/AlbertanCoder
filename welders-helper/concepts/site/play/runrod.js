@@ -22,7 +22,7 @@ const RR={tr:[],jab:false,endRod:false,warm:1,run:0,bot6:0,ahead:0,sag:0,drips:0
 let W=null,G=null,PUD=null,KEY=null,meter=null,mk=null,ring=null,lane=null,built=false;
 const _p=V(0,0,0),_q=V(0,0,0),_a=V(0,0,0),_n=V(0,0,0);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
+function scr(v){_p.copy(v).project(W&&W.thumbCam?W.thumbCam():cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
 const PAD=()=>KEYED()&&window.RODPAD||null;/* your second thumb: the root only, so far */
 const pass=()=>W.pass(),v0=()=>1/(pass().rods*W.ROD),SPM=()=>W.SPAN*PR;// Griff's pace in sides a second; metres in a side
 const PASSES=['root','tack','bays','hot','fill','cap'];// the passes your thumb runs

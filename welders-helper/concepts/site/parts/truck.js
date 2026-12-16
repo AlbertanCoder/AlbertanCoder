@@ -490,7 +490,7 @@ PARTS.rig=function(){
  const lm=M.tk_lead,drape=(x,z)=>[[x,1.13,z],[x-.3,.996,z],[.2,.996,z+.01],[.11,1.12,z+.01],[.085,1.37,z+.02],[.03,1.44,z+.02],[-.04,1.425,z+.025],[-.072,1.28,z+.03],[-.078,.95,z+.035],[-.1,.74,z+.04],[-.19,.676,z+.05],[-.26,.664,z+.06],[-.32,.55,z+.07],[-.42,.25,z+.08]].map(p=>W(...p));
  const lead=(pts)=>{const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts,false,'centripetal'),220,.018,6),lm);m.castShadow=true;scene.add(m)};
  lead([...drape(.75,.42),W(-.7,.03,.6),V(6.2,.03,-.2),V(3.5,.03,1.2),V(1.9,.03,.6),V(1.0,.3,.6)]);
- lead([...drape(1.55,.6),W(-.8,.03,.85),V(6.6,.03,-1.4),V(4.2,.03,-1.6),V(1.8,.03,-2.3),V(.6,.04,-1.9),V(.18,PY,-1.85)]);
+ lead([...drape(1.55,.6),W(-.8,.03,.85),V(6.6,.03,-1.4),V(4.2,.03,-1.6),V(1.8,.03,-2.3),V(.6,.04,-1.9),...(window.MODE==='weld'?[V(PR+.16,PY-.2,-1.87),V(PR+.17,PY+.06,-1.86),V(PR+.1,PY+.13,-1.85)]:[V(.18,PY,-1.85)])]);
  // diesel exhaust off the truck's own tailpipe (it idles all shift), passenger side behind the rear wheels
  const TP=W(.0,.36,.62),tv=[];for(let i=0;i<10;i++){const s=new T.Sprite(new T.SpriteMaterial({map:vm,transparent:true,depthWrite:false,opacity:0,color:0xa8acb4}));s.userData={l:i/10*3};scene.add(s);tv.push(s)}
  const back=W(-1,0,0).sub(W(0,0,0));

@@ -17,7 +17,7 @@ if not url:
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); srv.daemon_threads = True
-    threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"
+    threading.Thread(target=srv.serve_forever, daemon=True).start(); url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?mode=crew"
 q = ("&" if "?" in url else "?") + ("gfx=" + opt["gfx"] if "gfx" in opt else "") + ("&look=" + opt["look"] if "look" in opt else "")  # --look=1 comic, --look=0 realistic
 R = {"size": f"{W}x{H}", "url": url}; errs = []
 def frame_cost(pg, secs=5):

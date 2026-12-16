@@ -18,7 +18,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=1, has_touch=True, is_mobile=True); cdn_cache.use(ctx); pg = ctx.new_page(); errs = []
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:300])); pg.on("pageerror", lambda e: errs.append("PAGE " + str(e)[:200]))
-    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at=root&shift=day&role=welder&level={LV}"); pg.wait_for_function("window.ready===true", timeout=300000)
+    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at=root&shift=day&role=welder&level={LV}" + (f"&pipe={opt["pipe"]}" if opt.get("pipe") else "")); pg.wait_for_function("window.ready===true", timeout=300000)
     ev = pg.evaluate; pg.locator("#uiTitle .uiB.main").tap(); tk = lambda n=1: ev(f"tick(.05,{n},false)&&0"); tk(10); ev("__W.bot(1);RUNROD.bot('good');__W.enter()")
     for _ in range(4000):
         if ev("(tick(.05,1,false),__W.G.ph==='strike'&&RUNROD.RR.settled)"): break
@@ -53,7 +53,7 @@ with sync_playwright() as p:
         for _ in range(260):
             if not ev("MYROD.demoing()"): break
             tk()
-        ok(not ev("MYROD.demoing()") and .08 * 27 / ev("WELD.ROD") < ev("WELD.G.u") < .2, f"then it's yours, a few inches in ({ev('WELD.G.u'):.2f} of the side)")
+        ok(not ev("MYROD.demoing()") and .08 * 27 / ev("WELD.ROD") < ev("WELD.G.u") < (.3 if opt.get("pipe") == "8" else .2), f"then it's yours, a few inches in ({ev('WELD.G.u'):.2f} of the side)")
     ring(); n = 0; done = False
     while n < 9 and not done:
         n += 1

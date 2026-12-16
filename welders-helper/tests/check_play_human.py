@@ -30,7 +30,7 @@ if not url:
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
     socketserver.ThreadingTCPServer.daemon_threads = True; srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root))); threading.Thread(target=srv.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html"
+    url = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?mode=crew"
 ROLE = opt.get("role", "helper")
 url += ("&" if "?" in url else "?") + f"manual=1&ui=1&seed={SEED}" + (f"&role={ROLE}" if ROLE != "helper" else "") + (f"&shift={SHIFT}" if SHIFT else "") + (f"&look={LOOKQ}" if LOOKQ else "")
 url += (f"&flaw={opt['flaw']}" if opt.get("flaw") else "") + ("&clamp=notack" if ROLE == "welder" and opt.get("clamp") == "notack" else "")  # the welder role starts past the clamp pick

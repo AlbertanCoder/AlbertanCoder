@@ -32,7 +32,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.TCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(ROOT)))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=3"
+BASE = f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?mode=crew&manual=1&ui=1&seed=3"
 
 ARMS = """(()=>{const V=()=>new THREE.Vector3(),o=[];const ppl=[...((window.CREW_S&&CREW_S.people)||[]),PLAY.me].filter(Boolean);
  for(const P of ppl){const B=P.bones;if(!B||!B.upperarm_r||(P.root&&!P.root.visible))continue;const id=P===PLAY.me?'me':((P.w&&P.w.id)||'?');
