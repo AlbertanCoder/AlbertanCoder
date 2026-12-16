@@ -1,8 +1,8 @@
 'use strict';
 // play/runrod.js: you run the rod with your thumb (the welder role, you're Griff; Shad 12 Dec: "a welding simulator... you run the rod with your
 // finger, if you're too slow or don't use technique you'll blow the root"). First built 11 Dec ("drag along the joint", "puddle + small meter").
-// Put your thumb on the ring to strike (the hood nods down first); drag your thumb down the joint and the rod follows, its tip a
-// thumb's width ahead of your thumb so the puddle stays in sight. Lift to break the arc; thumb back on your crater to carry on.
+// Put your thumb on the ring to strike (the hood nods down first); drag your thumb down and the rod follows, its tip
+// straight above your thumb on the screen (GAP) so your hand never covers the puddle, anywhere round the pipe (Shad 16 Dec). Lift to break the arc; thumb back on your crater to carry on.
 // The keyhole (k) is the heat going into the root: your amps against what the pass wants, and your speed against Griff's own pace.
 //  0.75 to 1.3 is green (a keyhole about the size of the rod). Slow, or stopped, it grows and blows through (bt); too fast it shrinks
 //  and won't burn in (lof); off the centre of the gap you're up on one bevel (lof, wandered). One fault per kind per clock hour, written
@@ -16,7 +16,7 @@
 // or Journeyman (real tolerances, no meter, no calls: read the puddle).
 (function(){
 const PLAY=window.PLAY,V=(x,y,z)=>new THREE.Vector3(x,y,z);
-const LEAD=56/* px: the tip runs this far ahead of your thumb along the joint */,PXMM=8/* px of thumb per mm off centre */,OFFMAX=.006,WANDER=.002,TIE=.008/* m */,COLD=6/* s */,REACH=70/* px */;
+const GAP=()=>Math.min(110,innerHeight*.24)/* px: the tip sits this far straight above your thumb. Change it here: play/weld.js rodView keeps the thumb on the screen with it */,PXMM=8/* px of thumb per mm off centre */,OFFMAX=.006,WANDER=.002,TIE=.008/* m */,COLD=6/* s */,REACH=70/* px */;
 const KHB=4.6/* mm: the keyhole lets go */,KHW=3.05/* and this is where it's plainly opening up */;
 const RR={tr:[],jab:false,endRod:false,warm:1,run:0,bot6:0,ahead:0,sag:0,drips:0,told:{},lag:0,bal:0,lng:0,climb:false,stk:0,chill:0,stuck:null,snapped:null,sticks:0,kh:null,danger:0,saves:0,opened:false,settled:false,setT:0,pid:null,down:false,tx:0,ty:0,downT:0,k:1,v:0,off:0,hot:0,cold:0,wan:0,said:{},line:[],liftT:0,bot:null,b:{t:0,u:0,lifted:false},nagT:3,lastU:0};
 let W=null,G=null,PUD=null,KEY=null,meter=null,mk=null,ring=null,lane=null,built=false;
@@ -56,17 +56,17 @@ function nearest(x,y,win){const L=RR.line;let best=null;
  if(WEAVE()){const a=L[best.i],c=L[best.i+1];let nx=-(c.y-a.y),ny=c.x-a.x;const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;if(nx*best.ax+ny*best.ay<0){nx=-nx;ny=-ny}
   best.off=((x-best.px)*nx+(y-best.py)*ny)/PXW*.001}/* the weave: square to the joint as you see it, so the swing that reaches the walls is the same all round the pipe */
  return best}
-// walk along the line by px (forward from a point found by nearest(), or back from u)
-function ahead(b,px){const L=RR.line;let i=b.i,t=b.t,left=px;
- while(i<L.length-1){const a=L[i],c=L[i+1],seg=Math.hypot(c.x-a.x,c.y-a.y)||1e-6,rest=seg*(1-t);if(rest>=left)return a.u+(c.u-a.u)*(t+left/seg);left-=rest;i++;t=0}
- return L.length?L[L.length-1].u:G.u}
+// the line at u, and px back along it from there
 function atU(u){const L=RR.line;for(let i=0;i<L.length-1;i++){const a=L[i],b=L[i+1];if(u>=a.u&&u<=b.u){const t=(u-a.u)/((b.u-a.u)||1);return{i,t,u,x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,ax:a.ax+(b.ax-a.ax)*t,ay:a.ay+(b.ay-a.ay)*t}}}return null}
+// where your thumb goes to put the tip at u: straight below it
+function thumbAt(u){const p=atU(u)||back(u,0);return p&&{...p,y:p.y+GAP()}}
+const tipAt=(x,y,win)=>nearest(x,y-GAP(),win);/* and where the tip goes for a thumb at x, y */
 function back(u,px){const L=RR.line,p=atU(u);if(!p)return null;let i=p.i,x=p.x,y=p.y,uc=p.u,left=px;
  while(i>=0){const a=L[i],seg=Math.hypot(x-a.x,y-a.y);if(seg>=left){const k=left/(seg||1);return{x:x+(a.x-x)*k,y:y+(a.y-y)*k,ax:a.ax,ay:a.ay,u:uc+(a.u-uc)*k}}left-=seg;x=a.x;y=a.y;uc=a.u;i--}
  const a=L[0];return a?{x:a.x,y:a.y,ax:a.ax,ay:a.ay,u:a.u}:null}
 // ---------- the touch (play/weld.js hands it every pointer event while you're on the stinger)
 function ptr(type,e){if(e&&e.pointerId!==77&&window.MYROD&&MYROD.demoTap(type))return;if(type==='lost'){RR.pid=null;RR.down=false;return}
- if(type==='down'){if(RR.pid!=null||!on())return;line();const b=nearest(e.clientX,e.clientY);if(!b||b.d>Math.max(REACH,innerWidth*.12))return;/* on (or near) the joint */
+ if(type==='down'){if(RR.pid!=null||!on())return;line();const b=tipAt(e.clientX,e.clientY);if(!b||b.d>Math.max(REACH,innerWidth*.12))return;/* on (or near) the spot under the crater */
   RR.pid=e.pointerId;RR.down=true;RR.tx=e.clientX;RR.ty=e.clientY;RR.downT=0;return}
  if(e.pointerId!==RR.pid)return;
  if(type==='move'){RR.tx=e.clientX;RR.ty=e.clientY;RR.tr.push([G.t,RR.tx,RR.ty]);if(RR.tr.length>12)RR.tr.shift()}
@@ -74,8 +74,8 @@ function ptr(type,e){if(e&&e.pointerId!==77&&window.MYROD&&MYROD.demoTap(type))r
 // weld.js, every frame of 'strike' (a fresh rod) and 'lift' (you broke the arc): true when the rod touches down
 function strike(dt){bot(dt);if(G.ph==='lift')RR.liftT+=dt;
  if(!RR.down||!RR.settled){RR.downT=0;return false}RR.downT+=dt;/* only once the view's still: your thumb has to mean the same spot on the joint */if(RR.downT<.15)return false;/* the hood nods down, then the rod touches */
- line();const b=nearest(RR.tx,RR.ty);if(!b)return false;RR.tu=b.u;
- const back1=RUNBACK(),su=ahead(b,LEAD),gap=(su-G.u)*SPM(),clk=W.clockOf(W.phAt(G.side,G.u));
+ line();const b=tipAt(RR.tx,RR.ty);if(!b)return false;RR.tu=b.u;
+ const back1=RUNBACK(),su=b.u,gap=(su-G.u)*SPM(),clk=W.clockOf(W.phAt(G.side,G.u));
  if(G.u>.001&&gap>TIE)fault('tie',clk,'struck ahead of the crater');
  else if(G.ph==='lift'&&RR.liftT>COLD&&!G.top)fault('tie',clk,'crater went cold','c');
  if(G.top>G.u){/* already on the bead, or you broke the arc on the way up it: carry on warming it */}else{G.top=0;RR.warm=1}if(back1&&!G.top){G.top=G.u;G.u=Math.max(0,Math.min(G.u,Math.max(G.u-back1*1.6,su)));RR.warm=0}
@@ -87,8 +87,8 @@ const jabbed=()=>{const j=!!RR.jab||RR.kh>2.3;RR.jab=false;return j};
 const clampO=o=>Math.max(-OFFMAX,Math.min(OFFMAX,o));
 // weld.js, every frame of the arc: {u (the tip along the side), off (metres off the centre of the gap)}, or null when you've lifted
 function weld(dt){bot(dt);if(RR.stuck){stuck(dt);return{u:G.u,off:RR.off}}if(!RR.down)return null;if(!(dt>0))return{u:G.u,off:RR.off};
- line();const b=nearest(RR.tx,RR.ty,RR.tu!=null?[RR.tu-.05,RR.tu+.15]:null),V0=v0();let u=G.u;
- if(b){RR.tu=b.u;const tgt=ahead(b,LEAD);u=Math.min(1,G.u+Math.max(0,Math.min(tgt-G.u,2.6*V0*dt)));/* forward only, and no faster than a rod can melt */RR.off+=(clampO(b.off)-RR.off)*(1-Math.exp(-dt/(WEAVE()?.03:.07)))}
+ line();const b=tipAt(RR.tx,RR.ty,RR.tu!=null?[RR.tu-.05,RR.tu+.15]:null),V0=v0();let u=G.u;
+ if(b){RR.tu=b.u;u=Math.min(1,G.u+Math.max(0,Math.min(b.u-G.u,2.6*V0*dt)));/* forward only, and no faster than a rod can melt */RR.off+=(clampO(b.off)-RR.off)*(1-Math.exp(-dt/(WEAVE()?.03:.07)))}
  RR.v+=((u-G.u)/dt-RR.v)*(1-Math.exp(-dt/.25));follow(dt);if(G.top&&u<G.top){/* on the bead: warming it. The arc's not down in the gap here, so it's bright and loud */RR.warm=Math.min(1,RR.warm+dt/(G.cold?3.2:2.4));RR.lng=Math.max(RR.lng,.55);RR.k=1;RR.kh=1.2;return{u,off:RR.off}}if(G.top){const w=RR.warm,c=W.clockOf(W.phAt(G.side,u));G.top=0;if(w<(JM()?.8:.6))fault('tie',c,'rushed the tie-in','r');else if(!JM()){PLAY.say(pick(LINES.tied),1.6);RR.nagT=3}}heat(dt,u);
  if(WEAVE()){const c=weave(dt,u);return{u,off:c+RR.off}}
  if(!KEYED())logPass(pass().name,u);
@@ -177,8 +177,8 @@ function bot(dt){let m=RR.bot||(G.bot!=null?(G.bot?'good':'slow'):null);if(!m||m
  const fake=(type,x,y)=>ptr(type,{clientX:x,clientY:y,pointerId:77}),sx=p=>{if(!OFF)return[p.x,p.y];/* off the gap square to the joint on screen, OFF across it (a sideways push along the camera's z would slide along the joint too) */
   const a=atU(p.u-.004)||p,c=atU(p.u+.004)||p;let tx=c.x-a.x,ty=c.y-a.y;const tl=Math.hypot(tx,ty)||1,al=Math.hypot(p.ax,p.ay)||1;tx/=tl;ty/=tl;let nx=-ty,ny=tx,d=(nx*p.ax+ny*p.ay)/al;
   if(d<0){nx=-nx;ny=-ny;d=-d}const D=WEAVE()?OFF:Math.min(OFF*1.5,OFF/Math.max(.3,d));/* where the gap's across runs nearly along the joint on screen (the top of the pipe in the hot pass view), a full push would land the thumb on another stretch of the joint */return[p.x+nx*D,p.y+ny*D]};
- if(ph==='strike'||ph==='lift'){B.t+=dt;if(RR.pid==null&&RR.settled&&B.t>(m==='late'&&ph==='lift'?COLD+1.5:.5)){line();const rb=RUNBACK(),p=back(G.u-rb,LEAD);if(p){B.u=G.u-rb;fake('down',...sx(p))}}return}/* B.u: where the bot wants the tip (it watches the puddle, like you) */
- if(ph==='weld'&&RR.pid===77){B.t=0;if(RR.stuck){B.wg=(B.wg||0)+dt;if(B.wg>1.1)ptr('move',{clientX:RR.tx+(Math.sin(B.wg*20)>0?34:-34),clientY:RR.ty,pointerId:77});return}if(m==='cold'&&window.AMPS){if(!B.cd&&G.u>.22){B.cd=1;AMPS.amps=112}if(B.cd===1&&RR.sticks){B.cd=2;AMPS.amps=G.want}}line();B.u=Math.min(1.02,B.u+F*v0()*dt);const p=back(B.u,LEAD);if(p)fake('move',...sx(p));if(m==='late'&&!B.lifted&&G.rodT>5){B.lifted=true;fake('up',0,0)}}}
+ if(ph==='strike'||ph==='lift'){B.t+=dt;if(RR.pid==null&&RR.settled&&B.t>(m==='late'&&ph==='lift'?COLD+1.5:.5)){line();const rb=RUNBACK(),p=thumbAt(G.u-rb);if(p){B.u=G.u-rb;fake('down',...sx(p))}}return}/* B.u: where the bot wants the tip (it watches the puddle, like you) */
+ if(ph==='weld'&&RR.pid===77){B.t=0;if(RR.stuck){B.wg=(B.wg||0)+dt;if(B.wg>1.1)ptr('move',{clientX:RR.tx+(Math.sin(B.wg*20)>0?34:-34),clientY:RR.ty,pointerId:77});return}if(m==='cold'&&window.AMPS){if(!B.cd&&G.u>.22){B.cd=1;AMPS.amps=112}if(B.cd===1&&RR.sticks){B.cd=2;AMPS.amps=G.want}}line();B.u=Math.min(1.02,B.u+F*v0()*dt);const p=thumbAt(B.u);if(p)fake('move',...sx(p));if(m==='late'&&!B.lifted&&G.rodT>5){B.lifted=true;fake('up',0,0)}}}
 // ---------- what you see: the puddle and its keyhole under the hood, the meter, the ring where to strike
 function vTex(){return canvasTex(64,64,(d,w,h)=>{d.clearRect(0,0,w,h);d.fillStyle='rgba(20,8,2,.95)';d.beginPath();d.moveTo(w*.5,h*.92);d.lineTo(w*.12,h*.12);d.lineTo(w*.5,h*.4);d.lineTo(w*.88,h*.12);d.closePath();d.fill()})}
 function build(){W=window.WELD;G=W&&W.G;if(!G)return;
@@ -187,7 +187,7 @@ function build(){W=window.WELD;G=W&&W.G;if(!G)return;
  built=true;STEPS.push(step)}
 function step(dt){if(!built)return;const show=on();stepCalls(dt||0);if(CALL.el){const s=show&&G.ph==='weld'?'flex':'none';if(CALL.el._s!==s){CALL.el._s=s;CALL.el.style.display=s}}
  if(dt>0&&G){/* still enough when the crater holds its place on screen (through the hood the camera rides his head: it never stops, but the joint barely moves on screen) */
-  const[x,y]=scr(W.arcPoint(_a)),mv=RR.sx==null?1e9:Math.hypot(x-RR.sx,y-RR.sy)/dt;RR.sx=x;RR.sy=y;RR.setT=mv<60?RR.setT+dt:0;RR.settled=RR.setT>.15}
+  const[x,y]=scr(W.arcPoint(_a)),mv=RR.sx==null?1e9:Math.hypot(x-RR.sx,y-RR.sy)/dt;RR.sx=x;RR.sy=y;RR.setT=mv<60&&(!W.framed||W.framed())?RR.setT+dt:0;RR.settled=RR.setT>.15}
  if(RR.pid===77&&!show)ptr('up',{pointerId:77});
  meter.style.display=show&&!JM()?'block':'none';/* the journeyman reads the puddle */
  const ar=W.arcOn&&W.arcOn()&&active();PUD.visible=KEY.visible=!!ar;
@@ -197,10 +197,10 @@ function step(dt){if(!built)return;const show=on();stepCalls(dt||0);if(CALL.el){
   const[x1,y1]=scr(ap),[x2,y2]=scr(_p.copy(ap).add(tv));KEY.material.rotation=Math.atan2(-(y2-y1),x2-x1)-Math.PI/2/* the V's point leads, the way you're running */}
  if(show){const w=WIN(),f=Math.max(0,Math.min(1,RR.k*(KEYED()&&PAD()?PAD().dig:1)/2));mk.style.bottom=(f*100).toFixed(1)+'%';mk.style.background=RR.k>w.bt||RR.k<w.cold?'#ff4a3a':RR.k>w.hi||RR.k<w.lo?'#ffd23a':'#fff'}
  // the ring: where to put your thumb so the rod strikes on the crater
- let rv=null;if(show&&RR.settled&&(G.ph==='strike'||G.ph==='lift')&&!RR.down&&(!JM()||G.ph==='strike'&&G.rodT<.05||G.ph==='lift'&&RR.liftT<-1/* Griff just handed it to you */)){line();const rb=RUNBACK();rv=back(G.u-rb,LEAD);if(!rv&&rb)rv=back(G.u,LEAD+30)}
- let lanes=null;if(show&&WEAVE()&&!JM()&&G.ph==='weld'&&window.FILLCAP){line();const n=pass().name,D=FILLCAP.dims(n,G.side,Math.max(0,Math.min(W.N,Math.round(G.u*W.N)))),A=Math.max(0,D.hw-PW[n])*1000*PXW,b=back(G.u,LEAD);
-  if(b){const ub=b.u,pts=RR.line.filter(p=>p.u>ub-.05&&p.u<ub+.05);if(pts.length>1)lanes=[1,-1].map(sg=>pts.map((p,j)=>{const a=pts[Math.max(0,j-1)],c=pts[Math.min(pts.length-1,j+1)];let nx=-(c.y-a.y),ny=c.x-a.x;const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;
-   return(p.x+nx*A*sg).toFixed(1)+','+(p.y+ny*A*sg).toFixed(1)}).join(' '))}}
+ let rv=null;if(show&&RR.settled&&(G.ph==='strike'||G.ph==='lift')&&!RR.down&&(!JM()||G.ph==='strike'&&G.rodT<.05||G.ph==='lift'&&RR.liftT<-1/* Griff just handed it to you */)){line();const rb=RUNBACK();rv=thumbAt(G.u-rb)}
+ let lanes=null;if(show&&WEAVE()&&!JM()&&G.ph==='weld'&&window.FILLCAP){line();const n=pass().name,D=FILLCAP.dims(n,G.side,Math.max(0,Math.min(W.N,Math.round(G.u*W.N)))),A=Math.max(0,D.hw-PW[n])*1000*PXW,b=thumbAt(G.u);
+  if(b){const ub=b.u,g=GAP(),pts=RR.line.filter(p=>p.u>ub-.05&&p.u<ub+.05);if(pts.length>1)lanes=[1,-1].map(sg=>pts.map((p,j)=>{const a=pts[Math.max(0,j-1)],c=pts[Math.min(pts.length-1,j+1)];let nx=-(c.y-a.y),ny=c.x-a.x;const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;
+   return(p.x+nx*A*sg).toFixed(1)+','+(p.y+g+ny*A*sg).toFixed(1)}).join(' '))}}
  if(lanes){lane.style.display='block';lane.firstChild.setAttribute('points',lanes[0]);lane.lastChild.setAttribute('points',lanes[1])}else lane.style.display='none';
  if(rv){ring.style.display='block';ring.style.left=rv.x+'px';ring.style.top=rv.y+'px';ring.style.transform=`scale(${1+.12*Math.sin(performance.now()*.006)})`}else ring.style.display='none'}
 // the job card while your thumb runs it (play/ui.js for the root, play/hotpass.js for the hot pass)
@@ -229,6 +229,6 @@ addEventListener('DOMContentLoaded',()=>{
  {const a=CALL.el=document.createElement('div');a.id='rrA';for(const f of[()=>callAmps(CALL.by),nextBy,()=>callAmps(-CALL.by)]){const b=document.createElement('button');for(const ev of['pointerup','pointermove','click'])b.addEventListener(ev,e=>e.stopPropagation());b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();f()});a.appendChild(b)}a.children[1].className='by';showBy();document.body.appendChild(a)}
  lane=document.createElementNS('http://www.w3.org/2000/svg','svg');lane.id='rrL';lane.innerHTML='<polyline/><polyline/>';document.body.appendChild(lane)});
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('runrod',e)}};
-window.RUNROD={jabbed,dig:()=>KEYED()&&PAD()?PAD().dig||1:1,jabLine:()=>pick(LINES.jab),RR,WV,callAmps,KHB,KHW,ptr,strike,weld,reset,lift,active,WIN,card,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},LEAD,PXMM,
- spots:()=>{if(!G)return null;line();const r=back(G.u,LEAD),ap=W.arcPoint(V(0,0,0)),[ax,ay]=scr(ap);return{ring:r?[r.x,r.y]:null,tip:[ax,ay],line:RR.line.map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.u.toFixed(4)])}}};
+window.RUNROD={jabbed,dig:()=>KEYED()&&PAD()?PAD().dig||1:1,jabLine:()=>pick(LINES.jab),RR,WV,callAmps,KHB,KHW,ptr,strike,weld,reset,lift,active,WIN,card,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},get GAP(){return GAP()},thumbAt,PXMM,
+ spots:()=>{if(!G)return null;line();const r=thumbAt(G.u),ap=W.arcPoint(V(0,0,0)),[ax,ay]=scr(ap);return{ring:r?[r.x,r.y]:null,tip:[ax,ay],line:RR.line.map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.u.toFixed(4)])}}};
 })();

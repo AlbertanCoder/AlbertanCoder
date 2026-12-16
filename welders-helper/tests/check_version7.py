@@ -35,7 +35,7 @@ with sync_playwright() as p:
     TIP = "()=>{const G=WELD.G,u=G.u,f=q=>{G.u=q;const v=WELD.arcPoint(new THREE.Vector3()).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]},a=f(u),b=f(u+.01);G.u=u;return[a,b]}"
     def run(n, pad_at=None):
         for _ in range(n):
-            a, q = ev(TIP); dx, dy = q[0] - a[0], q[1] - a[1]; L = (dx * dx + dy * dy) ** .5 or 1; v = ev("RUNROD.RR.v") * 2.5 * 27; x = max(-30, min(40, (1.0 - v) * 12)); adv = .05 / (2.5 * 27) * L / .01 * 1.0 + x; T("move", 1, a[0] + dx / L * (adv - 56), a[1] + dy / L * (adv - 56))
+            a, q = ev(TIP); dx, dy = q[0] - a[0], q[1] - a[1]; L = (dx * dx + dy * dy) ** .5 or 1; v = ev("RUNROD.RR.v") * 2.5 * 27; x = max(-30, min(40, (1.0 - v) * 12)); adv = .05 / (2.5 * 27) * L / .01 * 1.0 + x; T("move", 1, a[0] + dx / L * adv, a[1] + dy / L * adv + 110)
             if pad_at: T("move", 2, *pad_at)
             tk()
     run(30); u0 = ev("WELD.G.u"); a0 = ev("RODPAD.ang"); px, py = pad[0], pad[1]; run(6, (px, py)); run(14, (px + 40, py)); a1 = ev("RODPAD.ang"); run(16, (px + 40, py - 46)); pu = ev("RODPAD.push"); dg = ev("RODPAD.dig"); ok(ev("WELD.G.ph") == "weld" and ev("WELD.G.u") > u0, "the arc never broke with two thumbs down")

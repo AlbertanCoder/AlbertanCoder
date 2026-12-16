@@ -2,7 +2,7 @@
 don't use technique you'll blow the root". The thumb bot gives the same touches a thumb does (down on the green ring, drag along the
 joint, lift), at six levels of technique, on both Settings levels (Apprentice, Journeyman), and the root has to come out the way a
 welder would expect:
-  good   : a clean root at both levels, the rod tip a thumb's width (LEAD px) ahead of the thumb
+  good   : a clean root at both levels, the rod tip RUNROD.GAP px straight above the thumb
   lazy   : 0.6 of the right pace: fine for an apprentice, blows through for a journeyman
   slow   : 0.45 of the pace: blows through at both
   A blow-through (Shad: "grind out, fix it"): the hole opens, the arc stops, your helper knocks the stub out and grinds the spot out,
@@ -27,6 +27,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 root = pathlib.Path(__file__).resolve().parent.parent / "concepts"; OUT = root / "site" / "out" / "runrod"; OUT.mkdir(parents=True, exist_ok=True)
 opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--"))
 PASS = opt.get("pass", "root")
+gap = 110 if opt.get('view') != 'land' else 94
 WEAVE = PASS in ("fill", "cap"); WALL = "lap" if PASS == "fill" else "uc"; PILE = "high" if PASS == "fill" else "crown"
 ONLY = opt.get("only", "good,lazy,slow,fast,wander,late" + (",thin-good,thin-lazy" if PASS == "hot" else ",short" if WEAVE else "")).split(","); LEVELS = opt.get("levels", "apprentice,journeyman").split(",")
 class Q(http.server.SimpleHTTPRequestHandler):
@@ -95,7 +96,7 @@ with sync_playwright() as p:
             if f: ok(all(c in range(1, 13) for c in (int(x.split("@")[1].split(":")[0]) for x in f)), f"{tag}: fault clocks are clock hours")
             if mode == "good":
                 ok(not f, f"{tag}: a clean root")
-                ok(bool(leads) and (max(abs(l - 56) for l in leads) < 12 if not WEAVE else 44 < min(leads) and max(leads) < 95), f"{tag}: tip 56 px ahead of the thumb{' along the joint, the weave sideways' if WEAVE else ''} (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
+                ok(bool(leads) and (max(abs(l - gap) for l in leads) < 14 if not WEAVE else gap - 14 < min(leads) and max(leads) < gap + 40), f"{tag}: tip {gap} px from the thumb{', the weave sideways' if WEAVE else ''} (from {min(leads):.0f} to {max(leads):.0f} px)" if leads else f"{tag}: tip lead measured")
                 ok((100 < s["t"] < 260 or level == "journeyman" and 220 < s["t"] < 520) if PASS == "root" else (40 < s["t"] < (440 if level == "journeyman" else 200)) if PASS == "hot" else (60 < s["t"] < (660 if level == "journeyman" else 300)), f"{tag}: {PASS} time {s['t']:.0f} s")
             elif WEAVE:
                 if mode == "lazy": ok(not f if level == "apprentice" else (f and set(kinds) == {PILE}), f"{tag}: {'a bit slow is fine for an apprentice' if level == 'apprentice' else 'a bit slow piles it up'} ({sorted(set(kinds))})")

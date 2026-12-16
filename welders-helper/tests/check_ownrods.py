@@ -28,7 +28,7 @@ with sync_playwright() as p:
         if down[0]: T("touchEnd")
     def finger(k):
         a, n, c, _, side = ev(TIP); dx, dy = n[0] - a[0], n[1] - a[1]; L = (dx * dx + dy * dy) ** .5; dx /= L; dy /= L; v = ev("RUNROD.RR.v") / pace
-        extra[0] = max(-30, min(40, extra[0] + (k - v) * .6)); adv = pace * .05 * k * L / .01 + extra[0]; T("touchMove", a[0] + dx * (adv - 56), a[1] + dy * (adv - 56))
+        extra[0] = max(-30, min(40, extra[0] + (k - v) * .6)); adv = pace * .05 * k * L / .01 + extra[0]; T("touchMove", a[0] + dx * adv, a[1] + dy * adv + 110)
     def ring():
         for _ in range(120):
             q = ev("(()=>{const d=document.getElementById('rrR');return[d.style.display,d.style.left,d.style.top]})()")
@@ -61,7 +61,7 @@ with sync_playwright() as p:
             if ph() != "weld" or ev("WELD.G.rodMax-WELD.G.rodT") < 1.2: break
             finger(1); tk()
         if ph() == "weld":
-            a = ev(TIP)[0]; y = a[1] - 56
+            a = ev(TIP)[0]; y = a[1] + 110
             for i in range(3): y += 18; T("touchMove", a[0], y); tk()
         up(); tk(); side, u, t0, f0 = ev("[WELD.G.side,WELD.G.u,WELD.G.t,WELD.G.faults.length]")
         if side == 2 and u >= 1: tk(10); flick(); tk(160); done = True; break
@@ -81,7 +81,7 @@ with sync_playwright() as p:
             if ev("WELD.G.ph==='strike'&&RUNROD.RR.settled"): break
             tk()
         ring(); rush = RUSH and n == 1; k = 0; back = ev("(WELD.G.top-WELD.G.u)*Math.PI*.1619*1000")
-        while ev("WELD.G.top>0&&WELD.G.ph==='weld'") and k < 300: k += 1; finger(2.6 if rush else .9); tk()
+        while ev("WELD.G.top>0&&WELD.G.ph==='weld'") and k < 300: k += 1; finger(2.6 if rush else 1.8 if LV == 'journeyman' else .9); tk()
         took = ev("WELD.G.t") - t0; f = ev(f"WELD.G.faults.slice({f0}).map(x=>x.why)")
         ok(took <= (15 if LV == 'journeyman' else 12) and 12 < back < 45, f"rod change {n}: {took:.1f} s, struck {back:.0f} mm back on the bead")
         ok(f == (["rushed the tie-in"] if rush else []), f"rod change {n}: {'rushed, a cold tie-in' if rush else 'tied in clean'} ({f})")
