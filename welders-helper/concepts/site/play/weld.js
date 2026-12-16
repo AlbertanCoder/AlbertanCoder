@@ -59,7 +59,8 @@ function setBead(side,u,hot){const B=PASS.beads[side-1],L=PASS.glows[side-1],n=M
  if(L.visible){for(let i=i0;i<=Math.min(N,n);i++){const b=Math.exp(-(n-i)/7)*hot;for(let k=0;k<M;k++){const e=.55+.45*Math.sin(k/(M-1)*Math.PI),o=(i*M+k)*3;c.array[o]=2.6*b*e;c.array[o+1]=.85*b*e*e;c.array[o+2]=.18*b*e*e}}c.needsUpdate=true}}
 // the root goes in where your hand was: each stretch you run sits as far off the middle of the gap as the rod did (o, m). No o: back to the middle
 function lay(side,u0,u1,o){if(PASS!==ROOTP&&PASS.name!=='bays'||!BEAD[side-1])return;const B=BEAD[side-1],P=B.g.attributes.position,M=B.M,a=Math.max(0,Math.round(u0*N)),b=Math.min(N,Math.round(u1*N)+1);
- for(let i=a;i<=b;i++)for(let k=0;k<M;k++)P.setZ(i*M+k,-W0*Math.cos(k/(M-1)*Math.PI)+(o||0)*.85);P.needsUpdate=true}
+ const BL=window.BEADLOG;
+ for(let i=a;i<=b;i++){const w=W0*(BL?BL.wide(side,i):1);/* as wide as your pace left it */for(let k=0;k<M;k++)P.setZ(i*M+k,-w*Math.cos(k/(M-1)*Math.PI)+(o||0)*.85)}P.needsUpdate=true}
 // a stop leaves a little hump (the crater's lip): the grind takes it down
 function hump(side,u){const B=BEAD[side-1],P=B.g.attributes.position,M=B.M,ic=Math.round(u*N);
  for(let i=Math.max(0,ic-4);i<=Math.min(N,ic+2);i++){const w=Math.exp(-Math.pow((i-ic+1)/2.2,2)),ph=phAt(side,i/N);

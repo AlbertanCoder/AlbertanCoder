@@ -1,11 +1,14 @@
-# How the weld feels in the hand (plan of 16 Dec 2026). --only=tip,touch   Pictures: concepts/site/out/feel/
+# How the weld feels in the hand (plan of 16 Dec 2026). --only=tip,touch,pace,sound   Pictures: concepts/site/out/feel/
 #  tip    the rod tip stays straight above your thumb and your thumb stays on the screen with nothing in its way: every pass, all round the pipe,
 #         on a phone upright (full screen, and Safari with its bars) and on its side
 #  touch  real touches, not the bot: thumb on the green ring, then down the joint. The arc lights, the tip rides above the finger, a clean stretch of root
+#  pace   the same weld with a fast, a right and a slow stretch in every pass: skinny and ropey, or wide and heaped, and the puddle, the cooled bead and the
+#         cutaway agree. Dawdle on the fill, the cap and under the hot pass and it sags, then drips. One sheet: feel/pace.png
+#  sound  the arc made three ways (wav files in feel/): fast is thin and sharp, slow is deep with a gurgle, the right pace is what it always was
 import sys, pathlib, threading, functools, http.server, socketserver, time
 from playwright.sync_api import sync_playwright
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import cdn_cache
-opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); ONLY = (opt.get("only") or "tip,touch").split(","); OUT = P / "concepts/site/out/feel"; OUT.mkdir(parents=True, exist_ok=True); fails = []
+opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); ONLY = (opt.get("only") or "tip,touch,pace,sound").split(","); OUT = P / "concepts/site/out/feel"; OUT.mkdir(parents=True, exist_ok=True); fails = []
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 class S(socketserver.ThreadingTCPServer):
@@ -54,6 +57,61 @@ def touch(b):
             if st["u"] > .16: break
         T("touchEnd", None); ok(lit and st["u"] > .15, f"{name}: a real finger on the ring lights the arc and runs {st['u']*100:.0f}% of the side"); g = 110 if h > w else 94
         ok(bool(gaps) and all(g * .8 < x < g * 1.25 for x in gaps), f"{name}: the tip rides above the finger ({min(gaps or [0]):.0f} to {max(gaps or [0]):.0f} px)"); ok(not st["f"] and not pg.errs, f"{name}: clean, no errors {st['f'][:2]} {pg.errs[:2]}"); ctx.close()
+PACE_JS = """(secs=>{const R=RUNROD.RR,G=WELD.G,t0=G.t;let n=0,sag=0,kh=0;const u0=G.u;while(G.t-t0<secs&&WELD.arcOn()&&n++<400){tick(.025,1,false);sag=Math.max(sag,R.sag);kh=Math.max(kh,R.kh||0)}
+ tick(1/120,1,true);const name=WELD.pass().name,i=Math.max(1,Math.round(G.u*WELD.N)-1),B=WELD.pass().beads[G.side-1],P=B.g.attributes.position,f=j=>{let z0=9,z1=-9,r=0,r0=9;for(let k=0;k<7;k++){const o=j*7+k,z=P.getZ(o),q=Math.hypot(P.getX(o),P.getY(o)-PY);z0=Math.min(z0,z);z1=Math.max(z1,z);r=Math.max(r,q);r0=Math.min(r0,q)}return[(z1-z0)*1000,(r-r0)*1000]};
+ const[w,h]=f(i),C=CUTAWAY.section(WELD.phAt(G.side,i/WELD.N),null).L.find(l=>l.n===name);return{u0,u:G.u,arc:WELD.arcOn(),w,h,cr:C&&C.cr,q:C&&(name==='root'?C.q.w:C.q.h),pud:HOOD.M.pud.material.uniforms.uPw.value,rope:R.rope,wet:R.wet,sag,kh,drips:R.drips,splats:ARCSND.splats||0,snd:window.__snd&&[__snd.fast,__snd.wet],reps:G.repairs.length}})"""
+def pace(b):
+    from PIL import Image
+    ctx, pg = page(b, 390, 844); ev = pg.evaluate; ev(BOTS); ev("(()=>{const s=ARCSND.set;ARCSND.set=p=>{window.__snd=p;s(p)}})()"); pg.locator("#uiTitle .uiB.main").tap(); got = {}; pics = {}; t0 = time.time(); drip = {}; cold = []; HOLD = lambda: ev("HOOD.real&&!WELD.arcOn()&&WELD.G.ph!=='weld'")
+    plan = [("good", .22, "good", 1.5), ("fast", .30, "fast", 2.2), ("slow", .52, "slow", 0)]
+    while time.time() - t0 < 420:
+        j, arc, side, u, rt = ev("[tick(.05,4,false)&&WELDSIM.cur()||'film',WELD.arcOn()&&!(WELD.G.top>0),WELD.G.side,WELD.G.u,WELD.G.rodMax-WELD.G.rodT]")
+        if j == "film" or cold: break
+        if j == "cap" and "cap" in drip and not cold and u > .55 and HOLD():
+            # the cooled bead in daylight: the cap you just ran, looked at square on where you went fast, right and slow
+            for k in ("fast", "good", "slow"):
+                a = got[("cap", k)]; u_ = (a["u0"] + 2 * a["u"]) / 3 if k != "slow" else drip["cap"]["u"] - .012
+                d = ev("""u=>{const ph=WELD.phAt(1,u),n=WELD.toWD(new THREE.Vector3(Math.sin(ph),Math.cos(ph),0)),p=WELD.toW(new THREE.Vector3(Math.sin(ph)*PR,PY+Math.cos(ph)*PR,0)),t=WELD.toWD(new THREE.Vector3(Math.cos(ph),-Math.sin(ph),0)),c=cam.clone();c.up.copy(t).negate();c.position.copy(p).addScaledVector(n,.11);c.fov=34;c.aspect=.6;c.near=.01;c.layers.mask=cam.layers.mask;c.updateProjectionMatrix();c.lookAt(p);c.updateMatrixWorld();
+                  const s=new THREE.Vector2();R.getSize(s);const q=R.getPixelRatio();R.setPixelRatio(1);R.setSize(480,800,false);const tm=R.toneMapping,ex=R.toneMappingExposure;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.55;R.setRenderTarget(null);R.render(scene,c);const o=R.domElement.toDataURL();R.toneMapping=tm;R.toneMappingExposure=ex;R.setPixelRatio(q);R.setSize(s.x,s.y,false);return o}""", u_); cold.append(d)
+        if j == "hot" and "hot" not in drip and arc and .83 < u < .95 and rt > 3 and ev("WELD.pass().name") == "hot": ev("RUNROD.RR.bot='slow';0"); drip[j] = ev(PACE_JS + "(2.4)"); ev("RUNROD.RR.bot='good';0"); continue
+        if j not in ("root", "hot", "fill", "cap") or not arc or side != 1 or rt < 7: continue
+        for k, u0, bot, secs in plan:
+            if u < u0 or (j, k) in got or ev("WELD.pass().name") != j: continue
+            ev(f"RUNROD.RR.bot='{bot}';0"); r = ev(PACE_JS + f"({secs or (1.4 if j in ('root', 'hot') else 1.9)})"); got[(j, k)] = r; print("  ", j, k, {a: round(r[a], 3) for a in ("u0", "u", "wet", "rope", "sag", "kh", "drips", "reps")}, ev("WELD.G.repairs.map(r=>(r.kind||'bt')+r.clock).join()"))
+            ev("tick(1/60,2,true)&&0"); f = OUT / f"pace_{j}_{k}.png"; pg.screenshot(path=str(f)); pics[(j, k)] = f
+            if k == "slow" and j in ("fill", "cap"): drip[j] = ev(PACE_JS + "(2.6)"); ev("tick(1/60,2,true)&&0"); pg.screenshot(path=str(OUT / f"pace_{j}_drip.png"))
+            ev("RUNROD.RR.bot='good';0"); break
+    ok(len(got) == 12 and len(drip) == 3, f"pace: every stretch run ({len(got)} of 12, {len(drip)} of 3 long ones)")
+    for j in ("root", "hot", "fill", "cap"):
+        g, f, s = (got.get((j, k)) for k in ("good", "fast", "slow"))
+        if not (g and f and s): continue
+        sh = lambda r: f"{r['w']:.1f} wide {r['h']:.1f} high"
+        ok(f["w"] < g["w"] * .85 and s["w"] > g["w"] * (1.08 if j in ("root", "hot") else 1.03) and s["h"] > g["h"] * 1.2, f"pace: {j} bead, mm: fast {sh(f)}, right {sh(g)}, slow {sh(s)}")
+        ok(f["pud"] < g["pud"] * .8 and s["pud"] > g["pud"] * 1.15, f"pace: {j} puddle: fast {f['pud']:.2f}, right {g['pud']:.2f}, slow {s['pud']:.2f}")
+        ok(f["cr"] < g["cr"] < s["cr"], f"pace: {j} look inside agrees, crown mm: {f['cr']:.2f} {g['cr']:.2f} {s['cr']:.2f}")
+        ok(f["snd"][0] > .8 and f["snd"][1] < .1 and max(g["snd"]) < .1 and s["snd"][1] > .5 and s["snd"][0] < .1, f"pace: {j} sound follows [thin, wet]: {[[round(x, 2) for x in r['snd']] for r in (f, g, s)]}"); ok(g["sag"] < .05 and g["drips"] == 0, f"pace: {j}: the right pace never sags")
+    for j, r in drip.items(): ok(r["drips"] > 0 and r["splats"] > 0 and (j == "hot" or r["reps"] == 0), f"pace: {j}: keep dawdling and it sags and drips ({r['drips']} drips, {r['splats']} splats, {r['reps']} blow-throughs)")
+    ok(not pg.errs, f"pace: no errors {pg.errs[:2]}"); sh = Image.new("RGB", (390 * 6, 844 * 2))
+    for n, j in enumerate(("root", "hot", "fill", "cap")):
+        for m, k in enumerate(("fast", "good", "slow")):
+            if (j, k) in pics: i = n * 3 + m; sh.paste(Image.open(pics[(j, k)]).convert("RGB"), ((i % 6) * 390, (i // 6) * 844))
+    sh.save(OUT / "pace.png")
+    import base64, io; ok(len(cold) == 3, "pace: the cooled cap in daylight: feel/pace_cold.png"); sh = Image.new("RGB", (1440, 800))
+    for i, d in enumerate(cold): sh.paste(Image.open(io.BytesIO(base64.b64decode(d.split(",")[1]))).convert("RGB"), (i * 480, 0))
+    sh.save(OUT / "pace_cold.png"); ctx.close()
+def sound(b):
+    import base64, wave, numpy as np
+    ctx, pg = page(b, 390, 844); m = {}
+    for k, fast, wet, sp in (("right", 0, 0, 0), ("fast", 1, 0, 0), ("slow", 0, 1, 0), ("drip", 0, .9, 1)):
+        x = pg.evaluate("""async([f,w,sp])=>{const sr=44100,c=new OfflineAudioContext(1,sr*4,sr),g=c.createGain();g.gain.value=.25;g.connect(c.destination);const a=ARCSND.make(c,g);for(let t=0;t<4;t+=.05)a.set({on:true,kh:2,chill:0,lng:0,push:.12,fast:f,wet:w},t);if(sp)a.splat(2);
+         const d=(await c.startRendering()).getChannelData(0),o=new Int16Array(d.length);for(let i=0;i<d.length;i++)o[i]=Math.max(-1,Math.min(1,d[i]))*32000;const u=new Uint8Array(o.buffer);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)}""", [fast, wet, sp])
+        raw = base64.b64decode(x); w = wave.open(str(OUT / f"sound_{k}.wav"), "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100); w.writeframes(raw); w.close()
+        y = np.frombuffer(raw, "<i2").astype(float)[22050:] / 32000; X = abs(np.fft.rfft(y)) ** 2; fr = np.fft.rfftfreq(len(y), 1 / 44100); e = lambda a, z: X[(fr >= a) & (fr < z)].sum()
+        m[k] = dict(rms=float(y.std()), low=float(e(150, 900) / e(80, 16000)), high=float(e(4000, 16000) / e(80, 16000)), mid=float((X * fr).sum() / X.sum()), top=float(abs(y).max()))
+    print("  ", {k: {a: round(b, 3) for a, b in v.items()} for k, v in m.items()}); r, f, s = m["right"], m["fast"], m["slow"]
+    ok(f["low"] < r["low"] * .45 and f["mid"] > r["mid"] * 1.15, f"sound: fast is thin and sharp (body {f['low']:.2f} against {r['low']:.2f}, pitch {f['mid']:.0f} against {r['mid']:.0f} Hz)")
+    ok(s["low"] > r["low"] * 1.6 and s["mid"] < r["mid"] * .65, f"sound: slow is deep and wet (body {s['low']:.2f}, pitch {s['mid']:.0f} Hz)")
+    ok(all(.5 < m[k]["rms"] / r["rms"] < 1.9 for k in m), f"sound: none of them a lot louder or quieter than the right pace {[round(m[k]['rms'] / r['rms'], 2) for k in m]}"); ok(not pg.errs, f"sound: no errors {pg.errs[:2]}"); ctx.close()
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"])
     for k in ONLY: globals()[k](b)

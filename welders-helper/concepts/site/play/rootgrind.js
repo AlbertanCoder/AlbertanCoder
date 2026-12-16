@@ -34,7 +34,7 @@ function seedRoot(){const r=PLAY.job.root||{};G.tr.fill(1);G.cr.fill(1);G.th.fil
  if(!humps.length)humps=[.9,2.2,-1.0,-2.3];// started here (?at=): stops where a root's rods usually run out
  humps.push(0,Math.PI);
  for(const h of humps)for(let k=0;k<NB;k++){let d=Math.abs(phOfBin(k)-((h%TAU)+TAU)%TAU);d=Math.min(d,TAU-d);G.hu[k]=Math.min(1,G.hu[k]+Math.exp(-Math.pow(d/.075,2)))}
- if(window.BEADLOG&&BEADLOG.L)for(let k=0;k<NB;k++){const p=phOfBin(k),t=BEADLOG.at('tr',p);if(t>0)G.tr[k]=t;/* the slag's as deep as your hand left it: off to one side, cold or undercut, and it's in there good */G.cr[k]=Math.max(.6,Math.min(1.3,BEADLOG.at('w',p)||1))}
+ if(window.BEADLOG&&BEADLOG.L)for(let k=0;k<NB;k++){const p=phOfBin(k),t=BEADLOG.at('tr',p);if(t>0)G.tr[k]=t;/* the slag's as deep as your hand left it: off to one side, cold or undercut, and it's in there good */G.cr[k]=Math.max(.6,Math.min(1.3,BEADLOG.at('hb',p)||1))}
  G.dirty=true}
 // the root's ribbons, reshaped and repainted from the bins: the crown comes down to a shallow U, the toes turn from slag to bright, a
 // thin spot sinks and goes blue. Ground metal loses the bead's ripples (its uv parks on one bright spot of the ripple texture).

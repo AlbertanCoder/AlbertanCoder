@@ -7,9 +7,10 @@
 // Four arcs are made ahead and blended by what your hand's doing:
 //  tight  a good short arc, riding the edges                     push 0..1  shoved in: more shorts, harder and drier, down in the pipe
 //  lng    0..1 pulled long: loud, tearing, out in the open       chill 0..1 too cold: it stutters, drops out, duller
+//  fast   0..1 running away from it: a thin, sharp crackle, no body    wet 0..1 dawdling: deep and dull, the big puddle gurgling under the arc
 //  kh     the keyhole, mm: open, and the arc blows through and roars inside the pipe
 //  stuck  the rod's frozen to the weld: no arc, the machine grunting into a dead short
-// make(ctx,dest) builds it on any audio context, so the test clips are made with the very same sound: {set(p,t), pop(t,k), snap(t)}
+// make(ctx,dest) builds it on any audio context, so the test clips are made with the very same sound: {set(p,t), pop(t,k), snap(t), splat(t)}
 (function(){
 function rng(s){return()=>{s=s*16807%2147483647;return s/2147483647}}
 const norm=(d,r)=>{let s=0;for(const v of d)s+=v*v;s=r/Math.sqrt(s/d.length||1);for(let i=0;i<d.length;i++)d[i]*=s};
@@ -31,42 +32,49 @@ function arc(d,sr,r,o){const N=d.length,g=()=>{let a=0;for(let i=0;i<6;i++)a+=r(
  for(let i=0;i<N;i++){const x=d[i],y=b0*x+b1*x1+b2*x2-b1*y1-c2*y2;x2=x1;x1=x;y2=y1;y1=y;d[i]=y}norm(d,.12);return d}
 // the arc blowing through the hole and roaring down the pipe: rough, low, never steady
 function roar(d,sr,r){let a=0,b=0,c=0,m=0,k=0;for(let i=0;i<d.length;i++){const x=r()*2-1;a+=(x-a)*.11;b+=(a-b)*.11;c+=(b-c)*.018;if(--k<=0){k=sr/(14+r()*46)|0;m=.35+r()*1.3}d[i]=(b-c)*(d._e=((d._e||1)+(m-(d._e||1))*.004))}norm(d,.2);return d}
+// a big puddle boiling over itself: fat bubbles, each one's note sliding up as it closes, with a wet edge. Kept above 200 Hz so a phone's speaker has it
+function gurgle(d,sr,r){const N=d.length;let p=0;while(p<N){p+=(.018-Math.log(1-r()*.999)*.055)*sr|0;if(p>=N)break;const f0=210+r()*r()*430,up=.5+r()*.9,n=(.035+r()*.06)*sr|0,a=.35+r()*.9;let ph=0,l=0;
+  for(let i=0;i<n;i++){const t=i/n,e=Math.min(1,i/(sr*.003))*Math.pow(1-t,1.6);ph+=6.2832*f0*(1+up*t*t)/sr;l+=((r()*2-1)-l)*.16;d[(p+i)%N]+=a*e*(Math.sin(ph)+.28*Math.sin(2*ph)+1.1*l)}}norm(d,.12);return d}
 // the pipe: the rings across a 12 inch pipe (about 620, 1030 and 1300 Hz) and the sound running to the open ends and back. Short and dark: it's a tube, not a church
 function pipe(d,sr,r){const M=[[620,.07,1],[655,.06,.5],[1030,.05,.45],[1295,.04,.3],[410,.07,.6]];let l=0;for(let i=0;i<d.length;i++){const t=i/sr;let v=0;for(const m of M)v+=m[2]*Math.exp(-t/m[1])*Math.sin(6.283*m[0]*t);l+=((r()*2-1)-l)*.4;d[i]=v*.35+l*Math.exp(-t/.045)*.9}
  for(const[t,g]of[[.035,.45],[.071,.3],[.106,.16]]){const o=t*sr|0;for(let i=d.length-1;i>=o;i--)d[i]+=d[i-o]*g*.5}for(let i=0;i<d.length;i++)d[i]*=1-i/d.length;let s=0;for(const v of d)s+=v*v;s=1/Math.sqrt(s);for(let i=0;i<d.length;i++)d[i]*=s;return d}
 const SEED={tight:21,push:33,lng:47,cold:59},LEN={tight:7.3,push:5.9,lng:5.1,cold:6.7};let BK=null;
 // made once per sample rate, a piece at a time (bank(sr,true) does the next piece only), so a phone never hitches making it
-function bank(sr,one){if(!BK||BK.sr!==sr)BK={sr,q:['tight','push','lng','cold','roar','pipe']};while(BK.q.length){const k=BK.q.shift();
-  BK[k]=k==='roar'?roar(new Float32Array(sr*4.3|0),sr,rng(41)):k==='pipe'?pipe(new Float32Array(sr*.35|0),sr,rng(11)):arc(new Float32Array(sr*LEN[k]|0),sr,rng(SEED[k]),Object.assign({},BASE,KIND[k]));if(one)break}return BK}
+function bank(sr,one){if(!BK||BK.sr!==sr)BK={sr,q:['tight','push','lng','cold','roar','pipe','gurg']};while(BK.q.length){const k=BK.q.shift();
+  BK[k]=k==='gurg'?gurgle(new Float32Array(sr*4.7|0),sr,rng(91)):k==='roar'?roar(new Float32Array(sr*4.3|0),sr,rng(41)):k==='pipe'?pipe(new Float32Array(sr*.35|0),sr,rng(11)):arc(new Float32Array(sr*LEN[k]|0),sr,rng(SEED[k]),Object.assign({},BASE,KIND[k]));if(one)break}return BK}
 // TUNE: how much of it you hear close and dry, off the pipe, and as a low push (picked by ear)
 const TUNE={dry:1,tube:.75,body:1};
 function make(c,dest,_,tune){const U=Object.assign({},TUNE,tune);const B=bank(c.sampleRate),buf=d=>{const b=c.createBuffer(1,d.length,c.sampleRate);b.getChannelData(0).set(d);return b},
   G=(v,to)=>{const g=c.createGain();g.gain.value=v;g.connect(to);return g},F=(type,f,q,to,gain)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;if(gain!=null)b.gain.value=gain;b.connect(to);return b};
  const play=(b,to,rate=1)=>{const s=c.createBufferSource();s.buffer=b;s.loop=true;s.playbackRate.value=rate;s.connect(to);s.start(0);return s};
- const out=G(1,dest),lp=F('lowpass',16000,.4,out),dry=G(U.dry,lp),gate=G(0,F('lowshelf',420,.7,dry,6*Math.log2(U.body))),cv=c.createConvolver();cv.normalize=false;cv.buffer=buf(B.pipe);const wet=G(.6*U.tube,out);cv.connect(F('lowpass',2400,.5,wet));const send=G(.3,cv);gate.connect(send);
+ const out=G(1,dest),lp=F('lowpass',16000,.4,out),dry=G(U.dry,lp),shf=F('lowshelf',420,.7,dry,6*Math.log2(U.body)),edge=F('highshelf',4200,.7,shf,0),hp=F('highpass',20,.6,edge),gate=G(0,hp),cv=c.createConvolver();cv.normalize=false;cv.buffer=buf(B.pipe);const wet=G(.6*U.tube,out);cv.connect(F('lowpass',2400,.5,wet));const send=G(.3,cv);gate.connect(send);
  const kb={},src={},mix={};for(const k in KIND){kb[k]=buf(B[k]);mix[k]=G(k==='tight'?1:0,gate);src[k]=play(kb[k],mix[k])}
  const rb=buf(B.roar),jet=G(0,G(U.body,out)),jf=F('lowpass',900,.6,jet);play(rb,jf);play(rb,G(.6,jf),.71);
+ const gg=G(0,out);play(buf(B.gurg),F('lowpass',2600,.5,gg));gg.connect(send);
  // after the arc's out: the slag ticking as it cools
  const tail=G(0,out);play(kb.cold,F('highpass',3000,.5,G(.5,tail)),1.2);
  // a dead short: the machine's hum
  const hum=G(0,out),hl=F('lowpass',900,.8,hum);for(const[f,g]of[[120,.10],[240,.07],[361,.035],[121.3,.05]]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(G(g,hl));o.start(0)}
  const r=rng(77),to=(p,v,t,k)=>p.setTargetAtTime(v,t,k),cl=v=>Math.max(0,Math.min(1,v||0));let on=false,drop=0,lt=-1,w1=0;
  const one=(b,t,g0,tau,rate,off)=>{const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.setValueAtTime(g0,t);g.gain.exponentialRampToValueAtTime(.001,t+tau);s.playbackRate.value=rate;s.connect(g);g.connect(out);g.connect(cv);s.start(t,off,tau+.02)};
- return{out,set(p,t){const dt=lt<0?.05:Math.min(.2,t-lt);lt=t;const ch=cl(p.chill),lg=cl(p.lng),pu=cl(p.push)*(1-lg),kh=Math.max(0,Math.min(1.3,((p.kh||1.6)-1.5)/2.4)),a=!!p.on&&!p.stuck;
+ return{out,set(p,t){const dt=lt<0?.05:Math.min(.2,t-lt);lt=t;const ch=cl(p.chill),lg=cl(p.lng),fs=cl(p.fast),we=cl(p.wet)*(1-.6*lg),pu=cl(p.push)*(1-lg),kh=Math.max(0,Math.min(1.3,((p.kh||1.6)-1.5)/2.4)),a=!!p.on&&!p.stuck;
    if(drop>0)drop-=dt;else if(a&&r()<dt*9*ch*ch)drop=.04+r()*.16;w1+=(-w1*1.8*dt)+(r()-.5)*1.1*Math.sqrt(dt);/* the hand's never still */
-   const on1=a&&!(drop>0),br=on1?(1+.5*w1-.2*ch)*(1+.55*lg):a?.06:0;to(gate.gain,br,t,a?.015:.012);
+   const on1=a&&!(drop>0),br=on1?(1+.5*w1-.2*ch)*(1+.55*lg)*(1-.15*fs-.12*we):a?.06:0;to(gate.gain,br,t,a?.015:.012);
    const kc=Math.sqrt(ch*(1-lg)),kl=Math.sqrt(lg),kp=Math.sqrt(pu*(1-ch)),kt=Math.sqrt(Math.max(0,1-kc*kc-kl*kl-kp*kp));to(mix.cold.gain,kc,t,.06);to(mix.lng.gain,kl,t,.05);to(mix.push.gain,kp,t,.05);to(mix.tight.gain,kt,t,.06);
-   for(const k in src)to(src[k].playbackRate,1+.05*w1-.06*ch+.05*lg,t,.1);
+   for(const k in src)to(src[k].playbackRate,1+.05*w1-.06*ch+.05*lg+.15*fs-.18*we,t,.1);
+   to(hp.frequency,20+900*fs,t,.08);to(edge.gain,2.5*fs-3*we,t,.08);to(shf.gain,6*Math.log2(U.body)+4.5*we,t,.1);to(gg.gain,on1?.75*we*(1+.8*w1):0,t,on1?.12:.03);
    to(tail.gain,a?0:p.stuck?0:on?.22:0,t,on&&!a?.01:.8);on=a;
-   to(lp.frequency,15000-7500*ch,t,.08);to(send.gain,(.26+.5*kh+.22*pu)*(1-.75*lg),t,.1);to(jet.gain,on1?(.10+.95*kh*kh+.22*pu)*(1-.8*lg)*(1+.6*w1)*(1-.7*ch):0,t,.05);to(hum.gain,p.stuck?.9:0,t,p.stuck?.03:.05)},
+   to(lp.frequency,Math.max(3800,15000-7500*ch-9000*we),t,.08);to(send.gain,(.26+.5*kh+.22*pu)*(1-.75*lg)*(1-.7*fs),t,.1);to(jet.gain,on1?(.10+.95*kh*kh+.22*pu)*(1-.8*fs)*(1-.8*lg)*(1+.6*w1)*(1-.7*ch):0,t,.05);to(hum.gain,p.stuck?.9:0,t,p.stuck?.03:.05)},
   // a blob of spatter letting go, and the rod breaking loose
   pop(t,k=1){one(kb.push,t,3.2*k,.035,.7+r()*.5,r()*5);one(rb,t,1.2*k,.05,1.6,r()*3)},
-  snap(t){one(kb.push,t,5,.05,.6,r()*5);one(rb,t,2.4,.07,1.8,r()*3)}}}
+  snap(t){one(kb.push,t,5,.05,.6,r()*5);one(rb,t,2.4,.07,1.8,r()*3)},
+  // a drip: it lets go with a glop, lands with a splat, and sizzles where it lies
+  splat(t){const g=BK.gurgB||(BK.gurgB=buf(B.gurg));one(g,t,4.5,.12,.62,r()*4);const s=t+.34;one(rb,s,4,.10,.8,r()*3);one(g,s,3.2,.09,1.1,r()*4);one(kb.push,s,2.6,.05,.5,r()*5);one(kb.cold,s+.03,.7,.55,1.5,r()*5)}}}
 // the arc's level into the game's master (which is 12 at full volume): hard enough to bite, with a soft ceiling so a bang never clips flat and goes dull
 function chain(c,master){const h=c.createGain(),w=c.createWaveShaper(),g=c.createGain(),n=2049,v=new Float32Array(n);for(let i=0;i<n;i++){const x=(i/(n-1)*2-1)*3,a=Math.abs(x);v[i]=Math.sign(x)*(a<.6?a:.6+.33*Math.tanh((a-.6)/.33))}w.curve=v;w.oversample='2x';g.gain.value=1.25/3;h.gain.value=1/12;g.connect(w);w.connect(h);h.connect(master);return g}
 // live: made ahead a piece at a time once the phone's let sound start, so your first strike doesn't wait on it
 let A=null;function live(){const L=window.SITE_SOUND&&SITE_SOUND.live,c=L&&L.ctx;if(!c||c.state!=='running')return null;if(!A)A=make(c,chain(c,L.master));return A}
 const W_=typeof window==='undefined'?{}:window;if(typeof window!=='undefined'&&!/[?&]cap/.test(location.search)){const tm=setInterval(()=>{const c=window.SITE_SOUND&&SITE_SOUND.live&&SITE_SOUND.live.ctx;if(!c)return;bank(c.sampleRate,true);if(!BK.q.length)clearInterval(tm)},700)}
-W_.ARCSND={make,bank,chain,set(p){const a=live();if(a)a.set(p,a.out.context.currentTime)},pop(k){const a=A;if(a)a.pop(a.out.context.currentTime,k)},snap(){const a=A;if(a)a.snap(a.out.context.currentTime)}};
+W_.ARCSND={make,bank,chain,set(p){const a=live();if(a)a.set(p,a.out.context.currentTime)},pop(k){const a=A;if(a)a.pop(a.out.context.currentTime,k)},snap(){const a=A;if(a)a.snap(a.out.context.currentTime)},splat(){const a=A;W_.ARCSND.splats=(W_.ARCSND.splats||0)+1;if(a)a.splat(a.out.context.currentTime)}};
 if(typeof module!=='undefined')module.exports=W_.ARCSND;
 })();
