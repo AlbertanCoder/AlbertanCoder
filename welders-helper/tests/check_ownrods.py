@@ -22,7 +22,7 @@ with sync_playwright() as p:
     ev = pg.evaluate; pg.locator("#uiTitle .uiB.main").tap(); tk = lambda n=1: ev(f"tick(.05,{n},false)&&0"); tk(10); ev("__W.bot(1);RUNROD.bot('good');__W.enter()")
     for _ in range(4000):
         if ev("(tick(.05,1,false),__W.G.ph==='strike'&&RUNROD.RR.settled)"): break
-    ev("RUNROD.bot(null);__W.bot(null)"); cdp = ctx.new_cdp_session(pg); down = [False]; extra = [0.0]; pace = 1 / (2.5 * ev('WELD.ROD')); ph = lambda: ev("WELD.G.ph")
+    ev("RUNROD.bot(null);__W.bot(null)"); cdp = ctx.new_cdp_session(pg); down = [False]; extra = [0.0]; pace = 1 / ev('WELD.pass().rods*WELD.ROD'); ph = lambda: ev("WELD.G.ph")
     def T(k, x=0, y=0): cdp.send("Input.dispatchTouchEvent", {"type": k, "touchPoints": [] if k == "touchEnd" else [{"x": x, "y": y}]}); down[0] = k != "touchEnd"
     def up():
         if down[0]: T("touchEnd")
