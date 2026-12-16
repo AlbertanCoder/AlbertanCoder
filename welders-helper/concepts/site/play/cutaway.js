@@ -132,5 +132,5 @@ function step(dt){dt=dt||0;live(dt);if(on){const d=tp-ph;ph+=d*(1-Math.exp(-dt*1
  if(window.MODE!=='weld'||bot())return;const n=PASS.find(k=>job(k)&&!job(k).skipped&&!seen[k]);if(!n){wait=0;return}
  if(PLAY.tool||PLAY.state.busy||PLAY.paused||window.AMPS&&AMPS.on()||window.LOOKIN&&LOOKIN.on()){wait=0;return}wait+=dt;if(wait>1.6){seen[n]=true;wait=0;open(n)}}
 const st=PLAY.start;PLAY.start=function(){st();try{build()}catch(e){console.error('cutaway',e)}};
-window.CUTAWAY={at:(n,p)=>{const l=section(p).L.find(x=>x.n===n);return l?{q:l.q,s:l.s,slag:l.slag}:null},TOL,on:()=>on,ph:()=>ph,open,close,section,wrong,go:p=>{ph=tp=p;key=''},set:v=>{want=!!v;if(ui)ui._k=-1},cost:()=>cost,seen};
+window.CUTAWAY={geo:{WT,DEEP,hwAt,ends},at:(n,p)=>{const l=section(p).L.find(x=>x.n===n);return l?{q:l.q,s:l.s,slag:l.slag}:null},TOL,on:()=>on,ph:()=>ph,open,close,section,wrong,go:p=>{ph=tp=p;key=''},set:v=>{want=!!v;if(ui)ui._k=-1},cost:()=>cost,seen};
 })();
