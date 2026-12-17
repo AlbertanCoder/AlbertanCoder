@@ -1,4 +1,4 @@
-# How the weld feels in the hand (plan of 16 Dec 2026). --only=tip,quick,touch,pace,sound   Pictures: concepts/site/out/feel/
+# How the weld feels in the hand (plan of 16 Dec 2026). --only=tip,quick,touch,pace,sound,bottom   Pictures: concepts/site/out/feel/
 #  tip    the rod tip stays straight above your thumb and your thumb stays on the screen with nothing in its way: every pass, all round the pipe,
 #         on a phone upright (full screen, and Safari with its bars) and on its side
 #  quick  a quick hand (1.5 times the pace, about the top of the Apprentice's green) on every pass: the puddle keeps coming down the screen to the end of the
@@ -7,10 +7,12 @@
 #  pace   the same weld with a fast, a right and a slow stretch in every pass: skinny and ropey, or wide and heaped, and the puddle, the cooled bead and the
 #         cutaway agree. Dawdle on the fill, the cap and under the hot pass and it sags, then drips. One sheet: feel/pace.png
 #  sound  the arc made three ways (wav files in feel/): fast is thin and sharp, slow is deep with a gurgle, the right pace is what it always was
+#  bottom the same amps run hot underneath: leave them alone and it sags and drips on every pass, call it down 10 and it holds, speed up and it holds.
+#         Down 10 never freezes the rod there, and it's cold for the top of the second side till you call it back up. Apprentice gets told, Journeyman doesn't
 import sys, pathlib, threading, functools, http.server, socketserver, time
 from playwright.sync_api import sync_playwright
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import cdn_cache
-opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); ONLY = (opt.get("only") or "tip,quick,touch,pace,sound").split(","); OUT = P / "concepts/site/out/feel"; OUT.mkdir(parents=True, exist_ok=True); fails = []
+opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); ONLY = (opt.get("only") or "tip,quick,touch,pace,sound,bottom").split(","); OUT = P / "concepts/site/out/feel"; OUT.mkdir(parents=True, exist_ok=True); fails = []
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 class S(socketserver.ThreadingTCPServer):
@@ -117,6 +119,31 @@ def pace(b):
     import base64, io; ok(len(cold) == 3, "pace: the cooled cap in daylight: feel/pace_cold.png"); sh = Image.new("RGB", (1440, 800))
     for i, d in enumerate(cold): sh.paste(Image.open(io.BytesIO(base64.b64decode(d.split(",")[1]))).convert("RGB"), (i * 480, 0))
     sh.save(OUT / "pace_cold.png"); ctx.close()
+def bottom(b):
+    for level in (opt.get("level") or "apprentice,journeyman").split(","):
+        for bot in opt["bots"].split(",") if opt.get("bots") else ("good", "hotstay", "hotgo", "noup"):
+            ctx, pg = page(b, 390, 844, level); ev = pg.evaluate; ev(BOTS); ev(f"RUNROD.bot('{bot}');window.__say=[];(()=>{{const s=PLAY.say;PLAY.say=(t,x)=>{{__say.push(t);return s(t,x)}}}})();0"); pg.locator("#uiTitle .uiB.main").tap()
+            got = {}; t0 = time.time(); done = False; shot = False; lit = 0
+            while time.time() - t0 < 280:
+                r = ev("""(tick(.05,4,false),(()=>{const j=WELDSIM.cur()||'film',G=WELD.G,R=RUNROD.RR;if(G.ph!=='weld'&&G.ph!=='strike')R.bot='%s';if(!['root','hot','fill','cap'].includes(j)||!WELD.arcOn())return[j];
+                  return[j,G.side,RUNROD.hrs(G.u),G.t,AMPS.amps-G.want,R.sag,R.drips,R.stk,R.sticks,G.repairs.length,G.faults.map(f=>f.kind+' '+f.clock+' '+f.why),R.k]})())""" % bot)
+                if r[0] == "film": done = True; break
+                if len(r) < 12: continue
+                lit += .2; r[3] = lit  # seconds with the arc lit: a rod change in the middle doesn't count
+                j, side, c, t, da, sag, dr, stk, sticks, rep, f, k = r; g = got.setdefault(j, dict(drips=0, sticks=0, f=[], first={}, at={}, down=set(), up=set(), stk=0, rep=0, k=0)); g["drips"] = max(g["drips"], dr); g["sticks"] = max(g["sticks"], sticks); g["f"] = f; g["rep"] = max(g["rep"], rep)
+                if c > 4.5: g["at"].setdefault(side, t); g["down"].add(da); g["stk"] = max(g["stk"], stk); g["k"] = max(g["k"], k)
+                if 1 < c < 3.5: g["up"].add(da)
+                if dr and side == 1: g["first"].setdefault(side, t)
+                if bot == "hotstay" and level == "apprentice" and j == "root" and sag > .5 and not shot: shot = True; ev("tick(1/60,2,true)&&0"); pg.screenshot(path=str(OUT / "bottom_sag.png"))
+            tag = f"bottom: {level} {dict(good='called down 10', hotstay='left at the same amps', hotgo='same amps but sped up', noup='never called back up')[bot]}"; ok(done and len(got) == 4, f"{tag}: all four passes run")
+            for j, g in got.items():
+                secs = round(g["first"][1] - g["at"][1], 1) if 1 in g["first"] and 1 in g["at"] else None; print("  ", level, bot, j, "drips", g["drips"], "first after", secs, "s, amps off below", sorted(g["down"]), "up top", sorted(g["up"]), "hottest", round(g["k"], 2), "freeze", round(g["stk"], 2), g["f"][:3])
+                if bot == "hotstay": ok(g["drips"] > 0 and secs is not None and .8 < secs < 6 and not g["rep"], f"{tag}: {j} sags and drips ({g['drips']}, the first {secs} s past 4:30), no blow-through")
+                elif bot == "noup": j == "root" and ok(g["sticks"] > 0, f"{tag}: the root runs cold up top on the second side, and the rod sticks ({g['sticks']})")
+                else: ok(g["drips"] == 0 and not g["f"] and not g["rep"], f"{tag}: {j} holds, no faults {g['f'][:2]}")
+                if bot == "good": ok(g["sticks"] == 0 and g["stk"] < .1 and -10 in g["down"] and 0 in g["up"], f"{tag}: {j} never starts to freeze down there, and it's called back up for the second side")
+            said = ev("[__say.filter(x=>/underneath|Bottom's coming/.test(x)&&/to \\d/.test(x)).length,__say.filter(x=>/up top|for the top/.test(x)).length]"); ok(said[0] > 0 if level == "apprentice" and bot == "hotstay" else said[1] > 0 if level == "apprentice" and bot == "noup" else said == [0, 0] if level == "journeyman" else True, f"{tag}: {'the heads-up at 4 o’clock' if level == 'apprentice' else 'no heads-up'} {said}")
+            ok(not pg.errs, f"{tag}: no errors {pg.errs[:2]}"); ctx.close()
 def sound(b):
     import base64, wave, numpy as np
     ctx, pg = page(b, 390, 844); m = {}

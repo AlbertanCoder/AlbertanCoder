@@ -26,7 +26,11 @@ with sync_playwright() as p:
     def T(k, x=0, y=0): cdp.send("Input.dispatchTouchEvent", {"type": k, "touchPoints": [] if k == "touchEnd" else [{"x": x, "y": y}]}); down[0] = k != "touchEnd"
     def up():
         if down[0]: T("touchEnd")
+    called = [0]
     def finger(k):
+        # calls the amps like a welder: down 10 going into the bottom, back up for the top of the second side
+        c, off = ev("[RUNROD.hrs(WELD.G.u),AMPS.amps-WELD.G.want]"); want = -10 if c > 4 else 0 if c < 3.5 else called[0]
+        if want != called[0]: ev(f"RUNROD.callAmps({want - called[0]})"); called[0] = want
         a, n, c, _, side = ev(TIP); dx, dy = n[0] - a[0], n[1] - a[1]; L = (dx * dx + dy * dy) ** .5; dx /= L; dy /= L; v = ev("RUNROD.RR.v") / pace
         extra[0] = max(-30, min(40, extra[0] + (k - v) * .6)); adv = pace * .05 * k * L / .01 + extra[0]; T("touchMove", a[0] + dx * adv, a[1] + dy * adv + 110)
     def ring():
