@@ -11,7 +11,7 @@
 (function(){
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const WT=.00635,LAND=.0016,GAP=.0016,TB=Math.tan(Math.PI/6),HW=GAP/2+(WT-LAND)*TB;// the joint: 1/4" wall, 1/16 land, 1/16 gap, 30 degree bevels
-const K={zoom:3/* times, upright */,zoomL:2.2/* a phone on its side */,lift:1/* how far the steel near the arc is brought up for a phone: 0 a real lens */,glow:1.9/* s for the bead to lose most of its red */};
+const K={zoom:3/* times, upright */,zoomL:2.2/* a phone on its side */,lift:1/* how far the steel near the arc is brought up for a phone: 0 a real lens */,glow:1.9/* s for the bead to lose most of its red */,lean:28/* degrees the rod leans to the right of the picture, off the keyhole */,leanMax:46,clear:68/* degrees round the picture the rod has to sit from the way you're travelling */};
 let built=false,HS=null,HC=null,U=null,M={},HT=null,HD=null,NS=0,last=0,fl=1,flT=0;
 const W=()=>window.WELD,RR=()=>window.RUNROD&&RUNROD.RR;
 // ---------- shared shader code
@@ -132,7 +132,7 @@ function hand(dt,G,arc){if(!(dt>0))return;H.t+=dt;const r=RR()||{},n=W().pass?W(
  H.ph+=dt*TAU*(1.9+.8*vn(t*.6,1));const A=(wv?.12:.20)*(.65+.55*vn(t*.5,2)),wh=n==='hot'?1.5:.32+.9*clamp((kh-2.2)/1.2,0,1);
  const x=A*Math.sin(H.ph)+.17*vn(t*.8,3)+.07*vn(t*9,4),y=wh*(Math.pow(.5+.5*Math.sin(H.ph*.5+.8),2)-.3)+.25*vn(t*1.3,5);H.x=x*.001;H.y=y*.001;H.up=(.45+.45*vn(t*1.1,6)+.2*Math.max(0,y))*.001;const sg=G.side===2?-1:1;H.px=((r.lag||0)*1.35-(r.off||0))*1000*sg*(wv?0:1)+x*.3;H.bal=(r.bal||0)*sg;H.lng=arc?r.lng||0:0;H.up+=.0016*H.lng;if(window.RODPAD&&arc)H.up-=.0004*Math.max(0,RODPAD.push);
  const tx=r.down?r.tx:null;if(tx!=null){if(H.tx==null)H.tx=tx;H.lx+=((tx-H.tx)-H.lx)*(1-Math.exp(-dt*14));H.tx+=(tx-H.tx)*(1-Math.exp(-dt*1.8))}else{H.tx=null;H.lx*=Math.exp(-dt*5)}
- const c=Math.abs(W().phAt(G.side||1,G.u)),th=clamp(H.lx/(r.stuck?90:150),-.55,.55);H.lean=-.085*A/.62*Math.sin(H.ph+.5)+.05*vn(t*.45,7)+th+.20*H.bal;H.drag=(window.RODPAD&&n!=='tack'?.02+RODPAD.ang*.016:.10+.34*Math.pow(Math.sin(clamp(c,0,Math.PI)),1.5))+.10*vn(t*.37,8)+.055*Math.sin(H.ph*.5);
+ const c=Math.abs(W().phAt(G.side||1,G.u)),th=clamp(H.lx/(r.stuck?90:150),-.55,.55);H.lean=(-.085*A/.62*Math.sin(H.ph+.5)+.05*vn(t*.45,7)+th+.20*H.bal)*.35;/* radians of sway on top of the fixed lean */H.drag=(window.RODPAD&&n!=='tack'?RODPAD.ang:8+18*Math.pow(Math.sin(clamp(c,0,Math.PI)),1.5))*Math.PI/180+.012*vn(t*.37,8)+.008*Math.sin(H.ph*.5);/* the angle you're judged on (rodpad.js), in radians, with about a degree of hand in it: the drawn rod can't hide the real one (Shad 17 Dec) */
  H.ch+=(((arc&&r.chill)||0)-H.ch)*(1-Math.exp(-dt*6));const sh=clamp((.125-(G.rodLen||0))/.075,0,1)*.62,st=r.stuck?Math.min(1,.15+r.stuck.t*.45):0;H.rh+=(Math.max(arc?sh*sh:0,st)-H.rh)*(1-Math.exp(-dt*(r.stuck?3:1.5)));
  // now and then it spits: a bang, a brighter flash and a shower
  H.pop-=dt;if(arc&&H.pop<=0){H.pop=.5+Math.random()*2.3;const k=.5+Math.random();burst(6+k*9|0,1.25);fl=1.5+.4*k;flT=.05;window.ARCSND&&ARCSND.pop(.5+.5*k);HOOD.pops=(HOOD.pops||0)+1}
@@ -180,8 +180,11 @@ function draw(t){const w=W(),G=w.G,arc=w.arcOn(),P=innerWidth/innerHeight<1;fram
  const rr=RR(),k=rr&&rr.kh!=null?Math.max(.1,rr.kh)*.001:.0019;U.uKH.value=k;U.uPw.value=(wpN()?.71:1)*(rr?1-.36*(rr.rope||0)+.32*(rr.wet||0):1);U.uWv.value=wpN()?0:w.pass().name==='hot'?.3:1;/* Griff: a root puddle's not much bigger than the rod. 6.5 mm, down inside a 7 mm bevel, 5.6 mm rod */
  _x.crossVectors(_tv,_n).normalize();_m.makeBasis(_x,_tv,_n);M.pud.quaternion.setFromRotationMatrix(_m);M.pud.position.copy(_a0).addScaledVector(_n,.0011);M.pud.scale.set(.016,.040,1);M.pud.visible=hPh>.02;
  for(const i of[0,1]){const b=cur[i]||w.BEAD[i],u=und&&und[i];M.bead[i].geometry=b.g;M.bead[i].visible=b.mesh.visible;M.under[i].visible=!!(u&&u.mesh.visible);if(u)M.under[i].geometry=u.g}M.jf.matrixAutoUpdate=false;M.jf.matrix.copy(w.jf().matrixWorld);M.jf.matrixWorldNeedsUpdate=true;
- // the rod, with its bend for the bottom
- _x.setFromMatrixColumn(cam.matrixWorld,0);const len=G.rodLen||0,shr=clamp((.17-len)/.11,0,1),d=_rd.copy(cam.position).sub(_a).normalize().multiplyScalar(.62+.28*shr).addScaledVector(_x,.27+.05*shr+H.lean*(1-.4*shr)).addScaledVector(_tv,(H.drag+.42)*(1-.75*shr)+.006*Math.sin(last*17.)).normalize(),b=Math.min(len,.1),lead=arc||G.ph==='strike'||!!(RR()&&RR().stuck);U.uRL.value=b;for(const r of M.rod)r.visible=lead&&len>.004;
+ // the rod is built from the pipe, not from your eye: straight out of the joint, laid toward the way you're travelling by the angle you're judged
+ // on, then leaned to the right of the picture so it never sits over the keyhole (Shad 17 Dec). How much rod is left doesn't change it.
+ _x.setFromMatrixColumn(cam.matrixWorld,0);const len=G.rodLen||0,shr=clamp((.17-len)/.11,0,1),cv=_c.copy(cam.position).sub(_a).normalize(),tD=Math.tan(H.drag+.006*Math.sin(last*17.)),sq=_wx.dot(_x);if(H.sd==null||Math.abs(sq)>.15)H.sd=sq<0?-1:1;
+ let L=K.lean;while(L<K.leanMax&&clearOf(L,tD,H.sd,cv)<K.clear)L++;{const dl=last-(H.lt||0);H.lt=last;H.ln=H.ln==null||dl>.5?L:H.ln+(L-H.ln)*(1-Math.exp(-dl*6))}/* eases over, by the clock and not by frames drawn */
+ const d=_rd.copy(_n).addScaledVector(_tv,tD).addScaledVector(_wx,H.sd*Math.tan(H.ln*Math.PI/180+H.lean)).normalize(),b=Math.min(len,.1),lead=arc||G.ph==='strike'||!!(RR()&&RR().stuck);U.uRL.value=b;for(const r of M.rod)r.visible=lead&&len>.004;
  _b.copy(_a).addScaledVector(_n,(RR()&&RR().stuck?.0002:.0004)+H.up);put(M.rod[0],_b,d,b,.0028);_c.copy(_b).addScaledVector(d,b);if(len-b>.004)put(M.rod[1],_c,d,len-b,.0028);else M.rod[1].visible=false;
  ST.visible=lead&&len>.004&&len<.2;if(ST.visible){ST.position.copy(_b).addScaledVector(d,len-.004);_c.copy(_x).addScaledVector(d,-_x.dot(d)).normalize();_m.makeBasis(_c,d,_d.crossVectors(_c,d));ST.quaternion.setFromRotationMatrix(_m)}
  // the picture: the game's camera, magnified about the tip
@@ -219,6 +222,8 @@ function lens(nx,ny){R.getDrawingBufferSize(_sz);const pr=R.getPixelRatio(),q=Ma
  bl(RT,1.6/w,0,B[0]);bl(B[0],0,1.6/h,B[1]);bl(B[1],4/w,0,B[0]);bl(B[0],0,4/h,B[1]);bl(B[1],16/w,0,B[2]);bl(B[2],0,16/h,B[3]);bl(B[3],26/w,0,B[2]);bl(B[2],0,26/h,B[3]);
  const v=LM.uniforms;v.t.value=RT.texture;v.b1.value=B[1].texture;v.b2.value=B[3].texture;v.uTip.value.set(nx*.5+.5,ny*.5+.5);v.uAs.value=w/h;pass(LM,null);
  R.autoClear=ac;R.toneMapping=tm;R.outputEncoding=oe;R.setClearColor(_bg,ca)}
+const _p1=V(0,0,0),_p2=V(0,0,0);// how far round the picture the rod sits from the way you're travelling (degrees), leaned L degrees: seen from cv, the way to your eye
+function clearOf(L,tD,sd,cv){_p1.copy(_n).addScaledVector(_tv,tD).addScaledVector(_wx,sd*Math.tan(L*Math.PI/180));_p1.addScaledVector(cv,-_p1.dot(cv));_p2.copy(_tv).addScaledVector(cv,-_tv.dot(cv));return Math.acos(clamp(_p1.dot(_p2)/Math.max(1e-6,_p1.length()*_p2.length()),-1,1))*180/Math.PI}
 function put(m,p,d,L,r){m.position.copy(p);m.quaternion.setFromUnitVectors(Y,d);m.scale.set(r,Math.max(1e-4,L),r)}
 function set(m,c,x,y,sx,sy){const u=m.material.uniforms;u.uC.value.copy(c);u.uX.value.copy(x);u.uY.value.copy(y);u.uSz.value.set(sx,sy)}
 // ---------- the hood itself: its black inside swings down over the view with the nod and back up after; the glass is black on the way, and once

@@ -26,11 +26,19 @@ The rules that matter most (all of them are in PLAN.md):
 - [ ] All-position plate for how gravity moves the puddle
 - Videos sit in a temporary folder (`%TEMP%\claude\s\991316429299\scratchpad\study\v`) that a restart can clear
 
-**Next after that:** Stage 1 opens with the one-rod proof at 12 o'clock, which Shad rates.
+**Stage 1: the one-rod proof at 12 o'clock** (Shad rates this one rod before the rest of the root is built. Stop for him when it's ready, with before and after)
+- [x] Rod built from the pipe with a lean off the keyhole (`play/hood.js`, `K.lean`, `clearOf`). Check: `python tests/check_playtest.py` (add `--pc` for 1920 x 1080). Drawn angle matches the judged one at all 12 spots. Keyhole cover is 0 to 9% at 7 spots; still 11 to 21% at 3 o'clock on one side and near the bottom, which waits for the camera work after the proof
+- [ ] Clean lens: no drifting circles, dust, scratches or blur; closer and sharper
+- [ ] Root look from the real pipe root: almost no flame outside, a white wedge one rod wide, the fresh bead glowing in the groove, bevels and rod lit by the arc
+- [ ] The droplet on the rod tip, first version (Shad's answers: a small bead on the tip, real size and speed, a touch clearer)
+- [ ] Pipe ring retuned for 8-inch pipe (near 970 Hz, it's 620 now) in `play/arcsound.js`
+- [ ] Before and after of the one rod sent to Shad, then STOP for his rating
+
+**Run the build like this (Shad, 17 Dec):** carry on stage to stage without stopping after small parts. Stop only where PLAN.md says to stop for his rating. Fable was at 82% of the week on 17 Dec (resets 22 Dec): if it runs out, save here first and tell him, so he can switch to Opus 5.5.
 
 **Waiting on Shad:** picture B in `concepts/site/out/study/real_vs_ours_pipe_2026-12-17.jpg`: is that glassy shape past the rod tip the thing he means, or is his droplet smaller and right on the rod?
 
-**Changed in the game so far:** nothing since commit 0de96b8.
+**Changed in the game so far:** only `play/hood.js` (the rod), since commit 0de96b8.
 
 ## Older history (before the 17 Dec plan)
 
