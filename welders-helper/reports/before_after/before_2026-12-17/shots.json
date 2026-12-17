@@ -1,0 +1,408 @@
+{
+ "title": {},
+ "weld_root_12": {
+  "u": 0.04599033816425115,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 2.099999999999999,
+  "cam": null,
+  "job": "root",
+  "clock": 12
+ },
+ "side_root_12": {
+  "u": 0.10074074074074056,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 4.599999999999991,
+  "cam": null,
+  "job": "root",
+  "clock": 12
+ },
+ "weld_root_1": {
+  "u": 0.15111111111111095,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 6.899999999999983,
+  "cam": null,
+  "job": "root",
+  "clock": 1
+ },
+ "side_root_1": {
+  "u": 0.2058615136876003,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 9.400000000000048,
+  "cam": null,
+  "job": "root",
+  "clock": 1
+ },
+ "weld_root_3": {
+  "u": 0.4336231884057964,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 19.800000000000214,
+  "cam": null,
+  "job": "root",
+  "clock": 3
+ },
+ "side_root_3": {
+  "u": 0.48837359098228583,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 22.30000000000007,
+  "cam": null,
+  "job": "root",
+  "clock": 3
+ },
+ "weld_root_5": {
+  "u": 0.7538806273898909,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 10.550000000000033,
+  "cam": null,
+  "job": "root",
+  "clock": 5
+ },
+ "side_root_5": {
+  "u": 0.8086310299663887,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 13.050000000000157,
+  "cam": null,
+  "job": "root",
+  "clock": 5
+ },
+ "weld_root_6": {
+  "u": 0.9115617868101985,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 17.75000000000024,
+  "cam": null,
+  "job": "root",
+  "clock": 6
+ },
+ "side_root_6": {
+  "u": 0.9663121893866963,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 20.2500000000001,
+  "cam": null,
+  "job": "root",
+  "clock": 6
+ },
+ "job_rootgrind": {
+  "u": 1,
+  "side": 2,
+  "ph": "done",
+  "rodT": 22.350000000000183,
+  "cam": null,
+  "job": "rootgrind",
+  "clock": null
+ },
+ "weld_hot_12": {
+  "u": 0.06843800322061204,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 1.999999999999999,
+  "cam": null,
+  "job": "hot",
+  "clock": 12
+ },
+ "side_hot_12": {
+  "u": 0.15398550724637722,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 4.49999999999999,
+  "cam": null,
+  "job": "hot",
+  "clock": 12
+ },
+ "weld_hot_1": {
+  "u": 0.2326892109500814,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 6.799999999999982,
+  "cam": null,
+  "job": "hot",
+  "clock": 1
+ },
+ "side_hot_1": {
+  "u": 0.3182367149758466,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 9.300000000000042,
+  "cam": null,
+  "job": "hot",
+  "clock": 1
+ },
+ "weld_hot_3": {
+  "u": 0.43800322061191804,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 12.800000000000162,
+  "cam": null,
+  "job": "hot",
+  "clock": 3
+ },
+ "side_hot_3": {
+  "u": 0.5235507246376809,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 15.300000000000287,
+  "cam": null,
+  "job": "hot",
+  "clock": 3
+ },
+ "weld_hot_5": {
+  "u": 0.766505636070842,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 22.40000000000032,
+  "cam": null,
+  "job": "hot",
+  "clock": 5
+ },
+ "side_hot_5": {
+  "u": 0.852053140096599,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 24.900000000000176,
+  "cam": null,
+  "job": "hot",
+  "clock": 5
+ },
+ "weld_hot_6": {
+  "u": 0.930756843800296,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 27.200000000000067,
+  "cam": null,
+  "job": "hot",
+  "clock": 6
+ },
+ "side_hot_6": {
+  "u": 0.9529991948469929,
+  "side": 1,
+  "ph": "rod",
+  "rodT": 27.85000000000003,
+  "cam": null,
+  "job": "hot",
+  "clock": 6
+ },
+ "job_brush1": {
+  "u": 1,
+  "side": 2,
+  "ph": "done",
+  "rodT": 2.3999999999999995,
+  "cam": null,
+  "job": "brush1",
+  "clock": null
+ },
+ "weld_fill_12": {
+  "u": 0.054860648800771045,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 1.999999999999999,
+  "cam": null,
+  "job": "fill",
+  "clock": 12
+ },
+ "side_fill_12": {
+  "u": 0.12325978358049441,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 4.49999999999999,
+  "cam": null,
+  "job": "fill",
+  "clock": 12
+ },
+ "weld_fill_1": {
+  "u": 0.18606380775655235,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 6.799999999999982,
+  "cam": null,
+  "job": "fill",
+  "clock": 1
+ },
+ "side_fill_1": {
+  "u": 0.25451452416534354,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 9.300000000000042,
+  "cam": null,
+  "job": "fill",
+  "clock": 1
+ },
+ "weld_fill_3": {
+  "u": 0.4406987369495544,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 16.100000000000197,
+  "cam": null,
+  "job": "fill",
+  "clock": 3
+ },
+ "side_fill_3": {
+  "u": 0.5091292407547279,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 18.600000000000055,
+  "cam": null,
+  "job": "fill",
+  "clock": 3
+ },
+ "weld_fill_5": {
+  "u": 0.7706357536859967,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 2.1999999999999993,
+  "cam": null,
+  "job": "fill",
+  "clock": 5
+ },
+ "side_fill_5": {
+  "u": 0.839072999021224,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 4.69999999999999,
+  "cam": null,
+  "job": "fill",
+  "clock": 5
+ },
+ "weld_fill_6": {
+  "u": 0.9184844246800884,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 7.59999999999998,
+  "cam": null,
+  "job": "fill",
+  "clock": 6
+ },
+ "side_fill_6": {
+  "u": 0.986935542242026,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 10.100000000000083,
+  "cam": null,
+  "job": "fill",
+  "clock": 6
+ },
+ "job_brush2": {
+  "u": 1,
+  "side": 2,
+  "ph": "done",
+  "rodT": 8.79999999999999,
+  "cam": null,
+  "job": "brush2",
+  "clock": null
+ },
+ "weld_cap_12": {
+  "u": 0.05118791992323434,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 2.249999999999999,
+  "cam": null,
+  "job": "cap",
+  "clock": 12
+ },
+ "side_cap_12": {
+  "u": 0.10826407268732828,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 4.74999999999999,
+  "cam": null,
+  "job": "cap",
+  "clock": 12
+ },
+ "weld_cap_1": {
+  "u": 0.16100273372080492,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 7.049999999999982,
+  "cam": null,
+  "job": "cap",
+  "clock": 1
+ },
+ "side_cap_1": {
+  "u": 0.218003442384667,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 9.550000000000056,
+  "cam": null,
+  "job": "cap",
+  "clock": 1
+ },
+ "weld_cap_3": {
+  "u": 0.4346023052796937,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 19.050000000000207,
+  "cam": null,
+  "job": "cap",
+  "clock": 3
+ },
+ "side_cap_3": {
+  "u": 0.49163839265253845,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 21.550000000000065,
+  "cam": null,
+  "job": "cap",
+  "clock": 3
+ },
+ "weld_cap_5": {
+  "u": 0.7574034437264344,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 6.249999999999986,
+  "cam": null,
+  "job": "cap",
+  "clock": 5
+ },
+ "side_cap_5": {
+  "u": 0.8144320494663652,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 8.750000000000016,
+  "cam": null,
+  "job": "cap",
+  "clock": 5
+ },
+ "weld_cap_6": {
+  "u": 0.91479062125482,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 13.15000000000015,
+  "cam": null,
+  "job": "cap",
+  "clock": 6
+ },
+ "side_cap_6": {
+  "u": 0.9717766678629246,
+  "side": 1,
+  "ph": "weld",
+  "rodT": 15.650000000000274,
+  "cam": null,
+  "job": "cap",
+  "clock": 6
+ },
+ "job_buffcap": {
+  "u": 1,
+  "side": 2,
+  "ph": "done",
+  "rodT": 18.00000000000012,
+  "cam": null,
+  "job": "buffcap",
+  "clock": null
+ },
+ "xray": {
+  "u": 1,
+  "side": 2,
+  "ph": "done",
+  "rodT": 18.00000000000012,
+  "cam": null,
+  "job": "film",
+  "clock": null
+ }
+}
