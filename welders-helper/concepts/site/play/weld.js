@@ -643,25 +643,37 @@ function eyeAt(o,c,fx,fz,rx,rz,out){return out.set(c.x-fx*o[0]+rx*o[2],c.y+o[1],
 const gcOk=(e,ap)=>e.y>=.26&&!blocked(e,[ap])&&!pipeHit(e,ap);
 function pipeHit(a,b){for(let i=1;i<10;i++){_o2.lerpVectors(a,b,i/10);if(_o2.distanceTo(b)>.03&&(toL(_o2),Math.hypot(_o2.x,_o2.y-PY)<PR-.004&&(JFI||Math.abs(_o2.z)<.15)))return true}return false}
 function hMid(){const H=crewH(),j=G.jaw||_j;if(!H||!H.bones)return j.clone();return H.bones.spine_03.getWorldPosition(V(0,0,0)).lerp(j,.6)}
-/* the view while your thumb runs the rod (play/runrod.js): still for the whole rod, so the joint stays put under your thumb and the puddle runs down it.
-   Out from the pipe over the middle of the stretch this rod will cover, off to Griff's side of the joint (his stinger glove sits right over the
+/* the view while your thumb runs the rod (play/runrod.js): the puddle runs down the screen and the view rolls slowly round the pipe with it, the way your
+   head would (one still view can't see a whole rod on an 8-inch pipe: the end of it was over the curve). It depends only on where the puddle is, so a still
+   thumb is a still puddle, and the same bit of thumb is the same bit of travel all the way down (runrod.js line() reads your thumb through rollAt too). Out from the pipe over the middle of the stretch in view, off to Griff's side of the joint (his stinger glove sits right over the
    joint: from his own eyes it hid the puddle), turned so the way you're welding goes down the screen. Close through the hood, wider over the shoulder. */
 const rodCam=()=>TH()&&(window.MODE==='weld'&&!!G.lens&&!SOLO()&&G.ph==='rod'/* weld mode: waiting on a rod your eyes stay on the joint, not on whoever's walking past */||HOOD>.5&&!!G.tc&&G.ph!=='switch'||G.ph==='strike'||WELDING()||!!G.repair&&G.ph==='stub'||!SOLO()&&!!G.lens&&!!G.tc&&(G.ph==='stub'||G.ph==='feather'||G.ph==='rod')&&!!G.stopSide);/* between rods your eyes stay on the bead while it cools *//* after a blow-through the view holds on the hole while your stub comes out */
-let FITC=null;const viewKey=lens=>G.side+':'+G.rodN+':'+(G.ti||0)+':'+(lens?1:0);
+let FITC=null;const viewKey=lens=>G.side+':'+G.rodN+':'+(G.ti||0)+':'+(lens?1:0)+':'+innerWidth+'x'+innerHeight/* turn the phone and it's framed again */;
 /* is the view set up for the rod in your hand yet? For a frame or two after a rod change or the side swap it's still the last one's, and a ring drawn then is in the wrong place */
 const framed=()=>G.tcKey===viewKey(true)||G.tcKey===viewKey(false);
 function rodView(lens,P){const key=viewKey(lens);if(G.tcKey!==key){G.tcKey=key;G.cut=true;
  /* the stretch this rod will cover, crater A to the rod's end B, fitted between T and E down the screen: clear of the job card up top, and at the bottom there's room under the tip for your thumb (RUNROD.GAP) and the phone's own bar */
  const gp=window.RUNROD?RUNROD.GAP:110,T=.24,E=Math.min(.81,1-(gp+(P?62:34))/innerHeight);
- const left=Math.max(.06,Math.min(1-G.u,((G.rodMax||ROD_())-(G.rodT||0))/(PASS.rods*ROD_()))),A=onPipe(phAt(G.side,G.u-(MINE()&&G.u>.06?.035/SPAN_M():0)),PR,V())/* your own restart: room above the crater to strike an inch back */,B=onPipe(phAt(G.side,G.u+left),PR,V()),
+ const rod=((G.rodMax||ROD_())-(G.rodT||0))/(PASS.rods*ROD_()),quick=['root','hot','fill','cap'].includes(PASS.name)?(PLAY.level&&PLAY.level()==='journeyman'?1.4:1.6):1/* as far as this rod goes at the quick end of the green */;
+ const s0=G.u-(MINE()&&G.u>.06?.035/SPAN_M():0)/* your own restart: room above the crater to strike an inch back */,end=Math.min(1,G.u+Math.max(.06,rod*quick)),left=Math.min(.5,end-s0)/* what's in view at once: no more than half a side */;G.roll={s0,end,left};
+ const A=onPipe(phAt(G.side,s0),PR,V()),B=onPipe(phAt(G.side,s0+left),PR,V()),
   M=A.clone().add(B).multiplyScalar(.5),dn=B.clone().sub(A),L=Math.max(.03,dn.length()),n=V(M.x,M.y-PY,0).normalize(),zs=griff?Math.sign(griff.root.position.z)||1:1,fv=P?58:42,tn=Math.tan(fv*Math.PI/360);
  dn.normalize();let d=Math.max(.18,Math.min(.6,L/(2*(E-T)*tn))),c=-(T+E-1);const set=()=>{const q=d*(lens?1:1.25),X=M.clone().addScaledVector(dn,c*d*tn);
-  G.tc={p:toW(X.clone().addScaledVector(n,q).add(V(0,0,zs*q*(lens?.1:.45)))),l:toW(X),up:toWD(dn.clone().negate()),fov:fv}};set();
+  const p=X.clone().addScaledVector(n,q).add(V(0,0,zs*q*(lens?.1:.45))),up=dn.clone().negate();G.tj={p:p.clone(),l:X.clone(),up:up.clone()};G.tc={p:toW(p),l:toW(X),up:toWD(up),fov:fv}};set();
  /* then see where the joint really lands: the pipe curves away at the ends of a long rod and bows past B. Back off and slide till it's all between T and E */
  if(lens)for(let k=0;k<4;k++){const C=FITC||(FITC=new THREE.PerspectiveCamera(58,1,.05,50));C.fov=fv;C.aspect=cam.aspect;C.position.copy(G.tc.p);C.up.copy(G.tc.up);C.lookAt(G.tc.l);C.updateProjectionMatrix();C.updateMatrixWorld(true);C.matrixWorldInverse.copy(C.matrixWorld).invert();
-  let lo=9,hi=-9;for(let i=0;i<=10;i++){const y=(1-toW(onPipe(phAt(G.side,G.u+left*i/10),PR,V())).project(C).y)/2;lo=Math.min(lo,y);hi=Math.max(hi,y)}
-  const big=(hi-lo)/(E-T),mid=(hi+lo)/2-(T+E)/2;if(big<1.01&&hi<E+.004&&lo>T-.02)break;c+=mid*2;if(big>1)d=Math.min(.75,d*big);set()}}
+  let lo=9,hi=-9;for(let i=0;i<=10;i++){const y=(1-toW(onPipe(phAt(G.side,s0+left*i/10),PR,V())).project(C).y)/2;lo=Math.min(lo,y);hi=Math.max(hi,y)}
+  const big=(hi-lo)/(E-T),mid=(hi+lo)/2-(T+E)/2;if(big<1.01&&hi<E+.004&&lo>T-.02)break;c+=mid*2;if(big>1)d=Math.min(.75,d*big);set()}
+ RVC.fov=fv;RVC.aspect=cam.aspect;RVC.position.copy(G.tc.p);RVC.up.copy(G.tc.up);RVC.lookAt(G.tc.l);RVC.updateProjectionMatrix();RVC.updateMatrixWorld(true);RVC.matrixWorldInverse.copy(RVC.matrixWorld).invert();
+ /* how far down the screen each bit of the stretch in view lands (0 to 1): the curve bunches up the ends, and the roll takes that back out */
+ const ys=[];for(let i=0;i<=24;i++)ys.push(-toW(onPipe(phAt(G.side,s0+left*i/24),PR,V())).project(RVC).y);G.roll.f=ys.map(y=>(y-ys[0])/((ys[24]-ys[0])||1))}
+ const a=rollAt(G.u),j=G.tj;toW(spin(G.tc.p.copy(j.p),a,PY));toW(spin(G.tc.l.copy(j.l),a,PY));toWD(spin(G.tc.up.copy(j.up),a,0));
  _cp.copy(G.tc.p);_cl.copy(G.tc.l)}
+/* how far round the pipe (radians) the view has rolled with the puddle at u. Past the quick end of the green the puddle only creeps lower and the view does the rest */
+const RVC=new THREE.PerspectiveCamera(58,1,.05,50);
+function rollAt(u){const r=G.roll;if(!r)return 0;if(u<=r.s0)return 0;const q=u<r.end||r.end>=1?(u-r.s0)/Math.max(.01,r.end-r.s0):1+.06*(u-r.end)/(1-r.end),f=r.f;let w=q;
+ if(q<1){let i=1;while(i<24&&f[i]<q)i++;w=(i-1+(q-f[i-1])/Math.max(1e-4,f[i]-f[i-1]))/24}return phAt(G.side,u-r.left*w)-phAt(G.side,r.s0)}
+function spin(v,a,y0){const x=v.x,y=v.y-y0,c=Math.cos(a),s=Math.sin(a);v.x=x*c+y*s;v.y=y0-x*s+y*c;return v}
 // stepped back: the welder, the arc and the pipe all in it. The first spot with a clear line to the arc, kept for the rod
 const WCAM=[[-.55,.5,1],[.55,.5,1],[.9,.35,.55],[-.9,.35,.55],[.6,.1,1],[.6,.05,-1],[.9,.3,-.6],[1,.1,.2],[.7,-.1,.8],[.5,-.2,1],[.5,-.2,-1],[1,.6,0]];/* x: out on his side of the pipe; y up; z: along the pipe, away from him */
 const segNear=(q,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.z-a.z)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(q.x-a.x-dx*t,q.z-a.z-dz*t)};/* how near someone stands to the sight line, on the ground */
@@ -690,7 +702,7 @@ function gmCam(dt,t){const g=griff,P=portrait();if(!g||!g.bones||SOLO()&&!rodCam
   if(w){G.gcT=(G.gcT||0)+dt;if(G.gcKey!==key||G.gcT>.5&&!gcOk(eyeAt(G.gcPick||GCAM[0],ap,fx,fz,rx,rz,_ge),ap)){if(G.gcKey!==key)G.cut=true;G.gcKey=key;G.gcPick=GCAM[0];for(const o of GCAM)if(gcOk(eyeAt(o,ap,fx,fz,rx,rz,_ge),ap)){G.gcPick=o;break}}if(G.gcT>.5)G.gcT=0;
    eyeAt(G.gcPick||GCAM[0],ap,fx,fz,rx,rz,_cp);_cl.copy(ap).lerp(hd,.4)}/* his hood and the arc both in it */
   else{/* a rod change: from out beside the pair of them, his stinger, the helper and Griff all in it */const H=crewH(),s=sideSign(),pts=[ap,hd.clone()];if(H&&H.bones)pts.push(H.bones.Head.getWorldPosition(V(0,0,0)));fov=P?66:48;fit(pts,_e.set(s*.85,.5,s*.3).normalize(),fov,P?1.2:1.1,.9)}}
- if(_cp.y<.26)_cp.y=.26;
+ {const lo=rodCam()&&(lens||G.ph==='strike')?.1/* close in under the pipe: your thumb is read through this view (RVC), so it can't be lifted off its spot */:.26;if(_cp.y<lo)_cp.y=lo}
  const k=1-Math.exp(-dt*(G.cut?30:sw?2:lens?12:4));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);const tu=G.tc&&rodCam()&&(lens||G.ph==='strike');if(tu)LO.up.copy(G.tc.up);LO.lookAt(_cl);if(tu)LO.up.set(0,1,0);cam.quaternion.slerp(LO.quaternion,k);
  if(Math.abs(cam.fov-fov)>.01){cam.fov+=(fov-cam.fov)*k;cam.updateProjectionMatrix()}
  const p=g.root.position;S.x=p.x;S.z=p.z;S.yaw=a-Math.PI;TOOL.crouch=true}
@@ -737,7 +749,7 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
  if(ph==='clamp'&&G.phT>(good?1:9))knockClamp()}
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
 window.WELD={catchStub,handRod,shot,get glowBits(){return[CRATER].concat(GLOW_.map(g=>g))},get spans(){return{A0,SPAN}},G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
- beadGeo,beadMat:()=>BMAT,runPass,onPipe,toW,toWD,toL,toLD,jf,setFrame,frameOn:()=>!JFI,pass:()=>PASS,ROOTP,get ROD(){return ROD_()},arcOn:()=>arcOn,arcPoint,later,TH,thumbCam,framed,hole:()=>HOLE};
+ beadGeo,beadMat:()=>BMAT,runPass,onPipe,toW,toWD,toL,toLD,jf,setFrame,frameOn:()=>!JFI,pass:()=>PASS,ROOTP,get ROD(){return ROD_()},arcOn:()=>arcOn,arcPoint,later,TH,thumbCam,framed,rollCam:()=>G.tj&&G.roll&&framed()?RVC:null,rollAt,hole:()=>HOLE};
 window.__W={sting:()=>STING,can:()=>CAN,bucket:()=>BUCKET,G,GH,STN,spotOf,SMG,fh:(a,z,m)=>{FHA=a;FHZ=z;if(m!=null)AUTOM=m},put:(n,side,u)=>{/* tests: Griff in a stance at a spot on the weld */G.side=side;G.u=u;G.st=n;G.bend=G.bendA=STN[n].bend||(n==='stand'&&u>.5?.4:0);G.nx=null;G.ph='weld';const sp=spotOf(n,side);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);griff.drv.fade=1;cardboard(n==='kneel'?sp:null);freeHand();SMG.on=false},enter,hood:()=>HOOD,gh:()=>GH,finish,knockClamp,catchStub,handRod,stop,
  spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test
  bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m);for(const k of['__RG','__HP','__BR'])if(window[k])window[k].bot(m)},amps:window.AMPS,jobs:(window.__W&&__W.jobs)||{}};

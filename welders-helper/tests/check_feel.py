@@ -1,6 +1,8 @@
-# How the weld feels in the hand (plan of 16 Dec 2026). --only=tip,touch,pace,sound   Pictures: concepts/site/out/feel/
+# How the weld feels in the hand (plan of 16 Dec 2026). --only=tip,quick,touch,pace,sound   Pictures: concepts/site/out/feel/
 #  tip    the rod tip stays straight above your thumb and your thumb stays on the screen with nothing in its way: every pass, all round the pipe,
 #         on a phone upright (full screen, and Safari with its bars) and on its side
+#  quick  a quick hand (1.5 times the pace, about the top of the Apprentice's green) on every pass: the puddle keeps coming down the screen to the end of the
+#         side, the same bit of thumb is the same bit of travel all the way, and a full weave still reads as full
 #  touch  real touches, not the bot: thumb on the green ring, then down the joint. The arc lights, the tip rides above the finger, a clean stretch of root
 #  pace   the same weld with a fast, a right and a slow stretch in every pass: skinny and ropey, or wide and heaped, and the puddle, the cooled bead and the
 #         cutaway agree. Dawdle on the fill, the cap and under the hot pass and it sags, then drips. One sheet: feel/pace.png
@@ -8,7 +10,7 @@
 import sys, pathlib, threading, functools, http.server, socketserver, time
 from playwright.sync_api import sync_playwright
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import cdn_cache
-opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); ONLY = (opt.get("only") or "tip,touch,pace,sound").split(","); OUT = P / "concepts/site/out/feel"; OUT.mkdir(parents=True, exist_ok=True); fails = []
+opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); ONLY = (opt.get("only") or "tip,quick,touch,pace,sound").split(","); OUT = P / "concepts/site/out/feel"; OUT.mkdir(parents=True, exist_ok=True); fails = []
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 class S(socketserver.ThreadingTCPServer):
@@ -37,6 +39,22 @@ def tip(b):
         clocks = {(j, s, c) for q in seen if len(q) == 3 and q[2] != "pic" for j, s, c in [q]}
         ok(done and len(clocks) >= 52, f"{name}: all four passes, {len(clocks)} clock spots looked at ({n} looks)")
         ok(len(bad) <= n * .01, f"{name}: tip above the thumb and the thumb free on the screen (gap {min(up):.0f} to {max(up):.0f} px, lowest thumb {low:.0f} of {h}); off {len(bad)}: {bad[:4]}"); ok(not pg.errs, f"{name}: no errors {pg.errs[:2]}"); ctx.close()
+def quick(b):
+    ctx, pg = page(b, 390, 844); ev = pg.evaluate; ev(BOTS); ev("RUNROD.bot('quick');0"); pg.locator("#uiTitle .uiB.main").tap(); run = {}; gaps = []; kinds = {}; t0 = time.time(); done = False
+    while time.time() - t0 < 200:
+        r = ev("""(tick(.05,4,false),(()=>{const j=WELDSIM.cur()||'film',G=WELD.G,R=RUNROD.RR;if(R.bot!=='quick')R.bot='quick';if(!['root','hot','fill','cap'].includes(j)||!WELD.arcOn()||!R.down||G.phT<.6||G.top)return[j];const s=RUNROD.spots();
+          return[j,G.side,G.rodN+':'+G.repairs.length,G.u,s.tip[1],R.ty-s.tip[1],G.faults.map(f=>f.kind+' '+f.clock+' '+f.why),RUNROD.thumbAt(G.u).y/* the middle of the joint: the weave swings the tip up and down */]})())""")
+        if r[0] == "film": done = True; break
+        if len(r) < 8: continue
+        j, side, rod, u, _, gap, k, y = r; run.setdefault((j, side, rod), []).append((u, y)); gaps.append(gap); kinds.setdefault(j, set()).update(k)
+    ends = {}; back = []; rate = []
+    for k, v in run.items():
+        ends[k[:2]] = max(ends.get(k[:2], 0), v[-1][0]); back += [(k, round(a[0], 2)) for a, c in zip(v, v[1:]) if c[1] < a[1] - 3]
+        q = [(c[1] - a[1]) / (c[0] - a[0]) for a, c in zip(v, v[8:]) if c[0] - a[0] > .03]; q and rate.append((k, min(q), max(q)))
+    for k, a, c in rate: print(f"   {k[0]} side {k[1]} rod {k[2]}: {a:.0f} to {c:.0f} px a side")
+    ok(done and len(ends) == 8 and min(ends.values()) > .97, f"quick: every side of every pass run to the end ({len(ends)} of 8)"); ok(not back, f"quick: the puddle always comes down the screen {back[:4]}")
+    ok(bool(rate) and all(0 < a and c / a < 1.35 for _, a, c in rate), f"quick: thumb and travel stay in step, worst {max((c / max(a, 1e-3), k) for k, a, c in rate) if rate else None}"); ok(bool(gaps) and 80 < min(gaps) and max(gaps) < 150, f"quick: the tip stays above the thumb ({min(gaps or [0]):.0f} to {max(gaps or [0]):.0f} px)")
+    ok(not [x for s in kinds.values() for x in s if x.split()[0] in ("lap", "uc")], f"quick: a full weave reads as full {({k: sorted(v) for k, v in kinds.items()})}"); ok(not pg.errs, f"quick: no errors {pg.errs[:2]}"); ctx.close()
 def touch(b):
     for name, w, h in (("upright", 390, 844), ("sideways", 844, 390)):
         ctx, pg = page(b, w, h); ev = pg.evaluate; cdp = ctx.new_cdp_session(pg); T = lambda t, p: cdp.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": [{"x": p[0], "y": p[1], "id": 1}] if p else []})

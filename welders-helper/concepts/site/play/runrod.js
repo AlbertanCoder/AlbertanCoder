@@ -22,7 +22,7 @@ const RR={tr:[],jab:false,endRod:false,warm:1,run:0,bot6:0,ahead:0,pace:1,rope:0
 let W=null,G=null,PUD=null,KEY=null,meter=null,mk=null,ring=null,lane=null,built=false;
 const _p=V(0,0,0),_q=V(0,0,0),_a=V(0,0,0),_n=V(0,0,0);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function scr(v){_p.copy(v).project(W&&W.thumbCam?W.thumbCam():cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
+function scr(v,C){_p.copy(v).project(C||(W&&W.thumbCam?W.thumbCam():cam));return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
 const PAD=()=>pass().name!=='tack'&&window.RODPAD||null;/* your second thumb: rod angle and arc length, on every pass */
 const pass=()=>W.pass(),v0=()=>1/(pass().rods*W.ROD),SPM=()=>W.SPAN*PR;// Griff's pace in sides a second; metres in a side
 const PASSES=['root','tack','bays','hot','fill','cap'];// the passes your thumb runs
@@ -37,12 +37,13 @@ const on=()=>!!(active()&&PLAY.tool&&(G.ph==='strike'||G.ph==='lift'||G.ph==='we
 const JM=()=>!!(PLAY.level&&PLAY.level()==='journeyman');
 // the windows: keyhole green lo..hi; past bt for btT s blows through, under cold for coldT s won't burn in; off centre past wan for wanT s is on the bevel
 const WIN=()=>JM()?{lo:.75,hi:1.3,bt:1.5,btT:.8,cold:.55,coldT:1,wan:.002,wanT:.6}:{lo:.6,hi:1.5,bt:1.75,btT:1.1,cold:.5,coldT:1.4,wan:.003,wanT:.9};
-const _jw=V(0,0,0);function jointPt(u,out){/* in the joint's own space: W.toW takes it to the screen */const ph=W.phAt(G.side,u);return out.set(Math.sin(ph)*(PR+.0005),PY+Math.cos(ph)*(PR+.0005),0)}
+const _jw=V(0,0,0);function jointPt(u,out,roll){/* in the joint's own space: W.toW takes it to the screen */const ph=W.phAt(G.side,u)-(roll||0);return out.set(Math.sin(ph)*(PR+.0005),PY+Math.cos(ph)*(PR+.0005),0)}
 // the joint on screen, from behind the crater to the end of the side: points with their u, and which way a millimetre across the gap goes
 // Behind the crater it carries straight on back the way you're dragging: over the top of the pipe the real joint runs away from you and
 // bunches up on screen, where a thumb a little to one side would read as pulled back (the rod stalls and blows through).
-function line(){const L=RR.line;L.length=0;const u0=G.u-RUNBACK()/* a restart: the real joint from where you'll strike, an inch back on the bead */,u1=Math.min(1.02,G.u+.7),n=56;
- for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n;jointPt(u,_q);const[x,y,ok]=scr(W.toW(_jw.copy(_q)));if(!ok)continue;_q.z=.001;const[x2,y2]=scr(W.toW(_q));L.push({u,x,y,ax:x2-x,ay:y2-y})}
+// The view rolls round the pipe with the puddle (play/weld.js rodView), so each point is where the tip will be on screen when it gets there.
+function line(){const L=RR.line,C=W.rollCam&&W.rollCam();L.length=0;const u0=G.u-RUNBACK()/* a restart: the real joint from where you'll strike, an inch back on the bead */,u1=Math.min(1.02,G.u+.7),n=56;
+ for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n;jointPt(u,_q,C?W.rollAt(u):0);const[x,y,ok]=scr(W.toW(_jw.copy(_q)),C);if(!ok)continue;_q.z=.001;const[x2,y2]=scr(W.toW(_q),C);L.push({u,x,y,ax:x2-x,ay:y2-y})}
  if(L.length<2)return;const a=L[0];let k=1;while(k<L.length-1&&Math.hypot(L[k].x-a.x,L[k].y-a.y)<24)k++;
  const c=L[k],dx=a.x-c.x,dy=a.y-c.y,dl=Math.hypot(dx,dy)||1,du=(c.u-a.u)/dl,bk=[];
  for(let j=12;j>=1;j--){const s=j*14;bk.push({u:a.u-du*s,x:a.x+dx/dl*s,y:a.y+dy/dl*s,ax:a.ax,ay:a.ay})}L.unshift(...bk)}
@@ -180,7 +181,7 @@ function fault(kind,clock,why,tag=''){const key=kind+tag+':'+clock;if(RR.said[ke
 // ---------- the welder bot (tests): the same touches a thumb makes. good / slow / fast / wander (3.5 mm off) / late (lifts mid-rod, comes back cold)
 function bot(dt){let m=RR.bot||(G.bot!=null?(G.bot?'good':'slow'):null);if(!m||m==='off')return;if((m==='slow'||m==='lazy')&&G.repairs&&G.repairs.length)m='good';/* it learns from the repair *//* 'off': the tests hold the bot (pictures of the ring) */const B=RR.b,ph=G.ph;
  if(m==='save'){const R=RR;if(G.u>.25&&G.u<.9&&!B.sv)B.sv=1;if(B.sv===1&&R.opened)B.sv=2;if(B.sv===2&&R.saves)B.sv=3}
- const F={cold:1,save:B.sv===1?.4:B.sv===2?1.7:1,good:1,slow:.45,lazy:.6,fast:2.3,wander:1,late:1,short:1}[m]||1;let OFF=m==='wander'?3.5*pxmm():0;
+ const F={cold:1,save:B.sv===1?.4:B.sv===2?1.7:1,good:1,slow:.45,lazy:.6,quick:1.5,fast:2.3,wander:1,late:1,short:1}[m]||1;let OFF=m==='wander'?3.5*pxmm():0;
  if(WEAVE()&&m!=='wander'&&window.FILLCAP){B.tw=(B.tw||0)+dt;const n=pass().name,D=FILLCAP.dims(n,G.side,Math.max(0,Math.min(W.N,Math.round(G.u*W.N))));
   OFF=(m==='short'?.5:1.08)*Math.max(0,D.hw-PW[n])*1000*pxmm()*Math.sin(Math.PI*2*1.6*B.tw)}/* a zigzag at 1.6 a second */
  const fake=(type,x,y)=>ptr(type,{clientX:x,clientY:y,pointerId:77}),sx=p=>{if(!OFF)return[p.x,p.y];/* off the gap square to the joint on screen, OFF across it (a sideways push along the camera's z would slide along the joint too) */
