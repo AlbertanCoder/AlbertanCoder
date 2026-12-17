@@ -14,7 +14,7 @@ The rules that matter most (all of them are in PLAN.md):
 **Set-up**
 - [x] Plan copied here as PLAN.md
 - [x] Desktop shortcut "Welder's Helper - Pick Up Where I Left Off.bat" (made; Shad hasn't clicked it yet to prove it)
-- [x] Private backup repo, last pushed at 9e3e37b
+- [x] Private backup repo, updated after every step
 - [x] Before pictures: `python tests/before_after.py <name>` saved `reports/before_after/before_2026-12-17/` (46 pictures). Page: `reports/before_after/index.html`, Desktop shortcut "Welder's Helper - Before and After"
 
 **Stage 0: study the real thing** (no game changes; output `research/four_passes_study.md`)
