@@ -1,9 +1,41 @@
 # Welder's Helper: pick up here
 
-Read this first, then `NOTES.md` (the full build notes; the "Look and realism (owner decisions)" section is the current plan).
-The Desktop button "Welder's Helper - Pick Up Where I Left Off.bat" opens a fresh Claude window that reads this file.
+## Where the build stands (keep this section short and current)
 
-**NOW (2026-12-16): weld feel only, six steps, one at a time, each with its own check and commit.** Approved plan: `~/.claude/plans/federated-sprouting-dragon-of-c006389d-d1f0-40cd-8dda-29bd68b5099c.md`. Career, money and truck upgrades are for later. Nothing from these steps is online yet: ask Shad first. The check for all of it is `tests/check_feel.py` (`--only=tip,touch,pace,sound`, pictures in `concepts/site/out/feel/`).
+**The plan is `PLAN.md` in this folder. Shad approved it on 17 Dec 2026 (51 answers).** Its status line still says "waiting on his approval": that line is out of date, the plan is approved. A new window: read this section and PLAN.md, tell Shad in a few plain lines where things stand, then carry on from the first unticked step below.
+
+The rules that matter most (all of them are in PLAN.md):
+- One change at a time, each with its own check and commit. Update this section after every finished step.
+- Stop for Shad at the end of each stage, with before and after pictures. A stage is done at his 8 out of 10.
+- The free web version stays frozen. Nothing goes public without his yes.
+- Back up after each step: `git push backup claude/focused-newton-16v91f` (private repo AlbertanCoder/welders-helper-backup). Never push this branch to `origin`: that is his public profile repo.
+- Pipe is the benchmark. One graphics test at a time, check free memory first. Leave the Dirt Sandbox folder alone.
+
+**Set-up**
+- [x] Plan copied here as PLAN.md
+- [x] Desktop shortcut "Welder's Helper - Pick Up Where I Left Off.bat" (made; Shad hasn't clicked it yet to prove it)
+- [x] Private backup repo, last pushed at 9e3e37b
+- [x] Before pictures: `python tests/before_after.py <name>` saved `reports/before_after/before_2026-12-17/` (46 pictures). Page: `reports/before_after/index.html`, Desktop shortcut "Welder's Helper - Before and After"
+
+**Stage 0: study the real thing** (no game changes; output `research/four_passes_study.md`)
+- [x] First notes, and pipe close-up findings (the real flame is a big torn plume; a glassy puddle sits past the rod tip)
+- [ ] The droplet on the rod tip: not found yet. Needs slow-motion stick footage (T7K5nuiucBE, Wak-WAy337g, ElVM0ncEqHs). YouTube refused downloads on 17 Dec, so try again one at a time. Never use Shad's browser sign-in for it without asking him
+- [ ] Each pass written up against pipe footage, with a picture sheet a pass: root, hot pass, fill, cap
+- [ ] Sound measured with `tests/arc_texture.py`
+- [ ] All-position plate for how gravity moves the puddle
+- Videos sit in a temporary folder (`%TEMP%\claude\s\991316429299\scratchpad\study\v`) that a restart can clear
+
+**Next after that:** Stage 1 opens with the one-rod proof at 12 o'clock, which Shad rates.
+
+**Waiting on Shad:** picture B in `concepts/site/out/study/real_vs_ours_pipe_2026-12-17.jpg`: is that glassy shape past the rod tip the thing he means, or is his droplet smaller and right on the rod?
+
+**Changed in the game so far:** nothing since commit 0de96b8.
+
+## Older history (before the 17 Dec plan)
+
+`NOTES.md` has the full build notes. Steps 4 to 6 below are replaced by PLAN.md (voice amps is Stage 8, the X-ray is Stage 9).
+
+**Before that (2026-12-16): weld feel only, six steps, one at a time, each with its own check and commit.** Approved plan: `~/.claude/plans/federated-sprouting-dragon-of-c006389d-d1f0-40cd-8dda-29bd68b5099c.md`. Career, money and truck upgrades are for later. Nothing from these steps is online yet: ask Shad first. The check for all of it is `tests/check_feel.py` (`--only=tip,touch,pace,sound`, pictures in `concepts/site/out/feel/`).
 - [x] 1 **Torch off the thumb** (fcabcb6, b1af487): the rod tip rides 110 px above your thumb, 94 sideways (`GAP` in `play/runrod.js`). Waiting on Shad: right gap, too big or too small?
 - [x] 2 **Travel speed you see and hear**: `look(v)` in `play/beadlog.js` turns pace into ropey or heaped; the puddle, the cooled bead, the cutaway, the film and the sound all read it. Too slow on the fill, the cap and underneath on the hot pass: it sags, then drips (`heavy()` in runrod.js). A slow root still blows through at the top and sides. Sound: `fast`, `wet` and `splat()` in `play/arcsound.js`. Waiting on Shad's ear.
 - [x] 3 **Bottom heat**: the right amps drop 10 from about 4:30 to 6 on every pass (`wantAt(c)` in runrod.js, `DROP`, `LOW`); heat, freezing, sagging and both weld records all ask it. Same amps down there: sags, then drips about 3 s in. Down 10 holds, speeding up holds. Not called back up: the second side of the root runs cold and the rod sticks (the fill and cap take it). Apprentice gets told about 4 o'clock and again up top; Journeyman nothing. `check_feel.py --only=bottom` (`--level=`, `--bots=`).
