@@ -73,3 +73,46 @@ From d8BYcS1mW9Y and xKtuxoLA1BY, both pipe. Picture: `concepts/site/out/study/r
 | Lens marks | None in these shots | Big soft circles floating across the view |
 
 Not known yet: which pass each of those frames is from, how much the camera's dark filter changes the colours, and how any of it looks through a real hood lens. The timing can't be trusted from this footage either, because it may be slowed down.
+
+## Pass by pass, against pipe (17 Dec, late)
+
+Pictures, real on the left and ours on the right: `concepts/site/out/study/real_vs_ours_root_2026-12-17.jpg` (root) and `real_vs_ours_pipe_2026-12-17.jpg` (later passes). That folder is not saved in git, because the frames belong to the people who filmed them.
+
+### Root (d8BYcS1mW9Y 4:57 to 6:07, 6-inch pipe, 1/8 inch 6010, about 1/8 gap and 1/8 land, downhill)
+
+| What | Real | Ours on 17 Dec | Fix in |
+|---|---|---|---|
+| Flame outside | Almost none. A faint blue wisp. The fire and nearly all the sparks go inside the pipe (seen from inside at 5:22 to 5:32) | A tall orange column on the outside | Stage 3 |
+| Arc and puddle | A white wedge about one rod wide, filling the gap between the rod tip and the two bevels | A white disc wider than the rod, with a ring | Stage 1 proof, Stage 3 |
+| Bead behind | The fresh bead glows orange down in the groove for five or more rod widths, fading to dull red. At 6:02 its front edge shows as an orange horseshoe just behind the arc | Not drawn. Our orange is flame | Stage 3 |
+| Bevels | Both walls of the groove are lit grey-blue by the arc, rough, with grind marks | Black | Stage 1 |
+| Rod | Rough, matt grey flux, lit on the side facing the arc, buried in the groove | Smooth dark stick, unlit | Stage 1 |
+| Sparks outside | Hardly any | A few fat ones | Stage 3 |
+| Lens marks | None | Soft circles drifting across | Stage 1 |
+
+This is the target for the one-rod proof. It matches the earlier notes: "run right, you don't see much light outside" (mWji8Ckwh3A).
+
+### Hot pass, fill and cap (d8BYcS1mW9Y 6:24 to 8:22; xKtuxoLA1BY, 7010)
+
+The groove is closed now, so the fire comes out. Which exact pass each frame shows is not certain: neither video says so on screen.
+
+| What | Real | Ours on 17 Dec | Fix in |
+|---|---|---|---|
+| Flame | A torn orange and yellow plume five to eight rod widths long, blown back along the rod, changing every frame | Smooth column, straight up the screen, the same on every pass | Stage 3, 4 |
+| Smoke | Blue-grey threads and puffs, lit by the arc, drifting up | None | Stage 3, 4 |
+| Sparks | Dozens of small round orange dots that float and fade slowly, plus short thin streaks near the arc | A few fat streaks | Stage 3, 4 |
+| Puddle | Glassy and amber past the rod tip, one and a half to two rod widths, white glints on its rim. Wider on what looks like the fill and cap | Flat white disc | Stage 3, 4 |
+| Arc light | Blue-white core that lights the pipe, the rod and the stinger around it | Glow only, nothing else lit | Stage 1 |
+
+### Sound
+
+The numbers from 17 videos are in `real_weld_study_2.md`. One more pipe root measured tonight (uzAClnRSEeM 4:07 to 4:41) sits inside that range: 55 hits a second, each under a millisecond. Still not measured: the hollow ring of the pipe by pipe size, which is what the "paper towel tube" sound depends on.
+
+### Still missing after tonight
+
+1. The droplet on the rod tip (needs slow-motion footage, and Shad's eye on picture B).
+2. A real hood-lens view of a pipe root. Everything above is filmed through a camera filter, so the colours are not what a welder sees.
+3. Which frames are hot pass, which fill, which cap.
+4. Plate in each position, for what gravity does to the puddle. Three plate videos are on hand and not yet sorted by position.
+5. Timing of anything: how fast the puddle freezes, how fast the flame flickers.
+

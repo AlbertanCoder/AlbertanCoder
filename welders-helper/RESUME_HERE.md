@@ -20,8 +20,9 @@ The rules that matter most (all of them are in PLAN.md):
 **Stage 0: study the real thing** (no game changes; output `research/four_passes_study.md`)
 - [x] First notes, and pipe close-up findings (the real flame is a big torn plume; a glassy puddle sits past the rod tip)
 - [ ] The droplet on the rod tip: not found yet. Needs slow-motion stick footage (T7K5nuiucBE, Wak-WAy337g, ElVM0ncEqHs). YouTube refused downloads on 17 Dec, so try again one at a time. Never use Shad's browser sign-in for it without asking him
-- [ ] Each pass written up against pipe footage, with a picture sheet a pass: root, hot pass, fill, cap
-- [ ] Sound measured with `tests/arc_texture.py`
+- [x] Root written up against a real pipe root, with a picture (`concepts/site/out/study/real_vs_ours_root_2026-12-17.jpg`). This is the target for the one-rod proof
+- [ ] Hot pass, fill and cap: written up together, but which frame is which pass isn't known yet
+- [ ] Sound: one more pipe root measured and it fits the earlier numbers. The hollow pipe ring by pipe size is not measured
 - [ ] All-position plate for how gravity moves the puddle
 - Videos sit in a temporary folder (`%TEMP%\claude\s\991316429299\scratchpad\study\v`) that a restart can clear
 
