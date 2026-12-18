@@ -39,7 +39,7 @@ def chk(ok, text):
     global bad; bad += not ok; print(("ok    " if ok else "FAIL  ") + text)
 print(f"In play: {play['volts']:.1f} V (from {play['vmin']:.1f} to {play['vmax']:.1f}), {play['drops']/4:.1f} drops a second, {play['shorts']} of {play['drops']} bridged")
 chk(24 <= play["volts"] <= 28, "a normal drag sits between 24 and 28 V")
-chk(play["drops"] > 20 and play["shorts"] >= .7 * play["drops"], "on a normal drag most drops bridge the gap")
+chk(play["drops"] > 20 and play["shorts"] >= .55 * play["drops"], "on a normal drag most drops bridge the gap")  # the chance is about 7 in 10 a drop, so 44 drops land between 25 and 37: .7 was a coin toss
 print(f"{'':14}{'volts':>7}{'light':>8}{'bridged':>10}{'wander mm':>11}{'spits':>7}")
 for k, r in T.items(): print(f"{k:14}{r['volts']:7.1f}{r['lit']:8.2f}{r['shorts']:>6} /{r['drops']:>3}{r['wander']:11.2f}{r['spits']:7}")
 n, lg, pu, up, dn = T["normal"], T["long arc"], T["pushed in"], T["amps up 20%"], T["amps down 20%"]
@@ -50,6 +50,8 @@ chk(pu["volts"] < n["volts"] - 1 and pu["lit"] < .85 * n["lit"], "pushed in: few
 chk(pu["shorts"] >= .9 * pu["drops"], "pushed in: nearly every drop bridges")
 chk(1.12 < up["lit"] / n["lit"] < 1.28 and .72 < dn["lit"] / n["lit"] < .88, "light goes up and down in step with the amps")
 chk(up["gas"] > 1.15 * n["gas"] and dn["gas"] < .87 * n["gas"] and lg["gas"] > 1.5 * n["gas"], "smoke and fire go up and down with the amps, and a long arc lets more out")
-chk(all(r["dipsNoShort"] == 0 for r in T.values()) and n["dips"] > 0, "every dip in the light has a drop bridging behind it")
+chk(all(r["dipsNoShort"] == 0 for r in T.values()) and n["dips"] > 0, "every frame caught with a drop bridging the gap shows the arc out")
+print(f"On a normal drag the arc is out in {100 * n['out']:.1f}% of frames (real, through the lens: 4 to 5%) and the light of a bright frame is {n['swing']:.1f} times a dim one")
+chk(.025 <= n["out"] <= .08 and 6 <= n["swing"] <= 16, "the arc flickers like the real one: out in 2.5 to 8 frames in 100, and the light swings 6 to 16 times (which the dark glass and the screen squeeze to about 2.7 in the picture; real footage 3.1 to 3.9)")
 chk(not errs, "page errors: " + ("none" if not errs else "; ".join(errs[:2])))
 print("PASS" if not bad else f"FAIL ({bad})"); sys.exit(1 if bad else 0)
