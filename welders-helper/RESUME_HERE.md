@@ -27,18 +27,20 @@ The rules that matter most (all of them are in PLAN.md):
 - Videos sit in a temporary folder (`%TEMP%\claude\s\991316429299\scratchpad\study\v`) that a restart can clear
 
 **Stage 1: the one-rod proof at 12 o'clock** (Shad rates this one rod before the rest of the root is built. Stop for him when it's ready, with before and after)
-- [x] Rod built from the pipe with a lean off the keyhole (`play/hood.js`, `K.lean`, `clearOf`). Check: `python tests/check_playtest.py` (add `--pc` for 1920 x 1080). Drawn angle matches the judged one at all 12 spots. Keyhole cover is 0 to 9% at 7 spots; still 11 to 21% at 3 o'clock on one side and near the bottom, which waits for the camera work after the proof
-- [ ] Clean lens: no drifting circles, dust, scratches or blur; closer and sharper
-- [ ] Root look from the real pipe root: almost no flame outside, a white wedge one rod wide, the fresh bead glowing in the groove, bevels and rod lit by the arc
-- [ ] The droplet on the rod tip, first version (Shad's answers: a small bead on the tip, real size and speed, a touch clearer)
-- [ ] Pipe ring retuned for 8-inch pipe (near 970 Hz, it's 620 now) in `play/arcsound.js`
-- [ ] Before and after of the one rod sent to Shad, then STOP for his rating
+- [x] Rod built from the pipe with a lean off the keyhole (`play/hood.js`, `K.lean`, `clearOf`). Check: `python tests/check_playtest.py` (add `--pc` for 1920 x 1080, `--first` for a quick look at the top). Drawn angle matches the judged one at all 12 spots. Keyhole cover is 0 to 7% at 7 of 12 spots; the rest are listed below and wait for the camera work after the proof
+- [x] Clean lens: drifting circles, dust, scratches, blur and the arc's ghost are out of `lens()` in `play/hood.js`. View moved in from 3 times to 4 on a phone (`K.zoom`) and from 2.2 to 4.6 on a wide screen (`K.zoomL`), and the thumb scale went with it (`PXMM` in `play/runrod.js`). Pipe surface grain made finer so it doesn't read as blocks
+- [x] Root look, first version: flame outside drops to a wisp when you're burning through, fire through the gap is thin and starts past the hole, the hole has a rim all the way round, bevels and rod are lit by the arc, the bead stays orange longer
+- [x] The droplet, first version (`BD`, `beadStep`, `M.bd` in `play/hood.js`): an amber bead at the edge of the rod's end, swells and drops about 12 times a second, .55 to .9 mm. The pace and size are GUESSES for Griff. No slow-motion footage in hand yet
+- [x] Pipe ring retuned to 970 Hz for 8-inch pipe (`play/arcsound.js`). Check: `node tests/check_pipe_ring.js`
+- [x] Before and after of the one rod sent to Shad (17 Dec, pairs in `reports/before_after/pairs/`, after set in `reports/before_after/proof_2026-12-17/`)
+- [ ] **STOPPED HERE for Shad's rating of the one rod at 12 o'clock.** 8 or better: carry on with the rest of Stage 1 (angle pad, head lean, hood nod, lens shade, strike, rod change, Griff teaches, PC controls). Under 8: fix what he names first
+- Known and not hidden: keyhole cover is 12 to 15% at 3 o'clock and 23 to 25% right at the bottom (target 10%), waiting on the camera work. Hot pass, fill and cap still have the old big white puddle (Stage 4). Checks passing: `check_runrod.py`, `check_feel.py`, `check_pipe_ring.js`; `check_playtest.py` passes at the top of the pipe only
 
 **Run the build like this (Shad, 17 Dec):** carry on stage to stage without stopping after small parts. Stop only where PLAN.md says to stop for his rating. Fable was at 82% of the week on 17 Dec (resets 22 Dec): if it runs out, save here first and tell him, so he can switch to Opus 5.5.
 
 **Waiting on Shad:** picture B in `concepts/site/out/study/real_vs_ours_pipe_2026-12-17.jpg`: is that glassy shape past the rod tip the thing he means, or is his droplet smaller and right on the rod?
 
-**Changed in the game so far:** only `play/hood.js` (the rod), since commit 0de96b8.
+**Changed in the game so far** (since commit 0de96b8): `play/hood.js` (rod, lens, root look, droplet), `play/runrod.js` (thumb scale only), `play/arcsound.js` (pipe ring).
 
 ## Older history (before the 17 Dec plan)
 

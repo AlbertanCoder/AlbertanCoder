@@ -11,7 +11,7 @@
 (function(){
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const WT=.00635,LAND=.0016,GAP=.0016,TB=Math.tan(Math.PI/6),HW=GAP/2+(WT-LAND)*TB;// the joint: 1/4" wall, 1/16 land, 1/16 gap, 30 degree bevels
-const K={zoom:3/* times, upright */,zoomL:2.2/* a phone on its side */,lift:1/* how far the steel near the arc is brought up for a phone: 0 a real lens */,glow:1.9/* s for the bead to lose most of its red */,lean:28/* degrees the rod leans to the right of the picture, off the keyhole */,leanMax:46,clear:68/* degrees round the picture the rod has to sit from the way you're travelling */};
+const K={zoom:4/* times, upright */,zoomL:4.6/* a phone on its side, or a PC: the weld fills a wide screen about the way it fills a tall one */,lift:1/* how far the steel near the arc is brought up for a phone: 0 a real lens */,glow:2.8/* s for the bead to lose most of its red */,lean:28/* degrees the rod leans to the right of the picture, off the keyhole */,leanMax:46,clear:68/* degrees round the picture the rod has to sit from the way you're travelling */};
 let built=false,HS=null,HC=null,U=null,M={},HT=null,HD=null,NS=0,last=0,fl=1,flT=0;
 const W=()=>window.WELD,RR=()=>window.RUNROD&&RUNROD.RR;
 // ---------- shared shader code
@@ -20,12 +20,12 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 float fb(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}`;
 const LIT=`uniform vec3 uA,uF,uE;uniform float uI,uFl,uLift;
 // the arc lights a centimetre or so hard and then drops to nothing; uLift keeps a trace of the joint ahead for a phone
-float fall(float d2){return uI*(5.*pow(2.4e-5/(d2+2.4e-5),1.9)+uLift*.055*pow(2.e-4/(d2+2.e-4),1.5));}
+float fall(float d2){return uI*(5.*pow(2.4e-5/(d2+2.4e-5),1.9)+uLift*.34*pow(3.2e-4/(d2+3.2e-4),1.3));}/* a real pipe root (research/four_passes_study.md): both bevels lit grey a couple of centimetres out */
 vec3 lit(vec3 P,vec3 N,vec3 base,float gloss){vec3 L=uA-P;float d2=dot(L,L);L/=sqrt(d2);vec3 E=normalize(uE-P);
  float f=fall(d2),nl=max(0.,dot(N,L))*.9+.1,s=pow(max(0.,dot(N,normalize(L+E))),24.)*gloss;
  vec3 c=vec3(.80,1.,.98)*f*(base*nl+s);
  vec3 G=uF-P;float g2=dot(G,G);c+=vec3(1.,.36,.10)*base*uFl*.34*pow(1.1e-4/(g2+1.1e-4),1.6)*(.3+.7*max(0.,dot(N,G/sqrt(g2))));return c;}
-vec3 hot(float h){h=clamp(h,0.,1.);return vec3(1.05*pow(h,1.7),.20*pow(h,2.3),.145*pow(h,2.2));}`;
+vec3 hot(float h){h=clamp(h,0.,1.);return vec3(1.05*pow(h,1.7),.25*pow(h,2.1),.055*pow(h,2.4));}`;
 const VS=`varying vec3 vP,vN;varying vec2 vU;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*viewMatrix*p;}`;
 const mat=(fs,o={})=>new T.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:`precision highp float;varying vec3 vP,vN;varying vec2 vU;uniform float uT;${NOISE}${LIT}${fs}`},o));
 // ---------- the steel: both pipe ends as one ring of cross-sections (outside, bevel, land), uv = along (m), across (m from the gap's middle)
@@ -41,12 +41,12 @@ const quad=()=>new T.PlaneGeometry(1,1);
 const SN=window.LOW_GFX?50:80,SPK=[],SP=new Float32Array(SN*6),SS=new Float32Array(SN*2);let spi=0;
 function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpdate=false;NS=W().N+1;
  HD=new Float32Array(NS*2*4);HT=new T.DataTexture(HD,NS,2,T.RGBAFormat,T.FloatType);HT.magFilter=HT.minFilter=T.NearestFilter;HT.needsUpdate=true;
- U={uA:{value:V(0,0,0)},uF:{value:V(0,0,0)},uE:{value:V(0,0,0)},uI:{value:0},uFl:{value:0},uLift:{value:1},uT:{value:0},uH:{value:HT},uSide:{value:0},uKH:{value:.0012},uPw:{value:1},uPh:{value:0},uPx:{value:0},uBal:{value:0},uRun:{value:0},uSag:{value:0},uCh:{value:0},uRL:{value:.1},uRH:{value:0},uTv:{value:V(0,1,0)},uWv:{value:0}};
+ U={uA:{value:V(0,0,0)},uF:{value:V(0,0,0)},uE:{value:V(0,0,0)},uI:{value:0},uFl:{value:0},uLift:{value:1},uT:{value:0},uH:{value:HT},uSide:{value:0},uKH:{value:.0012},uPw:{value:1},uPh:{value:0},uPx:{value:0},uBal:{value:0},uRun:{value:0},uSag:{value:0},uCh:{value:0},uRL:{value:.1},uRH:{value:0},uTv:{value:V(0,1,0)},uWv:{value:0},uPL:{value:V(0,0,0)}};
  const jf=new T.Group();jf.name='hood joint';HS.add(jf);M.jf=jf;
  // pipe ends: dull scale outside, ground bright on the bevel with the wheel's fine scratches running round the joint
  M.steel=new T.Mesh(steelGeo(),mat(`void main(){float z=abs(vU.y),bev=step(z,${(HW+.00005).toFixed(5)});vec3 N=normalize(vN);
   float sc=ns(vec2(vU.x*900.,vU.y*60000.))*.5+ns(vec2(vU.x*260.,vU.y*21000.))*.5,bl=fb(vec2(vU.x*70.,vU.y*260.));
-  float pit=smoothstep(.5,.72,fb(vU*vec2(1500.,1500.)));vec3 b=mix(mix(vec3(.10,.085,.075),vec3(.17,.17,.165),bl)*(1.-.6*pit),vec3(.50,.52,.52)*(.45+.9*sc),max(bev,smoothstep(.016,.0045,z)*.5));N=normalize(N+vec3(ns(vU*1900.)-.5,ns(vU*1900.+9.)-.5,ns(vU*1900.+21.)-.5)*mix(.7,.22,bev));
+  float pit=smoothstep(.5,.72,fb(vU*vec2(4300.,4300.)));/* finer since the view moved in: at 1500 the pits read as square blocks */vec3 b=mix(mix(vec3(.10,.085,.075),vec3(.17,.17,.165),bl)*(1.-.6*pit),vec3(.50,.52,.52)*(.45+.9*sc),max(bev,smoothstep(.016,.0045,z)*.5));N=normalize(N+vec3(ns(vU*5300.)-.5,ns(vU*5300.+9.)-.5,ns(vU*5300.+21.)-.5)*mix(.7,.22,bev));
   vec2 bc=vU*560.,bi=floor(bc),bf=fract(bc)-.5-(vec2(h1(bi+3.),h1(bi+9.))-.5)*.55;float br=.10+.20*h1(bi+5.),bd=length(bf),bb=step(.90-.10*smoothstep(.02,.004,z),h1(bi))*smoothstep(br,br*.8,bd);/* spatter: little balls stuck to the steel */
   N=normalize(mix(N,N*.6+vec3(0.,0.,1.)*bf.y*3.5+normalize(cross(N,vec3(0.,0.,1.)))*bf.x*3.5,bb));b=mix(b,vec3(.17,.16,.15),bb);
   vec3 c=lit(vP,N,b*mix(.50,.62,bev),mix(mix(.03,.22,bev)*(.4+1.2*sc),.7,bb));
@@ -76,7 +76,7 @@ function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpda
    float back=smoothstep(-13.,mix(-4.,-9.,smoothstep(0.,.3,uI)),y+(n1-.5)*2.),w=4.55*uPw*sqrt(clamp(1.-pow(clamp((-1.6-y)/(y<-1.6?11.5:99.),0.,1.),2.4),0.,1.))+(fb(vec2(y*.42+uT*.4,x>0.?3.:21.))-.5)*.5-.9*uCh;w=mix(w,k*.80+.1,smoothstep(y0-k*1.1-1.4,y0+k*.50,y)*(1.-nk));float ft=clamp((y+1.8)/(5.4+3.*max(0.,uPw-1.)),0.,1.);w*=mix(1.,sqrt(1.-ft*ft),nk);/* over the root there's no keyhole: the front of the puddle is round */
    w*=1.+.42*uBal*sign(x)*smoothstep(0.,1.2,abs(x));vec2 hp=vec2((x-uBal*k*.75)*(1.-.22*uBal*sign(x)),(y-y0)*.92-uBal*x*.28);float ka=atan(hp.x,hp.y),kd=length(hp*vec2(1.+.10*sin(uT*1.3),hp.y>0.?.86:1.06))+k*(.12*sin(ka*2.+uT*1.1+1.)+.07*sin(ka*3.-uT*1.7)+.16*(ns(vec2(ka*1.6+9.,uT*1.6))-.5));
    float px=max(fwidth(x),.03),body=smoothstep(px,-px,abs(x)-w)*smoothstep(px,-px,y-(y0+k*.42+2.*nk)),hole=smoothstep(px,-px,kd-k);
-   float rim=smoothstep(.42,.02,abs(kd-k-.06))*smoothstep(y0+k*.30,y0-k*.55,y)*(.55+.45*smoothstep(.15,.9,abs(x)/k));
+   float rim=smoothstep(.42,.02,abs(kd-k-.06))*smoothstep(y0+k*.30,y0-k*.55,y)*(.55+.45*smoothstep(.15,.9,abs(x)/k));rim=max(rim,.42*smoothstep(.30,.02,abs(kd-k-.04))*smoothstep(y0-k*.25,y0+k*.5,y));/* and a thinner one round its front edge, so the whole hole reads */
    float a=max(body,max(hole*.97,rim*.9*smoothstep(1.2,.4,kd-k)))*back;a*=smoothstep(.015,.06,uI+uPh);if(a<.01)discard;
    float yb=y-.20*x*x+(n1-.5)*1.5+.5*sin(uT*2.1),wz=smoothstep(-7.6,-5.9,yb),e=abs(x)/max(w,.1);
    vec3 c=hot(uPh*mix(.50,.72,smoothstep(-12.,1.,y))*(1.-.45*smoothstep(.50,.64,fb(vec2(x*.7+11.,y*.5)))*(1.-smoothstep(.1,.4,uI))))*(.8+.9*(n2-.5))*(1.-.45*e*e);
@@ -88,10 +88,14 @@ function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpda
  // the rod: a dark bar, its flux burnt back to a glowing cup at the tip
  const rg=new T.CylinderGeometry(1,1,1,20,40,true);rg.translate(0,.5,0);{const q=rg.attributes.position,nz=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v)};
   for(let i=0;i<q.count;i++){const j=i%21%20,r=Math.floor(i/21),f=1+(nz(j,r)-.5)*.10;q.setX(i,q.getX(i)*f);q.setZ(i,q.getZ(i)*f)}}/* the flux is rough: a clean edge against the glare looks drawn */
- M.rod=[0,1].map(i=>{const m=new T.Mesh(rg,mat(`uniform float uPh,uRL,uRH;void main(){vec3 N=normalize(vN);float d=length(vP-uA),n=fb(vP.xy*1100.+vP.z*900.),ry=vU.y*uRL;if(${i?'false':'true'}&&ry<.0006+.0006*sin(vU.x*6.283+uT*.35)+.0002*sin(vU.x*18.85+2.))discard;ry*=10.;
+ M.rod=[0,1].map(i=>{const m=new T.Mesh(rg,mat(`uniform float uPh,uRL,uRH;uniform vec3 uPL;void main(){vec3 N=normalize(vN);float d=length(vP-uA),n=fb(vP.xy*1100.+vP.z*900.),ry=vU.y*uRL;if(${i?'false':'true'}&&ry<.0006+.0006*sin(vU.x*6.283+uT*.35)+.0002*sin(vU.x*18.85+2.))discard;ry*=10.;
   vec3 E=normalize(uE-vP);float edge=pow(1.-abs(dot(N,E)),3.);
-  vec3 c=vec3(.004,.005,.005)+vec3(.5,.6,.56)*edge*uI*.07*pow(1.2e-4/(d*d+1.2e-4),1.4)*(.4+n);c+=${i?'0.':'1.'}*(vec3(.10,.016,.004)*(.5+n)*exp(-ry*70.)+vec3(.9,.42,.2)*smoothstep(.017,.008,ry+(n-.5)*.010))*(.8*uI+.3*uPh);float rn=fb(vec2(vU.x*7.,ry*42.)),rf=abs(dot(N,E)),rg=uRH*(.25+.75*smoothstep(.02,.35,ry))*(.75+.5*rn);c+=vec3(.62,.052,.006)*rg*rg*(.25+.75*rf*rf)+vec3(.9,.16,.02)*rg*rg*smoothstep(.60,.72,fb(vec2(vU.x*11.+3.,ry*26.)))*.5*rf;/* heat soaking out through the flux, brighter where it's cracked */gl_FragColor=vec4(c,1.);}`,{depthTest:false,depthWrite:false,transparent:true}));m.frustumCulled=false;m.renderOrder=8-i*.1;HS.add(m);return m});
+  vec3 c=vec3(.004,.005,.005)+vec3(.5,.6,.56)*edge*uI*.07*pow(1.2e-4/(d*d+1.2e-4),1.4)*(.4+n);c+=${i?'0.':'1.'}*(vec3(.10,.016,.004)*(.5+n)*exp(-ry*70.)+vec3(.9,.42,.2)*smoothstep(.017,.008,ry+(n-.5)*.010))*(.8*uI+.3*uPh);{vec3 Lp=uPL-vP;float dp=dot(Lp,Lp);c+=vec3(.21,.25,.24)*(.4+1.0*n)*max(0.,dot(N,Lp/sqrt(dp))*.55+.45)*uI*.9*pow(4.e-4/(dp+4.e-4),1.1);}/* the side of the rod that faces the puddle is lit matt grey, rough flux and all */float rn=fb(vec2(vU.x*7.,ry*42.)),rf=abs(dot(N,E)),rg=uRH*(.25+.75*smoothstep(.02,.35,ry))*(.75+.5*rn);c+=vec3(.62,.052,.006)*rg*rg*(.25+.75*rf*rf)+vec3(.9,.16,.02)*rg*rg*smoothstep(.60,.72,fb(vec2(vU.x*11.+3.,ry*26.)))*.5*rf;/* heat soaking out through the flux, brighter where it's cracked */gl_FragColor=vec4(c,1.);}`,{depthTest:false,depthWrite:false,transparent:true}));m.frustumCulled=false;m.renderOrder=8-i*.1;HS.add(m);return m});
  stingBuild();
+ // the droplet (Shad 17 Dec): a small bead of molten metal on the end of the rod, like a drip on a tap. It swells, lets go into the puddle and the
+ // next one starts. Real size and speed, never blown up or slowed down; it's drawn over the arc's glare so you catch it if you look.
+ M.bd=new T.Mesh(new T.SphereGeometry(1,16,12),new T.ShaderMaterial({uniforms:{uHt:{value:1}},vertexShader:'varying vec3 n;void main(){n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform float uHt;varying vec3 n;void main(){float f=abs(normalize(n).z);vec3 c=mix(vec3(.50,.16,.03),vec3(1.25,.66,.16),f*f)+vec3(1.6,1.5,1.3)*pow(f,14.);gl_FragColor=vec4(c*uHt,1.);}'/* amber, a shade under the white of the arc so it reads against the glare, with one glint */,depthTest:false,depthWrite:false,transparent:true/* so it sorts with the glare and the rod, and not under them */}));M.bd.renderOrder=7.6;M.bd.visible=false;M.bd.frustumCulled=false;HS.add(M.bd);
  // seen face on: the arc (a small white hook under the cup), its blue haze with smoke curling in it, and the flame
  const face=`uniform vec2 uSz;uniform vec3 uC,uX,uY;varying vec2 vU;void main(){vU=uv*2.-1.;vec3 p=uC+uX*vU.x*uSz.x+uY*vU.y*uSz.y;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
  const bb=(fs,o)=>{const u={uSz:{value:new T.Vector2(.01,.01)},uC:{value:V(0,0,0)},uX:{value:V(1,0,0)},uY:{value:V(0,1,0)},uI:U.uI,uT:U.uT,uFl:U.uFl};
@@ -139,6 +143,11 @@ function hand(dt,G,arc){if(!(dt>0))return;H.t+=dt;const r=RR()||{},n=W().pass?W(
  if(H.wasStuck&&!r.stuck&&(r.sticks||0)>0){burst(14,1);window.ARCSND&&ARCSND.snap();HOOD.snaps=(HOOD.snaps||0)+1}H.wasStuck=!!r.stuck;
  if(window.ARCSND&&G.gm)ARCSND.set({on:arc,kh:n==='root'||n==='tack'||n==='bays'?kh:.9,chill:H.ch,fast:r.rope||0,wet:Math.min(1,(r.wet||0)*.85+.3*(r.sag||0)),stuck:!!r.stuck,lng:H.lng,push:window.RODPAD&&n!=='tack'?.12+.85*Math.max(0,RODPAD.over||0)+.2*Math.max(0,RODPAD.push):.15})}
 function burst(n,v){frame(W().G);for(let i=0;i<n;i++){const s=SPK[spi=(spi+1)%SN];s.p.copy(_a);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(1.7).addScaledVector(_n,.8).normalize().multiplyScalar((.3+Math.random()*1.5)*v);s.l=0;s.m=.2+Math.random()*.5}}
+// one drop at a time: t its age, T how long this one takes to swell, r how big it gets (m), f 0..1 on its way into the puddle.
+// GUESS for Griff: about 12 drops a second, .55 to .9 mm across the half; a long arc or a cold one makes them bigger and slower. No published numbers found for 6010.
+const BD={t:0,T:.055,r:.0007,f:-1,n:0};function beadStep(dt,arc){if(!arc){BD.f=-1;BD.t=0;return}
+ if(BD.f>=0){BD.f+=dt/.018;if(BD.f>=1){BD.f=-1;BD.t=0;const k=1+.6*H.lng+.5*H.ch;BD.T=(.030+.030*Math.random())*k;BD.r=(.00055+.00035*Math.random())*(1+.5*H.lng+.3*H.ch)}return}
+ BD.t+=dt;if(BD.t>=BD.T){BD.f=0;BD.n++;fl=Math.min(fl,.55);flT=Math.max(flT,.016)}/* as it bridges across, the arc dims for an instant */}
 let DR=null;const DP={v:0,t:9,n:0};function dropStep(dt,G,arc){const r=RR()||{};if(!DR){DR=new T.Mesh(new T.SphereGeometry(1,14,12),new T.ShaderMaterial({uniforms:{uHt:{value:1}},vertexShader:'varying vec3 n;void main(){n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float uHt;varying vec3 n;void main(){float f=.45+.55*abs(normalize(n).z);gl_FragColor=vec4(vec3(3.4,1.25,.36)*f*f*uHt+vec3(2.2,1.9,1.5)*pow(f,9.)*uHt,1.);}',depthTest:false}));DR.renderOrder=7.5;DR.visible=false;DR.frustumCulled=false;HS.add(DR)}
  const big=wpN()?1:1.4;if((r.drips||0)>DP.n){DP.t=0;DP.v=0;burst(10,.6);window.ARCSND&&ARCSND.splat()}DP.n=r.drips||0;
  if(DP.t<.7){DP.t+=dt;DP.v+=9.8*dt;DR.position.y-=DP.v*dt;DR.material.uniforms.uHt.value=Math.max(.1,1-DP.t*1.2);DR.scale.set(.0017*big,.0026*big,.0017*big);DR.visible=true}
@@ -158,12 +167,12 @@ function step(dt){if(!built){if(!W()||!W().BEAD.length)return;build();try{R.comp
  shell();const w=W(),G=w.G,arc=w.arcOn();layers(w);const n=Math.round(clamp(G.u,0,1)*w.N),k=Math.exp(-dt/K.glow*1.6);
  for(let i=0;i<NS*2;i++){const p=HD[i*4+2];HD[i*4]*=p>.05?Math.pow(k,1+1.1*p):p<-.05?Math.pow(k,1+.4*p):k}/* a skinny bead goes cold right behind you, a heaped one stays red */
  if(arc&&G.side){const o=(G.side-1)*NS,rr_=RR()?(RR().rope||0)-(RR().wet||0):0;for(let i=Math.max(0,n-2);i<=Math.min(w.N,n);i++)HD[(o+i)*4]=1,HD[(o+i)*4+1]=1,HD[(o+i)*4+2]=rr_}
- arcT=arc?arcT+dt:0;hand(dt,G,arc);dropStep(dt,G,arc);hPh=arc?Math.min(1,hPh+dt*4):hPh*Math.exp(-dt/(K.glow*.5));HT.needsUpdate=true;
+ arcT=arc?arcT+dt:0;hand(dt,G,arc);dropStep(dt,G,arc);beadStep(dt,arc);hPh=arc?Math.min(1,hPh+dt*4):hPh*Math.exp(-dt/(K.glow*.5));HT.needsUpdate=true;
  // the arc's flicker: a fast shiver, with now and then a drop of metal crossing and dimming it
  flT-=dt;if(flT<=0){flT=.03+Math.random()*.09;fl=Math.random()<.14+.5*H.ch?.4+Math.random()*.2-.28*H.ch:.85+Math.random()*.3}
  last+=dt;
  for(let i=0;i<SN;i++){const s=SPK[i];if(s.l>=s.m){SS[i*2]=SS[i*2+1]=0;continue}s.l+=dt;s.v.y-=9.8*dt;s.p.addScaledVector(s.v,dt);const j=i*6,tl=Math.min(s.l,.007);SP[j]=s.p.x;SP[j+1]=s.p.y;SP[j+2]=s.p.z;SP[j+3]=s.p.x-s.v.x*tl;SP[j+4]=s.p.y-s.v.y*tl;SP[j+5]=s.p.z-s.v.z*tl;SS[i*2]=Math.max(0,1-s.l/s.m);SS[i*2+1]=SS[i*2]*.25}
- if(arc){frame(G);let q=dt*(window.LOW_GFX?12:18)*(1+5*Math.exp(-arcT*5))*(1+2.6*H.lng);while(q>0){if(Math.random()<q){const s=SPK[spi=(spi+1)%SN];s.p.copy(_a);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(1.5).addScaledVector(_n,.8).normalize().multiplyScalar(.25+Math.random()*1.3);s.l=0;s.m=.12+Math.random()*.45}q--}}
+ if(arc){frame(G);let q=dt*(window.LOW_GFX?12:18)*(1+5*Math.exp(-arcT*5))*(1+2.6*H.lng)*(wpN()?.15+.85*clamp(((H.bk||1)-.22)/1.,0,1):1);/* on the root the sparks go inside with the fire */while(q>0){if(Math.random()<q){const s=SPK[spi=(spi+1)%SN];s.p.copy(_a);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(1.5).addScaledVector(_n,.8).normalize().multiplyScalar(.25+Math.random()*1.3);s.l=0;s.m=.12+Math.random()*.45}q--}}
  M.spk.geometry.attributes.position.needsUpdate=M.spk.geometry.attributes.aS.needsUpdate=true}
 // where the arc is: _a the tip down in the joint, _n out of the pipe, _tv the way you're travelling
 function frame(G){const w=W(),ph=w.phAt(G.side||1,G.u);_n.set(Math.sin(ph),Math.cos(ph),0);_tv.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(G.side===2?-1:1);w.toWD(_n);w.toWD(_tv);
@@ -173,7 +182,7 @@ const hk=()=>window.__W&&__W.hood?__W.hood():0,on=()=>!!(built&&hk()>.85);
 const _m=new T.Matrix4(),_q=new T.Vector4(),_bg=new T.Color();
 function draw(t){const w=W(),G=w.G,arc=w.arcOn(),P=innerWidth/innerHeight<1;frame(G);U.uT.value=last;U.uLift.value=K.lift;
  const I=arc?fl*(.86+.2*Math.sin(last*4.3)+.08*Math.sin(last*11.))*(1+1.8*Math.exp(-arcT*7))*(arcT<.45&&Math.sin(arcT*61)>.75?.3:1)*(1-.45*H.ch)*(1+.9*H.lng):0;U.uPx.value=H.px;U.uBal.value=H.bal;{const r=RR()||{};U.uRun.value=r.ahead||0;U.uSag.value=r.sag||0}U.uCh.value=H.ch;U.uRH.value=H.rh;/* it flares and spits as it catches */U.uI.value=I;U.uFl.value=arc?.62+.3*Math.sin(last*13.+2.*Math.sin(last*5.1))*Math.sin(last*7.7)+.25*fl:0;U.uFl.value*=1-.5*H.ch;U.uPh.value=hPh;
- U.uA.value.copy(_a).addScaledVector(_n,.0052);U.uTv.value.copy(_tv);U.uE.value.copy(cam.position);
+ U.uA.value.copy(_a).addScaledVector(_n,.0052);U.uPL.value.copy(_a).addScaledVector(_tv,-.006).addScaledVector(_n,-.001);U.uTv.value.copy(_tv);U.uE.value.copy(cam.position);
  // the flame goes up; where up is into the pipe it spills out round it, and it always trails back over the bead a little
  _u.copy(Y);const dn=_u.dot(_n);if(dn<.15)_u.addScaledVector(_n,.15-dn);_u.multiplyScalar(.75).addScaledVector(_tv,-.95).normalize();U.uF.value.copy(_a).addScaledVector(_u,.02).addScaledVector(_n,.008);
  // the puddle and keyhole lie along the joint
@@ -182,10 +191,13 @@ function draw(t){const w=W(),G=w.G,arc=w.arcOn(),P=innerWidth/innerHeight<1;fram
  for(const i of[0,1]){const b=cur[i]||w.BEAD[i],u=und&&und[i];M.bead[i].geometry=b.g;M.bead[i].visible=b.mesh.visible;M.under[i].visible=!!(u&&u.mesh.visible);if(u)M.under[i].geometry=u.g}M.jf.matrixAutoUpdate=false;M.jf.matrix.copy(w.jf().matrixWorld);M.jf.matrixWorldNeedsUpdate=true;
  // the rod is built from the pipe, not from your eye: straight out of the joint, laid toward the way you're travelling by the angle you're judged
  // on, then leaned to the right of the picture so it never sits over the keyhole (Shad 17 Dec). How much rod is left doesn't change it.
- _x.setFromMatrixColumn(cam.matrixWorld,0);const len=G.rodLen||0,shr=clamp((.17-len)/.11,0,1),cv=_c.copy(cam.position).sub(_a).normalize(),tD=Math.tan(H.drag+.006*Math.sin(last*17.)),sq=_wx.dot(_x);if(H.sd==null||Math.abs(sq)>.15)H.sd=sq<0?-1:1;
- let L=K.lean;while(L<K.leanMax&&clearOf(L,tD,H.sd,cv)<K.clear)L++;{const dl=last-(H.lt||0);H.lt=last;H.ln=H.ln==null||dl>.5?L:H.ln+(L-H.ln)*(1-Math.exp(-dl*6))}/* eases over, by the clock and not by frames drawn */
+ _x.setFromMatrixColumn(cam.matrixWorld,0);const len=G.rodLen||0,shr=clamp((.17-len)/.11,0,1),cv=_cv.copy(cam.position).sub(_a).normalize(),tD=Math.tan(H.drag+.006*Math.sin(last*17.)),sq=_wx.dot(_x);if(H.sd==null||Math.abs(sq)>.15)H.sd=sq<0?-1:1;
+ let L=K.lean;while(L<K.leanMax&&clearOf(L,tD,H.sd,cv)<K.clear)L++;{const dl=last-(H.lt||0);H.lt=last;H.dl=dl;H.ln=H.ln==null||dl>.5?L:H.ln+(L-H.ln)*(1-Math.exp(-dl*6))}/* eases over, by the clock and not by frames drawn */
  const d=_rd.copy(_n).addScaledVector(_tv,tD).addScaledVector(_wx,H.sd*Math.tan(H.ln*Math.PI/180+H.lean)).normalize(),b=Math.min(len,.1),lead=arc||G.ph==='strike'||!!(RR()&&RR().stuck);U.uRL.value=b;for(const r of M.rod)r.visible=lead&&len>.004;
  _b.copy(_a).addScaledVector(_n,(RR()&&RR().stuck?.0002:.0004)+H.up);put(M.rod[0],_b,d,b,.0028);_c.copy(_b).addScaledVector(d,b);if(len-b>.004)put(M.rod[1],_c,d,len-b,.0028);else M.rod[1].visible=false;
+ // the droplet hangs at the edge of the rod's end that you can see past (the end itself faces the pipe), half tucked behind the cup, and drops from there into the puddle
+ {const g=BD.f>=0?1:Math.min(1,BD.t/BD.T),rr_=BD.r*(BD.f>=0?1-.35*BD.f:.35+.65*g*g*(3-2*g)),dc=d.dot(cv),e=_p1.copy(d).addScaledVector(cv,-dc).multiplyScalar(-1);if(e.lengthSq()<1e-8)e.copy(_tv);e.normalize();
+  M.bd.position.copy(_b).addScaledVector(e,.0019*Math.abs(dc)+.6*rr_).addScaledVector(cv,.0006);if(BD.f>=0)M.bd.position.lerp(_a0,BD.f*BD.f);M.bd.scale.set(rr_,rr_*(1+.25*g),rr_);M.bd.quaternion.setFromUnitVectors(Y,e);M.bd.material.uniforms.uHt.value=.85+.3*fl;M.bd.visible=arc&&len>.004}
  ST.visible=lead&&len>.004&&len<.2;if(ST.visible){ST.position.copy(_b).addScaledVector(d,len-.004);_c.copy(_x).addScaledVector(d,-_x.dot(d)).normalize();_m.makeBasis(_c,d,_d.crossVectors(_c,d));ST.quaternion.setFromRotationMatrix(_m)}
  // the picture: the game's camera, magnified about the tip
  const z=(P?K.zoom:K.zoomL)*(1-.22*shr);cam.updateMatrixWorld();_q.set(_a0.x,_a0.y,_a0.z,1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);const nx=_q.x/_q.w,ny=_q.y/_q.w,sx=(6*vn(last*.55,21)+2.2*vn(last*2.1,22))*2./innerWidth,sy=(7*vn(last*.45,23)+2.5*vn(last*1.8,24)+2.*Math.sin(last*1.6))*2./innerHeight;/* your head's never still either */
@@ -194,8 +206,8 @@ function draw(t){const w=W(),G=w.G,arc=w.arcOn(),P=innerWidth/innerHeight<1;fram
  const e=cam.matrixWorld.elements;_x.set(e[0],e[1],e[2]);_b.set(e[4],e[5],e[6]);_d.copy(_a).addScaledVector(_n,.002).addScaledVector(_tv,-.0014);
  const az=.0062*(.9+.2*fl)*(1+.7*H.lng);set(M.arc,_d,_x,_b,az,az);set(M.haze,_d,_x,_b,.046,.046);
  const h=.036*(.95+.10*Math.sin(last*3.1)),vz=_c.set(e[8],e[9],e[10]);_u.addScaledVector(vz,-_u.dot(vz)*.85);const ul=_u.length();_u.multiplyScalar(1/Math.max(.001,ul));const hh=h*clamp(ul*1.15,.55,1);
- _b.crossVectors(_u,vz).normalize();_d.addScaledVector(_u,hh*.95);/* the fire's a tell: burning through right, most of it goes inside. Not through, and it all comes back at you */const bk=wpN()&&rr?1.22-.50*clamp(((rr.kh||1.6)-1.15)/.75,0,1):1;H.bk=(H.bk||1)+(bk-(H.bk||1))*.06;_d.addScaledVector(_u,hh*.95*(H.bk-1));set(M.flame,_d,_b,_u,.019*(.6+.4*H.bk),hh*H.bk);M.flame.material.uniforms.uK.value=.45+.62*H.bk;{const k3=clamp(((rr&&rr.kh||1.6)-1.35)/2.2,0,1)*.8+.22,pu=window.RODPAD?Math.max(0,RODPAD.over||0):0,hb=.0035+.0145*k3*(1+.5*pu)*(.85+.3*Math.sin(last*9.+2*Math.sin(last*4.1)));
-  const bd=M.blow.material.uniforms;_c.copy(_tv).addScaledVector(_n,.35).normalize();_c.addScaledVector(vz2(e),-_c.dot(_z2)).normalize();_x.crossVectors(_c,_z2).normalize();_d.copy(_a).addScaledVector(_tv,.0032+(rr&&rr.kh||1.6)*.0005).addScaledVector(_c,hb*.95);set(M.blow,_d,_x,_c,.0075+.004*k3,hb);bd.uK.value=(.22+.95*k3)*(wpN()?1:0);_x.set(e[0],e[1],e[2])}
+ _b.crossVectors(_u,vz).normalize();_d.addScaledVector(_u,hh*.95);/* the fire's a tell: burning through right, most of it goes inside. Not through, and it all comes back at you */const bk=wpN()&&rr?1.22-1.0*clamp(((rr.kh||1.6)-1.0)/.7,0,1):1;H.bk=(H.bk||1)+(bk-(H.bk||1))*(H.dl>.5?1:1-Math.exp(-H.dl*4));/* a real pipe root run right shows a wisp outside and no more (d8BYcS1mW9Y 4:57 to 6:07) */_d.addScaledVector(_u,hh*.95*(H.bk-1));set(M.flame,_d,_b,_u,.019*(.6+.4*H.bk),hh*H.bk);M.flame.material.uniforms.uK.value=wpN()?.10+.95*H.bk:.45+.62*H.bk;{const k3=clamp(((rr&&rr.kh||1.6)-1.35)/2.2,0,1)*.8+.22,pu=window.RODPAD?Math.max(0,RODPAD.over||0):0,hb=.0035+.0145*k3*(1+.5*pu)*(.85+.3*Math.sin(last*9.+2*Math.sin(last*4.1)));
+  const bd=M.blow.material.uniforms;_c.copy(_tv).addScaledVector(_n,.35).normalize();_c.addScaledVector(vz2(e),-_c.dot(_z2)).normalize();_x.crossVectors(_c,_z2).normalize();_d.copy(_a).addScaledVector(_tv,.0031+(rr&&rr.kh||1.6)*.0019).addScaledVector(_c,hb*.95);set(M.blow,_d,_x,_c,.0045+.0025*k3,hb);bd.uK.value=(.12+.50*k3)*(wpN()?1:0);/* thin, and it starts past the keyhole's front edge (Shad 17 Dec) */_x.set(e[0],e[1],e[2])}
  M.dots.visible=arc;M.dots.material.uniforms.uX.value.set(e[0],e[1],e[2]);M.dots.material.uniforms.uV.value.set(e[4],e[5],e[6]);M.dots.material.uniforms.uPx.value=Math.min(2.2,R.getPixelRatio()*.95);M.arc.visible=M.haze.visible=M.flame.visible=M.blow.visible=arc;
  lens(nx,ny,I)}
 // ---------- the lens: the weld is drawn at its real brightness into RT, its glare spread in two small blurs, then seen through the dark glass
@@ -204,15 +216,9 @@ function lensBuild(){const vs='varying vec2 vU;void main(){vU=uv;gl_Position=vec
  BM=new T.ShaderMaterial({uniforms:{t:{value:null},d:{value:new T.Vector2()}},vertexShader:vs,fragmentShader:`precision highp float;varying vec2 vU;uniform sampler2D t;uniform vec2 d;vec3 g(float i){return min(texture2D(t,vU+d*i).rgb,vec3(9.));}
   void main(){gl_FragColor=vec4(g(0.)*.2270+(g(1.385)+g(-1.385))*.3162+(g(3.231)+g(-3.231))*.0703,1.);}`,depthTest:false,depthWrite:false});
  LM=new T.ShaderMaterial({uniforms:{t:{value:null},b1:{value:null},b2:{value:null},uT:U.uT,uI:U.uI,uTip:{value:new T.Vector2()},uAs:{value:1}},vertexShader:vs,depthTest:false,depthWrite:false,fragmentShader:`precision highp float;varying vec2 vU;uniform sampler2D t,b1,b2;uniform float uT,uI,uAs;uniform vec2 uTip;${NOISE}
-  void main(){vec3 c=texture2D(t,vU).rgb,g1=texture2D(b1,vU).rgb,g2=texture2D(b2,vU).rgb;vec2 fa=(vU-uTip)*vec2(uAs,1.);float fr=length(fa*vec2(1.,.85)),fo=smoothstep(.045,.20,fr+.012*sin(uT*.7));vec3 so=mix(g1,g2,smoothstep(.22,.60,fr)*.35);c=mix(c,so,fo*.92);c+=g1*.11+g2*vec3(.020,.029,.026);
-   vec2 a=vec2(uAs,1.),q=(vU-uTip)*a;float r=length(q);
-   // what the glass does: a ghost of the arc across from it, and spatter specks that light up when it's near
-   vec2 gq=(vU-(vec2(.5)+(vec2(.5)-uTip)*.55))*a;float gr=length(gq);c+=uI*vec3(.0005,.0012,.0010)*smoothstep(.09,.0,gr);
-   vec2 sp=vU*a*26.,si=floor(sp),sf=fract(sp)-.5;float sh=h1(si),sd=length(sf-(vec2(h1(si+3.),h1(si+7.))-.5)*.6);c+=uI*step(.93,sh)*smoothstep(.10+.07*h1(si+5.),.02,sd)*vec3(.016,.021,.019)*exp(-r*5.);
-   for(int i=0;i<4;i++){float fi=float(i),ph=uT*(.11+.05*fi)+fi*3.7,ep=floor(ph),lf=fract(ph);vec2 o=(vec2(h1(vec2(ep,fi)),h1(vec2(fi,ep+5.)))-.5)*vec2(.95,.75)+vec2(0.,-.06*lf);float bd=length(q-o),br=.035+.04*h1(vec2(ep+2.,fi));c+=uI*vec3(.010,.017,.014)*(smoothstep(br,br*.82,bd)*.7+smoothstep(br*.30,.0,abs(bd-br*.85))*.5)*sin(lf*3.1416)*(.4+h1(vec2(ep,fi+9.)));}
-   float smd=fb(vU*a*vec2(3.,2.2)+5.),scr=smoothstep(.985,1.,1.-abs(fract((vU.x*a.x*.9+vU.y*.35+.02*fb(vU*3.))*9.)-.5))*step(.72,ns(vec2(floor((vU.x*a.x*.9+vU.y*.35)*9.)*7.,vU.y*5.)));c+=(g2*.030+g1*.012)*smd*smd+g2*scr*.035;c*=.90+.18*smd;/* a used lens: smears and fine scratches that catch the arc */
+  void main(){vec3 c=texture2D(t,vU).rgb,g1=texture2D(b1,vU).rgb,g2=texture2D(b2,vU).rgb;c+=g1*.09+g2*vec3(.016,.023,.021);/* a clean lens (Shad 17 Dec): the picture stays sharp to its edges, with only the glare the glass spreads round the arc. No smears, scratches, drifting circles or ghost */
    c*=1.-.35*smoothstep(.35,.95,length((vU-.5)*vec2(1.,1.15))*1.25);
-   c=1.-exp(-c*1.25);c=pow(max(c,0.),vec3(.4545));c=mix(c,c*vec3(.93,1.02,.98),.6);c+=vec3(.005,.008,.007)+(h1(vU*917.+fract(uT*7.)*31.)-.5)*.016;gl_FragColor=vec4(c,1.);}`})}
+   c=1.-exp(-c*1.25);c=pow(max(c,0.),vec3(.4545));c=mix(c,c*vec3(.93,1.02,.98),.6);c+=vec3(.005,.008,.007)+(h1(vU*917.+fract(uT*7.)*31.)-.5)*.008;gl_FragColor=vec4(c,1.);}`})}
 function rt(w,h,o){return new T.WebGLRenderTarget(Math.max(2,w|0),Math.max(2,h|0),Object.assign({type:T.HalfFloatType,depthBuffer:false},o||{}))}
 function pass(m,to){LQ.material=m;R.setRenderTarget(to);R.render(LQ,LC)}
 function lens(nx,ny){R.getDrawingBufferSize(_sz);const pr=R.getPixelRatio(),q=Math.min(1,(window.LOW_GFX?1.5:2)/pr),w=Math.round(_sz.x*q),h=Math.round(_sz.y*q);
@@ -222,7 +228,7 @@ function lens(nx,ny){R.getDrawingBufferSize(_sz);const pr=R.getPixelRatio(),q=Ma
  bl(RT,1.6/w,0,B[0]);bl(B[0],0,1.6/h,B[1]);bl(B[1],4/w,0,B[0]);bl(B[0],0,4/h,B[1]);bl(B[1],16/w,0,B[2]);bl(B[2],0,16/h,B[3]);bl(B[3],26/w,0,B[2]);bl(B[2],0,26/h,B[3]);
  const v=LM.uniforms;v.t.value=RT.texture;v.b1.value=B[1].texture;v.b2.value=B[3].texture;v.uTip.value.set(nx*.5+.5,ny*.5+.5);v.uAs.value=w/h;pass(LM,null);
  R.autoClear=ac;R.toneMapping=tm;R.outputEncoding=oe;R.setClearColor(_bg,ca)}
-const _p1=V(0,0,0),_p2=V(0,0,0);// how far round the picture the rod sits from the way you're travelling (degrees), leaned L degrees: seen from cv, the way to your eye
+const _p1=V(0,0,0),_p2=V(0,0,0),_cv=V(0,0,0);// how far round the picture the rod sits from the way you're travelling (degrees), leaned L degrees: seen from cv, the way to your eye
 function clearOf(L,tD,sd,cv){_p1.copy(_n).addScaledVector(_tv,tD).addScaledVector(_wx,sd*Math.tan(L*Math.PI/180));_p1.addScaledVector(cv,-_p1.dot(cv));_p2.copy(_tv).addScaledVector(cv,-_tv.dot(cv));return Math.acos(clamp(_p1.dot(_p2)/Math.max(1e-6,_p1.length()*_p2.length()),-1,1))*180/Math.PI}
 function put(m,p,d,L,r){m.position.copy(p);m.quaternion.setFromUnitVectors(Y,d);m.scale.set(r,Math.max(1e-4,L),r)}
 function set(m,c,x,y,sx,sy){const u=m.material.uniforms;u.uC.value.copy(c);u.uX.value.copy(x);u.uY.value.copy(y);u.uSz.value.set(sx,sy)}
@@ -316,5 +322,5 @@ if(window.ready)go();else{const st0=PLAY.start;PLAY.start=function(){st0();go()}
 function warm(){if(!built){if(!W()||!W().BEAD.length)return null;build()}if(real)return null;
  {/* one hood picture, everything in it showing: that builds its shaders the way they're really used */const hid=[];HS.traverse(o=>{if(!o.visible){hid.push(o);o.visible=true}});HC.projectionMatrix.copy(cam.projectionMatrix);HC.matrixWorld.copy(cam.matrixWorld);HC.matrixWorldInverse.copy(cam.matrixWorldInverse);
   const fc=[];HS.traverse(o=>{if(o.isMesh&&o.frustumCulled){fc.push(o);o.frustumCulled=false}});try{lens(0,0)}catch(e){console.error('hood warm',e)}for(const o of hid)o.visible=false;for(const o of fc)o.frustumCulled=true}realOn();const out=[];scene.traverse(o=>{if(!o.material||o.name==='hood joint')return;for(let q=o;q;q=q.parent)if(!q.visible&&q.isSkinnedMesh)return;out.push(o)});return{objs:out,done(){try{const ph=cam.position.clone(),q=cam.quaternion.clone();cam.position.set(.75,PY+.45,.35);cam.lookAt(0,PY,0);cam.updateMatrixWorld();if(R.shadowMap)R.shadowMap.needsUpdate=true;R.render(scene,cam);cam.position.copy(ph);cam.quaternion.copy(q);cam.updateMatrixWorld()}catch(e){}realOff()}}}
-window.HOOD={H,warm,draw,on,K,M,step,get real(){return real},get RM(){return RM},get ends(){return ends&&ends.length},get heat(){return HD}};
+window.HOOD={H,BD,warm,draw,on,K,M,step,get real(){return real},get RM(){return RM},get ends(){return ends&&ends.length},get heat(){return HD}};
 })();

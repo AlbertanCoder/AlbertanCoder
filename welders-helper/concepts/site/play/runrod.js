@@ -16,7 +16,7 @@
 // or Journeyman (real tolerances, no meter, no calls: read the puddle).
 (function(){
 const PLAY=window.PLAY,V=(x,y,z)=>new THREE.Vector3(x,y,z);
-const GAP=()=>Math.min(110,innerHeight*.24)/* px: the tip sits this far straight above your thumb. Change it here: play/weld.js rodView keeps the thumb on the screen with it */,PXMM=8/* px of thumb per mm off centre */,OFFMAX=.006,WANDER=.002,TIE=.008/* m */,COLD=6/* s */,REACH=70/* px */;
+const GAP=()=>Math.min(110,innerHeight*.24)/* px: the tip sits this far straight above your thumb. Change it here: play/weld.js rodView keeps the thumb on the screen with it */,PXMM=10.7/* px of thumb per mm off centre: goes with the hood's zoom (HOOD.K.zoom 4) */,OFFMAX=.006,WANDER=.002,TIE=.008/* m */,COLD=6/* s */,REACH=70/* px */;
 const KHB=4.6/* mm: the keyhole lets go */,KHW=3.05/* and this is where it's plainly opening up */;
 const RR={tr:[],jab:false,endRod:false,warm:1,run:0,bot6:0,ahead:0,pace:1,rope:0,wet:0/* travel speed: 1 right, and how ropey or heaped the puddle's gone */,sag:0,drips:0,told:{},lag:0,bal:0,lng:0,climb:false,stk:0,chill:0,stuck:null,snapped:null,sticks:0,kh:null,danger:0,saves:0,opened:false,settled:false,setT:0,pid:null,down:false,tx:0,ty:0,downT:0,k:1,v:0,off:0,hot:0,cold:0,wan:0,said:{},line:[],liftT:0,bot:null,b:{t:0,u:0,lifted:false},nagT:3,lastU:0};
 let W=null,G=null,PUD=null,KEY=null,meter=null,mk=null,ring=null,lane=null,built=false;

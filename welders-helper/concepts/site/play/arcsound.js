@@ -35,8 +35,8 @@ function roar(d,sr,r){let a=0,b=0,c=0,m=0,k=0;for(let i=0;i<d.length;i++){const 
 // a big puddle boiling over itself: fat bubbles, each one's note sliding up as it closes, with a wet edge. Kept above 200 Hz so a phone's speaker has it
 function gurgle(d,sr,r){const N=d.length;let p=0;while(p<N){p+=(.018-Math.log(1-r()*.999)*.055)*sr|0;if(p>=N)break;const f0=210+r()*r()*430,up=.5+r()*.9,n=(.035+r()*.06)*sr|0,a=.35+r()*.9;let ph=0,l=0;
   for(let i=0;i<n;i++){const t=i/n,e=Math.min(1,i/(sr*.003))*Math.pow(1-t,1.6);ph+=6.2832*f0*(1+up*t*t)/sr;l+=((r()*2-1)-l)*.16;d[(p+i)%N]+=a*e*(Math.sin(ph)+.28*Math.sin(2*ph)+1.1*l)}}norm(d,.12);return d}
-// the pipe: the rings across a 12 inch pipe (about 620, 1030 and 1300 Hz) and the sound running to the open ends and back. Short and dark: it's a tube, not a church
-function pipe(d,sr,r){const M=[[620,.07,1],[655,.06,.5],[1030,.05,.45],[1295,.04,.3],[410,.07,.6]];let l=0;for(let i=0;i<d.length;i++){const t=i/sr;let v=0;for(const m of M)v+=m[2]*Math.exp(-t/m[1])*Math.sin(6.283*m[0]*t);l+=((r()*2-1)-l)*.4;d[i]=v*.35+l*Math.exp(-t/.045)*.9}
+// the pipe: the rings across THIS pipe, 8 inch (about 970, 1610 and 2030 Hz: a 12 inch rings at 620, 1030 and 1300, and the notes go up as the pipe gets smaller), and the sound running to the open ends and back. Short and dark: it's a tube, not a church
+function pipe(d,sr,r){const M=[[970,.058,1],[1025,.05,.5],[1610,.042,.45],[2030,.034,.3],[640,.058,.6]];let l=0;for(let i=0;i<d.length;i++){const t=i/sr;let v=0;for(const m of M)v+=m[2]*Math.exp(-t/m[1])*Math.sin(6.283*m[0]*t);l+=((r()*2-1)-l)*.4;d[i]=v*.35+l*Math.exp(-t/.045)*.9}
  for(const[t,g]of[[.035,.45],[.071,.3],[.106,.16]]){const o=t*sr|0;for(let i=d.length-1;i>=o;i--)d[i]+=d[i-o]*g*.5}for(let i=0;i<d.length;i++)d[i]*=1-i/d.length;let s=0;for(const v of d)s+=v*v;s=1/Math.sqrt(s);for(let i=0;i<d.length;i++)d[i]*=s;return d}
 const SEED={tight:21,push:33,lng:47,cold:59},LEN={tight:7.3,push:5.9,lng:5.1,cold:6.7};let BK=null;
 // made once per sample rate, a piece at a time (bank(sr,true) does the next piece only), so a phone never hitches making it
