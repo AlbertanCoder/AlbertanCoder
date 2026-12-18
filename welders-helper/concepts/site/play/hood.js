@@ -11,7 +11,7 @@
 (function(){
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const WT=.00635,LAND=.0016,GAP=.0016,TB=Math.tan(Math.PI/6),HW=GAP/2+(WT-LAND)*TB;// the joint: 1/4" wall, 1/16 land, 1/16 gap, 30 degree bevels
-const K={zoom:4/* times, upright */,zoomL:4.6/* a phone on its side, or a PC: the weld fills a wide screen about the way it fills a tall one */,lift:1/* how far the steel near the arc is brought up for a phone: 0 a real lens */,glow:2.8/* s for the bead to lose most of its red */,lean:28/* degrees the rod leans to the right of the picture, off the keyhole */,leanMax:46,clear:68/* degrees round the picture the rod has to sit from the way you're travelling */};
+const K={zoom:4/* times, upright */,zoomL:4.6/* a phone on its side, or a PC: the weld fills a wide screen about the way it fills a tall one */,lift:1/* how far the steel near the arc is brought up for a phone: 0 a real lens */,glow:2.1/* s for the bead to lose most of its red */,lean:28/* degrees the rod leans to the right of the picture, off the keyhole */,leanMax:46,clear:68/* degrees round the picture the rod has to sit from the way you're travelling */};
 let built=false,HS=null,HC=null,U=null,M={},HT=null,HD=null,NS=0,last=0,fl=1,flT=0;
 const W=()=>window.WELD,RR=()=>window.RUNROD&&RUNROD.RR;
 // ---------- shared shader code
@@ -20,7 +20,7 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 float fb(vec2 p){return ns(p)*.55+ns(p*2.1+7.)*.3+ns(p*4.3+3.)*.15;}`;
 const LIT=`uniform vec3 uA,uF,uE;uniform float uI,uFl,uLift;
 // the arc lights a centimetre or so hard and then drops to nothing; uLift keeps a trace of the joint ahead for a phone
-float fall(float d2){return uI*(5.*pow(2.4e-5/(d2+2.4e-5),1.9)+uLift*.34*pow(3.2e-4/(d2+3.2e-4),1.3));}/* a real pipe root (research/four_passes_study.md): both bevels lit grey a couple of centimetres out */
+float fall(float d2){return uI*(5.*pow(2.4e-5/(d2+2.4e-5),1.9)+uLift*.85*pow(3.4e-4/(d2+3.4e-4),1.35));}/* a real pipe root (research/four_passes_study.md): both bevels lit grey a couple of centimetres out */
 vec3 lit(vec3 P,vec3 N,vec3 base,float gloss){vec3 L=uA-P;float d2=dot(L,L);L/=sqrt(d2);vec3 E=normalize(uE-P);
  float f=fall(d2),nl=max(0.,dot(N,L))*.9+.1,s=pow(max(0.,dot(N,normalize(L+E))),24.)*gloss;
  vec3 c=vec3(.80,1.,.98)*f*(base*nl+s);
@@ -52,7 +52,7 @@ function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpda
   vec3 c=lit(vP,N,b*mix(.50,.62,bev),mix(mix(.03,.22,bev)*(.4+1.2*sc),.7,bb));
   // the corners catch the light further out than the faces: the bevel's top edge, and the hairline down each side of the gap
   float wob=(ns(vec2(vU.x*1400.,vU.y>0.?1.:9.))-.5)*.00016,ed=smoothstep(.00022,.00004,abs(z-${HW.toFixed(5)}+wob))*.5+smoothstep(.00020,.00003,abs(z-${(GAP/2).toFixed(5)}+wob*.6));
-  vec3 L=uA-vP;float d2=dot(L,L);c+=vec3(.85,.95,.9)*ed*uI*(.8*pow(5.e-5/(d2+5.e-5),1.7)+uLift*.030*step(z,.0015)*pow(6.e-4/(d2+6.e-4),1.6))*smoothstep(.25,.85,ns(vec2(vU.x*420.,z*9000.)))*1.3;
+  vec3 L=uA-vP;float d2=dot(L,L);c+=vec3(.85,.95,.9)*ed*uI*(.8*pow(5.e-5/(d2+5.e-5),1.7)+uLift*.060*step(z,.0015)*pow(6.e-4/(d2+6.e-4),1.6))*smoothstep(.25,.85,ns(vec2(vU.x*420.,z*9000.)))*1.3;
   gl_FragColor=vec4(c,1.);}`,{side:T.DoubleSide}));jf.add(M.steel);
  // the bead: the game's own ribbons (their shape is the weld you ran), with ripples, dark glassy slag along the toes, and their heat
  // M.bead is the pass you're on, M.under the cold one below it (uUn 1: no heat, brushed, and it runs on ahead of the rod)
@@ -74,16 +74,16 @@ function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpda
   void main(){vec2 p=(vU-.5)*vec2(16.,40.);p.x-=uPx*smoothstep(-12.,2.,p.y);p.y-=uRun*2.6*smoothstep(-9.,1.,p.y);p.x*=1.-.18*uSag*(1.+.4*sin(uT*17.));float y=p.y<0.?p.y/uPw:p.y,x=p.x,k=uKH*1000.,y0=3.1+k*.8,nk=smoothstep(.9,.3,k);
    float n1=fb(vec2(x*.9,y*.5+uT*2.3)),n2=fb(vec2(x*1.4+5.,y*.9+uT*3.1));
    float back=smoothstep(-13.,mix(-4.,-9.,smoothstep(0.,.3,uI)),y+(n1-.5)*2.),w=4.55*uPw*mix(1.,.84,1.-nk)*sqrt(clamp(1.-pow(clamp((-1.6-y)/(y<-1.6?11.5:99.),0.,1.),2.4),0.,1.))+(fb(vec2(y*.42+uT*.4,x>0.?3.:21.))-.5)*.5-.9*uCh;w=mix(w,k*.80+.1,smoothstep(y0-k*1.1-1.4,y0+k*.50,y)*(1.-nk));float ft=clamp((y+1.8)/(5.4+3.*max(0.,uPw-1.)),0.,1.);w*=mix(1.,sqrt(1.-ft*ft),nk);/* over the root there's no keyhole: the front of the puddle is round */
-   w*=1.+.42*uBal*sign(x)*smoothstep(0.,1.2,abs(x));vec2 hp=vec2((x-uBal*k*.75)*(1.-.22*uBal*sign(x)),(y-y0)*.92-uBal*x*.28);float ka=atan(hp.x,hp.y),kd=length(hp*vec2(1.+.10*sin(uT*1.3),hp.y>0.?.86:1.06))+k*(.12*sin(ka*2.+uT*1.1+1.)+.07*sin(ka*3.-uT*1.7)+.16*(ns(vec2(ka*1.6+9.,uT*1.6))-.5));
+   w*=1.+.42*uBal*sign(x)*smoothstep(0.,1.2,abs(x));vec2 hp=vec2((x-uBal*k*.75)*(1.-.22*uBal*sign(x)),(y-y0)*.92-uBal*x*.28);float ka=atan(hp.x,hp.y),kd=length(hp*vec2(1.+.10*sin(uT*1.3),hp.y>0.?.86:1.06))+k*(.07*sin(ka*2.+uT*1.1+1.)+.04*sin(ka*3.-uT*1.7)+.08*(ns(vec2(ka*1.6+9.,uT*1.6))-.5));
    float px=max(fwidth(x),.03),body=smoothstep(px,-px,abs(x)-w)*smoothstep(px,-px,y-(y0+k*.42+2.*nk)),hole=smoothstep(px,-px,kd-k);
    float rim=smoothstep(.42,.02,abs(kd-k-.06))*smoothstep(y0+k*.30,y0-k*.55,y)*(.55+.45*smoothstep(.15,.9,abs(x)/k));rim=max(rim,(.25+.9*ns(vec2(ka*2.3+1.,uT*1.9)))*smoothstep(.40,.02,abs(kd-k-.08))*smoothstep(y0-k*.25,y0+k*.5,y)*smoothstep(.30,.85,abs(x)/k));/* and a thinner one round its front edge, so the whole hole reads */
    float a=max(body,max(hole*.97,rim*.9*smoothstep(1.2,.4,kd-k)))*back;a*=smoothstep(.015,.06,uI+uPh);if(a<.01)discard;
-   float yb=y-.20*x*x+(n1-.5)*1.5+.5*sin(uT*2.1),wb=1.1*(1.-nk),wz=smoothstep(-7.6+wb,-5.9+wb,yb),e=abs(x)/max(w,.1);
+   float yb=y-.20*x*x+(n1-.5)*(1.5-1.15*(1.-nk))+.5*sin(uT*2.1),wb=1.1*(1.-nk),wz=smoothstep(-7.6+wb,-5.9+wb,yb),e=abs(x)/max(w,.1);
    vec3 c=hot(uPh*mix(.50,.72,smoothstep(-12.,1.,y))*(1.-.45*smoothstep(.50,.64,fb(vec2(x*.7+11.,y*.5)))*(1.-smoothstep(.1,.4,uI))))*(.8+.9*(n2-.5))*(1.-.45*e*e);
    c+=uI*mix(vec3(0.),vec3(5.6,6.6,6.2)*(.95+.35*n2),wz)*(1.-.3*smoothstep(.75,1.,e))*(1.-.62*smoothstep(.2,.9,-uBal*x/max(w,.1)));
-   c+=uI*mix(vec3(1.5,.5,.2)*n2,vec3(1.9,.62,.12)*(.7+.3*n2),1.-nk)*smoothstep(-10.,-5.,y)*(1.-wz);/* on the root: the orange horseshoe at the front of the bead, right behind the white */float isl=smoothstep(.56,.70,fb(vec2(x*.8+3.,y*.42+uT*.9)+n1*.6))*smoothstep(1.,-3.5,y);c*=1.-.45*isl*(1.-wz*.7);c+=uI*vec3(2.4,1.9,1.5)*(.25+.75*nk)*smoothstep(.20,.04,abs(yb+9.1+.5*(ns(vec2(x*1.3,uT*.6))-.5)))*smoothstep(.30,.65,ns(vec2(x*.9+uT*.3,2.)));/* the bright hairline round the back where the slag starts *//* slag islands riding back on it */
+   c+=uI*mix(vec3(1.5,.5,.2)*n2,vec3(2.6,1.05,.20)*(.7+.3*n2),1.-nk)*smoothstep(-10.,-5.,y)*(1.-wz);/* on the root: the orange horseshoe at the front of the bead, right behind the white */float isl=smoothstep(.56,.70,fb(vec2(x*.8+3.,y*.42+uT*.9)+n1*.6))*smoothstep(1.,-3.5,y);c*=1.-.45*isl*(1.-wz*.7);c+=uI*vec3(2.4,1.9,1.5)*(.25+.75*nk)*smoothstep(.20,.04,abs(yb+9.1+.5*(ns(vec2(x*1.3,uT*.6))-.5)))*smoothstep(.30,.65,ns(vec2(x*.9+uT*.3,2.)));/* the bright hairline round the back where the slag starts *//* slag islands riding back on it */
    c*=smoothstep(.1,.9,body);c+=rim*(1.-hole)*(.35+1.1*ns(vec2(ka*1.9+4.,uT*2.6)))*(mix(vec3(6.,5.4,4.2),vec3(5.2,2.5,.7),smoothstep(y0-k*.35,y0+k*.45,y))*uI+vec3(2.6,1.25,.95)*uPh*(1.-uI)*smoothstep(.2,.95,abs(x)/k));
-   float fi=fb(vec2(x*.32+uT*.7,y*.22+uT*3.4));vec3 in_=uI*(vec3(.55,.15,.03)*smoothstep(.42,.80,fi)+vec3(1.1,.5,.16)*smoothstep(.62,.9,fi))*smoothstep(k*1.15,k*.2,kd)*(.35+.65*smoothstep(1.4,2.6,k));
+   float fi=fb(vec2(x*.32+uT*.7,y*.22+uT*3.4));vec3 in_=uI*vec3(1.25,.40,.07)*(.72+.5*(fi-.5))*pow(smoothstep(k*1.25,k*.05,length(hp+vec2(0.,k*.62))),1.6)*(.35+.65*smoothstep(1.4,2.6,k));/* a real hole: black at the front, with the fire inside the pipe glowing up through it on the arc's side. The old mottled brown fill read as a lump sitting on the joint */
    c=mix(c,in_,hole);gl_FragColor=vec4(c*a,a);}`,Object.assign({side:T.DoubleSide,depthTest:false},PRE)));M.pud.renderOrder=2;HS.add(M.pud);
  // the rod: a dark bar, its flux burnt back to a glowing cup at the tip
  const rg=new T.CylinderGeometry(1,1,1,20,40,true);rg.translate(0,.5,0);{const q=rg.attributes.position,nz=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v)};
@@ -227,7 +227,7 @@ function lensBuild(){const vs='varying vec2 vU;void main(){vU=uv;gl_Position=vec
  BM=new T.ShaderMaterial({uniforms:{t:{value:null},d:{value:new T.Vector2()}},vertexShader:vs,fragmentShader:`precision highp float;varying vec2 vU;uniform sampler2D t;uniform vec2 d;vec3 g(float i){return min(texture2D(t,vU+d*i).rgb,vec3(9.));}
   void main(){gl_FragColor=vec4(g(0.)*.2270+(g(1.385)+g(-1.385))*.3162+(g(3.231)+g(-3.231))*.0703,1.);}`,depthTest:false,depthWrite:false});
  LM=new T.ShaderMaterial({uniforms:{t:{value:null},b1:{value:null},b2:{value:null},uT:U.uT,uI:U.uI,uTip:{value:new T.Vector2()},uAs:{value:1}},vertexShader:vs,depthTest:false,depthWrite:false,fragmentShader:`precision highp float;varying vec2 vU;uniform sampler2D t,b1,b2;uniform float uT,uI,uAs;uniform vec2 uTip;${NOISE}
-  void main(){vec3 c=texture2D(t,vU).rgb,g1=texture2D(b1,vU).rgb,g2=texture2D(b2,vU).rgb;c+=g1*.09+g2*vec3(.016,.023,.021);/* a clean lens (Shad 17 Dec): the picture stays sharp to its edges, with only the glare the glass spreads round the arc. No smears, scratches, drifting circles or ghost */
+  void main(){vec3 c=texture2D(t,vU).rgb,g1=texture2D(b1,vU).rgb,g2=texture2D(b2,vU).rgb;c+=g1*.09+g2*vec3(.020,.031,.032);/* a clean lens (Shad 17 Dec): the picture stays sharp to its edges, with only the glare the glass spreads round the arc. No smears, scratches, drifting circles or ghost */
    c*=1.-.35*smoothstep(.35,.95,length((vU-.5)*vec2(1.,1.15))*1.25);
    c=1.-exp(-c*1.25);c=pow(max(c,0.),vec3(.4545));c=mix(c,c*vec3(.93,1.02,.98),.6);c+=vec3(.005,.008,.007)+(h1(vU*917.+fract(uT*7.)*31.)-.5)*.008;gl_FragColor=vec4(c,1.);}`})}
 function rt(w,h,o){return new T.WebGLRenderTarget(Math.max(2,w|0),Math.max(2,h|0),Object.assign({type:T.HalfFloatType,depthBuffer:false},o||{}))}
