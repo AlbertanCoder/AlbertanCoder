@@ -95,17 +95,17 @@ function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpda
    c*=smoothstep(.1,.9,body);float rn=.55+.8*ns(vec2(abs(ka)*2.4+4.,uT*2.6));c+=rim*(1.-hole)*rn*(mix(vec3(6.,5.6,4.6),vec3(5.2,2.6,.75),smoothstep(y0-k*.6,y0+k*.4,y))*uI+vec3(2.3,.95,.28)*uPh*uPh*(1.-uI));/* white-hot on the arc's side, yellow toward the front. With the arc out it cools yellow to orange to red, never white */
    c+=rf*(1.-hole)*rn*vec3(2.6,.85,.16)*(uI+.6*uPh)*smoothstep(y0+k*1.3,y0,y);
    float fi=fb(vec2(x*.45+uT*.9,y*.3+uT*3.4)),fd=smoothstep(y0+k*.2,y0-k*.9,y+(fi-.5)*k*.8);vec3 in_=uI*vec3(1.5,.42,.06)*fd*fd*(.05+1.4*fi*fi*fi)*(.35+.65*smoothstep(1.4,2.6,k));/* near black: the inside of the pipe, with the fire in there showing only as a ragged flicker at the back, by the arc (a smooth light-to-dark fill shaded it like a ball) *//* seen through the hood at its real size the old round glow shaded the hole like a marble (18 Dec): the fire inside is a flicker that is bright on the arc's side and gone to black by the front edge *//* a real hole: black at the front, with the fire inside the pipe glowing up through it on the arc's side. The old mottled brown fill read as a lump sitting on the joint */
-   if(lq>.5){float lm=(1.-wz)*smoothstep(-12.,-5.5,y)*smoothstep(1.,.55,e)*smoothstep(.1,.9,body),fz=smoothstep(le+2.4,le+.15,ld)*(1.-wz)*smoothstep(.1,.9,body);
+   if(lq>.5){float kI=min(uI,1.5),lm=(1.-wz)*smoothstep(-12.,-5.5,y)*smoothstep(1.,.55,e)*smoothstep(.1,.9,body),fz=smoothstep(le+2.4,le+.15,ld)*(1.-wz)*smoothstep(.1,.9,body);
      float fq=y+uT*5.5+.8*sin(x*.9+uT*2.3),is2=smoothstep(.55,.68,fb(vec2(x*1.8+.6*sin(fq*.4)+3.,fq*.6))+.15*(n1-.5));
-     c=mix(c,uI*vec3(2.1,1.6,1.0)*(.75+.5*n2)*(1.-.6*is2),.85*lm);/* the pool behind the arc is bright yellow-white liquid with slag streaks riding back fast and swirling (orange marble read as stone) */
+     c=mix(c,uPh*1.15*vec3(2.1,1.6,1.0)*(.75+.5*n2)*(1.-.6*is2),.85*lm);/* the pool glows steadily by its own heat (uPh); only its shine follows the arc's flicker, capped (kI): times the raw flicker the whole pool strobed *//* the pool behind the arc is bright yellow-white liquid with slag streaks riding back fast and swirling (orange marble read as stone) */
      vec2 gq=vec2(x,y+uT*2.4)/.55,gi=floor(gq);float gh=fract(sin(dot(gi,vec2(41.3,289.1)))*43758.55),gt=pow(max(0.,sin(uT*(14.+gh*22.)+gh*40.)),14.)*step(.55,gh)*smoothstep(.42,.1,length(fract(gq)-.5));
-     c+=uI*max(lm,fz)*vec3(4.,3.8,3.6)*gt;/* the molten skin glitters: tiny points catching the arc, twinkling as it flows back */
+     c+=kI*max(lm,fz)*vec3(4.,3.8,3.6)*gt;/* the molten skin glitters: tiny points catching the arc, twinkling as it flows back */
      float rp=.5+.5*sin(ld*4.6-uT*21.+3.*fb(ldv*.95+vec2(uT*2.5,1.))),gl=pow(max(0.,sin(ld*2.6-uT*15.+4.*fb(vec2(x*.5,y*.35+uT*1.2)))),9.)*(.3+.9*ns(vec2(x*1.3+uT*.7,y*.8-uT*2.)));
-     float yf=y0+2.+1.1*(ns(vec2(x*.9,uT*9.))-.5)+.35*sin(x*2.3+uT*14.),fe=smoothstep(1.3,.1,yf-y)*smoothstep(.3,1.5,y-.9);c=mix(c,uI*vec3(2.3,1.75,2.5)*(.45+.9*rp*rp),fe*.85);/* the front edge: scalloped, churning, a lilac rim of ripples where the white ends (the real hot pass, frame by frame) */
-     c+=uI*fz*vec3(3.3,2.7,3.4)*(.25+.95*rp*rp*rp)*(.6+.6*ns(ldv*2.5+vec2(uT*9.,5.)));
+     float yf=y0+2.+1.1*(ns(vec2(x*.9,uT*9.))-.5)+.35*sin(x*2.3+uT*14.),fe=smoothstep(1.3,.1,yf-y)*smoothstep(.3,1.5,y-.9);c=mix(c,kI*vec3(2.3,1.75,2.5)*(.45+.9*rp*rp),fe*.85);/* the front edge: scalloped, churning, a lilac rim of ripples where the white ends (the real hot pass, frame by frame) */
+     c+=kI*fz*vec3(3.3,2.7,3.4)*(.25+.95*rp*rp*rp)*(.6+.6*ns(ldv*2.5+vec2(uT*9.,5.)));
      vec2 bq=vec2(x,y+uT*2.4)/2.,bi=floor(bq),bf=fract(bq)-.5;float bh=fract(sin(dot(bi,vec2(127.1,311.7)))*43758.55),bt=fract(uT*(1.6+bh*2.)+bh*5.),bd=length(bf-(vec2(fract(bh*13.),fract(bh*29.))-.5)*.4),
        bub=step(.45,bh)*smoothstep(br_(bt),br_(bt)*.3,bd)*bt*smoothstep(1.,.8,bt);
-     c+=uI*max(lm,fz)*vec3(4.2,3.8,3.6)*max(gl*.8,bub);
+     c+=kI*max(lm,fz)*vec3(4.2,3.8,3.6)*max(gl*.8,bub);
      {float cp=uWm,tb=cp>.5?4.6:uWv>.5?9.5:6.8,tl=clamp((y+tb)/(tb-2.5),0.,1.),et=abs(x)/max(w*sqrt(tl),.05),tm=smoothstep(1.,.78,et)*smoothstep(-tb-.1,-tb+1.1,y)*(1.-wz)*(cp>.5?smoothstep(le+1.6,le+.2,ld):1.),
        sk=smoothstep(.64,.74,fb(vec2(x*1.6+7.,(y+uT*3.2)*1.2)))*smoothstep(-2.5,-6.5,y);
        c=mix(c,uI*vec3(3.3,3.5,3.2)*(.85+.3*n2)*(1.-.75*sk),tm*smoothstep(.1,.9,body));
