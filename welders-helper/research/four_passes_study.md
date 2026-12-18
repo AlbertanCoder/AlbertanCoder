@@ -244,3 +244,28 @@ Sheet (not in git): `concepts/site/out/study/real_8in_root_from_outside.jpg`.
 ### Dripping
 
 Shad picked: sag first, a rare small drip. The pool now leaves its slumped metal behind as it travels, where it freezes into the bead as a sag (about 1.7 seconds, a guess). Too hot underneath, it bulges and holds. Only the hottest pool, held there, lets a 4 mm drop go, seconds apart. `node tests/check_puddle.js`.
+
+## The size of the arc's white, frame by frame (18 Dec 2026)
+
+Shad, on a big puffy arc built from a handful of stills: "It can vary in size, study and watch real 6010/8010 welding arcs more closely and carefully." So the white was measured on every frame of real through-the-lens footage (30 pictures a second), not judged from a few stills.
+
+What was measured: on each frame, the patch that is blown out to white. Its area, how stretched it is, and how much one frame's size has to do with the next.
+
+| Footage | Frames | White is there | Size, smallest 5% to biggest 5% | Stretch | Same size next frame? |
+|---|---|---|---|---|---|
+| 5 mm cellulose rod, fill, close up (`xKtuxoLA1BY` 0:54 to 1:34) | 1200 | 97% of frames | 1 to 5.8 times | 1.9 to 1 | barely (0.32) |
+| 8010 fill, 8 inch pipe, further back (`FyM4wm0cdQM` 18:45 on) | 1800 | 96% | 1 to 3.0 times | not usable (a watermark is in the count) | barely (0.34) |
+| 8010 cap, same joint (21:40 on) | 1800 | 95% | 1 to 3.0 times | not usable | barely (0.33) |
+
+Beside the rod (close-up footage, where the rod is about 50 pixels wide): the white is about one rod-width long on a middling frame, about a third of a rod-width on a small one and nearly two rod-widths on a big one.
+
+What that means, in plain words:
+- **It is never the same size twice.** From one picture to the next the white jumps between a spot smaller than the rod and a streak nearly twice its width. A size that holds steady reads as drawn.
+- **It is a tongue, not a ball.** About twice as long as wide, lying along the joint and hugging the end of the rod, with a hard bright edge. Not a soft round puff.
+- **About one frame in twenty-five it is gone** and only the orange fire shows (the same 4 to 5% found for the flicker).
+- **The fire is about nine times the area of the white** on fill and cap, and the blue light on the smoke flashes brighter on the frames where the white is big.
+- **From further back the white is small**, about the width of the rod, so the puddle and the joint are not covered.
+
+A stretch first taken for a 6010 root through the lens (`d8BYcS1mW9Y` from 5:00) turned out to be a grinder shot and was thrown out. **Still missing: a clean through-the-lens 6010 root on pipe**, so the root uses the fill and cap numbers until one is found.
+
+What the game did with it (`play/hood.js`, `M.arc`): the white is sized to about one rod-width long on a middling frame and changes size every frame over the measured range (`szf`), it is stretched along the joint, its edge is harder and less ragged, and `K.arcZ` scales the whole thing. Mistake recorded: the first version copied the biggest close-up frames, where a camera blows the white out, and came out more than two rod-widths across on every frame. Shad: "too big and puffy making it harder to see the puddle".
