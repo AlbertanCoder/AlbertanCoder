@@ -1,6 +1,7 @@
 # A short real-speed clip of the root pass at the top of the pipe, through the hood, for before and after (PLAN.md: "Moving things get a short clip of each").
 #   python tests/clip.py <name> [--old=<commit>] [--secs=10] [--rodlen=0.09]
 # --rodlen starts the clip once the rod has burned down to that many metres (the print on the rod only comes into view on a short rod).
+# --show plays three things one after the other, a third of the clip each: a normal drag, a long arc, the machine a quarter hot (picture only).
 # --old plays the game's play/*.js files as they were at that commit, so the before clip comes from the same cameras as the after.
 # Frames go to concepts/site/out/clips/<name>/ (not saved in git), the clip to reports/before_after/clips/<name>.mp4. No sound: the clip is pictures only.
 import sys, pathlib, threading, functools, http.server, socketserver, time, subprocess
@@ -26,7 +27,10 @@ with sync_playwright() as p:
         j, arc, c, rt = ev("[tick(.05,3,false)&&WELDSIM.cur()||'film',WELD.arcOn()&&!(WELD.G.top>0),Math.abs(WELD.phAt(WELD.G.side||1,WELD.G.u))*6/Math.PI,WELD.G.rodT]")
         if j == "root" and arc and rt > 1.2 and c > .15 and ev("WELD.G.rodLen") < RODLEN: break
     ev("tick(1/60,20,true)&&0"); n = int(SECS * FPS)
-    for i in range(n): ev(f"tick({1/FPS},1,true)&&0"); pg.screenshot(path=str(FR / f"f{i:04d}.jpg"), type="jpeg", quality=92)
+    SHOW = "--show" in sys.argv
+    for i in range(n):
+        if SHOW and i in (n // 3, 2 * n // 3): ev("HOOD.ARC.show=.8;0" if i == n // 3 else "HOOD.ARC.show=0;HOOD.ARC.force=1.25;0")
+        ev(f"tick({1/FPS},1,true)&&0"); pg.screenshot(path=str(FR / f"f{i:04d}.jpg"), type="jpeg", quality=92)
     b.close()
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(FR / "f%04d.jpg"), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", str(OUT / f"{NAME}.mp4")], check=True)
 print(f"{n} frames, {SECS:g} s -> reports/before_after/clips/{NAME}.mp4   page errors: {errs[:2] if errs else 'none'}")

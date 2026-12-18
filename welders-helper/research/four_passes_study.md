@@ -155,3 +155,14 @@ Shad: it has to look like a real welding arc, and the physics have to be the sam
 Guesses for Griff, with no measured source yet: the 22 + 1.6 a mm line (picked so a normal drag lands on the 26 V a 5P+ runs at), how long a short lasts (3 to 7 thousandths of a second, 11 to 20 for a big one), and how far the arc's foot wanders (0.15 mm tight, 0.9 mm long).
 
 Not done yet, and belongs to Stage 2: the heat going into the puddle still comes from the simple amps-against-speed number, not from these volts. Arc blow (the arc pulled sideways by magnetism near the end of a joint) is not in. The sound's crackle is not yet timed to the same drops.
+
+### Smoke, fire, sparks, slag, dripping metal (Shad's list, 17 Dec)
+
+| Thing | Where it stands |
+|---|---|
+| Smoke | Follows the arc model now: more amps burns the flux off faster, so more smoke; a long arc lets more out |
+| Fire | Same. On the root it still goes inside when the keyhole is open, and a long arc brings it back at you |
+| Sparks | Thrown at each relight, more of them hot or on a long arc. Gravity and air drag. They do not bounce off the pipe yet |
+| Long arc | Volts, light, width, wander, drops flying across: done. It does not yet cause porosity through this model (the game has a separate simple rule) |
+| Dripping and sagging metal | Comes from heat over a limit times how far round the pipe you are (`RR.sag` in `play/runrod.js`). A real cause, but a simple rate, not a pool of metal with weight. Stage 2 |
+| Slag | Dark islands riding back on the puddle and a crust on the bead. Drawn, not modelled. Stage 2 and 3 |

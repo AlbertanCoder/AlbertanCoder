@@ -6,6 +6,7 @@
 #   long arc   -> more volts, more light, wider wander, and the drops mostly fly across without bridging
 #   pushed in  -> fewer volts, less light reaching your eye, nearly every drop bridges
 #   more amps  -> more light, in step with the amps
+#   smoke and fire follow the rod's burn-off (the amps), and a long arc lets more of it out in the open
 #   and every dip in the light has a drop bridging behind it. No dice.
 import sys, pathlib, threading, functools, http.server, socketserver, time
 from playwright.sync_api import sync_playwright
@@ -48,6 +49,7 @@ chk(lg["wander"] > 2.5 * n["wander"], "a long arc: the arc's foot wanders much f
 chk(pu["volts"] < n["volts"] - 1 and pu["lit"] < .85 * n["lit"], "pushed in: fewer volts and less light reaching your eye")
 chk(pu["shorts"] >= .9 * pu["drops"], "pushed in: nearly every drop bridges")
 chk(1.12 < up["lit"] / n["lit"] < 1.28 and .72 < dn["lit"] / n["lit"] < .88, "light goes up and down in step with the amps")
+chk(up["gas"] > 1.15 * n["gas"] and dn["gas"] < .87 * n["gas"] and lg["gas"] > 1.5 * n["gas"], "smoke and fire go up and down with the amps, and a long arc lets more out")
 chk(all(r["dipsNoShort"] == 0 for r in T.values()) and n["dips"] > 0, "every dip in the light has a drop bridging behind it")
 chk(not errs, "page errors: " + ("none" if not errs else "; ".join(errs[:2])))
 print("PASS" if not bad else f"FAIL ({bad})"); sys.exit(1 if bad else 0)
