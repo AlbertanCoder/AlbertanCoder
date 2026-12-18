@@ -33,6 +33,7 @@ The rules that matter most (all of them are in PLAN.md):
 - [x] The droplet, first version (`BD`, `beadStep`, `M.bd` in `play/hood.js`): an amber bead at the edge of the rod's end, swells and drops about 12 times a second, .55 to .9 mm. The pace and size are GUESSES for Griff. No slow-motion footage in hand yet
 - [x] Pipe ring retuned to 970 Hz for 8-inch pipe (`play/arcsound.js`). Check: `node tests/check_pipe_ring.js`
 - [x] Before and after of the one rod sent to Shad (17 Dec, pairs in `reports/before_after/pairs/`, after set in `reports/before_after/proof_2026-12-17/`)
+- [x] Shad asked for a clip before rating (17 Dec): `python tests/clip.py <name> [--old=<commit>]` records ten seconds at real speed, no sound. Sent `reports/before_after/clips/proof_root_12_before_and_after.mp4`
 - [ ] **STOPPED HERE for Shad's rating of the one rod at 12 o'clock.** 8 or better: carry on with the rest of Stage 1 (angle pad, head lean, hood nod, lens shade, strike, rod change, Griff teaches, PC controls). Under 8: fix what he names first
 - Known and not hidden: keyhole cover is 12 to 15% at 3 o'clock and 23 to 25% right at the bottom (target 10%), waiting on the camera work. Hot pass, fill and cap still have the old big white puddle (Stage 4). Checks passing: `check_runrod.py`, `check_feel.py`, `check_pipe_ring.js`; `check_playtest.py` passes at the top of the pipe only
 
