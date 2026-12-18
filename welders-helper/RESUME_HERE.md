@@ -71,6 +71,8 @@ The rules that matter most (all of them are in PLAN.md):
 - [ ] Still fake to him, next in this order: sparks (bounce, stick and cool on the pipe), smoke (a real rising plume), slag (forms, slides back, crusts). Still simple, for Stage 2: dripping and sagging metal as a real pool with weight, slag, sparks bouncing, long arc causing porosity through the arc model. Next for the arc: time the sound's crackle to the same drops, and feed the puddle's heat from these volts (Stage 2). The 3 o'clock keyhole check still swings 9 to 16% (known open item). Fable was at 86% of the week. Fable was at 86% of the week. Still open at 3 o'clock: the rod hides 9 to 15% of the hole from run to run
 - Known and not hidden: keyhole cover is 12 to 15% at 3 o'clock and 23 to 25% right at the bottom (target 10%), waiting on the camera work. Hot pass, fill and cap still have the old big white puddle (Stage 4). Checks passing: `check_runrod.py`, `check_feel.py`, `check_pipe_ring.js`; `check_playtest.py` passes at the top of the pipe only
 
+**Never stop with work left (Shad, 18 Dec night, after Claude stopped at a "clean save point"):** a long conversation is summarized automatically and the work carries on. End a turn only at a PLAN.md rating stop or a real blocker, and keep working on everything else even then. A status update is a short message or a sent file while working, never the end of the turn.
+
 **Never stop on a question (Shad, 17 Dec, after two idle stops):**
 - No typed-out questions at the end of a message. A question goes to him as multiple choice, one at a time, recommended first, with pictures of the options where it's about a look.
 - Before asking, work out what the answer blocks, and carry on with everything else.
