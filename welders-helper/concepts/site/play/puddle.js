@@ -10,12 +10,13 @@
 //   will it hold  the pool's weight against surface tension is one number, the Bond number: density x gravity x size squared / surface tension.
 //                 Under 1 the skin wins and the pool holds its shape. Over 1 the weight wins and the extra slumps to the low side
 //   the drip      slumped metal hangs from the root opening until it is too heavy for its neck (Tate's law, with the usual 0.6 for what
-//                 really breaks away): about 80 cubic mm, a ball about 5 mm across. It can't drip more metal than the rod has put in
+//                 really breaks away): about 37 cubic mm, a ball about 4 mm across. Only about a third of what slumps hangs outside to drip; the
+//                 rest freezes into the bead as a sag (Shad 17 Dec: it shouldn't drip that much). It can't drip more than the rod has put in
 //
-// GUESSES for Griff: how much slower hot steel freezes (the 1.3 power), the 2 mm neck the hanging metal breaks from, and that the hanging metal sets again at about 90 cubic mm a second
+// GUESSES for Griff: how much slower hot steel freezes (the 1.3 power), the 1 mm neck the hanging metal breaks from, the third of the slump that hangs, and that the hanging metal sets again at about 90 cubic mm a second
 // once you've fixed the heat. The rest is book numbers: liquid steel 7000 kg/m3, surface tension 1.5 N/m.
 window.PUDDLE = (() => {
-  const RHO = 7000, GAM = 1.5, G0 = 9.81, QIN = 46, TAU = 1.7, R0 = 4, V0 = QIN * TAU, NECK = 1.0;
+  const RHO = 7000, GAM = 1.5, G0 = 9.81, QIN = 46, TAU = 1.7, R0 = 4, V0 = QIN * TAU, NECK = .45, HANG = .35;
   const DROP = .6 * 2 * Math.PI * (NECK * 1e-3) * GAM / (RHO * G0) * 1e9;            // cubic mm that breaks away
   const P = { V: V0, S: 0, r: R0, bo: 0, boA: 0, out: 0, along: 0, sag: 0, aheadT: 0, drops: 0, dropV: DROP, dropD: 2 * Math.cbrt(3 * DROP / (4 * Math.PI)), fed: 0, force: null };
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -31,7 +32,7 @@ window.PUDDLE = (() => {
       P.r = R0 * Math.sqrt(P.V / V0); P.bo = c * P.r * P.r * Math.max(0, P.out);
       const slump = P.bo > 1 ? Math.min(QIN * a, (P.bo - 1) * 6 * QIN) : 0;            // what surface tension can't hold flows to the low side
       P.V = Math.max(1, P.V + h * (QIN * a - P.V / tau - slump)); P.fed += h * QIN * a;
-      P.S = slump > 0 ? P.S + h * slump : Math.max(0, P.S - h * 90);                   // fix the heat and the hanging metal sets again
+      P.S = slump > 0 ? P.S + h * slump * HANG : Math.max(0, P.S - h * 90);                   // fix the heat and the hanging metal sets again
       if (P.S >= DROP) { P.S = 0; P.drops++; let_go = true }
     }
     P.sag = P.S / DROP;

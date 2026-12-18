@@ -22,7 +22,7 @@ const BASE={rate:180,sp:.5,dec:.62,hiss:.63,fizz:.28,top:9600,low:.2,lf:330,clum
 // microphone through all four passes (tests/sound_passes.py has the numbers and the ruler): the hot pass crackles fastest and sharpest and has the
 // least body; the root is the smoothest and steadiest, with the pipe under it; the fill is the deepest; the cap is a slower, sharp crackle.
 // arc: what changes in how the bangs are made. eq: dB below 1.5 kHz (the body), round 2.8 kHz, and the very top.
-const PASS={root:{arc:{rate:195,sp:.55,dec:.85,hiss:.5,thin:.55,gap:2.6,ndl:.8},eq:[-8,-3,1],g:1},hot:{arc:{rate:172,sp:.66,dec:1.05,hiss:.5,thin:.55,gap:3.2,ndl:.85,low:.08},eq:[-4,-2,1],g:1},
+const PASS={root:{arc:{rate:195,sp:.55,dec:.85,hiss:.5,thin:.55,gap:2.6,ndl:.8},eq:[-4,-3,1],g:1},hot:{arc:{rate:172,sp:.66,dec:1.05,hiss:.5,thin:.55,gap:3.2,ndl:.85,low:.08},eq:[-4,-2,1],g:1},
  fill:{arc:{rate:138,sp:.68,dec:1.0,hiss:.5,thin:.6,gap:3.2,ndl:.75,low:.22,lf:280},eq:[4,-3,-2],g:1},cap:{arc:{rate:158,sp:.68,dec:1.1,hiss:.5,thin:.55,gap:3.2,ndl:.78},eq:[-3,-4,1],g:1}};
 // gap is the few thousandths of a second the arc is OUT while a drop of metal bridges it (2.6 to 3.2 here gives dead spots of 1 to 8 ms): the same
 // short circuits that make the arc flicker in the hood view. g evens the loudness between the passes.
@@ -44,18 +44,23 @@ function roar(d,sr,r){let a=0,b=0,c=0,m=0,k=0;for(let i=0;i<d.length;i++){const 
 function gurgle(d,sr,r){const N=d.length;let p=0;while(p<N){p+=(.018-Math.log(1-r()*.999)*.055)*sr|0;if(p>=N)break;const f0=210+r()*r()*430,up=.5+r()*.9,n=(.035+r()*.06)*sr|0,a=.35+r()*.9;let ph=0,l=0;
   for(let i=0;i<n;i++){const t=i/n,e=Math.min(1,i/(sr*.003))*Math.pow(1-t,1.6);ph+=6.2832*f0*(1+up*t*t)/sr;l+=((r()*2-1)-l)*.16;d[(p+i)%N]+=a*e*(Math.sin(ph)+.28*Math.sin(2*ph)+1.1*l)}}norm(d,.12);return d}
 // the pipe: the rings across THIS pipe, 8 inch (about 970, 1610 and 2030 Hz: a 12 inch rings at 620, 1030 and 1300, and the notes go up as the pipe gets smaller), and the sound running to the open ends and back. Short and dark: it's a tube, not a church
-function pipe(d,sr,r){const M=[[970,.058,1],[1025,.05,.5],[1610,.042,.45],[2030,.034,.3],[640,.058,.6]];let l=0;for(let i=0;i<d.length;i++){const t=i/sr;let v=0;for(const m of M)v+=m[2]*Math.exp(-t/m[1])*Math.sin(6.283*m[0]*t);l+=((r()*2-1)-l)*.4;d[i]=v*.35+l*Math.exp(-t/.045)*.9}
+// ECHO: the root's echo (Shad 17 Dec: "the root should have a bit of an echo kind of sound"). tail: seconds the sound hangs on inside the pipe.
+// slap: how strong the sound comes back from the pipe's open end, 12 m away and 12 m back: 70 thousandths of a second later, and again, weaker and duller.
+// wet: how much of the pipe you hear against the arc itself.
+const ECHO={tail:.05,slap:0,wet:1};
+function pipe(d,sr,r){const M=[[970,.058,1],[1025,.05,.5],[1610,.042,.45],[2030,.034,.3],[640,.058,.6]],tl=Math.max(.045,ECHO.tail);let l=0,l2=0;for(let i=0;i<d.length;i++){const t=i/sr;let v=0;for(const m of M)v+=m[2]*Math.exp(-t/Math.max(m[1],tl*.8))*Math.sin(6.283*m[0]*t);l+=((r()*2-1)-l)*.4;l2+=(l-l2)*.25;d[i]=v*.35+l*Math.exp(-t/.045)*.9+(tl>.05?l2*Math.exp(-t/tl)*.8:0)}
+ if(ECHO.slap>0){const n=.070*sr|0,src=d.slice();let g=ECHO.slap,lp=0;for(let k=1;k<=5;k++,g*=.55){const a=1/(1+k*1.2);lp=0;for(let i=0;i+k*n<d.length;i++){lp+=(src[i]-lp)*a;d[i+k*n]+=lp*g}}}/* each trip down the pipe and back comes home weaker and duller */
  for(const[t,g]of[[.035,.45],[.071,.3],[.106,.16]]){const o=t*sr|0;for(let i=d.length-1;i>=o;i--)d[i]+=d[i-o]*g*.5}for(let i=0;i<d.length;i++)d[i]*=1-i/d.length;let s=0;for(const v of d)s+=v*v;s=1/Math.sqrt(s);for(let i=0;i<d.length;i++)d[i]*=s;return d}
 const SEED={tight:21,push:33,lng:47,cold:59,root:23,hot:29,fill:37,cap:43},LEN={tight:7.3,push:5.9,lng:5.1,cold:6.7,root:7.3,hot:6.9,fill:7.1,cap:6.7};let BK=null;
 // made once per sample rate, a piece at a time (bank(sr,true) does the next piece only), so a phone never hitches making it
 function bank(sr,one){if(!BK||BK.sr!==sr)BK={sr,q:['tight','push','lng','cold','roar','pipe','gurg','root','hot','fill','cap']};while(BK.q.length){const k=BK.q.shift();
-  BK[k]=k==='gurg'?gurgle(new Float32Array(sr*4.7|0),sr,rng(91)):k==='roar'?roar(new Float32Array(sr*4.3|0),sr,rng(41)):k==='pipe'?pipe(new Float32Array(sr*.35|0),sr,rng(11)):arc(new Float32Array(sr*LEN[k]|0),sr,rng(SEED[k]),Object.assign({},BASE,PASS[k]?PASS[k].arc:KIND[k]));if(one)break}return BK}
+  BK[k]=k==='gurg'?gurgle(new Float32Array(sr*4.7|0),sr,rng(91)):k==='roar'?roar(new Float32Array(sr*4.3|0),sr,rng(41)):k==='pipe'?pipe(new Float32Array(sr*(ECHO.slap>0||ECHO.tail>.05?.75:.35)|0),sr,rng(11)):arc(new Float32Array(sr*LEN[k]|0),sr,rng(SEED[k]),Object.assign({},BASE,PASS[k]?PASS[k].arc:KIND[k]));if(one)break}return BK}
 // TUNE: how much of it you hear close and dry, off the pipe, and as a low push (picked by ear)
 const TUNE={dry:1,tube:.75,body:1};
 function make(c,dest,_,tune){const U=Object.assign({},TUNE,tune);const B=bank(c.sampleRate),buf=d=>{const b=c.createBuffer(1,d.length,c.sampleRate);b.getChannelData(0).set(d);return b},
   G=(v,to)=>{const g=c.createGain();g.gain.value=v;g.connect(to);return g},F=(type,f,q,to,gain)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;if(gain!=null)b.gain.value=gain;b.connect(to);return b};
  const play=(b,to,rate=1)=>{const s=c.createBufferSource();s.buffer=b;s.loop=true;s.playbackRate.value=rate;s.connect(to);s.start(0);return s};
- const out=G(1,dest),lp=F('lowpass',16000,.4,out),dry=G(U.dry,lp),shf=F('lowshelf',420,.7,dry,6*Math.log2(U.body)),bod=F('lowshelf',1500,.7,shf,0),mid=F('peaking',2800,.9,bod,0),air=F('highshelf',7000,.7,mid,0),edge=F('highshelf',4200,.7,air,0),hp=F('highpass',20,.6,edge),gate=G(0,hp),cv=c.createConvolver();cv.normalize=false;cv.buffer=buf(B.pipe);const wet=G(.6*U.tube,out);cv.connect(F('lowpass',2400,.5,wet));const send=G(.3,cv);gate.connect(send);
+ const out=G(1,dest),lp=F('lowpass',16000,.4,out),dry=G(U.dry,lp),shf=F('lowshelf',420,.7,dry,6*Math.log2(U.body)),bod=F('lowshelf',1500,.7,shf,0),mid=F('peaking',2800,.9,bod,0),air=F('highshelf',7000,.7,mid,0),edge=F('highshelf',4200,.7,air,0),hp=F('highpass',20,.6,edge),gate=G(0,hp),cv=c.createConvolver();cv.normalize=false;cv.buffer=buf(B.pipe);const wet=G(.6*U.tube*ECHO.wet,out);cv.connect(F('lowpass',2400,.5,wet));const send=G(.3,cv);gate.connect(send);
  const kb={},src={},mix={};for(const k of Object.keys(KIND).concat(Object.keys(PASS))){kb[k]=buf(B[k]);mix[k]=G(k==='tight'?1:0,gate);src[k]=play(kb[k],mix[k])}
  const rb=buf(B.roar),jet=G(0,G(U.body,out)),jf=F('lowpass',900,.6,jet);play(rb,jf);play(rb,G(.6,jf),.71);
  const gg=G(0,out);play(buf(B.gurg),F('lowpass',2600,.5,gg));gg.connect(send);
@@ -83,6 +88,6 @@ function chain(c,master){const h=c.createGain(),w=c.createWaveShaper(),g=c.creat
 // live: made ahead a piece at a time once the phone's let sound start, so your first strike doesn't wait on it
 let A=null;function live(){const L=window.SITE_SOUND&&SITE_SOUND.live,c=L&&L.ctx;if(!c||c.state!=='running')return null;if(!A)A=make(c,chain(c,L.master));return A}
 const W_=typeof window==='undefined'?{}:window;if(typeof window!=='undefined'&&!/[?&]cap/.test(location.search)){const tm=setInterval(()=>{const c=window.SITE_SOUND&&SITE_SOUND.live&&SITE_SOUND.live.ctx;if(!c)return;bank(c.sampleRate,true);if(!BK.q.length)clearInterval(tm)},700)}
-W_.ARCSND={make,bank,chain,PASS,set(p){const a=live();if(a)a.set(p,a.out.context.currentTime)},pop(k){const a=A;if(a)a.pop(a.out.context.currentTime,k)},snap(){const a=A;if(a)a.snap(a.out.context.currentTime)},splat(){const a=A;W_.ARCSND.splats=(W_.ARCSND.splats||0)+1;if(a)a.splat(a.out.context.currentTime)}};
+W_.ARCSND={make,bank,chain,PASS,ECHO,set(p){const a=live();if(a)a.set(p,a.out.context.currentTime)},pop(k){const a=A;if(a)a.pop(a.out.context.currentTime,k)},snap(){const a=A;if(a)a.snap(a.out.context.currentTime)},splat(){const a=A;W_.ARCSND.splats=(W_.ARCSND.splats||0)+1;if(a)a.splat(a.out.context.currentTime)}};
 if(typeof module!=='undefined')module.exports=W_.ARCSND;
 })();

@@ -9,10 +9,10 @@ const R = {}; console.log('                         pool mm   weight/skin   hang
 for (const [n, k, c, a] of rows) { const r = R[n] = T(k, c, a); console.log(n.padEnd(24) + (2 * r.r).toFixed(1).padStart(7) + r.bo.toFixed(2).padStart(13) + r.sagMax.toFixed(2).padStart(9) + (r.first == null ? '-' : r.first.toFixed(1) + ' s').padStart(12) + String(r.drops).padStart(13) + r.ahead.toFixed(2).padStart(14)) }
 chk(['right heat, top', 'right heat, side', 'right heat, bottom'].every(n => R[n].drops === 0 && R[n].sagMax < .05), 'right heat holds everywhere on the pipe');
 chk(R['hot, top'].drops === 0 && R['hot, side'].drops === 0, 'too hot on top or down the side never drips (the weight pushes it in, or along)');
-chk(R['hot, bottom'].drops >= 2 && R['hot, bottom'].first > 2 && R['hot, bottom'].first < 15, 'too hot underneath sags and drips, seconds apart');
+chk(R['hot, bottom'].drops >= 2 && R['hot, bottom'].drops <= 6 && R['hot, bottom'].first > 4 && R['hot, bottom'].first < 15, 'too hot underneath sags and drips, seconds apart');
 chk(R['very hot, bottom'].drops > R['hot, bottom'].drops && R['hot + amps up, bottom'].drops > R['hot, bottom'].drops, 'hotter, or more amps, drips more often');
 chk(R['hot, 5 o\'clock'].drops <= R['hot, bottom'].drops && R['hot, 4 o\'clock'].drops === 0, 'the further from the bottom, the less it drips');
 chk(R['hot, side'].ahead > R['right heat, side'].ahead + .3 && R['right heat, top'].ahead === 0, 'down the side a hot puddle runs well ahead of you; on top it does not');
-chk(R['hot, bottom'].dropD > 4 && R['hot, bottom'].dropD < 8, 'a drop is ' + R['hot, bottom'].dropD.toFixed(1) + ' mm across (4 to 8)');
+chk(R['hot, bottom'].dropD > 3 && R['hot, bottom'].dropD < 6, 'a drop is ' + R['hot, bottom'].dropD.toFixed(1) + ' mm across (3 to 6)');
 chk(rows.every(([n]) => R[n].drops * R[n].dropV < R[n].fed), 'it never drips more metal than the rod put in');
 console.log(bad ? 'FAIL (' + bad + ')' : 'PASS'); process.exit(bad ? 1 : 0);
