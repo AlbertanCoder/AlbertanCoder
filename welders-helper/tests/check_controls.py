@@ -1,6 +1,6 @@
 # The PC's angle controls (play/rodpad.js, PLAN answer 54): the mouse wheel and W and S set the rod angle while you strike or weld.
 # A notch is 2 degrees, toward you lays it down; a trackpad's small scrolls add up and can't race; the machine's dial keeps the wheel when it's open;
-# on Apprentice the first notch takes the angle from Griff; walking around, the wheel does nothing. Also Settings > Lens shade (answer 32). Run: python tests/check_controls.py
+# on Apprentice the first notch takes the angle from Griff; walking around, the wheel does nothing. Also Settings > Lens shade (answer 32), and nodding your own hood down (play/nod.js). Run: python tests/check_controls.py
 import sys, pathlib, threading, functools, http.server, socketserver
 from playwright.sync_api import sync_playwright
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import cdn_cache
@@ -41,5 +41,29 @@ with sync_playwright() as p:
     g.evaluate("AMPS.A.on=true"); g.mouse.wheel(0, 100); g.evaluate("tick(.05,1,false)&&0"); a7 = ang(); g.evaluate("AMPS.A.on=false")
     ok(abs(a7 - a6) < .01, "with the machine's dial open the wheel turns the amps, not the rod")
     g.evaluate("RODPAD.set(70,0)"); ok(ang() <= 55, "the angle stays in the pad's range")
+    ok(not errs, f"no errors {errs}")
+    # your own hood (play/nod.js): nod it down yourself before the strike; strike with it up and you flash yourself
+    g = ctx.new_page(); g.on("pageerror", lambda e: errs.append(str(e)[:200]))
+    g.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at=root&shift=day&role=welder&level=apprentice&nod=1"); g.wait_for_function("window.ready===true", timeout=300000)
+    g.locator("#uiTitle .uiB.main").click(); g.evaluate("tick(.05,10,false)&&0"); g.evaluate("window.NO_DEMO=1;__W.bot(1);RUNROD.bot('off');NOD.force=true;__W.enter()"); n = 0
+    while g.evaluate("WELD.G.ph") != "strike" and n < 200: g.evaluate("tick(.05,4,false)&&0"); n += 1
+    g.evaluate("tick(.05,4,false)&&0"); hood = lambda: g.evaluate("__W.hood()"); bt = g.locator("#ndB")
+    ok(g.evaluate("NOD.own()") and hood() < .05 and bt.is_visible() and "NOD" in bt.inner_text(), f"at the strike your hood's up and the button says {bt.inner_text()!r}")
+    g.keyboard.press("Space"); g.evaluate("tick(.05,6,false)&&0"); ok(g.evaluate("NOD.down") and hood() > .85 and not g.evaluate("WELD.arcOn()"), f"Space nods it down before the arc ({hood():.2f})")
+    g.keyboard.press("Space"); g.evaluate("tick(.05,10,false)&&0"); ok(not g.evaluate("NOD.down") and hood() < .05, f"Space again lifts it ({hood():.2f})")
+    g.keyboard.press("Space"); g.evaluate("tick(.05,6,false)&&0"); g.evaluate("RUNROD.bot('good')"); n = 0
+    while not g.evaluate("WELD.arcOn()") and n < 120: g.evaluate("tick(.05,1,false)&&0"); n += 1
+    g.evaluate("tick(.05,4,false)&&0"); ok(g.evaluate("WELD.arcOn()") and g.evaluate("NOD.flashes") == 0 and hood() > .85 and not bt.is_visible(), f"nodded first: the arc lights with no flash, hood down ({hood():.2f}), no button while welding")
+    g.evaluate("tick(.05,20,false)&&0"); g.evaluate("RUNROD.bot('off');RUNROD.RR.down=false;RUNROD.RR.pid=null"); g.evaluate("tick(.05,10,false)&&0")
+    ok(g.evaluate("WELD.G.ph") == "lift" and hood() > .85, f"thumb off: the arc's out and your hood stays down for the restrike ({g.evaluate('WELD.G.ph')}, {hood():.2f})")
+    g.keyboard.press("Space"); g.evaluate("tick(.05,10,false)&&0"); ok(hood() < .05, "Space lifts it to have a look at the crater")
+    g.evaluate("RUNROD.bot('good')"); n = 0
+    while not g.evaluate("WELD.arcOn()") and n < 120: g.evaluate("tick(.02,1,false)&&0"); n += 1
+    g.evaluate("tick(.02,3,false)&&0"); fo = float(g.evaluate("getComputedStyle(document.getElementById('ndF')).opacity"))
+    ok(g.evaluate("NOD.flashes") == 1 and fo > .5, f"struck with the hood up: a white flash ({fo:.2f})")
+    ok("GRIFF" in g.locator("#say").inner_text().upper(), "Griff lets you know: " + g.locator("#say").inner_text())
+    g.evaluate("tick(.05,12,false)&&0"); so = float(g.evaluate("getComputedStyle(document.getElementById('ndS')).opacity"))
+    ok(g.evaluate("NOD.down") and hood() > .85 and so > .3, f"a moment later the hood's down by reflex ({hood():.2f}) and you're seeing spots ({so:.2f})")
+    g.evaluate("tick(.05,100,false)&&0"); ok(g.evaluate("getComputedStyle(document.getElementById('ndS')).display") == "none" and g.evaluate("getComputedStyle(document.getElementById('ndF')).display") == "none", "the spots are gone after about five seconds")
     ok(not errs, f"no errors {errs}"); b.close()
 print("FAILED" if fails else "ALL PASS", fails); sys.exit(bool(fails))
