@@ -185,3 +185,60 @@ What was wrong in the game: the hot pass, fill and cap all used the root's one v
 What changed (`play/arcsound.js`, `PASS`): each pass has its own voice, tuned until every number above is close to the real one. The dead spot before each crackle is now 1 to 8 thousandths of a second, which is the arc being out while a drop of metal bridges it: the same short circuits that make the arc flicker in the hood view. After the root, nothing roars inside the pipe any more, because the joint is closed.
 
 Not known, and worth asking Griff: which rod that welder ran for fill and cap (he says 3/16, not the class), so the fill and cap voices are a real fill and cap, but I can't swear they are 8010. The one clip on hand that is surely 8010 has talking over all of it. The fill had the fewest clean windows, so its low body is the least certain number. The crackle is not yet timed drop for drop with the flicker on screen; both run at the same rates.
+
+## A real 8 inch joint, same pipe and rods as the game (17 Dec, late)
+
+Shad: none of the four sounds were right (6 out of 10 at best, the root 4), the root needs "a bit of an echo kind of sound", find real examples online; the metal shouldn't drip that much; watch pipe welding much closer to see how the arc behaves.
+
+The best find so far: `FyM4wm0cdQM`, "Sounds of an 8 inch Pipe Weld (1/8 6010 and 5/32 8010 downhill)", Austin Ross. Lincoln rod, 8 inch pipe, downhill, 21 minutes of welding with nobody talking over the arc. Reference only; the sound and pictures stay out of the game and out of git.
+
+| When | What |
+|---|---|
+| 3:35 to 7:56 | Root, 1/8 6010. From the open end the inside of the pipe glows orange the whole time |
+| 8:10 to 11:05 | Grinding the root |
+| 11:15 to 14:11 | Hot pass, 5/32 8010 |
+| 15:25 to 18:20 | Fill |
+| 18:38 to 21:34 | Second fill, the first half filmed through a welding lens |
+| 21:36 to 24:33 | Cap, the first half through the lens |
+
+Each pass took just under three minutes of arc time.
+
+### What the sound really is
+
+- **The root is deep, smooth and hollow.** Its crackles stand out only about 2.2 times above the steady roar (the game's stood out 3.7 times), about 27 clear hits a second from across the yard (the game had 72), and it has far more low body than high hiss. The game's root was a bright bacon crackle, which is why Shad heard no echo in it.
+- **Only the root makes the pipe sing.** Two notes stand out on the root and on no other pass: about 635 Hz and 1291 Hz. The game's pipe was tuned to 970 Hz from a sum; the real pipe shows nothing there. The game's pipe now rings at the two measured notes.
+- **No long echo.** When the arc stops, the sound is down by more than 15 dB within 50 thousandths of a second. The "echo" is the hollow tone while the arc is on, not a tail after it.
+- **Every pass is duller on top than the game was.** Even with the camera close behind a lens, the strongest part is 2 to 4 kHz and everything above 6 kHz is 8 to 15 dB quieter. The game's loudest part was above 7 kHz.
+- **Order of crackle, smoothest first:** root, hot pass, cap, fill.
+- **The welding machine's engine works harder when the arc is on**: its drone (about 87 Hz and its multiples) comes up about 8 dB. Not in the game yet; a good touch for later.
+
+The earlier numbers from `yPOjDCWl3bY` were skewed: my filter kept only the crackly two-second windows and threw the smooth ones away, and that microphone is very bright. The 8 inch recording is now the ruler.
+
+What is measured and what is a guess: fill and cap are measured from close up (through the lens). The root and hot pass were only filmed from a few metres back, so their close-up numbers are the far ones moved by the same amount that fill and cap change when the camera comes close (more highs, about 1.6 times as many clear hits). That step is a guess for Shad's ear and for Griff.
+
+### How the arc looks through the lens (fill and cap, 8010)
+
+Counted on two full minutes, every frame (3,450 frames):
+
+- **The arc itself is small**: a blue-white point at the rod tip. The orange fire attached to it is about seven times its size, a fat tongue that leans up and back and is a different shape in every single frame.
+- **The white arc goes right out in 4 to 5 frames in every 100**, a little over once a second, never for more than two frames. The orange fire stays lit when it does. That matches the game's short circuits (about 5% of the time), so the model's rate is right.
+- **Brightness swings 3 to 4 times** from a dim frame to a bright one. Now and then the white point swells to two or three times its size with a blue halo for one frame.
+- **The fire's size swings nearly 3 times** (10th to 90th percentile).
+- **Smoke is thin and blue-green**, lit only near the arc, and it curls into folds and rings; it is not a soft even haze.
+- **Sparks are hairlines**: long, thin, curved, some wriggling, white near the arc.
+
+Sheets (not in git): `concepts/site/out/study/real_8in_fill_through_lens_15_frames.jpg`, `real_8in_cap_through_lens_15_frames.jpg`, `real_8in_joint_timeline.jpg`.
+
+### The root from outside (same video, 3:35 to 7:56)
+
+- **The fire goes inside.** The whole inside of the pipe glows orange for as long as the arc is on, and goes dark the instant it stops. Sparks shower down inside and skate along the inside bottom of the pipe. Welding at the bottom, the inside is at its brightest.
+- **You can see the arc through the joint from the far side**: a small bright point shining out of the open gap ahead of the weld.
+- **Outside, the sparks are a short spray** off the top of the arc, and the smoke is a real grey-white plume that climbs and drifts off above the pipe.
+- **Nothing drips off the outside of a root.** What falls, falls inside the pipe.
+- **Body:** on top he stands and leans over the pipe; from about 4 o'clock down he is on both knees with his head low beside the pipe, hood nearly touching it.
+
+Sheet (not in git): `concepts/site/out/study/real_8in_root_from_outside.jpg`.
+
+### Dripping
+
+Shad picked: sag first, a rare small drip. The pool now leaves its slumped metal behind as it travels, where it freezes into the bead as a sag (about 1.7 seconds, a guess). Too hot underneath, it bulges and holds. Only the hottest pool, held there, lets a 4 mm drop go, seconds apart. `node tests/check_puddle.js`.

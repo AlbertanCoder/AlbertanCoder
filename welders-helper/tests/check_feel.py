@@ -7,7 +7,7 @@
 #  pace   the same weld with a fast, a right and a slow stretch in every pass: skinny and ropey, or wide and heaped, and the puddle, the cooled bead and the
 #         cutaway agree. Dawdle on the fill, the cap and under the hot pass and it sags, then drips. One sheet: feel/pace.png
 #  sound  the arc made three ways (wav files in feel/): fast is thin and sharp, slow is deep with a gurgle, the right pace is what it always was
-#  bottom the same amps run hot underneath: leave them alone and it sags and drips on every pass, call it down 10 and it holds, speed up and it holds.
+#  bottom the same amps run hot underneath: leave them alone and it sags and drips on every pass (the root sags first and drips rarely: play/puddle.js), call it down 10 and it holds, speed up and it holds.
 #         Down 10 never freezes the rod there, and it's cold for the top of the second side till you call it back up. Apprentice gets told, Journeyman doesn't
 import sys, pathlib, threading, functools, http.server, socketserver, time
 from playwright.sync_api import sync_playwright
@@ -130,7 +130,7 @@ def bottom(b):
                 if r[0] == "film": done = True; break
                 if len(r) < 12: continue
                 lit += .2; r[3] = lit  # seconds with the arc lit: a rod change in the middle doesn't count
-                j, side, c, t, da, sag, dr, stk, sticks, rep, f, k = r; g = got.setdefault(j, dict(drips=0, sticks=0, f=[], first={}, at={}, down=set(), up=set(), stk=0, rep=0, k=0)); g["drips"] = max(g["drips"], dr); g["sticks"] = max(g["sticks"], sticks); g["f"] = f; g["rep"] = max(g["rep"], rep)
+                j, side, c, t, da, sag, dr, stk, sticks, rep, f, k = r; g = got.setdefault(j, dict(drips=0, sticks=0, f=[], first={}, at={}, down=set(), up=set(), stk=0, rep=0, k=0)); g["drips"] = max(g["drips"], dr); g["sag"] = max(g.get("sag", 0), sag); g["sticks"] = max(g["sticks"], sticks); g["f"] = f; g["rep"] = max(g["rep"], rep)
                 if c > 4.5: g["at"].setdefault(side, t); g["down"].add(da); g["stk"] = max(g["stk"], stk); g["k"] = max(g["k"], k)
                 if 1 < c < 3.5: g["up"].add(da)
                 if dr and side == 1: g["first"].setdefault(side, t)
@@ -138,7 +138,8 @@ def bottom(b):
             tag = f"bottom: {level} {dict(good='called down 10', hotstay='left at the same amps', hotgo='same amps but sped up', noup='never called back up')[bot]}"; ok(done and len(got) == 4, f"{tag}: all four passes run")
             for j, g in got.items():
                 secs = round(g["first"][1] - g["at"][1], 1) if 1 in g["first"] and 1 in g["at"] else None; print("  ", level, bot, j, "drips", g["drips"], "first after", secs, "s, amps off below", sorted(g["down"]), "up top", sorted(g["up"]), "hottest", round(g["k"], 2), "freeze", round(g["stk"], 2), g["f"][:3])
-                if bot == "hotstay": ok(g["drips"] > 0 and secs is not None and .8 < secs < 6 and not g["rep"], f"{tag}: {j} sags and drips ({g['drips']}, the first {secs} s past 4:30), no blow-through")
+                if bot == "hotstay" and j == "root": ok(g["sag"] > .2 and g["drips"] <= 2 and not g["rep"], f"{tag}: root sags first and drips rarely (Shad 17 Dec): sagged to {g['sag']:.2f}, {g['drips']} drips, no blow-through")
+                elif bot == "hotstay": ok(g["drips"] > 0 and secs is not None and .8 < secs < 6 and not g["rep"], f"{tag}: {j} sags and drips ({g['drips']}, the first {secs} s past 4:30), no blow-through")
                 elif bot == "noup": j == "root" and ok(g["sticks"] > 0, f"{tag}: the root runs cold up top on the second side, and the rod sticks ({g['sticks']})")
                 else: ok(g["drips"] == 0 and not g["f"] and not g["rep"], f"{tag}: {j} holds, no faults {g['f'][:2]}")
                 if bot == "good": ok(g["sticks"] == 0 and g["stk"] < .1 and -10 in g["down"] and 0 in g["up"], f"{tag}: {j} never starts to freeze down there, and it's called back up for the second side")
