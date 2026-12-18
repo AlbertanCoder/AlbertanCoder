@@ -40,6 +40,7 @@ function build(){const css=document.createElement('style');css.textContent=`
 #rdS{position:fixed;z-index:4;left:max(12px,calc(env(safe-area-inset-left) + 8px));bottom:calc(max(26px,calc(env(safe-area-inset-bottom) + 18px)) + 126px);height:34px;padding:0 12px;border-radius:12px;border:2px dashed rgba(255,255,255,.3);background:rgba(14,16,18,.7);color:#f2efe8;font:800 12px/1 system-ui,sans-serif;display:none;touch-action:none}`;document.head.appendChild(css);
  el=document.createElement('div');el.id='rdP';el.setAttribute('role','group');el.setAttribute('aria-label','Rod angle and push');
  el.innerHTML='<div class="gz"></div><div class="jt"></div><div class="pd"></div><i style="left:50%;top:6px;transform:translateX(-50%)">STAND UP</i><i style="left:50%;bottom:5px;transform:translateX(-50%)">LAY DOWN</i><i style="left:5px;top:50%;transform:translateY(-50%)">PUSH<br>IN</i><i style="right:5px;top:64%;transform:translateY(-50%)">LONG<br>ARC</i><div class="rod"></div>';
+ if(matchMedia&&matchMedia('(pointer:fine)').matches)for(const i of el.querySelectorAll('i'))i.textContent=i.textContent.replace(/^STAND UP$/,'STAND UP · W').replace(/^LAY DOWN$/,'LAY DOWN · S');/* on a PC the keys are on the pad; the wheel does the same */
  document.body.appendChild(el);rod=el.querySelector('.rod');gz=el.querySelector('.gz');jt=el.querySelector('.jt');
  const stop=e=>{e.stopPropagation();if(e.cancelable)e.preventDefault()};
  el.addEventListener('pointerdown',e=>{stop(e);if(pid!=null)return;if(!P.yours()&&!jm()&&P.force==null){P.take(true);PLAY.say("Griff: She's all yours. Lay 'er down on the sides, push in on the bottom.",2.6)}
@@ -49,10 +50,18 @@ function build(){const css=document.createElement('style');css.textContent=`
  for(const k of['click','contextmenu','touchstart'])el.addEventListener(k,stop,{passive:false});
  sw=document.createElement('button');sw.id='rdS';for(const ev of['pointerup','pointermove'])sw.addEventListener(ev,e=>e.stopPropagation());sw.addEventListener('click',e=>e.stopPropagation());
  sw.addEventListener('pointerdown',e=>{stop(e);P.take(!mine);PLAY.say(mine?"Griff: She's all yours. Lay 'er down on the sides, push in on the bottom.":"Griff: I got your wrist. Just run 'er.",2.6)});document.body.appendChild(sw)}
-let shown=null;function ui(){if(!el)return;const r=window.RUNROD,W=window.WELD,on=!!(r&&r.active()&&W.G.gm&&PLAY.tool&&['strike','lift','weld'].includes(W.G.ph)&&!(window.MYROD&&(MYROD.busy()||MYROD.demoing()))&&W.pass().name!=='tack'),y=P.yours(),j=jm(),me=on&&(r.RR.bot==null||r.RR.bot==='off'),vis=on&&(y||me&&!j),k=on?(y?2:1)+(j?4:0)+(me?8:0):0;
+let shown=null,ON=false;function ui(dt){if(!el)return;if(kd&&ON&&P.yours()){kt+=dt||0;if(kt>.3)P.set(P.ang+kd*18*(dt||0),P.push)}/* W or S held: after a moment it keeps going, 18 degrees a second */const r=window.RUNROD,W=window.WELD,on=ON=!!(r&&r.active()&&W.G.gm&&PLAY.tool&&['strike','lift','weld'].includes(W.G.ph)&&!(window.MYROD&&(MYROD.busy()||MYROD.demoing()))&&W.pass().name!=='tack'),y=P.yours(),j=jm(),me=on&&(r.RR.bot==null||r.RR.bot==='off'),vis=on&&(y||me&&!j),k=on?(y?2:1)+(j?4:0)+(me?8:0):0;
  if(k!==shown){shown=k;el.style.display=vis?'block':'none';el.classList.toggle('griff',!y);gz.style.display=j?'none':'block';sw.style.display=me&&!j?'block':'none';sw.textContent=y?"Griff's wrist":'Run the angle yourself';if(!on)pid=null}
  if(vis){const s=P.scr(),gap=P.push<0?-P.push*13:-P.push*7;rod.style.transform=`rotate(${(-s.sa).toFixed(1)}deg) translateX(${(5+gap).toFixed(1)}px)`;jt.style.transform=`rotate(${(-s.ta).toFixed(1)}deg)`;
   if(!j){const a=90-Math.max(s.gz[0],s.gz[1]),w=Math.abs(s.gz[0]-s.gz[1]);gz.style.background=`conic-gradient(from ${a.toFixed(1)}deg,rgba(90,220,120,.38) 0deg ${w.toFixed(1)}deg,transparent ${w.toFixed(1)}deg)`}
   el.style.borderColor=P.push>.15?'rgba(255,150,60,.85)':P.push<-.15?'rgba(120,190,255,.85)':'rgba(255,255,255,.28)'}}
 addEventListener('DOMContentLoaded',build);const st=PLAY.start;PLAY.start=function(){st();P.reset();STEPS.push(ui)};
+// PC (PLAN answer 54): while you strike or weld, the mouse wheel and W and S set the angle. A notch is 2 degrees; roll it toward you (or S) to lay
+// the rod down, away (or W) to stand it up. A trackpad's many small scrolls add up the same way, at most 3 notches at once, so it can't race.
+// Not while the machine's dial is open: there the wheel turns the amps (welder.js). On Apprentice it takes the angle over from Griff, like tapping the pad.
+let acc=0,kd=0,kt=0;const live=()=>ON&&!(window.AMPS&&AMPS.on&&AMPS.on());
+function nudge(d){if(!P.yours()){if(jm()||P.force!=null||!(window.RUNROD&&(RUNROD.RR.bot==null||RUNROD.RR.bot==='off')))return;P.take(true);PLAY.say("Griff: She's all yours. Lay 'er down on the sides, push in on the bottom.",2.6)}if(P.yours())P.set(P.ang+d,P.push)}
+addEventListener('wheel',e=>{if(!live())return;e.preventDefault();acc+=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);const n=Math.trunc(acc/100);if(!n)return;acc-=n*100;nudge(2*Math.max(-3,Math.min(3,n)))},{passive:false});
+addEventListener('keydown',e=>{if(e.code!=='KeyW'&&e.code!=='KeyS'||!live())return;e.preventDefault();if(e.repeat)return;kd=e.code==='KeyS'?1:-1;kt=0;nudge(2*kd);if(!P.yours())kd=0});
+addEventListener('keyup',e=>{if(e.code==='KeyW'&&kd<0||e.code==='KeyS'&&kd>0)kd=0});addEventListener('blur',()=>{kd=0});
 })();
