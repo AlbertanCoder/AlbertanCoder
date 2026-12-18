@@ -163,11 +163,12 @@ function heavy(dt,u){const n=pass().name,c=Math.abs(W.phAt(G.side,u))*6/Math.PI,
  if(RR.sag>.45&&!RR.told.sag){RR.told.sag=1;if(!JM()){PLAY.say(pick(LINES.sag),1.6);RR.nagT=2.5}}else if(RR.sag<.1)RR.told.sag=0;
  if(RR.sag>=1){RR.sag=0;RR.drips++;if(n==='hot')RR.hot=0;if(window.BEADLOG){const[a,b]=BEADLOG.drop(n,G.side,u);WV.li=a;lie(n,b/W.N)}fault(n==='cap'?'crown':'high',W.clockOf(W.phAt(G.side,u)),ov>.5&&RR.pace>.8?'too hot on the bottom: it sagged and dripped':'too slow: it sagged and dripped',ov>.5&&RR.pace>.8?'b':'d')}}
 function place(dt,u){if(!KEYED()){if(['hot','fill','cap'].includes(pass().name))heavy(dt,u);else RR.run=RR.bot6=RR.ahead=RR.sag=0;return}const c=Math.abs(W.phAt(G.side,u))*6/Math.PI;/* hours from 12 */RR.run=bump(c,1.5,2.3,3.9,4.7);RR.bot6=bump(c,4.6,5.3,9,10);
- RR.ahead+=(RR.run*Math.max(0,Math.min(1,.22+(RR.k-1)*1.1+.5*Math.max(0,-(PAD()?PAD().err:0))))-RR.ahead)*(1-Math.exp(-dt*3));
- const ov=overAt(c),lim=JM()?1.22-.04*ov:1.7-.45*ov;RR.sag=RR.bot6>.5||ov>.5?Math.max(0,Math.min(1,RR.sag+dt*(RR.k>lim?.35+(RR.k-lim)*1.2:-.7))):0;
+ // the puddle is a pool of liquid steel with weight (play/puddle.js): how far it runs ahead of you down the side, how much of it hangs underneath
+ // and when a drop lets go all come from its size against surface tension and which way gravity pulls it there. It was a timer over a heat limit
+ const let_go=PUDDLE.step(dt,{k:JM()?RR.k:1+(RR.k-1)*.6/* an apprentice's pool feels a bit over half the extra heat: the same physics, with help */,amps:AMP()/wantAt(c),clock:c,err:PAD()?PAD().err:0});RR.ahead+=(PUDDLE.P.aheadT-RR.ahead)*(1-Math.exp(-dt*3));RR.sag=PUDDLE.P.sag;
  for(const[k,v]of[['side',RR.run],['bottom',RR.bot6]])if(v>.4&&!RR.told[k+G.side]){RR.told[k+G.side]=1;if(!JM()){PLAY.say(pick(LINES[k]),2.4);RR.nagT=3.5}}
  if(RR.sag>.45&&!RR.told.sag){RR.told.sag=1;if(!JM()){PLAY.say(pick(LINES.sag),1.6);RR.nagT=2.5}}else if(RR.sag<.1)RR.told.sag=0;
- if(RR.sag>=1){RR.sag=0;RR.drips++;window.BEADLOG&&BEADLOG.drip(G.side,u);fault('drip',W.clockOf(W.phAt(G.side,u)),'too hot on the bottom, it dripped')}}
+ if(let_go){RR.sag=0;RR.drips++;window.BEADLOG&&BEADLOG.drip(G.side,u);fault('drip',W.clockOf(W.phAt(G.side,u)),'too hot on the bottom, it dripped')}}
 const KEYED=()=>['root','bays'].includes(pass().name);
 function keyhole(dt,w,root,side){if(!root){RR.kh=0;RR.danger=0;return}if(!RR.kh)RR.kh=1.4;const ke=RR.k*(PAD()?PAD().dig:1)/* how hard it digs: heat, angle and push */,run=ke-w.bt,eq=.8+1.2*Math.min(ke,w.bt);
  if(run>0)RR.kh=Math.min(KHB,RR.kh+dt*(.75+.9*run)*(1+.12*side+.3*RR.run));else RR.kh+=(eq-RR.kh)*(1-Math.exp(-dt*(RR.kh>eq?3.2:2.2)));
@@ -225,7 +226,7 @@ function card(){if(window.MYROD&&(MYROD.busy()||MYROD.demoing()))return MYROD.ca
   weld:WEAVE()?(pass().name==='fill'?'Zigzag your thumb wall to wall as you go down.':'Zigzag out past both edges as you go down.')+(jm?'':' Keep the meter green.'):
    (jm?'Read the puddle.':'Keep the meter green.')+(RR.thin?' Thin here: keep moving!':' Lift your thumb to stop.'),
   stub:G.repair?(G.repair.stick?'Rod stuck. Griff\'s getting you a fresh one.':'You blew through. Griff\'s knocking your stub out.'):undefined,feather:G.repair?(G.repair.stick?'Griff\'s grinding out what the rod left. Then tie back in.':'Griff\'s grinding out the hole. Fresh rod next.'):undefined}[ph]}
-function reset(){window.RODPAD&&RODPAD.reset();RR.logU=null;RR.pace=1;RR.rope=RR.wet=0;WV.li=null;RR.run=RR.bot6=RR.ahead=RR.sag=RR.drips=0;RR.told={};RR.lag=RR.bal=RR.lng=RR.air=RR.gas=0;RR.climb=false;RR.stk=RR.chill=RR.sticks=0;RR.stuck=RR.snapped=null;RR.froze=false;RR.kh=null;RR.danger=0;RR.saves=0;RR.opened=false;CALL.q.length=0;RR.tu=null;WV.hist.length=0;WV.t=0;WV.short=[0,0];RR.reach=null;RR.blown=null;RR.strikeU=0;RR.said={};RR.k=1;RR.v=0;RR.off=0;RR.hot=RR.cold=RR.wan=0;RR.liftT=0;RR.pid=null;RR.down=false;RR.b={t:0,u:0,lifted:false};RR.nagT=3}
+function reset(){window.RODPAD&&RODPAD.reset();RR.logU=null;RR.pace=1;RR.rope=RR.wet=0;WV.li=null;RR.run=RR.bot6=RR.ahead=RR.sag=RR.drips=0;RR.told={};window.PUDDLE&&PUDDLE.reset();RR.lag=RR.bal=RR.lng=RR.air=RR.gas=0;RR.climb=false;RR.stk=RR.chill=RR.sticks=0;RR.stuck=RR.snapped=null;RR.froze=false;RR.kh=null;RR.danger=0;RR.saves=0;RR.opened=false;CALL.q.length=0;RR.tu=null;WV.hist.length=0;WV.t=0;WV.short=[0,0];RR.reach=null;RR.blown=null;RR.strikeU=0;RR.said={};RR.k=1;RR.v=0;RR.off=0;RR.hot=RR.cold=RR.wan=0;RR.liftT=0;RR.pid=null;RR.down=false;RR.b={t:0,u:0,lifted:false};RR.nagT=3}
 // a rod change or a jump to the next piece: your thumb has to come up and go down again on the ring
 function lift(){RR.tu=null;RR.pid=null;RR.down=false;RR.b.t=0}
 addEventListener('DOMContentLoaded',()=>{
