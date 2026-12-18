@@ -128,7 +128,7 @@ Shad asked for the rod to look like a real 6010 or 8010, with the black print ma
 
 - The print is black capitals running along the rod, starting a couple of centimetres from the bare end and reading from the bare end toward the tip. Letters are a bit over half the rod's width tall. It is printed more than once round the rod.
 - The bare end is about 2.5 cm of bright wire, and the flux tapers where it starts.
-- The flux is matt and finely gritty, not smooth and not shiny.
+- Correction from Shad (17 Dec): 6010 and 8010 are cellulose rods, and their flux looks and feels smooth. A closer product photo of 5P+ rods agrees: an even, satin, light grey coat with no grit, a rounded strike end, and a short taper where the flux meets the bare wire. My first read of "finely gritty" came from a photo that also had 6013 and 7014 rods in it, which are speckled.
 - Forums agree: 5P is the red rod, 5P+ is the grey one.
 - Miller does not make rods. Its sister company Hobart does (Pipemaster). Not looked at yet.
 
