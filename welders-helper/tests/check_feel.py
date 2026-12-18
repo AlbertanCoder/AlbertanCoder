@@ -138,7 +138,7 @@ def bottom(b):
             tag = f"bottom: {level} {dict(good='called down 10', hotstay='left at the same amps', hotgo='same amps but sped up', noup='never called back up')[bot]}"; ok(done and len(got) == 4, f"{tag}: all four passes run")
             for j, g in got.items():
                 secs = round(g["first"][1] - g["at"][1], 1) if 1 in g["first"] and 1 in g["at"] else None; print("  ", level, bot, j, "drips", g["drips"], "first after", secs, "s, amps off below", sorted(g["down"]), "up top", sorted(g["up"]), "hottest", round(g["k"], 2), "freeze", round(g["stk"], 2), g["f"][:3])
-                if bot == "hotstay" and j == "root": ok(g["sag"] > .2 and g["drips"] <= 2 and not g["rep"], f"{tag}: root sags first and drips rarely (Shad 17 Dec): sagged to {g['sag']:.2f}, {g['drips']} drips, no blow-through")
+                if bot == "hotstay" and j == "root": ok(g["sag"] > (.05 if level == "apprentice" else .2) and g["drips"] <= (0 if level == "apprentice" else 2) and not g["rep"], f"{tag}: root sags first and drips rarely (Shad 17 Dec; an apprentice's pool is gentler, so it sags a little and never drips): sagged to {g['sag']:.2f}, {g['drips']} drips, no blow-through")
                 elif bot == "hotstay": ok(g["drips"] > 0 and secs is not None and .8 < secs < 6 and not g["rep"], f"{tag}: {j} sags and drips ({g['drips']}, the first {secs} s past 4:30), no blow-through")
                 elif bot == "noup": j == "root" and ok(g["sticks"] > 0, f"{tag}: the root runs cold up top on the second side, and the rod sticks ({g['sticks']})")
                 else: ok(g["drips"] == 0 and not g["f"] and not g["rep"], f"{tag}: {j} holds, no faults {g['f'][:2]}")
