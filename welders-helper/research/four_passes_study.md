@@ -269,3 +269,31 @@ What that means, in plain words:
 A stretch first taken for a 6010 root through the lens (`d8BYcS1mW9Y` from 5:00) turned out to be a grinder shot and was thrown out. **Still missing: a clean through-the-lens 6010 root on pipe**, so the root uses the fill and cap numbers until one is found.
 
 What the game did with it (`play/hood.js`, `M.arc`): the white is sized to about one rod-width long on a middling frame and changes size every frame over the measured range (`szf`), it is stretched along the joint, its edge is harder and less ragged, and `K.arcZ` scales the whole thing. Mistake recorded: the first version copied the biggest close-up frames, where a camera blows the white out, and came out more than two rod-widths across on every frame. Shad: "too big and puffy making it harder to see the puddle".
+
+## Real beside ours, the same ruler on both (18 Dec 2026)
+
+Shad on the measured arc: "If you really really look several videos of a real welding arc on a pipe weld frame by frame and compare it to the welding arc you have made it's like a 6-7 out of 10." So one script (`tests/arc_compare.py`) now measures the same things on real through-the-lens pipe footage and on a clip of the game, every frame. The real footage paths in it point at the scratchpad copies; the videos are reference only and are not in the project.
+
+Real stretches used (4,200 frames): `xKtuxoLA1BY` 0:54 to 1:34 (close), `d8BYcS1mW9Y` 6:38 to 6:58 (6 inch pipe), `FyM4wm0cdQM` 18:45 to 19:25 (8010 fill) and 21:40 to 22:20 (8010 cap). `uzAClnRSEeM` and `DTU9xBlV27c` have no through-the-lens stretch.
+
+| What | Real, the four stretches | Game before | Game after |
+|---|---|---|---|
+| Fire's area beside the white's | 8 to 14 times | 101 times | 15 times |
+| Blue-lit smoke beside the white | 1 to 12 times | none | 5 times |
+| Blue's colour (red, green, blue) | 59-100, 111-136, 134-163 | 72, 113, 120 | 80, 114, 127 |
+| Fire's colour | 205-217, 120-143, 37-51 | 202, 123, 44 | 203, 122, 51 |
+| Fire's size swing, small to big | 5.6 to 15 times | 4.3 | 8.5 |
+| Fire like itself a third of a second on | 0.07 to 0.71 | 0.03 | 0.08 |
+| White's size swing | 8 to 34 times | 12.5 | 23 |
+| White like the frame before | 0.19 to 0.51 | 0.04 | 0.13 |
+| White's stretch, long to wide | 1.8 to 2.1 | 2.0 | 2.0 |
+| Share of the picture that is black | 67 to 94% | 46% | 65% |
+| Sparks in the air per frame | 41 to 92 | 64 | 62 |
+| White gone, share of frames | 1 to 6% | 0.3% | 0.3% |
+| Whole picture's brightness swing | 4.1 to 6 times | 2.0 | 2.1 |
+
+What was wrong and is fixed: the white was about a seventh of its real size beside the fire and mostly hidden behind the rod; there was no blue-lit smoke round the arc at all; less than half the picture was black; the fire swung too little; spark trails were three straight pieces and showed corners when a spark flew toward the eye (now a smooth curve through where it has been).
+
+Two rulers disagreed and were settled between: beside the ROD the white is about one rod-width long (close-up footage), but beside the FIRE it is far bigger than that. The cause was the game's fire, about 25 rod-widths squared against 4 to 16 real, so the fire came down and the white went up (`K.arcZ` 1.5).
+
+Still outside the real range, known: the white almost never vanishes (Shad picked the gentle flicker without blackout frames on 18 Dec, so this is his setting, not a miss); the whole picture's brightness swings half as much as real (same reason); the black share is just under; the blue patch is a round glow where the real one is ragged lit smoke. And still no clean through-the-lens 6010 ROOT on pipe to measure.
