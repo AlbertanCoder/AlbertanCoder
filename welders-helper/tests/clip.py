@@ -4,6 +4,7 @@
 # --show plays three things one after the other, a third of the clip each: a normal drag, a long arc, the machine a quarter hot (picture only).
 # --clock=5.4 starts the clip that many hours round from 12. --hot=45 turns the machine up that many amps as the clip starts (and stops the helper turning it back).
 # --pool=2.2 holds the pool model at that heat for the clip (1 is right), to show hanging and dripping metal without the rest of the game reacting.
+# --set=<js> runs that line in the game just before filming, e.g. --set=HOOD.K.flick=1 to try a setting.
 # --old plays the game's play/*.js files as they were at that commit, so the before clip comes from the same cameras as the after.
 # Frames go to concepts/site/out/clips/<name>/ (not saved in git), the clip to reports/before_after/clips/<name>.mp4. No sound: the clip is pictures only.
 import sys, pathlib, threading, functools, http.server, socketserver, time, subprocess
@@ -31,6 +32,8 @@ with sync_playwright() as p:
     POOL = next((a[7:] for a in sys.argv if a.startswith("--pool=")), None)
     if POOL: ev(f"window.PUDDLE&&(PUDDLE.P.force={{k:{POOL}}});0")
     if HOT: ev(f"AMPS.A.bot=0;AMPS.amps=AMPS.amps+{HOT};0")
+    SET = next((a[6:] for a in sys.argv if a.startswith("--set=")), None)
+    if SET: ev(SET + ";0")
     ev("tick(1/60,20,true)&&0"); n = int(SECS * FPS)
     SHOW = "--show" in sys.argv
     for i in range(n):
