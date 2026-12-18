@@ -65,5 +65,12 @@ with sync_playwright() as p:
     g.evaluate("tick(.05,12,false)&&0"); so = float(g.evaluate("getComputedStyle(document.getElementById('ndS')).opacity"))
     ok(g.evaluate("NOD.down") and hood() > .85 and so > .3, f"a moment later the hood's down by reflex ({hood():.2f}) and you're seeing spots ({so:.2f})")
     g.evaluate("tick(.05,100,false)&&0"); ok(g.evaluate("getComputedStyle(document.getElementById('ndS')).display") == "none" and g.evaluate("getComputedStyle(document.getElementById('ndF')).display") == "none", "the spots are gone after about five seconds")
+    # leaning in and back (answer 31): E and Q held; the picture grows about the rod tip
+    lb = g.locator("#lnB"); ok(g.evaluate("HOOD.on()") and lb.is_visible() and "E" in lb.inner_text() and "Q" in lb.inner_text(), "under the hood the lean keys show: " + lb.inner_text().replace("\n", " "))
+    z0 = g.evaluate("LEAN.z"); g.keyboard.down("e"); g.evaluate("tick(.05,10,false)&&0"); g.keyboard.up("e"); g.evaluate("tick(.05,10,false)&&0"); z1 = g.evaluate("LEAN.z")
+    ok(1.4 < z1 / z0 < 1.65, f"holding E half a second leans in, the picture about half again bigger ({z0:.2f} to {z1:.2f})")
+    g.keyboard.down("q"); g.evaluate("tick(.05,40,false)&&0"); g.keyboard.up("q"); g.evaluate("tick(.05,10,false)&&0"); z2 = g.evaluate("LEAN.z")
+    ok(abs(z2 - .72) < .02, f"holding Q leans back as far as it goes ({z2:.2f})")
+    g.evaluate("LEAN.t=1"); g.evaluate("tick(.05,10,false)&&0")
     ok(not errs, f"no errors {errs}"); b.close()
 print("FAILED" if fails else "ALL PASS", fails); sys.exit(bool(fails))
