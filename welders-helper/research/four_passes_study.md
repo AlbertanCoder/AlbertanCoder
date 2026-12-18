@@ -166,3 +166,22 @@ Not done yet, and belongs to Stage 2: the heat going into the puddle still comes
 | Long arc | Volts, light, width, wander, drops flying across: done. It does not yet cause porosity through this model (the game has a separate simple rule) |
 | Dripping and sagging metal | Comes from heat over a limit times how far round the pipe you are (`RR.sag` in `play/runrod.js`). A real cause, but a simple rate, not a pool of metal with weight. Stage 2 |
 | Slag | Dark islands riding back on the puddle and a crust on the bead. Drawn, not modelled. Stage 2 and 3 |
+
+## The sound of each pass (17 Dec)
+
+Shad: perfect the sound of welding with 6010 and 8010, root, hot pass, fill and cap. I can't hear, so this is done by measuring. The ruler is `tests/arc_texture.py`; `python tests/sound_passes.py` makes the game's arc for each pass and prints it beside the real one.
+
+The real numbers come from one downhill pipe joint (yPOjDCWl3bY: one welder, one microphone, all four passes), using only the stretches with the arc on and nobody talking: 80 two-second windows of root, 90 of hot pass, 30 of fill, 78 of cap.
+
+| Pass | Hits a second | How far they stand out | How spiky | What it sounds like in words |
+|---|---|---|---|---|
+| Root | 77 | 3.7 times | 12.5 | The smoothest and steadiest, with the pipe's hollow sound under it |
+| Hot pass | 91 | 4.6 | 18 | The fastest, sharpest crackle, and the thinnest: almost no low body |
+| Fill | 75 | 4.7 | 15 | The deepest |
+| Cap | 77 | 4.8 | 18 | A sharp crackle like the hot pass, slower |
+
+What was wrong in the game: the hot pass, fill and cap all used the root's one voice. Every pass had too much low rumble, too steady a hiss between the crackles, and crackles that did not stand out enough.
+
+What changed (`play/arcsound.js`, `PASS`): each pass has its own voice, tuned until every number above is close to the real one. The dead spot before each crackle is now 1 to 8 thousandths of a second, which is the arc being out while a drop of metal bridges it: the same short circuits that make the arc flicker in the hood view. After the root, nothing roars inside the pipe any more, because the joint is closed.
+
+Not known, and worth asking Griff: which rod that welder ran for fill and cap (he says 3/16, not the class), so the fill and cap voices are a real fill and cap, but I can't swear they are 8010. The one clip on hand that is surely 8010 has talking over all of it. The fill had the fewest clean windows, so its low body is the least certain number. The crackle is not yet timed drop for drop with the flicker on screen; both run at the same rates.

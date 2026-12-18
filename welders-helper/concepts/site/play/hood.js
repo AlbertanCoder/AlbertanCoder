@@ -150,7 +150,7 @@ function hand(dt,G,arc){if(!(dt>0))return;H.t+=dt;const r=RR()||{},n=W().pass?W(
  H.ch+=(((arc&&r.chill)||0)-H.ch)*(1-Math.exp(-dt*6));const sh=clamp((.125-(G.rodLen||0))/.075,0,1)*.62,st=r.stuck?Math.min(1,.15+r.stuck.t*.45):0;H.rh+=(Math.max(arc?sh*sh:0,st)-H.rh)*(1-Math.exp(-dt*(r.stuck?3:1.5)));
  // (the spits used to be on a timer here. They come from the arc itself now: see arcStep)
  if(H.wasStuck&&!r.stuck&&(r.sticks||0)>0){burst(14,1);window.ARCSND&&ARCSND.snap();HOOD.snaps=(HOOD.snaps||0)+1}H.wasStuck=!!r.stuck;
- if(window.ARCSND&&G.gm)ARCSND.set({on:arc,kh:n==='root'||n==='tack'||n==='bays'?kh:.9,chill:H.ch,fast:r.rope||0,wet:Math.min(1,(r.wet||0)*.85+.3*(r.sag||0)),stuck:!!r.stuck,lng:H.lng,push:window.RODPAD&&n!=='tack'?.12+.85*Math.max(0,RODPAD.over||0)+.2*Math.max(0,RODPAD.push):.15})}
+ if(window.ARCSND&&G.gm)ARCSND.set({on:arc,pass:n==='root'||n==='tack'||n==='bays'?'root':n,kh:n==='root'||n==='tack'||n==='bays'?kh:.9,chill:H.ch,fast:r.rope||0,wet:Math.min(1,(r.wet||0)*.85+.3*(r.sag||0)),stuck:!!r.stuck,lng:H.lng,push:window.RODPAD&&n!=='tack'?.12+.85*Math.max(0,RODPAD.over||0)+.2*Math.max(0,RODPAD.push):.15})}
 function burst(n,v){frame(W().G);for(let i=0;i<n;i++){const s=SPK[spi=(spi+1)%SN];s.p.copy(_a);s.v.set(brnd()-.5,brnd()-.5,brnd()-.5).multiplyScalar(1.7).addScaledVector(_n,.8).normalize().multiplyScalar((.3+brnd()*1.5)*v);s.l=0;s.m=.2+brnd()*.5}}
 // one drop at a time: t its age, T how long this one takes to swell, r how big it gets (m), f 0..1 on its way into the puddle.
 // GUESS for Griff: about 12 drops a second, .55 to .9 mm across the half; a long arc or a cold one makes them bigger and slower. No published numbers found for 6010.
