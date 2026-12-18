@@ -6,8 +6,10 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(P / "concepts/site"))); threading.Thread(target=srv.serve_forever, daemon=True).start()
 def ok(c, t): print(("PASS " if c else "FAIL ") + t, flush=True); c or fails.append(t)
-FAKE = """window.__rec=null;window.webkitSpeechRecognition=window.SpeechRecognition=class{start(){__rec=this;this.t='';if(window.__deny)setTimeout(()=>this.onerror({error:__deny}),30);else setTimeout(()=>this.onstart(),30)}stop(){}
- hear(t){this.t+=' '+t;this.onresult({results:[[{transcript:this.t}]]})}drop(){this.onend()}}"""
+LABELS = ["_background_noise_", "_unknown_", "down", "eight", "five", "four", "go", "left", "nine", "no", "one", "right", "seven", "six", "stop", "three", "two", "up", "yes", "zero"]
+FAKE = """window.speechCommands={create(){return{ensureModelLoaded:async()=>{},wordLabels:()=>%s,isListening:()=>!!window.__cb,stopListening:async()=>{window.__cb=null},
+ listen:async(cb,o)=>{if(window.__deny){const e=new Error('Permission denied');e.name='NotAllowedError';throw e}window.__cb=cb;window.__opts=o}}}};
+window.__say=(w,p)=>{const L=%s,f=(x,q)=>{const sc=new Float32Array(L.length);sc[L.indexOf(x)]=q;__cb({scores:sc})};for(let i=0;i<5;i++)f(w,p||.95);f('_background_noise_',.99);f('_background_noise_',.99)};""" % (LABELS, LABELS)  # a word: a short run of frames, then quiet
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
     def page(js=""):
@@ -32,13 +34,14 @@ with sync_playwright() as p:
     c, g = page(SIM + IOS + "window.__perm='denied'"); g.tap("#tgo"); g.wait_for_selector("#terr", state="visible"); ok("not allowed" in g.locator("#terr").text_content() and "Motion allowed: no" in g.input_value("#out"), "steering: motion refused says so in plain words"); c.close()
     c, g = page(); g.tap("#tgo"); g.wait_for_selector("#terr", state="visible", timeout=6000); ok("no motion readings" in g.locator("#terr").text_content(), "steering: a phone with no motion readings says the pad stays"); c.close()
     c, g = page(); g.screenshot(path=str(OUT / "start.png"), full_page=True)
-    g.tap("#arc"); g.wait_for_selector("#mic", state="visible"); g.tap("#mic"); g.wait_for_selector("#loud button", state="visible"); g.tap("#loud button:nth-child(2)")
-    for n, words in enumerate((["down"], ["down", "down"], ["up", "up up"], ["up 5"], ["down to"], ["down five", "town 5"], ["up up", "up up up"], None)):
-        g.wait_for_function(f"!document.getElementById('v3').hidden&&document.getElementById('vn').textContent.startsWith('{n+1} ')", timeout=8000)
+    g.tap("#arc"); g.wait_for_selector("#mic", state="visible"); g.tap("#mic"); g.wait_for_selector("#loud button", state="visible")
+    o = g.evaluate("__opts"); ok(o["audioTrackConstraints"]["echoCancellation"] is True and o["invokeCallbackOnNoiseAndUnknown"] is True, "voice: the listener asks for echo cancelling, so the arc from the speaker is taken out")
+    g.tap("#loud button:nth-child(2)"); g.wait_for_selector("#vq", state="visible"); time.sleep(1.3); g.evaluate("__say('go')"); time.sleep(.3); g.evaluate("__say('up',.9)")  # 'go' isn't ours; 'up' while quiet is a false alarm
+    for n, words in enumerate((["down"], ["down", "down"], ["up", "up", "up"], ["up", "five"], ["down", "two"], ["down", "five", "down", "five"], ["up", "up", "up", "up", "up"], None)):
+        g.wait_for_function(f"!document.getElementById('v3').hidden&&document.getElementById('vn').textContent.startsWith('{n+1} ')", timeout=14000)
         if words is None: g.screenshot(path=str(OUT / "voice.png"), full_page=True); g.tap("#skip"); break
-        for w in words: g.evaluate("w=>__rec.hear(w)", w); time.sleep(.25)  # a breath between words: still one call
-        if n == 3: time.sleep(1.2); g.evaluate("__rec.drop()"); time.sleep(.3)  # the phone hangs up by itself: the page starts listening again
-    g.wait_for_selector("#v4", state="visible"); r = g.input_value("#out"); ok("Right: 7 of 8" in r and "A bit quieter" in r and "restarts: 1" in r, "voice: 7 phrases right, the skipped one counted wrong, and it listens again after a drop")
+        for w in words: g.evaluate("w=>__say(w)", w); time.sleep(.35)  # a breath between words: still one call
+    g.wait_for_selector("#v4", state="visible"); r = g.input_value("#out"); ok("Right: 7 of 8" in r and "A bit quieter" in r and "Heard while quiet: up 90%" in r, "voice: 7 calls right, the skipped one counted wrong, the false word while quiet counted")
     cdp = c.new_cdp_session(g)
     def T(t, x=0, y=0, rad=0): cdp.send("Input.dispatchTouchEvent", {"type": t, "touchPoints": [] if t == "touchEnd" else [{"x": x, "y": y, "radiusX": rad, "radiusY": rad, "id": 1}]})
     def press(g_, rads, secs=.5):
@@ -58,5 +61,5 @@ with sync_playwright() as p:
     g.tap("#pagain")
     for i in range(20): press(g, (20, 20), .36)
     drags(18); g.wait_for_selector("#p2", state="visible"); ok("Works" not in g.input_value("#out"), "pressure: a phone that always says the same doesn't: " + g.locator("#psum").text_content()); ok(not g.errs, f"no errors {g.errs}"); c.close()
-    c, g = page("window.__deny='not-allowed'"); g.tap("#arc"); g.wait_for_selector("#mic", state="visible"); g.tap("#mic"); g.wait_for_selector("#verr", state="visible"); ok("not allowed" in g.locator("#verr").text_content() and not g.errs, "mic refused: it says so in plain words"); ok(g.locator("#mic").is_enabled(), "and you can try again"); c.close(); b.close()
+    c, g = page("window.__deny=1"); g.tap("#arc"); g.wait_for_selector("#mic", state="visible"); g.tap("#mic"); g.wait_for_selector("#verr", state="visible"); ok("not allowed" in g.locator("#verr").text_content() and not g.errs, "mic refused: it says so in plain words"); ok(g.locator("#mic").is_enabled(), "and you can try again"); c.close(); b.close()
 print("FAILED" if fails else "ALL PASS", fails); sys.exit(bool(fails))
