@@ -13,7 +13,7 @@ The rules that matter most (all of them are in PLAN.md):
 
 **Set-up**
 - [x] Plan copied here as PLAN.md
-- [x] Desktop shortcut "Welder's Helper - Pick Up Where I Left Off.bat" (made; Shad hasn't clicked it yet to prove it)
+- [x] Desktop shortcut "Welder's Helper - Pick Up Where I Left Off.bat" (made; Shad hasn't clicked it yet to prove it). It went missing from the Desktop (not in the recycle bin) and was remade on 18 Dec; it now starts Claude on Opus 5.5 (`--model claude-opus-5-5`) because Fable ran out for the week. After 22 Dec that part can come out of the file.
 - [x] Private backup repo, updated after every step
 - [x] Before pictures: `python tests/before_after.py <name>` saved `reports/before_after/before_2026-12-17/` (46 pictures). Page: `reports/before_after/index.html`, Desktop shortcut "Welder's Helper - Before and After"
 
