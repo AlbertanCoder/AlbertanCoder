@@ -36,6 +36,12 @@ The rules that matter most (all of them are in PLAN.md):
 - [ ] **STOPPED HERE for Shad's rating of the one rod at 12 o'clock.** 8 or better: carry on with the rest of Stage 1 (angle pad, head lean, hood nod, lens shade, strike, rod change, Griff teaches, PC controls). Under 8: fix what he names first
 - Known and not hidden: keyhole cover is 12 to 15% at 3 o'clock and 23 to 25% right at the bottom (target 10%), waiting on the camera work. Hot pass, fill and cap still have the old big white puddle (Stage 4). Checks passing: `check_runrod.py`, `check_feel.py`, `check_pipe_ring.js`; `check_playtest.py` passes at the top of the pipe only
 
+**Never stop on a question (Shad, 17 Dec, after two idle stops):**
+- No typed-out questions at the end of a message. A question goes to him as multiple choice, one at a time, recommended first, with pictures of the options where it's about a look.
+- Before asking, work out what the answer blocks, and carry on with everything else.
+- At a rating stop, show the before and after, ask for the rating as multiple choice, and keep going on work the rating doesn't touch (Stage 0 leftovers, references for Stage 5, the keyhole at the bottom of the pipe).
+- Anything finished gets shown as before and after, same shot, side by side.
+
 **Run the build like this (Shad, 17 Dec):** carry on stage to stage without stopping after small parts. Stop only where PLAN.md says to stop for his rating. Fable was at 82% of the week on 17 Dec (resets 22 Dec): if it runs out, save here first and tell him, so he can switch to Opus 5.5.
 
 **Waiting on Shad:** picture B in `concepts/site/out/study/real_vs_ours_pipe_2026-12-17.jpg`: is that glassy shape past the rod tip the thing he means, or is his droplet smaller and right on the rod?
