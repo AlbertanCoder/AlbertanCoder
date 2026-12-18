@@ -297,3 +297,17 @@ What was wrong and is fixed: the white was about a seventh of its real size besi
 Two rulers disagreed and were settled between: beside the ROD the white is about one rod-width long (close-up footage), but beside the FIRE it is far bigger than that. The cause was the game's fire, about 25 rod-widths squared against 4 to 16 real, so the fire came down and the white went up (`K.arcZ` 1.5).
 
 Still outside the real range, known: the white almost never vanishes (Shad picked the gentle flicker without blackout frames on 18 Dec, so this is his setting, not a miss); the whole picture's brightness swings half as much as real (same reason); the black share is just under; the blue patch is a round glow where the real one is ragged lit smoke. And still no clean through-the-lens 6010 ROOT on pipe to measure.
+
+## Hot pass, fill and cap through the lens (18 Dec night, Part A of the plan change)
+
+**The ruler:** `Y86yVcAP9fE` (6010 downhill root, fill and cap tips, pipe on a stand, one arc camera through a shade for every pass, the welder says which pass is which). Through the lens: hot pass 3:45 to 4:06, fill 4:29 to 5:53, cap 6:07 to 6:57 (found with the scratchpad's `lensscan.py`, which marks frames that are mostly dark with a blown-out arc). Other through-the-lens stretches: `9wQJVKpSJsw` 9:53 to 10:16 and 11:18 to 11:28 (pipeline, 8010); `xKtuxoLA1BY` 0:41 to 3:17, 5:28 to 5:57, 17:01 to 17:38 (7010, which pass not said). Not yet scanned, downloaded to the scratchpad `study2/`: `UpdBAl3ObBQ` (bell hole hot pass practice), `aNlpcrKkju4` (6 inch 6010 and 8010 downhill), `jXr_N8T-vGs` (pipe cap), `z9IbQORxZ7Y` (8010 cap trick), `OESMCSI4syc` (downhill stick). `FyM4wm0cdQM` films its hot pass from a few metres back, so it is no use up close.
+
+**What each pass looks like (arc camera):**
+- Hot pass: a big white blob about two rod widths across where the arc meets the ground root; both groove walls bright blue-white beside it, glittering with spatter on one side; an orange-pink haze above rather than a tongue of fire; long thin sparks; the rod a big dark shape.
+- Fill: an egg-shaped white puddle about two and a half rod widths across, a shiny molten skin at its leading edge, orange haze over it, the groove walls dark further out.
+- Cap: the puddle about three rod widths across, its surface shiny and mottled (slag islands floating on it, blue-white glints), orange glow round it, fine sparks.
+
+**Ours on 18 Dec (`concepts/site/out` not kept; sheet in the scratchpad `passes/real_vs_ours_passes.jpg`):** all three look like the root: two lit bevels with a dark open gap down the middle, a small white blob, a fat orange flame. First cause found: in `play/hood.js` the earlier passes' beads (`M.under`, the root under the hot pass) only get the old dim `lit()` light, not the arc reflection the bevels got on 18 Dec, so the ground root reads as an open gap. The root bead is there (checked: drawn, 5400 indices).
+
+**Filming a pass:** `python tests/clip.py <name> --pass=hot|fill|cap` and the scratchpad `still.py ... --pass=`. The page needs `&mode=weld&at=<pass>`: `at=` on its own drops into the old crew mode on 12 inch pipe.
+
