@@ -27,7 +27,9 @@ const P=window.RODPAD={ang:12,push:0,err:0,dig:1,ideal,need,c:0,
  // screen angles, degrees (0 right, 90 up), from the hood view: the rod, the way you're travelling, the green zone's two edges.
  // Without the hood (it's up, or not built), a fair stand-in measured at 12 o'clock on a wide screen: 47 stood straight in, 18 laid down 34
  scr(){const H=window.HOOD&&HOOD.H,f=a=>47-.85*a;return H&&isFinite(H.sa)&&HOOD.on&&HOOD.on()?{sa:H.sa,ta:H.ta,gz:H.gz}:{sa:f(P.ang),ta:90,gz:[f(ideal(P.c)-6),f(ideal(P.c)+6)]}},
- get held(){return pid!=null}};
+ get held(){return pid!=null},
+ // the green fan behind the rod in the hood: Apprentice only, while the pad is up, unless the guides are switched off (RODPAD.guide=false)
+ guide:true,zone(){return ON&&!jm()&&P.guide!==false}};
 function build(){const css=document.createElement('style');css.textContent=`
 #rdP{position:fixed;z-index:4;left:max(12px,calc(env(safe-area-inset-left) + 8px));bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));width:118px;height:118px;border-radius:22px;border:2px solid rgba(255,255,255,.28);background:rgba(14,16,18,.55);display:none;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
 #rdP i{position:absolute;font:800 10px/1.05 system-ui,sans-serif;font-style:normal;letter-spacing:.04em;color:rgba(242,239,232,.75);pointer-events:none;white-space:nowrap;text-align:center}
