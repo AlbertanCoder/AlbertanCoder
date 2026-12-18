@@ -77,6 +77,12 @@ Shad says about 7 out of 10. My score is **5 to 6**, going by still pictures and
 
 Every stage ends with before and after pictures and a stop for Shad's rating. A stage isn't done under an 8.
 
+**Changed 18 Dec night (Shad, answers 52 to 57), after the one rod at 12 o'clock was called good.** Next, in this order:
+- **A. Every pass looks real.** The look of the hot pass, fill and cap, done the same way as the root: real beside ours, one change at a time, Shad's rating on each (hot pass, then fill, then cap). This is the look part of Stage 4, moved up. Their physics (whip and pause, weave) stay in Stage 4.
+- **B. Voice and tilt test page, alongside A.** `concepts/site/phonetest/` gets the steering tilt and the private word listener, tried on Shad's phone with the arc sound playing. Only that folder goes to the public repo.
+- **C. Easier controls in the game.** PC: the mouse wheel sets the rod angle. Phone: turn it like a steering wheel. Both: call your amps out loud, and the helper repeats and turns it. One card before your first weld asks for the mic and tilt. The buttons and the pad are the fallbacks. This moves the voice part of Stage 8 up.
+- Then the rest of Stage 1: the green fan behind the rod on screen, cutting the hand wobble, head and hood, striking and rod changes, learning it, and picking the HUD look.
+
 ## Stage 0: study the real thing (no game changes)
 
 - Study real videos of each pass: 6010 root first, then hot pass, fill and cap. At least five good ones a pass, downhill on pipe where possible. Start with the 49 already studied in `research/real_weld_study_2.md` and `real_weld_technique.md`.
@@ -132,10 +138,11 @@ Missing already, from the earlier notes and today's pictures:
 **Angle** (`play/rodpad.js`)
 - The pad's rod points the same way as the one on screen. Slide down to lay it down, up to stand it up, left to push in, right for a long arc.
 - Apprentice gets a green zone at `RODPAD.ideal(clock)` plus or minus 6°, on the pad and faintly behind the rod. Journeyman gets no guide.
+- **Phone: turn it like a steering wheel** (answer 53). Clockwise lays the rod down, anticlockwise stands it up, and the rod on screen turns the way you turn. About 20° each way covers it all, so the screen never flips. While it's on it owns the angle; the pad still draws the rod and still pushes in and pulls a long arc (`play/rodtilt.js`).
 - Cut the random hand wobble so it can't hide the real angle.
 
 **Your head and hood**
-- The view follows the puddle, and you can lean in, out or sideways a bit to see past the rod (mouse wheel or a stick). The rod tip stays under the mouse while you lean.
+- The view follows the puddle, and you can lean in, out or sideways a bit to see past the rod (two keys on PC, shown on screen, or a stick; the wheel now sets the rod angle, answer 54). The rod tip stays under the mouse while you lean.
 - You nod your hood down yourself with one quick key or button before you strike. Forget, and you flash yourself and see spots for a few seconds. The nod is already animated for Griff in `play/weld.js`.
 - Lens shade 9 to 12 in settings. Lighter shows more pipe and more glare, darker shows the puddle and droplet better.
 
@@ -147,7 +154,7 @@ Missing already, from the earlier notes and today's pictures:
 - Griff runs a short stretch while you watch through the hood and he says what to look at, then hands you the stinger. One new thing per rod.
 
 **PC controls**
-- The rod tip sits at the mouse, with no thumb gap. W and S tilt, Shift pushes in, Ctrl pulls a long arc. Controller: one stick for each hand.
+- The rod tip sits at the mouse, with no thumb gap. The mouse wheel tilts (toward you lays it down, about 2° a notch, answer 54), and so do W and S. Shift pushes in, Ctrl pulls a long arc. Controller: one stick for each hand.
 - Words on screen match what you're playing with. Lay it out for 1920 x 1080 first, then the phone.
 
 ## Stage 2: real weld physics (new `play/puddle.js`, feeding `runrod.js`, `beadlog.js`, `hood.js`, `arcsound.js`)
@@ -265,8 +272,8 @@ Stop here. Shad plays the root and rates it. Nothing from Stage 4 on starts unde
 - **The talk first.** Before the root, you and your helper settle it: "What do you want, fives?" You pick 2, 5 or 10. It's remembered, and you can change it.
 - **Calls add up.** With fives, "down, down, down, down" is down 20. He repeats it back and turns it a moment later. Your helper turns it, not Griff.
 - **Out loud or by button.** The word part is done in `voice.js`, but it always counts a plain "down" as 5. It needs to use the agreed step.
-- **Hearing you on PC:** a small offline listener that only needs up, down and numbers, so no voice leaves the computer. Off until you turn it on in settings, then it listens whenever the arc's on (Shad's pick). A call needs a clear up or down, so talk in the room rarely sets it off. It has to ignore the game's own arc sound.
-- The phone version waits on Shad's result from the phone test page.
+- **Hearing you, phone and PC (moved up to C, answers 55 and 56):** a small private word listener inside the game that only knows up, down and numbers, so no voice leaves the device. It works in every browser and with no signal. One card before your first weld asks for the mic (and, on phones, tilt). One tap allows it, Skip keeps the buttons, and it can be changed in settings. It listens only while the arc's on. A call needs a clear up or down, so talk in the room rarely sets it off. Echo cancellation takes out the game's own arc sound, and headphones are suggested.
+- It has to hear Shad over the arc on his phone (the test page, B) before it goes in the game.
 
 ## Stage 9: the X-ray, and fixing it (`play/film.js`, `play/cutaway.js`, `play/weldcard.js`)
 
@@ -409,6 +416,12 @@ All asked one at a time. Each one is worked into the stage it belongs to above.
 | 49 | When does money come in? | After Stages 1 to 9 have Shad's 8s. Until then each weld's result is saved in a tidy record, so money can be added without redoing anything |
 | 50 | One rod as an early proof? | Yes. One rod at 12 o'clock gets rated by Shad before the rest of the root is built |
 | 51 | Where do you fit in the lineup? | All four passes on your own joint for now, with a real lineup working around you. In career mode you get hired onto the line and work up: fill and cap, then hot pass, then bead hand |
+| 52 | What comes after the one rod? (18 Dec night) | The look of the hot pass, fill and cap first, as real as the root, with a voice and tilt test page on the phone alongside |
+| 53 | How does tilting the phone set the rod angle? | Turn it like a steering wheel: clockwise lays it down, the rod on screen turns the way you turn, about 20 degrees covers it all |
+| 54 | What does the mouse wheel do while you weld? | Sets the rod angle, about 2 degrees a notch, toward you lays it down. W and S too. Leaning in moves to two keys |
+| 55 | What listens for your amp calls? | A small private word listener inside the game, phone and PC. No voice leaves the device, every browser, no signal needed |
+| 56 | When does the game ask for the mic and tilt? | One card before your first weld. One tap allows both, Skip keeps the buttons and pad, changeable in settings. Listens only while the arc is on |
+| 57 | Where does the voice and tilt test page live? | The phone test page already online. Only that folder is pushed; the free game stays frozen |
 
 ## Before and after, at every milestone
 
