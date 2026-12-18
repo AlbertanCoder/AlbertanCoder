@@ -137,3 +137,21 @@ In the game now (`play/hood.js`): root and hot pass use a grey rod printed `6010
 Not found in words anywhere: how the flux chars and how deep the cup burns on 6010. Those are still from the pipe videos, and are guesses for Griff.
 
 Sources: forum.millerwelds.com (Lincoln xx10 electrode questions), weldingweb.com (6010 5P+ and 5P differences; Tried the 5P plus?), weldtalk.hobartwelders.com (is this a 5P+ rod?), an Amazon.ca listing photo for Lincoln ED032565.
+
+## How the arc behaves, and what the game does with it (17 Dec)
+
+Shad: it has to look like a real welding arc, and the physics have to be the same as a real one. The arc in the hood view used to flicker by dice. It now runs from cause to effect (`arcStep` in `play/hood.js`), and `tests/check_arc.py` proves each line of this table.
+
+| Real arc | In the game now |
+|---|---|
+| A stick machine holds the amps. The length of the arc sets the volts | Volts = 22 + 1.6 for every mm of gap. A normal drag comes out at 26 V |
+| Light follows volts times amps | It does. 20% more amps is 20% more light |
+| A tight arc is buried in the cup and the keyhole, so less light reaches the eye | Pushed in: 24 V and about three quarters of the light |
+| A long arc stands out in the open: brighter, wider, wandering | Long arc: 33 V, half again the light, a wider glow, and its foot wanders about six times as far |
+| Each drop of metal swells off the wire and shortens the gap. On a tight arc it bridges to the puddle, the arc goes out for a few thousandths of a second, the current surges, the bridge bursts and it relights with a spit. That is the crackle | About 11 drops a second. On a normal drag 8 in 10 bridge. Each one dims the frame, then the next frame is brighter and sparks leave the tip |
+| Now and then a bridge hangs on and goes with a bang | 1 short in 16 is a long one: a clear blackout, a flash, a shower and the pop sound |
+| On a long arc the drops fly across without touching | Long arc: about 1 drop in 20 bridges, so few blackouts, more flare |
+
+Guesses for Griff, with no measured source yet: the 22 + 1.6 a mm line (picked so a normal drag lands on the 26 V a 5P+ runs at), how long a short lasts (3 to 7 thousandths of a second, 11 to 20 for a big one), and how far the arc's foot wanders (0.15 mm tight, 0.9 mm long).
+
+Not done yet, and belongs to Stage 2: the heat going into the puddle still comes from the simple amps-against-speed number, not from these volts. Arc blow (the arc pulled sideways by magnetism near the end of a joint) is not in. The sound's crackle is not yet timed to the same drops.

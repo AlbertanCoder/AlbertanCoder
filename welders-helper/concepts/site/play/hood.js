@@ -12,7 +12,7 @@
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const WT=.00635,LAND=.0016,GAP=.0016,TB=Math.tan(Math.PI/6),HW=GAP/2+(WT-LAND)*TB;// the joint: 1/4" wall, 1/16 land, 1/16 gap, 30 degree bevels
 const K={zoom:4/* times, upright */,zoomL:4.6/* a phone on its side, or a PC: the weld fills a wide screen about the way it fills a tall one */,lift:1/* how far the steel near the arc is brought up for a phone: 0 a real lens */,glow:2.1/* s for the bead to lose most of its red */,lean:28/* degrees the rod leans to the right of the picture, off the keyhole */,leanMax:46,clear:68/* degrees round the picture the rod has to sit from the way you're travelling */};
-let built=false,HS=null,HC=null,U=null,M={},HT=null,HD=null,NS=0,last=0,fl=1,flT=0;
+let built=false,HS=null,HC=null,U=null,M={},HT=null,HD=null,NS=0,last=0,fl=1;
 const W=()=>window.WELD,RR=()=>window.RUNROD&&RUNROD.RR;
 // ---------- shared shader code
 const NOISE=`float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -126,7 +126,7 @@ function build(){HS=new T.Scene();HC=new T.PerspectiveCamera();HC.matrixAutoUpda
  M.flame=bb(FLM,PRE);M.flame.renderOrder=5;M.flame.material.uniforms.uK={value:1};
  M.blow=bb(FLM,PRE);M.blow.renderOrder=5.1;M.blow.material.uniforms.uK={value:0};/* the arc blowing through the gap ahead of the rod */
  {// specks: pinpoints of burning metal and dust drifting out and down, everywhere
- const n=window.LOW_GFX?90:150,q=new Float32Array(n*3),o=new Float32Array(n);for(let i=0;i<n;i++){const a=Math.random()*TAU,z=Math.random()*1.5-.5,m=Math.sqrt(Math.max(0,1-z*z));q[i*3]=Math.cos(a)*m;q[i*3+1]=Math.sin(a)*m;q[i*3+2]=z;o[i]=Math.random()}
+ const n=window.LOW_GFX?90:150,q=new Float32Array(n*3),o=new Float32Array(n);for(let i=0;i<n;i++){const a=brnd()*TAU,z=brnd()*1.5-.5,m=Math.sqrt(Math.max(0,1-z*z));q[i*3]=Math.cos(a)*m;q[i*3+1]=Math.sin(a)*m;q[i*3+2]=z;o[i]=brnd()}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(q,3));g.setAttribute('aO',new T.BufferAttribute(o,1));
  M.dots=new T.Points(g,new T.ShaderMaterial(Object.assign({uniforms:{uA:U.uA,uT:U.uT,uI:U.uI,uPx:{value:1},uN:{value:_n},uX:{value:V(1,0,0)},uV:{value:V(0,1,0)}},vertexShader:`attribute float aO;uniform vec3 uA,uN,uX,uV;uniform float uT,uPx;varying float vB;
   void main(){float L=.45+aO*1.1,g=uT/L+aO*17.,f=fract(g),k=fract(sin((floor(g)+aO*91.)*78.2)*437.5);float d=(.004+.055*(.3+k)*(1.-exp(-f*2.6)));vec3 dir=normalize(uX*position.x+uV*position.y+uN*position.z);vec3 p=uA+dir*d+vec3(0.,-.045*f*f,0.)+uX*.003*sin(uT*5.+aO*40.);
@@ -148,17 +148,47 @@ function hand(dt,G,arc){if(!(dt>0))return;H.t+=dt;const r=RR()||{},n=W().pass?W(
  const tx=r.down?r.tx:null;if(tx!=null){if(H.tx==null)H.tx=tx;H.lx+=((tx-H.tx)-H.lx)*(1-Math.exp(-dt*14));H.tx+=(tx-H.tx)*(1-Math.exp(-dt*1.8))}else{H.tx=null;H.lx*=Math.exp(-dt*5)}
  const c=Math.abs(W().phAt(G.side||1,G.u)),th=clamp(H.lx/(r.stuck?90:150),-.55,.55);H.lean=(-.085*A/.62*Math.sin(H.ph+.5)+.05*vn(t*.45,7)+th+.20*H.bal)*.35;/* radians of sway on top of the fixed lean */H.drag=(window.RODPAD&&n!=='tack'?RODPAD.ang:8+18*Math.pow(Math.sin(clamp(c,0,Math.PI)),1.5))*Math.PI/180+.012*vn(t*.37,8)+.008*Math.sin(H.ph*.5);/* the angle you're judged on (rodpad.js), in radians, with about a degree of hand in it: the drawn rod can't hide the real one (Shad 17 Dec) */
  H.ch+=(((arc&&r.chill)||0)-H.ch)*(1-Math.exp(-dt*6));const sh=clamp((.125-(G.rodLen||0))/.075,0,1)*.62,st=r.stuck?Math.min(1,.15+r.stuck.t*.45):0;H.rh+=(Math.max(arc?sh*sh:0,st)-H.rh)*(1-Math.exp(-dt*(r.stuck?3:1.5)));
- // now and then it spits: a bang, a brighter flash and a shower
- H.pop-=dt;if(arc&&H.pop<=0){H.pop=.5+Math.random()*2.3;const k=.5+Math.random();burst(6+k*9|0,1.25);fl=1.5+.4*k;flT=.05;window.ARCSND&&ARCSND.pop(.5+.5*k);HOOD.pops=(HOOD.pops||0)+1}
+ // (the spits used to be on a timer here. They come from the arc itself now: see arcStep)
  if(H.wasStuck&&!r.stuck&&(r.sticks||0)>0){burst(14,1);window.ARCSND&&ARCSND.snap();HOOD.snaps=(HOOD.snaps||0)+1}H.wasStuck=!!r.stuck;
  if(window.ARCSND&&G.gm)ARCSND.set({on:arc,kh:n==='root'||n==='tack'||n==='bays'?kh:.9,chill:H.ch,fast:r.rope||0,wet:Math.min(1,(r.wet||0)*.85+.3*(r.sag||0)),stuck:!!r.stuck,lng:H.lng,push:window.RODPAD&&n!=='tack'?.12+.85*Math.max(0,RODPAD.over||0)+.2*Math.max(0,RODPAD.push):.15})}
-function burst(n,v){frame(W().G);for(let i=0;i<n;i++){const s=SPK[spi=(spi+1)%SN];s.p.copy(_a);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(1.7).addScaledVector(_n,.8).normalize().multiplyScalar((.3+Math.random()*1.5)*v);s.l=0;s.m=.2+Math.random()*.5}}
+function burst(n,v){frame(W().G);for(let i=0;i<n;i++){const s=SPK[spi=(spi+1)%SN];s.p.copy(_a);s.v.set(brnd()-.5,brnd()-.5,brnd()-.5).multiplyScalar(1.7).addScaledVector(_n,.8).normalize().multiplyScalar((.3+brnd()*1.5)*v);s.l=0;s.m=.2+brnd()*.5}}
 // one drop at a time: t its age, T how long this one takes to swell, r how big it gets (m), f 0..1 on its way into the puddle.
 // GUESS for Griff: about 12 drops a second, .55 to .9 mm across the half; a long arc or a cold one makes them bigger and slower. No published numbers found for 6010.
 let _brs=97531;const brnd=()=>((_brs=(_brs*1664525+1013904223)>>>0)/4294967296);/* its own dice, so the droplet and the rod's print never disturb the game's seeded ones */
 const BD={t:0,T:.055,r:.0007,f:-1,n:0};function beadStep(dt,arc){if(!arc){BD.f=-1;BD.t=0;return}
  if(BD.f>=0){BD.f+=dt/.018;if(BD.f>=1){BD.f=-1;BD.t=0;const k=1+.6*H.lng+.5*H.ch;BD.T=(.030+.030*brnd())*k;BD.r=(.00055+.00035*brnd())*(1+.5*H.lng+.3*H.ch)}return}
- BD.t+=dt;if(BD.t>=BD.T){BD.f=0;BD.n++;fl=Math.min(fl,.55);flT=Math.max(flT,.016)}/* as it bridges across, the arc dims for an instant */}
+ BD.t+=dt;if(BD.t>=BD.T){BD.f=0;BD.n++;
+  // does it touch the puddle before it lets go? On a tight arc nearly always, on a long one it mostly flies across
+  if(brnd()<clamp(1.15-(ARC.gap-1.2)/3.2,.08,1)){const big=brnd()<.06;ARC.sh=big?.011+.009*brnd():.003+.004*brnd();ARC.big=big;ARC.shorts++}}}
+// ---------- the arc itself, from cause to effect (Shad 17 Dec: it has to behave like a real one, not just look like one).
+// A stick machine holds the amps, so the arc's LENGTH sets the volts: about 22 V to keep it lit plus 1.6 V for every mm of gap. A normal drag
+// comes out near 26 V, where Lincoln's sheet puts 5P+. Light follows volts x amps. A tight arc is buried in the cup and the keyhole, so less of
+// it reaches your eye; a long one stands out in the open, brighter and wider.
+// The flicker isn't dice. Each drop of metal swells off the wire and shortens the gap. On a tight arc it bridges to the puddle and the arc goes
+// OUT for a few thousandths of a second; the current surges, the bridge bursts, and it relights brighter with a spit of sparks. That's the
+// crackle of a 6010. Now and then a bridge hangs on longer and goes with a bang. On a long arc the drops fly across without touching: fewer
+// blackouts, but the arc's foot wanders over the puddle, it flares, and it throws more spatter.
+// GUESSES for Griff: the 22 + 1.6 a mm line, 3 to 7 ms a short (11 to 20 for a big one, 1 in 16), and how far the foot wanders.
+const ARC={gap:2.3,volts:26,amps:1,sh:0,sp:0,big:false,wx:0,wy:0,tx:0,ty:0,wT:0,shorts:0,spits:0,lit:1,dark:0,force:null},s01=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+function arcStep(dt,G,arc){if(!arc||!(dt>0)){ARC.sh=ARC.sp=ARC.dark=0;ARC.lit=arc?1:0;return}
+ const g=BD.f>=0?1:Math.min(1,BD.t/BD.T);ARC.gap=Math.max(.4,2.6+1000*H.up+5.5*H.lng-1.3*H.ch-1200*BD.r*g);/* wire sits a couple of mm back in the cup; your hand, a long arc and the swelling drop do the rest */
+ let a=1;if(ARC.force!=null)a=ARC.force;else try{if(window.AMPS&&AMPS.amps&&window.RUNROD&&G){const w=RUNROD.wantAt(RUNROD.hrs(G.u));if(w>0)a=clamp(AMPS.amps/w,.5,1.6)}}catch(e){}
+ ARC.amps=a;ARC.volts=22+1.6*ARC.gap;
+ const was=ARC.sh>0,dark=Math.min(ARC.sh,dt)/dt;ARC.sh=Math.max(0,ARC.sh-dt);ARC.dark=dark;/* the share of this frame the arc was out for */
+ const seen=(.62+.38*s01((ARC.gap-.8)/3.2))/.84,/* 1 on a normal drag */tur=1+.07*vn(last*61,31)+.05*vn(last*23,32);/* the plasma never burns quite evenly */
+ ARC.lit=(ARC.volts*a/26*seen*tur*(1-dark)+.05*dark)*(1+ARC.sp);ARC.sp*=Math.exp(-dt/.014);
+ if(was&&ARC.sh<=0){const k=ARC.big?1:0;ARC.sp=.45+.3*brnd()+.7*k;ARC.spits++;/* it relights: the surge shows in the next frame, and the burst bridge is thrown out as sparks */
+  const in_=wpN()?.15+.85*clamp(((H.bk||1)-.22)/1.,0,1):1;/* on a root most of it goes inside with the fire */
+  if(k){burst(6+brnd()*9|0,1.25);window.ARCSND&&ARCSND.pop(.6+.4*brnd());HOOD.pops=(HOOD.pops||0)+1}else if(brnd()<.55*in_*(1+1.5*H.lng))burst(1+(brnd()*2|0),.8)}
+ // the arc's foot never sits still on the puddle: a fraction of a mm on a tight arc, a millimetre and more on a long one
+ const wr=.00022+.0012*H.lng;ARC.wT-=dt;if(ARC.wT<=0){ARC.wT=.02+.05*brnd();ARC.tx=(brnd()*2-1)*wr;ARC.ty=(brnd()*2-1)*wr}
+ const e=1-Math.exp(-dt*90);ARC.wx+=(ARC.tx-ARC.wx)*e;ARC.wy+=(ARC.ty-ARC.wy)*e}
+// for tests/check_arc.py: run the drop and the arc on their own for a few seconds at a set arc length, push and amps, and say what happened
+function arcTest(lng,ch,amps,secs){const sv=[H.lng,H.ch,H.up,last,_brs],o={volts:0,lit:0,wander:0},L=[],D=[];_brs=24680;H.lng=lng;H.ch=ch;H.up=.00045;ARC.force=amps;BD.f=-1;BD.t=0;ARC.sh=ARC.sp=0;
+ const d0=BD.n,s0=ARC.shorts,p0=ARC.spits,sn=window.ARCSND;window.ARCSND=null;const N=Math.round((secs||4)*60);
+ for(let i=0;i<N;i++){last+=1/60;beadStep(1/60,true);arcStep(1/60,null,true);o.volts+=ARC.volts/N;o.lit+=ARC.lit/N;o.wander+=Math.hypot(ARC.wx,ARC.wy)*1000/N;L.push(ARC.lit);D.push(ARC.dark)}
+ o.dips=L.filter(v=>v<.7*o.lit).length;o.dipsNoShort=L.filter((v,i)=>v<.7*o.lit&&!(D[i]>0)).length;/* every dip in the light has to have a drop bridging behind it */
+ o.drops=BD.n-d0;o.shorts=ARC.shorts-s0;o.spits=ARC.spits-p0;o.secs=N/60;window.ARCSND=sn;[H.lng,H.ch,H.up,last,_brs]=sv;ARC.force=null;BD.f=-1;BD.t=0;ARC.sh=ARC.sp=0;return o}
 let DR=null;const DP={v:0,t:9,n:0};function dropStep(dt,G,arc){const r=RR()||{};if(!DR){DR=new T.Mesh(new T.SphereGeometry(1,14,12),new T.ShaderMaterial({uniforms:{uHt:{value:1}},vertexShader:'varying vec3 n;void main(){n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float uHt;varying vec3 n;void main(){float f=.45+.55*abs(normalize(n).z);gl_FragColor=vec4(vec3(3.4,1.25,.36)*f*f*uHt+vec3(2.2,1.9,1.5)*pow(f,9.)*uHt,1.);}',depthTest:false}));DR.renderOrder=7.5;DR.visible=false;DR.frustumCulled=false;HS.add(DR)}
  const big=wpN()?1:1.4;if((r.drips||0)>DP.n){DP.t=0;DP.v=0;burst(10,.6);window.ARCSND&&ARCSND.splat()}DP.n=r.drips||0;
  if(DP.t<.7){DP.t+=dt;DP.v+=9.8*dt;DR.position.y-=DP.v*dt;DR.material.uniforms.uHt.value=Math.max(.1,1-DP.t*1.2);DR.scale.set(.0017*big,.0026*big,.0017*big);DR.visible=true}
@@ -179,11 +209,11 @@ function step(dt){if(!built){if(!W()||!W().BEAD.length)return;build();try{R.comp
  for(let i=0;i<NS*2;i++){const p=HD[i*4+2];HD[i*4]*=p>.05?Math.pow(k,1+1.1*p):p<-.05?Math.pow(k,1+.4*p):k}/* a skinny bead goes cold right behind you, a heaped one stays red */
  if(arc&&G.side){const o=(G.side-1)*NS,rr_=RR()?(RR().rope||0)-(RR().wet||0):0;for(let i=Math.max(0,n-2);i<=Math.min(w.N,n);i++)HD[(o+i)*4]=1,HD[(o+i)*4+1]=1,HD[(o+i)*4+2]=rr_}
  arcT=arc?arcT+dt:0;hand(dt,G,arc);dropStep(dt,G,arc);beadStep(dt,arc);hPh=arc?Math.min(1,hPh+dt*4):hPh*Math.exp(-dt/(K.glow*.5));HT.needsUpdate=true;
- // the arc's flicker: a fast shiver, with now and then a drop of metal crossing and dimming it
- flT-=dt;if(flT<=0){flT=.03+Math.random()*.09;fl=Math.random()<.14+.5*H.ch?.4+Math.random()*.2-.28*H.ch:.85+Math.random()*.3}
+ // the arc's light and flicker come from the arc model: its length, the amps, and each drop of metal crossing
+ arcStep(dt,G,arc);fl=ARC.lit;
  last+=dt;
  for(let i=0;i<SN;i++){const s=SPK[i];if(s.l>=s.m){SS[i*2]=SS[i*2+1]=0;continue}s.l+=dt;s.v.y-=9.8*dt;s.p.addScaledVector(s.v,dt);const j=i*6,tl=Math.min(s.l,.007);SP[j]=s.p.x;SP[j+1]=s.p.y;SP[j+2]=s.p.z;SP[j+3]=s.p.x-s.v.x*tl;SP[j+4]=s.p.y-s.v.y*tl;SP[j+5]=s.p.z-s.v.z*tl;SS[i*2]=Math.max(0,1-s.l/s.m);SS[i*2+1]=SS[i*2]*.25}
- if(arc){frame(G);let q=dt*(window.LOW_GFX?12:18)*(1+5*Math.exp(-arcT*5))*(1+2.6*H.lng)*(wpN()?.15+.85*clamp(((H.bk||1)-.22)/1.,0,1):1);/* on the root the sparks go inside with the fire */while(q>0){if(Math.random()<q){const s=SPK[spi=(spi+1)%SN];s.p.copy(_a);s.v.set(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(1.5).addScaledVector(_n,.8).normalize().multiplyScalar(.25+Math.random()*1.3);s.l=0;s.m=.12+Math.random()*.45}q--}}
+ if(arc){frame(G);let q=dt*(window.LOW_GFX?12:18)*(1+5*Math.exp(-arcT*5))*(1+2.6*H.lng)*(wpN()?.15+.85*clamp(((H.bk||1)-.22)/1.,0,1):1);/* on the root the sparks go inside with the fire */while(q>0){if(brnd()<q){const s=SPK[spi=(spi+1)%SN];s.p.copy(_a);s.v.set(brnd()-.5,brnd()-.5,brnd()-.5).multiplyScalar(1.5).addScaledVector(_n,.8).normalize().multiplyScalar(.25+brnd()*1.3);s.l=0;s.m=.12+brnd()*.45}q--}}
  M.spk.geometry.attributes.position.needsUpdate=M.spk.geometry.attributes.aS.needsUpdate=true}
 // where the arc is: _a the tip down in the joint, _n out of the pipe, _tv the way you're travelling
 function frame(G){const w=W(),ph=w.phAt(G.side||1,G.u);_n.set(Math.sin(ph),Math.cos(ph),0);_tv.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(G.side===2?-1:1);w.toWD(_n);w.toWD(_tv);
@@ -192,8 +222,8 @@ const _z2=V(0,0,1),vz2=e=>_z2.set(e[8],e[9],e[10]),wpN=()=>{const n=W().pass?W()
 const hk=()=>window.__W&&__W.hood?__W.hood():0,on=()=>!!(built&&hk()>.85);
 const _m=new T.Matrix4(),_q=new T.Vector4(),_bg=new T.Color();
 function draw(t){const w=W(),G=w.G,arc=w.arcOn(),P=innerWidth/innerHeight<1;frame(G);U.uT.value=last;U.uLift.value=K.lift;
- const I=arc?fl*(.86+.2*Math.sin(last*4.3)+.08*Math.sin(last*11.))*(1+1.8*Math.exp(-arcT*7))*(arcT<.45&&Math.sin(arcT*61)>.75?.3:1)*(1-.45*H.ch)*(1+.9*H.lng):0;U.uPx.value=H.px;U.uBal.value=H.bal;{const r=RR()||{};U.uRun.value=r.ahead||0;U.uSag.value=r.sag||0}U.uCh.value=H.ch;U.uRH.value=H.rh;/* it flares and spits as it catches */U.uI.value=I;U.uFl.value=arc?.62+.3*Math.sin(last*13.+2.*Math.sin(last*5.1))*Math.sin(last*7.7)+.25*fl:0;U.uFl.value*=1-.5*H.ch;U.uPh.value=hPh;
- U.uA.value.copy(_a).addScaledVector(_n,.0052);U.uPL.value.copy(_a).addScaledVector(_tv,-.0035).addScaledVector(_n,.0045);U.uTv.value.copy(_tv);U.uE.value.copy(cam.position);
+ const I=arc?fl*(1+1.8*Math.exp(-arcT*7))*(arcT<.45&&Math.sin(arcT*61)>.75?.3:1):0;U.uPx.value=H.px;U.uBal.value=H.bal;{const r=RR()||{};U.uRun.value=r.ahead||0;U.uSag.value=r.sag||0}U.uCh.value=H.ch;U.uRH.value=H.rh;/* it flares and spits as it catches */U.uI.value=I;U.uFl.value=arc?.62+.3*Math.sin(last*13.+2.*Math.sin(last*5.1))*Math.sin(last*7.7)+.25*fl:0;U.uFl.value*=1-.5*H.ch;U.uPh.value=hPh;
+ U.uA.value.copy(_a).addScaledVector(_n,.0052).addScaledVector(_wx,ARC.wx).addScaledVector(_tv,ARC.wy);/* the light moves with the arc's foot */U.uPL.value.copy(_a).addScaledVector(_tv,-.0035).addScaledVector(_n,.0045);U.uTv.value.copy(_tv);U.uE.value.copy(cam.position);
  // the flame goes up; where up is into the pipe it spills out round it, and it always trails back over the bead a little
  _u.copy(Y);const dn=_u.dot(_n);if(dn<.15)_u.addScaledVector(_n,.15-dn);_u.multiplyScalar(.75).addScaledVector(_tv,-.95).normalize();U.uF.value.copy(_a).addScaledVector(_u,.02).addScaledVector(_n,.008);
  // the puddle and keyhole lie along the joint
@@ -214,8 +244,8 @@ function draw(t){const w=W(),G=w.G,arc=w.arcOn(),P=innerWidth/innerHeight<1;fram
  const z=(P?K.zoom:K.zoomL)*(1-.22*shr);cam.updateMatrixWorld();_q.set(_a0.x,_a0.y,_a0.z,1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);const nx=_q.x/_q.w,ny=_q.y/_q.w,sx=(6*vn(last*.55,21)+2.2*vn(last*2.1,22))*2./innerWidth,sy=(7*vn(last*.45,23)+2.5*vn(last*1.8,24)+2.*Math.sin(last*1.6))*2./innerHeight;/* your head's never still either */
  _m.set(z,0,0,nx*(1-z)+sx,0,z,0,ny*(1-z)+sy,0,0,1,0,0,0,0,1);HC.projectionMatrix.multiplyMatrices(_m,cam.projectionMatrix);HC.projectionMatrixInverse.copy(HC.projectionMatrix).invert();HC.matrix.copy(cam.matrixWorld);HC.matrixWorld.copy(cam.matrixWorld);HC.matrixWorldInverse.copy(cam.matrixWorldInverse);
  // things that face you
- const e=cam.matrixWorld.elements;_x.set(e[0],e[1],e[2]);_b.set(e[4],e[5],e[6]);_d.copy(_a).addScaledVector(_n,.002).addScaledVector(_tv,-.0014);
- const az=.0062*(.9+.2*fl)*(1+.7*H.lng);set(M.arc,_d,_x,_b,az,az);set(M.haze,_d,_x,_b,.046,.046);
+ const e=cam.matrixWorld.elements;_x.set(e[0],e[1],e[2]);_b.set(e[4],e[5],e[6]);_d.copy(_a).addScaledVector(_n,.002).addScaledVector(_tv,-.0014).addScaledVector(_wx,ARC.wx).addScaledVector(_tv,ARC.wy);
+ const az=.0062*(.66+.15*ARC.gap)*(.9+.12*Math.min(fl,1.6));/* a longer arc is a wider one */set(M.arc,_d,_x,_b,az,az);set(M.haze,_d,_x,_b,.046,.046);
  const h=.036*(.95+.10*Math.sin(last*3.1)),vz=_c.set(e[8],e[9],e[10]);_u.addScaledVector(vz,-_u.dot(vz)*.85);const ul=_u.length();_u.multiplyScalar(1/Math.max(.001,ul));const hh=h*clamp(ul*1.15,.55,1);
  _b.crossVectors(_u,vz).normalize();_d.addScaledVector(_u,hh*.95);/* the fire's a tell: burning through right, most of it goes inside. Not through, and it all comes back at you */const bk=wpN()&&rr?1.22-1.0*clamp(((rr.kh||1.6)-1.0)/.7,0,1):1;H.bk=(H.bk||1)+(bk-(H.bk||1))*(H.dl>.5?1:1-Math.exp(-H.dl*4));/* a real pipe root run right shows a wisp outside and no more (d8BYcS1mW9Y 4:57 to 6:07) */_d.addScaledVector(_u,hh*.95*(H.bk-1));set(M.flame,_d,_b,_u,.019*(.6+.4*H.bk),hh*H.bk);M.flame.material.uniforms.uK.value=wpN()?Math.max(0,-.14+1.05*H.bk):.45+.62*H.bk;{const k3=clamp(((rr&&rr.kh||1.6)-1.35)/2.2,0,1)*.8+.22,pu=window.RODPAD?Math.max(0,RODPAD.over||0):0,hb=.0035+.0145*k3*(1+.5*pu)*(.85+.3*Math.sin(last*9.+2*Math.sin(last*4.1)));
   const bd=M.blow.material.uniforms;_c.copy(_tv).addScaledVector(_n,.35).normalize();_c.addScaledVector(vz2(e),-_c.dot(_z2)).normalize();_x.crossVectors(_c,_z2).normalize();_d.copy(_a).addScaledVector(_tv,.0031+(rr&&rr.kh||1.6)*.0019).addScaledVector(_c,hb*.95);set(M.blow,_d,_x,_c,.0026+.0014*k3,hb);bd.uK.value=(.015+.08*k3)*(wpN()?1:0);/* thin, and it starts past the keyhole's front edge (Shad 17 Dec) */_x.set(e[0],e[1],e[2])}
@@ -333,5 +363,5 @@ if(window.ready)go();else{const st0=PLAY.start;PLAY.start=function(){st0();go()}
 function warm(){if(!built){if(!W()||!W().BEAD.length)return null;build()}if(real)return null;
  {/* one hood picture, everything in it showing: that builds its shaders the way they're really used */const hid=[];HS.traverse(o=>{if(!o.visible){hid.push(o);o.visible=true}});HC.projectionMatrix.copy(cam.projectionMatrix);HC.matrixWorld.copy(cam.matrixWorld);HC.matrixWorldInverse.copy(cam.matrixWorldInverse);
   const fc=[];HS.traverse(o=>{if(o.isMesh&&o.frustumCulled){fc.push(o);o.frustumCulled=false}});try{lens(0,0)}catch(e){console.error('hood warm',e)}for(const o of hid)o.visible=false;for(const o of fc)o.frustumCulled=true}realOn();const out=[];scene.traverse(o=>{if(!o.material||o.name==='hood joint')return;for(let q=o;q;q=q.parent)if(!q.visible&&q.isSkinnedMesh)return;out.push(o)});return{objs:out,done(){try{const ph=cam.position.clone(),q=cam.quaternion.clone();cam.position.set(.75,PY+.45,.35);cam.lookAt(0,PY,0);cam.updateMatrixWorld();if(R.shadowMap)R.shadowMap.needsUpdate=true;R.render(scene,cam);cam.position.copy(ph);cam.quaternion.copy(q);cam.updateMatrixWorld()}catch(e){}realOff()}}}
-window.HOOD={H,BD,warm,draw,on,K,M,step,get real(){return real},get RM(){return RM},get ends(){return ends&&ends.length},get heat(){return HD}};
+window.HOOD={H,BD,ARC,arcTest,warm,draw,on,K,M,step,get real(){return real},get RM(){return RM},get ends(){return ends&&ends.length},get heat(){return HD}};
 })();
