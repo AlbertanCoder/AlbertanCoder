@@ -1,4 +1,4 @@
-# The PC's angle controls (play/rodpad.js, PLAN answer 54): the mouse wheel and W and S set the rod angle while you strike or weld.
+# The PC's angle controls (play/rodpad.js, PLAN answer 54): the mouse wheel and W and S set the rod angle while you strike or weld; A pushes in, D pulls a long arc.
 # A notch is 2 degrees, toward you lays it down; a trackpad's small scrolls add up and can't race; the machine's dial keeps the wheel when it's open;
 # on Apprentice the first notch takes the angle from Griff; walking around, the wheel does nothing. Also Settings > Lens shade (answer 32), and nodding your own hood down (play/nod.js). Run: python tests/check_controls.py
 import sys, pathlib, threading, functools, http.server, socketserver
@@ -27,7 +27,7 @@ with sync_playwright() as p:
     g.evaluate("window.NO_DEMO=1;__W.enter()"); n = 0
     while g.evaluate("WELD.G.ph") != "strike" and n < 200: g.evaluate("tick(.05,4,false)&&0"); n += 1
     ok(g.evaluate("getComputedStyle(document.getElementById('rdP')).display") == "block" and not g.evaluate("RODPAD.yours()"), "at the strike: the pad shows, Griff has the angle (Apprentice)")
-    ok("W" in g.locator("#rdP").inner_text() and "S" in g.locator("#rdP").inner_text(), "on a PC the pad shows the keys: " + g.locator("#rdP").inner_text().replace("\n", " "))
+    ok(all(k in g.locator("#rdP").inner_text() for k in ("· W", "· S", "· A", "· D")), "on a PC the pad shows the keys: " + g.locator("#rdP").inner_text().replace("\n", " "))
     a0 = ang(); g.mouse.wheel(0, 100); g.evaluate("tick(.05,1,false)&&0"); a1 = ang()
     ok(abs(a1 - a0 - 2) < .01 and g.evaluate("RODPAD.yours()"), f"one notch toward you lays it down 2 degrees ({a0:.1f} to {a1:.1f}) and takes it from Griff")
     for _ in range(5): g.mouse.wheel(0, -100)
@@ -38,6 +38,10 @@ with sync_playwright() as p:
     g.keyboard.press("w"); g.evaluate("tick(.05,1,false)&&0"); a5 = ang(); ok(abs(a5 - (a4 - 2)) < .01, f"a tap of W stands it up 2 ({a4:.1f} to {a5:.1f})")
     g.keyboard.down("s"); g.evaluate("tick(.05,20,false)&&0"); g.keyboard.up("s"); g.evaluate("tick(.05,4,false)&&0"); a6 = ang()
     ok(abs(a6 - (a5 + 2 + 18 * .7)) < 1.2, f"holding S a second lays it down about 15 ({a5:.1f} to {a6:.1f}), and it stops when you let go")
+    push = lambda: g.evaluate("RODPAD.push"); g.keyboard.down("a"); g.evaluate("tick(.05,6,false)&&0"); p1 = push(); g.keyboard.up("a"); g.evaluate("tick(.05,10,false)&&0"); p2 = push()
+    ok(p1 > .9 and abs(p2) < .03, f"holding A pushes in ({p1:.2f}), let go and it eases back ({p2:.2f})")
+    g.keyboard.down("d"); g.evaluate("tick(.05,6,false)&&0"); p3 = push(); g.keyboard.up("d"); g.evaluate("tick(.05,10,false)&&0")
+    ok(p3 < -.9 and abs(push()) < .03 and abs(ang() - a6) < .01, f"holding D pulls a long arc ({p3:.2f}), and neither moves the angle")
     g.evaluate("AMPS.A.on=true"); g.mouse.wheel(0, 100); g.evaluate("tick(.05,1,false)&&0"); a7 = ang(); g.evaluate("AMPS.A.on=false")
     ok(abs(a7 - a6) < .01, "with the machine's dial open the wheel turns the amps, not the rod")
     g.evaluate("RODPAD.set(70,0)"); ok(ang() <= 55, "the angle stays in the pad's range")
