@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
-<title>Phone test: voice and finger pressure</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Phone test"><meta name="theme-color" content="#0d1113">
+<title>Phone test: steering, voice and finger pressure</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Phone test"><meta name="theme-color" content="#0d1113">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{background:#0d1113;color:#e9eef0;font:17px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif}
 body{margin:0 auto;max-width:520px;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 40px)}
@@ -9,12 +9,19 @@ button.q{background:#2a373d;color:#e9eef0}button:disabled{opacity:.45}.big{font-
 .ok{color:#7ddc8b}.no{color:#ff8f7d}ul{margin:0 0 12px;padding:0;list-style:none}li{padding:5px 0;border-top:1px solid #26333a;font-size:15px}
 #pad{height:min(58vh,460px);border-radius:16px;background:#0d1113;border:2px solid #3b4a51;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
 #pad b{font-size:26px;display:block}#pad span{pointer-events:none}#track{position:absolute;left:50%;top:40px;bottom:40px;width:6px;margin-left:-3px;border-radius:3px;background:#3b4a51;display:none}#dot{position:absolute;width:70px;height:70px;margin:-35px;border-radius:50%;background:rgba(255,154,60,.35);border:2px solid #ff9a3c;display:none;pointer-events:none}
+#tc{width:100%;height:300px;border-radius:16px;background:#0d1113;display:block;touch-action:none}.row{display:flex;gap:8px}.row button{flex:1}
 textarea{width:100%;height:230px;background:#0d1113;color:#e9eef0;border:1px solid #3b4a51;border-radius:10px;padding:10px;font:14px/1.4 ui-monospace,Menlo,monospace}[hidden]{display:none!important}
 </style></head><body>
-<h1>Phone test</h1><p>Two quick tests for the welding game: can your phone hear you call amps over the arc, and can it feel how hard you press. About 3 minutes.</p>
+<h1>Phone test</h1><p>Quick tests for the welding game: can you steer the rod by turning your phone, can your phone hear you call amps over the arc, and can it feel how hard you press. About 5 minutes.</p>
 <p class="dim">This page saves nothing and sends nothing to the game's maker. Your phone's speech service (Apple's, on an iPhone) may get what you say, to turn it into words.</p>
 
-<section id="s1"><h2>1. Voice</h2>
+<section id="s0"><h2>1. Steering</h2>
+<div id="t0"><p>Hold the phone upright in front of you, the way you'd hold it to play. You'll turn it like a steering wheel. Your phone may ask to use motion: say Allow.</p><button id="tgo">Start</button></div>
+<div id="t1" hidden><canvas id="tc" width="600" height="600"></canvas><p class="big" id="tt" style="font-size:22px;margin-top:12px"></p><p class="dim" id="ts"></p><div class="row"><button class="q" id="tnext">Next</button></div></div>
+<div id="t2" hidden><p id="tsum"></p><ul id="tlist"></ul><button class="q" id="tagain">Do the steering test again</button></div>
+<p id="terr" class="no" hidden></p></section>
+
+<section id="s1"><h2>2. Voice</h2>
 <div id="v0"><p>Turn your sound up and the silent switch off, then tap.</p><button id="arc">Play the arc sound</button></div>
 <div id="v1" hidden><p>That's the arc. Listen to how loud it is, then turn the mic on. Your phone will ask if that's okay.</p><button id="mic">Turn on the mic</button></div>
 <div id="v2" hidden><p><b>When the mic came on, the arc got:</b></p><div id="loud"><button class="q">No different</button><button class="q">A bit quieter</button><button class="q">A lot quieter</button><button class="q">Gone</button></div></div>
@@ -22,21 +29,64 @@ textarea{width:100%;height:230px;background:#0d1113;color:#e9eef0;border:1px sol
 <div id="v4" hidden><p id="vsum"></p><ul id="vlist"></ul><button class="q" id="vagain">Do the voice test again</button></div>
 <p id="verr" class="no" hidden></p></section>
 
-<section id="s2"><h2>2. Finger pressure</h2>
+<section id="s2"><h2>3. Finger pressure</h2>
 <div id="p0"><p>Use your welding thumb. You'll do 10 light presses, 10 hard ones, then drag down the screen 3 times.</p><button id="pgo">Start</button></div>
 <div id="p1" hidden><div id="pad"><i id="track"></i><i id="dot"></i><span><b id="pt"></b><br><em id="ps" class="dim" style="font-style:normal"></em></span></div></div>
 <div id="p2" hidden><p id="psum"></p><ul id="plist"></ul><button class="q" id="pagain">Do the pressure test again</button></div></section>
 
-<section><h2>3. Send the result</h2><p>Copy this and paste it in the chat, or send a screenshot.</p><textarea id="out" readonly aria-label="Results"></textarea><button id="copy">Copy the result</button>
+<section><h2>4. Send the result</h2><p>Copy this and paste it in the chat, or send a screenshot.</p><textarea id="out" readonly aria-label="Results"></textarea><button id="copy">Copy the result</button>
 <p class="dim">Then add this page to your home screen (Share, Add to Home Screen), open it from that icon, and do the voice part once more. Speech can act differently there.</p></section>
 <script src="../play/voice.js"></script>
 <script>
 const $=id=>document.getElementById(id),show=(id,on)=>{$(id).hidden=!on},med=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length;return n?n%2?b[n>>1]:(b[n/2-1]+b[n/2])/2:0},r1=v=>Math.round(v*10)/10;
-const icon=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,R={voice:null,press:null};
-function out(){const L=['Opened from: '+(icon?'home screen icon':'the browser')];
+const icon=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,R={tilt:null,voice:null,press:null};
+function out(){const L=['Opened from: '+(icon?'home screen icon':'the browser'),'Phone: '+phone()];
+ if(R.tilt)L.push('','STEERING',...R.tilt.lines);
  if(R.voice){const v=R.voice;L.push('','VOICE',v.err?'Stopped: '+v.err:`Right: ${v.tries.filter(t=>t.ok).length} of ${v.tries.length}`,'Arc with the mic on: '+(v.loud||'not answered'),'Speech restarts: '+v.restarts);for(const t of v.tries)L.push(`${t.ok?'yes':'NO '} "${t.say}" heard "${t.heard}" = ${t.got} (${t.ms==null?'-':r1(t.ms/1000)+' s'})`)}
  if(R.press){const p=R.press;L.push('','PRESSURE',p.line,`Light: ${p.light.map(r1).join(' ')}`,`Hard: ${p.hard.map(r1).join(' ')}`,`Drags: middle ${r1(p.dmed)}, biggest ${r1(p.dmax)}, looked hard ${p.dover}% of the time`,`Spot moves when pressing hard: ${r1(p.shift)} px (light ${r1(p.shiftL)})`,`Touch updates per press: ${r1(p.upd)}`,`Force reading: ${p.force}`)}
  $('out').value=L.join('\n')}
+// ---------- steering: how far the phone is turned like a wheel, from which way gravity pulls across the screen.
+// Clockwise counts plus. Zeroed where you hold it at the start. iPhone and Android report gravity with opposite signs; the zero takes care of that.
+const phone=()=>{const u=navigator.userAgent;return (/iPhone|iPad/.test(u)?'iPhone':/Android/.test(u)?'Android':'computer')+', '+(/CriOS|Chrome/.test(u)&&!/Edg/.test(u)?'Chrome':/FxiOS|Firefox/.test(u)?'Firefox':/Edg/.test(u)?'Edge':/Safari/.test(u)?'Safari':'other browser')};
+const wrap=a=>((a+540)%360)-180,mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1),sd=a=>{const m=mean(a);return Math.sqrt(mean(a.map(v=>(v-m)*(v-m))))};
+let T=null,tRaf=0;const tc=$('tc'),tx=tc.getContext('2d');
+function onMot(e){const g=e.accelerationIncludingGravity;if(!T||!g||g.x==null)return;const t=performance.now();T.nm++;T.g=[g.x,g.y,g.z];const a=Math.atan2(g.x,g.y)*180/Math.PI;T.raw1=a;
+ if(T.z1==null){T.pre1.push(a);if(T.pre1.length>=12){T.z1=circMean(T.pre1);T.gy=g.y;T.gm=Math.hypot(g.x,g.y,g.z)}return}
+ T.s1=-wrap(a-T.z1);T.lean.push(Math.atan2(Math.abs(g.z),Math.hypot(g.x,g.y))*180/Math.PI);T.log.push([t,T.s1,T.s2])}
+function onOri(e){if(!T||e.beta==null)return;T.no++;const b=e.beta*Math.PI/180,c=(e.gamma||0)*Math.PI/180,a=Math.atan2(Math.cos(b)*Math.sin(c),-Math.sin(b))*180/Math.PI;
+ if(T.z2==null){T.pre2.push(a);if(T.pre2.length>=12)T.z2=circMean(T.pre2);return}T.s2=-wrap(a-T.z2)}
+const circMean=a=>Math.atan2(mean(a.map(v=>Math.sin(v*Math.PI/180))),mean(a.map(v=>Math.cos(v*Math.PI/180))))*180/Math.PI;
+let flips=0;addEventListener('orientationchange',()=>{if(T)flips++});
+function tErr(m){$('terr').textContent=m;show('terr',true);if(T){T.err=m;R.tilt={lines:['Stopped: '+m,'Motion allowed: '+T.perm]};out()}}
+$('tgo').onclick=$('tagain').onclick=async()=>{show('terr',false);T={nm:0,no:0,pre1:[],pre2:[],z1:null,z2:null,s1:0,s2:null,log:[],lean:[],perm:'not asked (this phone needs no tap)',step:0,res:{}};flips=0;
+ const DM=window.DeviceMotionEvent,DO=window.DeviceOrientationEvent;
+ if(DM&&typeof DM.requestPermission==='function'){/* iPhone: both asked in the same tap, before anything is awaited */const q=[DM.requestPermission(),DO&&typeof DO.requestPermission==='function'?DO.requestPermission():Promise.resolve('granted')];
+  try{const [a,b]=await Promise.all(q);T.perm=a==='granted'?'yes':'no';if(a!=='granted'){tErr('Motion was not allowed. To try again, close this tab and open the page again.');return}}catch(e){T.perm='error';tErr('Motion could not be asked for: '+e.message);return}}
+ addEventListener('devicemotion',onMot);addEventListener('deviceorientation',onOri);show('t0',false);show('t2',false);show('t1',true);tc.scrollIntoView({block:'center'});
+ setTimeout(()=>{if(T&&T.z1==null){tErr(T.nm?'The motion readings stopped.':'This phone or browser gives no motion readings, so steering by turning it can\'t work here. The game would keep the pad.');tStop()}},2500);tStep(0)};
+const STEPS=[['Hold still','Hold it the way you would to weld. 4 seconds.',4],['Turn it clockwise','As far as feels comfortable while you can still see the screen, then back to straight.',0],['Now anticlockwise','As far as feels comfortable, then back to straight.',0],['Keep the rod on the green line','Steer by turning the phone. 12 seconds.',12]];
+function tStep(i){T.step=i;T.t0=performance.now();T.i0=T.log.length;T.max=0;T.out=false;if(i>=STEPS.length){tDone();return}$('tt').textContent=STEPS[i][0];$('ts').textContent=STEPS[i][1];$('tnext').hidden=!!STEPS[i][2];cancelAnimationFrame(tRaf);tRaf=requestAnimationFrame(tDraw)}
+$('tnext').onclick=()=>{if(T)tEnd()};
+function tEnd(){const i=T.step,L=T.log.slice(T.i0),t0=T.t0,a=L.map(r=>r[1]);
+ if(i===0){T.res.still=sd(a);T.res.drift=a.length>10?Math.abs(mean(a.slice(-10))-mean(a.slice(0,10))):0;T.res.rate=L.length/((L.length?L[L.length-1][0]-L[0][0]:1)/1000);const b=L.filter(r=>r[2]!=null).map(r=>Math.abs(r[1]-r[2]));T.res.agree=b.length?med(b):null}
+ if(i===1)T.res.cw=Math.max(0,...a);if(i===2)T.res.acw=Math.max(0,...a.map(v=>-v));
+ if(i===3){const tg=L.map(r=>tgt((r[0]-t0)/1000)),er=a.map((v,k)=>Math.abs(v-tg[k]));T.res.err=med(er.slice(Math.floor(er.length*.15)));let best=0,bl=0;for(let d=0;d<=24;d++){const lag=d*50;let s=0,n=0;for(let k=0;k<L.length;k++){const tt=(L[k][0]-t0-lag)/1000;if(tt<1.5)continue;s+=Math.abs(L[k][1]-tgt(tt));n++}const m=n?-s/n:-1e9;if(d===0||m>best){best=m;bl=lag}}T.res.lag=bl}
+ tStep(i+1)}
+const tgt=t=>t<1?0:14*Math.sin((t-1)*2*Math.PI/5)*Math.min(1,(t-1)/1.5);
+function tDraw(){if(!T||T.step>=STEPS.length)return;tRaf=requestAnimationFrame(tDraw);const W=tc.width,H=tc.height,i=T.step,el=(performance.now()-T.t0)/1000,s=T.s1;
+ tx.fillStyle='#0d1113';tx.fillRect(0,0,W,H);tx.save();tx.translate(W/2,H*.62);
+ tx.fillStyle='#3a4248';tx.fillRect(-W*.45,40,W*.9,26);tx.fillStyle='#ff9a3c';tx.beginPath();tx.arc(0,36,9,0,7);tx.fill();/* the pipe and the puddle */
+ const rod=a=>{tx.save();tx.rotate(a*1.5*Math.PI/180);return 0};/* on screen the rod turns half again as far as the phone: about 20 degrees covers the game's whole range */
+ if(i===3){tx.save();tx.rotate(tgt(el)*1.5*Math.PI/180);tx.strokeStyle='rgba(125,220,139,.85)';tx.lineWidth=26;tx.lineCap='round';tx.beginPath();tx.moveTo(0,28);tx.lineTo(0,-H*.52);tx.stroke();tx.restore()}
+ rod(s);tx.strokeStyle='#c9d2d6';tx.lineWidth=14;tx.lineCap='round';tx.beginPath();tx.moveTo(0,28);tx.lineTo(0,-H*.5);tx.stroke();tx.restore();tx.restore();
+ tx.fillStyle='#a3b1b7';tx.font='26px system-ui,sans-serif';tx.textAlign='center';tx.fillText((s>=0?'clockwise ':'anticlockwise ')+Math.abs(s).toFixed(0)+'°',W/2,44);
+ if(STEPS[i][2]){tx.fillText(Math.max(0,Math.ceil(STEPS[i][2]-el))+' s',W/2,H-18);if(el>=STEPS[i][2])tEnd();return}
+ const v=i===1?s:-s;T.max=Math.max(T.max,v);if(T.max>8&&v>T.max*.5)T.out=true;if(T.out&&Math.abs(s)<3&&el>1.5){T.back=T.back||performance.now();if(performance.now()-T.back>500){T.back=0;tEnd()}}else T.back=0}
+function tStop(){removeEventListener('devicemotion',onMot);removeEventListener('deviceorientation',onOri);cancelAnimationFrame(tRaf)}
+function tDone(){tStop();const r=T.res,f=v=>v==null?'-':r1(v)+'°',lean=med(T.lean),good=r.still<1.5&&r.drift<2&&r.cw>=15&&r.acw>=15&&r.err<6&&!flips&&r.rate>=20;
+ const lines=[`Motion allowed: ${T.perm}`,`Readings per second: ${Math.round(r.rate)} (second reading: ${T.no?'yes':'none'})`,`Held still: wobble ${f(r.still)}, drift ${f(r.drift)}`,`Leans back from upright: ${Math.round(lean)}°`,`Turned: clockwise ${f(r.cw)}, anticlockwise ${f(r.acw)}`,`Followed the line: off by ${f(r.err)}, behind by ${r1(r.lag/1000)} s`,`Two readings agree within: ${f(r.agree)}`,`Screen flipped: ${flips?flips+' times':'no'}`,`Gravity: up-down ${r1(T.gy)}, size ${r1(T.gm)}`];
+ R.tilt={lines:[good?'Works':'Not good enough',...lines]};show('t1',false);show('t2',true);$('tsum').textContent=good?'Works: the rod followed your turns.':'Not good enough yet: see below.';$('tsum').className=good?'ok':'no';
+ $('tlist').replaceChildren(...lines.slice(1,7).map(t=>{const e=document.createElement('li');e.textContent=t;return e}));out()}
 // ---------- voice
 const SAY=[['Down',-5],['Down, down',-10],['Up, up, up',15],['Up five',5],['Down two',-2],['Down five, down five',-10],['Up, up, up, up, up',25],['Down',-5]];
 let AC=null,gain=null,rec=null,on=false,k=0,V=null,seen='',used=0,timer=0,t0=0,first=0;

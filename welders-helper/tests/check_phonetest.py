@@ -12,6 +12,25 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
     def page(js=""):
         c = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e))); g.add_init_script(FAKE + ";" + js); g.goto(f"http://127.0.0.1:{srv.server_address[1]}/phonetest/index.html"); return c, g
+    # ---------- steering: a pretend phone turned like a wheel, leaning back 20 degrees, 60 readings a second
+    SIM = """window.__ang=0;window.__sgn=1;window.__lean=20;setTimeout(function go(){if(window.__off)return;const th=(typeof __ang==='function'?__ang():__ang)*Math.PI/180,l=__lean*Math.PI/180,g=9.81,n=()=>(Math.random()-.5)*.03;
+     dispatchEvent(new DeviceMotionEvent('devicemotion',{accelerationIncludingGravity:{x:__sgn*(-g*Math.sin(th)*Math.cos(l))+n(),y:__sgn*g*Math.cos(th)*Math.cos(l)+n(),z:__sgn*g*Math.sin(l)}}));
+     const sx=Math.sin(th)*Math.cos(l),sy=Math.cos(th)*Math.cos(l),sz=Math.sin(l);dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:Math.atan2(sy,Math.hypot(sx,sz))*180/Math.PI,gamma:Math.atan2(sx,sz)*180/Math.PI}));setTimeout(go,16)},300);"""
+    IOS = "DeviceMotionEvent.requestPermission=async()=>window.__perm||'granted';DeviceOrientationEvent.requestPermission=async()=>window.__perm||'granted';"
+    def steer(js, sgn, tag):
+        c, g = page(SIM + js + f";window.__sgn={sgn}"); g.tap("#tgo"); g.wait_for_function("document.getElementById('tt').textContent==='Turn it clockwise'", timeout=9000)
+        g.evaluate("(()=>{const t0=performance.now();__ang=()=>{const t=(performance.now()-t0)/1000;return t<1.5?30*t/1.5:t<2?30:t<3.5?30*(3.5-t)/1.5:0}})()"); g.wait_for_function("document.getElementById('tt').textContent==='Now anticlockwise'", timeout=9000)
+        g.evaluate("(()=>{const t0=performance.now();__ang=()=>{const t=(performance.now()-t0)/1000;return -(t<1.5?25*t/1.5:t<2?25:t<3.5?25*(3.5-t)/1.5:0)}})()"); g.wait_for_function("document.getElementById('tt').textContent.startsWith('Keep the rod')", timeout=9000)
+        g.evaluate("__ang=()=>tgt((performance.now()-T.t0)/1000-.2)"); time.sleep(6); g.screenshot(path=str(OUT / f"steer_{tag}.png"), full_page=False)
+        g.wait_for_selector("#t2", state="visible", timeout=15000); r = g.input_value("#out"); print(r.split("STEERING")[1].split("VOICE")[0] if "STEERING" in r else r)
+        num = lambda k: float(r.split(k)[1].split("°")[0].split(" s")[0].strip())
+        ok("\nWorks" in r and abs(num("clockwise ") - 30) < 2 and abs(num("anticlockwise ") - 25) < 2 and num("off by ") < 3 and .1 <= num("behind by ") <= .3 and abs(num("Leans back from upright: ") - 20) < 2 and num("agree within: ") < 1 and not g.errs,
+           f"steering ({tag}): turns of 30 and 25 degrees read right, the line followed 0.2 s behind, the lean and the second reading right {g.errs}")
+        return c, g, r
+    c, g, r = steer("", 1, "android"); ok("Motion allowed: not asked" in r, "steering: Android asks nothing"); c.close()
+    c, g, r = steer(IOS, -1, "iphone"); ok("Motion allowed: yes" in r, "steering: iPhone asks once, in the tap, and its upside-down gravity reads the same"); c.close()
+    c, g = page(SIM + IOS + "window.__perm='denied'"); g.tap("#tgo"); g.wait_for_selector("#terr", state="visible"); ok("not allowed" in g.locator("#terr").text_content() and "Motion allowed: no" in g.input_value("#out"), "steering: motion refused says so in plain words"); c.close()
+    c, g = page(); g.tap("#tgo"); g.wait_for_selector("#terr", state="visible", timeout=6000); ok("no motion readings" in g.locator("#terr").text_content(), "steering: a phone with no motion readings says the pad stays"); c.close()
     c, g = page(); g.screenshot(path=str(OUT / "start.png"), full_page=True)
     g.tap("#arc"); g.wait_for_selector("#mic", state="visible"); g.tap("#mic"); g.wait_for_selector("#loud button", state="visible"); g.tap("#loud button:nth-child(2)")
     for n, words in enumerate((["down"], ["down", "down"], ["up", "up up"], ["up 5"], ["down to"], ["down five", "town 5"], ["up up", "up up up"], None)):
