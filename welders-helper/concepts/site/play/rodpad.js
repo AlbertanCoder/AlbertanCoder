@@ -5,7 +5,7 @@
 // the puddle runs out ahead). Slide left to shove the rod in, right to ease off to a long arc.
 // The tilt stays where you leave it, like your wrist. The push springs back when you let go.
 // Apprentice: Griff has your wrist and you watch him work the pad inside a green zone, the good angle give or take 6 degrees; tap the pad
-// to take it over (Shad's answer 48). Journeyman: it's yours, with no green zone.
+// to take it over (PLAN.md, Shad's decisions, Angle). Journeyman: it's yours, with no green zone.
 //  RODPAD.ang  degrees laid down from straight in     RODPAD.push  -1 long arc .. 0 easy .. 1 shoved in
 //  RODPAD.ideal(c), .need(c)  what the weld wants at c hours from 12 (about 12 over the top, 23 down the side, 8 underneath with a good push)
 //  RODPAD.err  how far off the angle is, -1 too stood up .. 1 too laid down     RODPAD.dig  how hard the arc digs against a good one (1)
