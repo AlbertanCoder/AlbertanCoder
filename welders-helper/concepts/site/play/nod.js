@@ -40,17 +40,17 @@ function step(dt){if(!bt)return;dt=dt||0;const w=window.__W;if(!w||!w.G)return;c
  if(k!==shown){shown=k;bt.style.display=vis?'block':'none';bt.innerHTML=lab;bt.classList.toggle('down',N.down)}
  const ask=vis&&!N.down&&G.ph==='strike'&&(G.phT||0)>1.6;bt.classList.toggle('ask',ask);
  if(ask&&hinted<2&&hintRod!==G.rodN&&window.PLAY&&PLAY.level&&PLAY.level()==='apprentice'){hintRod=G.rodN;hinted++;PLAY.say("Griff: Nod 'er down, then strike.",2.6)}}
-/* lean in and back (PLAN answer 31): E leans in, Q leans back, held; on a phone the IN and BACK buttons. The hood's picture grows or shrinks about the
+/* lean in and back (PLAN answer 31): E leans in, Q leans back, held, shown on screen (on a PC only). The hood's picture grows or shrinks about the
    rod tip, so the tip stays under your thumb or mouse. Closer shows the puddle bigger; back shows more of the joint. Kept for the next rod. */
 const LEAN=window.LEAN={z:1,t:1,k:0,MIN:.72,MAX:1.45};let lb=null,lshown='';
 const lv=()=>{const r=window.RUNROD,w=window.__W;return!!(r&&r.active&&r.active()&&w&&w.G.gm&&window.PLAY&&PLAY.tool&&LIVE.includes(w.G.ph))};
 addEventListener('keydown',e=>{if(e.code!=='KeyE'&&e.code!=='KeyQ'||!lv())return;e.preventDefault();LEAN.k=e.code==='KeyE'?1:-1});
 addEventListener('keyup',e=>{if(e.code==='KeyE'&&LEAN.k>0||e.code==='KeyQ'&&LEAN.k<0)LEAN.k=0});addEventListener('blur',()=>{LEAN.k=0});
-function lbuild(){const css=document.createElement('style');css.textContent=`
+function lbuild(){if(!PC)return;/* a phone has no spare thumb for it while you weld, and the buttons sat where your thumb runs the rod at 6 o'clock (check_feel) */const css=document.createElement('style');css.textContent=`
 #lnB{position:fixed;z-index:4;left:calc(max(12px,calc(env(safe-area-inset-left) + 8px)) + 128px);bottom:calc(max(26px,calc(env(safe-area-inset-bottom) + 18px)) + 66px);display:none;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none}
 #lnB button{min-width:41px;height:34px;padding:0 8px;border-radius:12px;border:2px solid rgba(255,255,255,.28);background:rgba(14,16,18,.62);color:#f2efe8;font:800 10px/1 system-ui,sans-serif;letter-spacing:.04em}
 #lnB button.on{border-color:rgba(255,190,90,.9)}`;document.head.appendChild(css);
- lb=document.createElement('div');lb.id='lnB';lb.innerHTML=PC?'<button data-k="1">LEAN IN · E</button><button data-k="-1">BACK · Q</button>':'<button data-k="1">IN</button><button data-k="-1">BACK</button>';document.body.appendChild(lb);
+ lb=document.createElement('div');lb.id='lnB';lb.innerHTML='<button data-k="1">LEAN IN · E</button><button data-k="-1">BACK · Q</button>';document.body.appendChild(lb);
  for(const b of lb.querySelectorAll('button')){const k=+b.dataset.k;b.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.cancelable)e.preventDefault();LEAN.k=k;try{b.setPointerCapture(e.pointerId)}catch(_){}});
   for(const t of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(t,e=>{e.stopPropagation();if(LEAN.k===k)LEAN.k=0});for(const t of['click','pointermove','contextmenu'])b.addEventListener(t,e=>e.stopPropagation());b.addEventListener('touchstart',e=>{e.stopPropagation();if(e.cancelable)e.preventDefault()},{passive:false})}}
 function lstep(dt){dt=dt||0;const on=lv();if(!on)LEAN.k=0;if(LEAN.k)LEAN.t=Math.min(LEAN.MAX,Math.max(LEAN.MIN,LEAN.t*Math.exp(LEAN.k*.9*dt)));/* held: about 2.5 times over in a second */

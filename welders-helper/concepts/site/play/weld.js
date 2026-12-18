@@ -653,7 +653,7 @@ let FITC=null;const viewKey=lens=>G.side+':'+G.rodN+':'+(G.ti||0)+':'+(lens?1:0)
 const framed=()=>G.tcKey===viewKey(true)||G.tcKey===viewKey(false);
 function rodView(lens,P){const key=viewKey(lens);if(G.tcKey!==key){G.tcKey=key;G.cut=true;
  /* the stretch this rod will cover, crater A to the rod's end B, fitted between T and E down the screen: clear of the job card up top, and at the bottom there's room under the tip for your thumb (RUNROD.GAP) and the phone's own bar */
- const gp=window.RUNROD?RUNROD.GAP:110,T=.24,E=Math.min(.81,1-(gp+(P?62:34))/innerHeight);
+ const gp=window.RUNROD?RUNROD.ROOM:110,/* the same framing with a mouse: the picture doesn't jump when you switch */T=.24,E=Math.min(.81,1-(gp+(P?62:34))/innerHeight);
  const rod=((G.rodMax||ROD_())-(G.rodT||0))/(PASS.rods*ROD_()),quick=['root','hot','fill','cap'].includes(PASS.name)?(PLAY.level&&PLAY.level()==='journeyman'?1.4:1.6):1/* as far as this rod goes at the quick end of the green */;
  const s0=G.u-(MINE()&&G.u>.06?.035/SPAN_M():0)/* your own restart: room above the crater to strike an inch back */,end=Math.min(1,G.u+Math.max(.06,rod*quick)),left=Math.min(.5,end-s0)/* what's in view at once: no more than half a side */;G.roll={s0,end,left};
  const A=onPipe(phAt(G.side,s0),PR,V()),B=onPipe(phAt(G.side,s0+left),PR,V()),

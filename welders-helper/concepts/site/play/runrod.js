@@ -16,7 +16,7 @@
 // or Journeyman (real tolerances, no meter, no calls: read the puddle).
 (function(){
 const PLAY=window.PLAY,V=(x,y,z)=>new THREE.Vector3(x,y,z);
-const GAP=()=>Math.min(110,innerHeight*.24)/* px: the tip sits this far straight above your thumb. Change it here: play/weld.js rodView keeps the thumb on the screen with it */,PXMM=10.7/* px of thumb per mm off centre: goes with the hood's zoom (HOOD.K.zoom 4) */,OFFMAX=.006,WANDER=.002,TIE=.008/* m */,COLD=6/* s */,REACH=70/* px */;
+const ROOM=()=>Math.min(110,innerHeight*.24),GAP=()=>PT==='mouse'?0:ROOM()/* px: the tip sits this far straight above your thumb; with a mouse it's right at the pointer, nothing to hide it (PLAN, PC controls). Change it here: play/weld.js rodView keeps the thumb on the screen with it */,PXMM=10.7/* px of thumb per mm off centre: goes with the hood's zoom (HOOD.K.zoom 4) */,OFFMAX=.006,WANDER=.002,TIE=.008/* m */,COLD=6/* s */,REACH=70/* px */;
 const KHB=4.6/* mm: the keyhole lets go */,KHW=3.05/* and this is where it's plainly opening up */;
 const RR={tr:[],jab:false,endRod:false,warm:1,run:0,bot6:0,ahead:0,pace:1,rope:0,wet:0/* travel speed: 1 right, and how ropey or heaped the puddle's gone */,sag:0,drips:0,told:{},lag:0,bal:0,lng:0,climb:false,stk:0,chill:0,stuck:null,snapped:null,sticks:0,kh:null,danger:0,saves:0,opened:false,settled:false,setT:0,pid:null,down:false,tx:0,ty:0,downT:0,k:1,v:0,off:0,hot:0,cold:0,wan:0,said:{},line:[],liftT:0,bot:null,b:{t:0,u:0,lifted:false},nagT:3,lastU:0};
 let W=null,G=null,PUD=null,KEY=null,meter=null,mk=null,ring=null,lane=null,built=false;
@@ -66,8 +66,9 @@ function back(u,px){const L=RR.line,p=atU(u);if(!p)return null;let i=p.i,x=p.x,y
  while(i>=0){const a=L[i],seg=Math.hypot(x-a.x,y-a.y);if(seg>=left){const k=left/(seg||1);return{x:x+(a.x-x)*k,y:y+(a.y-y)*k,ax:a.ax,ay:a.ay,u:uc+(a.u-uc)*k}}left-=seg;x=a.x;y=a.y;uc=a.u;i--}
  const a=L[0];return a?{x:a.x,y:a.y,ax:a.ax,ay:a.ay,u:a.u}:null}
 // ---------- the touch (play/weld.js hands it every pointer event while you're on the stinger)
+let PT=window.matchMedia&&matchMedia('(pointer:fine)').matches?'mouse':'touch';/* a mouse, or a thumb: the last press decides, so a laptop with a touch screen works both ways */
 function ptr(type,e){if(e&&e.pointerId!==77&&window.MYROD&&MYROD.demoTap(type))return;if(type==='lost'){RR.pid=null;RR.down=false;return}
- if(type==='down'){if(RR.pid!=null||!on())return;line();const b=tipAt(e.clientX,e.clientY);if(!b||b.d>Math.max(REACH,innerWidth*.12))return;/* on (or near) the spot under the crater */
+ if(type==='down'){if(RR.pid!=null||!on())return;if(e&&e.pointerId!==77&&(e.pointerType==='mouse'||e.pointerType==='touch'||e.pointerType==='pen')&&(e.pointerType==='mouse')!==(PT==='mouse')){PT=e.pointerType==='mouse'?'mouse':'touch';line()}line();const b=tipAt(e.clientX,e.clientY);if(!b||b.d>Math.max(REACH,innerWidth*.12))return;/* on (or near) the spot under the crater */
   RR.pid=e.pointerId;RR.down=true;RR.tx=e.clientX;RR.ty=e.clientY;RR.downT=0;return}
  if(e.pointerId!==RR.pid)return;
  if(type==='move'){RR.tx=e.clientX;RR.ty=e.clientY;RR.tr.push([G.t,RR.tx,RR.ty]);if(RR.tr.length>12)RR.tr.shift()}
@@ -246,6 +247,6 @@ addEventListener('DOMContentLoaded',()=>{
  {const a=CALL.el=document.createElement('div');a.id='rrA';for(const f of[()=>callAmps(CALL.by),nextBy,()=>callAmps(-CALL.by)]){const b=document.createElement('button');for(const ev of['pointerup','pointermove','click'])b.addEventListener(ev,e=>e.stopPropagation());b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();f()});a.appendChild(b)}a.children[1].className='by';showBy();document.body.appendChild(a)}
  lane=document.createElementNS('http://www.w3.org/2000/svg','svg');lane.id='rrL';lane.innerHTML='<polyline/><polyline/>';document.body.appendChild(lane)});
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('runrod',e)}};
-window.RUNROD={wantAt,overAt,hrs,jabbed,dig:()=>KEYED()&&PAD()?PAD().dig||1:1,jabLine:()=>pick(LINES.jab),RR,WV,callAmps,KHB,KHW,ptr,strike,weld,reset,lift,active,WIN,card,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},get GAP(){return GAP()},thumbAt,PXMM,
+window.RUNROD={wantAt,overAt,hrs,jabbed,dig:()=>KEYED()&&PAD()?PAD().dig||1:1,jabLine:()=>pick(LINES.jab),RR,WV,callAmps,KHB,KHW,ptr,strike,weld,reset,lift,active,WIN,card,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},get GAP(){return GAP()},get ROOM(){return ROOM()},thumbAt,PXMM,
  spots:()=>{if(!G)return null;line();const r=thumbAt(G.u),ap=W.arcPoint(V(0,0,0)),[ax,ay]=scr(ap);return{ring:r?[r.x,r.y]:null,tip:[ax,ay],line:RR.line.map(p=>[+p.x.toFixed(1),+p.y.toFixed(1),+p.u.toFixed(4)])}}};
 })();
