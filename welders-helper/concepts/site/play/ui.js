@@ -12,7 +12,7 @@ const SET=Object.assign({sound:true,look:1,third:false,fps:false},(()=>{try{retu
 const GAPS={'1/16':1.6,'3/32':2.4};// the root gap you set it to, in mm (no 1/8: Shad, 12 Dec, nobody welds a gap like that; a saved 1/8 reads as 1/16)
 PLAY.level=()=>{const q=new URLSearchParams(location.search).get('level');return q==='journeyman'||q==='apprentice'?q:SET.level==='journeyman'?'journeyman':'apprentice'};/* Settings > Welding; ?level= for tests */
 PLAY.gapMM=()=>GAPS[SET.gap]||1.6;PLAY.gapName=()=>(GAPS[SET.gap]?SET.gap:'1/16')+'"';
-PLAY.lessons=()=>SET.lessons!==false;/* Settings > Lessons */
+PLAY.lessons=()=>SET.lessons!==false;PLAY.shade=()=>[9,10,11,12].includes(+SET.shade)?+SET.shade:10;/* Settings > Lens shade *//* Settings > Lessons */
 function save(){try{localStorage.setItem('wh-settings',JSON.stringify(SET))}catch(e){}}
 function apply(){PLAY.lookMul=SET.look;document.body.classList.toggle('comic',!!(window.LOOK&&LOOK.n));if(window.SITE_SOUND&&SITE_SOUND.setVol)SITE_SOUND.setVol(SET.sound?1:0);
  const S=PLAY.state;if(S&&S.fp===SET.third&&PLAY.flipCam)PLAY.flipCam();document.body.classList.toggle('showfps',SET.fps)}
@@ -204,6 +204,12 @@ function settings(box,done){const rows=div('','uiPanel');
   const paint=()=>{for(const b of bs)b.classList.toggle('on',b.dataset.k===PLAY.level())};
   for(const[k,t]of[['apprentice','Apprentice'],['journeyman','Journeyman']]){const b=document.createElement('button');b.className='uiTog';b.textContent=t;b.dataset.k=k;bs.push(b);w.appendChild(b);
    b.addEventListener('click',e=>{e.stopPropagation();SET.level=k;save();paint()})}
+  paint();r.appendChild(w);rows.appendChild(r)}
+ {// lens shade (PLAN answer 32): 9 to 12, read by play/hood.js every frame
+  const r=div('<span>Lens shade<br><small style="font-weight:500;color:#9aa3ad">Lighter: more pipe and glare. Darker: the puddle and drop show better.</small></span>','uiRow'),w=div('','uiSeg'),bs=[];
+  const paint=()=>{for(const b of bs)b.classList.toggle('on',+b.dataset.k===PLAY.shade())};
+  for(const k of[9,10,11,12]){const b=document.createElement('button');b.className='uiTog';b.textContent=k;b.dataset.k=k;bs.push(b);w.appendChild(b);
+   b.addEventListener('click',e=>{e.stopPropagation();SET.shade=k;save();paint()})}
   paint();r.appendChild(w);rows.appendChild(r)}
  {// lessons (Shad 15 Dec: "we can even have that turn on and off"): one quick line after each pass on why it went the way it did (play/lessons.js)
   const r=div('<span>Lessons<br><small style="font-weight:500;color:#9aa3ad">One quick line after each pass: why it went right or wrong.</small></span>','uiRow'),b=document.createElement('button');b.className='uiTog';b.id='uiLes';const paint=()=>{b.classList.toggle('on',PLAY.lessons());b.textContent=PLAY.lessons()?'On':'Off'};

@@ -1,6 +1,6 @@
 # The PC's angle controls (play/rodpad.js, PLAN answer 54): the mouse wheel and W and S set the rod angle while you strike or weld.
 # A notch is 2 degrees, toward you lays it down; a trackpad's small scrolls add up and can't race; the machine's dial keeps the wheel when it's open;
-# on Apprentice the first notch takes the angle from Griff; walking around, the wheel does nothing. Run: python tests/check_controls.py
+# on Apprentice the first notch takes the angle from Griff; walking around, the wheel does nothing. Also Settings > Lens shade (answer 32). Run: python tests/check_controls.py
 import sys, pathlib, threading, functools, http.server, socketserver
 from playwright.sync_api import sync_playwright
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import cdn_cache
@@ -16,6 +16,11 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]); ctx = b.new_context(viewport={"width": 1280, "height": 800}); cdn_cache.use(ctx)
     g = ctx.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e)[:200]))
     g.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&at=root&shift=day&role=welder&level=apprentice"); g.wait_for_function("window.ready===true", timeout=300000)
+    g.locator("#uiTitle .uiB", has_text="Settings").click(); sh = g.locator(".uiRow", has_text="Lens shade")
+    ok(sh.count() == 1 and g.evaluate("PLAY.shade()") == 10, "Settings has the lens shade, 10 to start")
+    sh.locator("button", has_text="12").click(); g.wait_for_timeout(200)
+    ok(g.evaluate("PLAY.shade()") == 12 and g.evaluate("JSON.parse(localStorage.getItem('wh-settings')).shade") == 12 and "on" in (sh.locator("button", has_text="12").get_attribute("class") or ""), "picking shade 12 sticks and is kept on the device")
+    sh.locator("button", has_text="10").click(); g.locator(".uiB", has_text="Back").last.click(); g.wait_for_timeout(300)
     g.locator("#uiTitle .uiB.main").click(); g.evaluate("tick(.05,10,false)&&0"); g.mouse.move(640, 400)
     ang = lambda: g.evaluate("RODPAD.ang"); a0 = ang(); g.mouse.wheel(0, 100); g.evaluate("tick(.05,2,false)&&0")
     ok(abs(ang() - a0) < .01, "walking around, the wheel leaves the rod alone")
