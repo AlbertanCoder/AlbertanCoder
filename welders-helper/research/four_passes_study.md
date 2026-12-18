@@ -116,3 +116,24 @@ The numbers from 17 videos are in `real_weld_study_2.md`. One more pipe root mea
 4. Plate in each position, for what gravity does to the puddle. Three plate videos are on hand and not yet sorted by position.
 5. Timing of anything: how fast the puddle freezes, how fast the flame flickers.
 
+## What real rods look like (17 Dec, for the rod in the hood view)
+
+Shad asked for the rod to look like a real 6010 or 8010, with the black print many rods carry. Looked at a product photo of Lincoln rods laid side by side, and at welding forums.
+
+| Rod | Flux colour | Print on the flux |
+|---|---|---|
+| Lincoln Fleetweld 5P (6010) | Brick red | `6010` |
+| Lincoln Fleetweld 5P+ (6010) | Medium grey, matt | `6010 +++++` |
+| Lincoln Pipeliner 8P+ (8010) | Blue-grey, matt | `8010-P1 PIPELINER 8P+` |
+
+- The print is black capitals running along the rod, starting a couple of centimetres from the bare end and reading from the bare end toward the tip. Letters are a bit over half the rod's width tall. It is printed more than once round the rod.
+- The bare end is about 2.5 cm of bright wire, and the flux tapers where it starts.
+- The flux is matt and finely gritty, not smooth and not shiny.
+- Forums agree: 5P is the red rod, 5P+ is the grey one.
+- Miller does not make rods. Its sister company Hobart does (Pipemaster). Not looked at yet.
+
+In the game now (`play/hood.js`): root and hot pass use a grey rod printed `6010  +++++`; fill and cap use a blue-grey rod printed `8010-P1`. The maker's names are left off until the licence check before Steam (PLAN.md, Later phase B). The print sits 3 to 8 cm from the stinger end, so it comes into view as the rod burns short. The last few millimetres of flux at the tip are charred brown.
+
+Not found in words anywhere: how the flux chars and how deep the cup burns on 6010. Those are still from the pipe videos, and are guesses for Griff.
+
+Sources: forum.millerwelds.com (Lincoln xx10 electrode questions), weldingweb.com (6010 5P+ and 5P differences; Tried the 5P plus?), weldtalk.hobartwelders.com (is this a 5P+ rod?), an Amazon.ca listing photo for Lincoln ED032565.

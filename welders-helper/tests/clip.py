@@ -1,11 +1,12 @@
 # A short real-speed clip of the root pass at the top of the pipe, through the hood, for before and after (PLAN.md: "Moving things get a short clip of each").
-#   python tests/clip.py <name> [--old=<commit>] [--secs=10]
+#   python tests/clip.py <name> [--old=<commit>] [--secs=10] [--rodlen=0.09]
+# --rodlen starts the clip once the rod has burned down to that many metres (the print on the rod only comes into view on a short rod).
 # --old plays the game's play/*.js files as they were at that commit, so the before clip comes from the same cameras as the after.
 # Frames go to concepts/site/out/clips/<name>/ (not saved in git), the clip to reports/before_after/clips/<name>.mp4. No sound: the clip is pictures only.
 import sys, pathlib, threading, functools, http.server, socketserver, time, subprocess
 from playwright.sync_api import sync_playwright
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import cdn_cache
-NAME = sys.argv[1]; OLD = next((a[6:] for a in sys.argv if a.startswith("--old=")), None); SECS = float(next((a[7:] for a in sys.argv if a.startswith("--secs=")), 10)); FPS = 30
+NAME = sys.argv[1]; OLD = next((a[6:] for a in sys.argv if a.startswith("--old=")), None); SECS = float(next((a[7:] for a in sys.argv if a.startswith("--secs=")), 10)); FPS = 30; RODLEN = float(next((a[9:] for a in sys.argv if a.startswith("--rodlen=")), 9))
 FR = P / "concepts/site/out/clips" / NAME; FR.mkdir(parents=True, exist_ok=True); OUT = P / "reports/before_after/clips"; OUT.mkdir(parents=True, exist_ok=True)
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -23,7 +24,7 @@ with sync_playwright() as p:
     ev("window.NO_DEMO=1;window.NO_OWN_RODS=1;AMPS.A.bot=1;__W.bot(1);RUNROD.bot('good');__HP.bot(1);0"); pg.locator("#uiTitle .uiB.main").click(); t0 = time.time()
     while time.time() - t0 < 300:
         j, arc, c, rt = ev("[tick(.05,3,false)&&WELDSIM.cur()||'film',WELD.arcOn()&&!(WELD.G.top>0),Math.abs(WELD.phAt(WELD.G.side||1,WELD.G.u))*6/Math.PI,WELD.G.rodT]")
-        if j == "root" and arc and rt > 1.2 and c > .15: break
+        if j == "root" and arc and rt > 1.2 and c > .15 and ev("WELD.G.rodLen") < RODLEN: break
     ev("tick(1/60,20,true)&&0"); n = int(SECS * FPS)
     for i in range(n): ev(f"tick({1/FPS},1,true)&&0"); pg.screenshot(path=str(FR / f"f{i:04d}.jpg"), type="jpeg", quality=92)
     b.close()
