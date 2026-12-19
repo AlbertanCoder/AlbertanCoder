@@ -28,7 +28,7 @@ function ptr(type,e){if(type==='lost'){M.pid=null;M.hold=false;return}const now=
   return}
  if(type==='up'){M.pid=null;M.hold=false}}
 function flick(dx,dy){const l=Math.hypot(dx,dy)||1;M.fly={x:dx/l,y:dy/l,t:0};tick(88,1900);W.catchStub()}
-function step(dt,t){demo(dt);if(!on()){if(VM)VM.visible=false;if(ring)ring.style.display='none';return}if(!VM)build();const ph=G.ph,b=busy();if(!b){M.pid=null;M.hold=false;M.sl=null}/* a thumb still down when the grinding's done: its lift goes to the strike, not here */M.out+=((b&&ph!=='feather'?1:0)-M.out)*(1-Math.exp(-dt*9));
+function step(dt,t){demo(dt);learn();if(!on()){if(VM)VM.visible=false;if(ring)ring.style.display='none';return}if(!VM)build();const ph=G.ph,b=busy();if(!b){M.pid=null;M.hold=false;M.sl=null}/* a thumb still down when the grinding's done: its lift goes to the strike, not here */M.out+=((b&&ph!=='feather'?1:0)-M.out)*(1-Math.exp(-dt*9));
  if(M.ph!==ph){if(ph==='stub'||ph==='final')M.T0=G.t;if(M.ph==='feather'&&ph!=='feather'&&M.T0!=null)M.times.push(+(G.t-M.T0).toFixed(1));M.ph=ph;M.hold=false;const r=rest();M.rx=r[0]-innerWidth*.5;M.ry=r[1]+60}
  if(ph==='rod'&&!G.handed){const j=jaw();if(M.hold){M.ht=(M.ht||0)+dt;if(M.ht>.25&&!M.sl&&G.phT>.15){M.sl={t:0,in:false};PLAY.say(SLAP[(M.sn=(M.sn||0)+1)%SLAP.length],1.4)}}
   if(M.sl){const s=M.sl;s.t+=dt;const q=Math.min(1,s.t/.3),e=q*q*(3-2*q);M.rx=innerWidth*1.08+(j[0]-innerWidth*1.08)*e;M.ry=innerHeight*.30+(j[1]+6-innerHeight*.30)*e;if(q>=1&&!s.in){s.in=true;M.click=.2;tick(90,3200)}/* the slap: bare end first into the open jaws */
@@ -80,6 +80,12 @@ const DM={on:false,done:false,t:0,i:0};const SAY=[[.2,"Griff: Watch me first. Se
 const canDemo=()=>{W=window.WELD;G=W&&W.G;const R=window.RUNROD&&RUNROD.RR;return!!(G&&R&&!DM.done&&G.gm&&!G.solo&&G.bot==null&&R.bot==null&&W.pass()===W.ROOTP&&RUNROD.active()&&!window.NO_DEMO)};
 function demo(dt){if(DM.done)return;if(!DM.on){if(!canDemo()||G.ph!=='strike'||G.side!==1||G.u>.02||!RUNROD.RR.settled||RUNROD.RR.pid!=null)return;DM.on=true;DM.t=0;DM.i=0;RUNROD.bot('good')}
  if(G.ph==='weld'){DM.t+=dt;while(DM.i<SAY.length&&DM.t>=SAY[DM.i][0]){PLAY.say(SAY[DM.i][1],SAY[DM.i][2]);DM.i++}RUNROD.RR.nagT=4;if(DM.t>9.4)handOver(false)}else if(G.ph!=='strike')handOver(true)}
+// one new thing per rod (Apprentice, with lessons on): a second and a half into each rod you change yourself, Griff gives you one thing to watch
+const LEARN=["Griff: This rod, just watch the keyhole. Same size the whole way, a hair bigger than the rod.","Griff: Listen to it this time. Hissing down inside the pipe, you're burning in. Goes quiet and crackly, you're riding on top.",
+ "Griff: Watch your angle this rod. Drag it. Don't stand it up on me.","Griff: Watch both walls this rod. Wet edges both sides of the hole, that's you tied in.","Griff: Keep that arc tight this rod. Hold it long and she won't burn in.",
+ "Griff: Feel your speed this rod. Keyhole grows, go quicker. Shrinks, slow down.","Griff: Watch the rod burn off this time. It gets shorter, so your hand comes in with it."];
+function learn(){if(!on()||DM.on||G.solo||G.ph!=='weld'||G.phT<1.5||!W.arcOn()||M.lrn===G.rodN||!(PLAY.lessons&&PLAY.lessons())||PLAY.level&&PLAY.level()==='journeyman')return;M.lrn=G.rodN;const i=M.li||0;if(i>=LEARN.length)return;
+ M.li=i+1;PLAY.say(LEARN[i],4);const R=RUNROD.RR;R.nagT=Math.max(R.nagT||0,4.5);R.holdT=G.t+4}/* his other lines wait while you take it in */
 function handOver(skip){DM.on=false;DM.done=true;RUNROD.bot(null);RUNROD.lift();RUNROD.RR.liftT=-20;/* his crater stays good while you get your thumb down */PLAY.say(skip?"Griff: Alright, alright. Show me. Thumb on the ring.":"Griff: Your turn, bud. I'm on the remote, holler for heat.",3)}
 function demoTap(type){if(!DM.on)return false;if(type==='down')handOver(true);return true}
 function card(){if(DM.on)return'Griff\'s showing you. Tap to skip.';const n=Math.min(100,Math.round(G.fa/need()*100));return{stub:G.repair?(G.repair.stick?'Rod\'s toast. Flick it out of the stinger.':'You blew through. Flick the stub out.'):'Flick the stub out of the stinger.',final:'That\'s the root. Flick the stub out.',

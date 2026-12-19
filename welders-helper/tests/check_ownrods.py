@@ -92,5 +92,6 @@ with sync_playwright() as p:
         ok(f == (["rushed the tie-in"] if rush else []), f"rod change {n}: {'rushed, a cold tie-in' if rush else 'tied in clean'} ({f})")
         if rush: break
     if not RUSH: r = ev("PLAY.job.root&&[PLAY.job.root.line,PLAY.job.root.faults.length]"); ok(done and r and r[1] == 0, f"the root's in, clean, all yours ({r})")
+    if not RUSH: li = ev("MYROD.M.li||0"); ok(li == 0 if LV == "journeyman" else li >= 3, f"Griff gives you one new thing to watch each rod ({li} said{', none for a journeyman' if LV == 'journeyman' else ''})")
     ok(not errs, f"no console errors {errs[:3]}"); b.close()
 print("PASS" if not fails else f"FAIL: {len(fails)}: {fails}"); sys.exit(1 if fails else 0)
