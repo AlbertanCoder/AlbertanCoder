@@ -6,7 +6,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 
 **Bookmark:** the exact chapter and step in progress is the BOOKMARK line at the very top of `RESUME_HERE.md`. After a crash or a reboot, start from it and check it against this whole roadmap.
 
-**At 19 Dec 2026, start of day:** Chapter 0, step 2 (the bottom of the pipe), partly done. Last commit 06750e5.
+**At 19 Dec 2026, start of day:** Chapter 0, step 2 (the bottom of the pipe), partly done. Last game-code commit 06750e5.
 
 **Done so far:**
 - The weld itself, in the browser:

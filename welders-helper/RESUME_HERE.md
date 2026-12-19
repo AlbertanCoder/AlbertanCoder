@@ -1,6 +1,6 @@
 # Welder's Helper: pick up here
 
-**BOOKMARK (update after every step):** ROADMAP Chapter 0, step 2 (the bottom of the pipe), next action 2b: switch to the kneeling view partway through a rod once the puddle passes about 4 o'clock, with `camAt(u)` used by `line()` in `play/runrod.js` (details under START HERE, item 2). Last commit: 06750e5. After that: Chapter 0 step 3, the spoken heat calls.
+**BOOKMARK (update after every step):** ROADMAP Chapter 0, step 2 (the bottom of the pipe), next action 2b: switch to the kneeling view partway through a rod once the puddle passes about 4 o'clock, with `camAt(u)` used by `line()` in `play/runrod.js` (details under START HERE, item 2). Last game-code commit: 06750e5 (later commits are notes only; `git log` shows them). After that: Chapter 0 step 3, the spoken heat calls.
 
 ## START HERE: the 18 Dec night handoff (newest; read this before anything else)
 
