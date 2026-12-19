@@ -87,6 +87,20 @@ The design decisions behind `concepts/site/play/weldphys.js`, so any session can
   - Slag under freezing metal, or a previous pass's slag left on and not melted out by the next, is a **slag inclusion**.
   - Slag freezes at its own temperature into the crust (its look is job 5).
 
+### Step 5 as built (gas and pores; slag next)
+- Each column's liquid carries its dissolved hydrogen and nitrogen (ppm by mass), moved with the liquid's volume and heat in `S.flow` as one more reservoir, so gas is exact like mass and heat. The pool is well stirred, so a column's liquid is one mix.
+- **Pick-up under the arc.** Liquid within the arc's spot moves toward a(T) = f·K(T)·√p at about 50 /s. K is Sieverts' constant for liquid iron (H: log K = −1900/T + 2.423, ppm/√atm; N: log %N = −188/T − 1.25). p is the gas's share of the shield:
+  - a cellulosic shield is about 40% H2 (unverified);
+  - the air drawn into the shield grows with arc length (stated: 1% at the working 3 mm, plus 2.5% for each mm longer), and is 79% N2;
+  - f = 1.6 for the arc's split (monatomic) gas, set so a 6010 at its working arc gives the measured 30–45 ml H per 100 g (S13).
+- **Losing gas.** Away from the arc, the pool's top surface gives gas back toward the plain air's level (H about 0, N 0.79 atm) at about 5 /s. That's a stated rate.
+- **Freezing.** Where a column's liquid gets shallower by freezing, the solid keeps what δ-iron holds at 1 atm, as a share of the liquid (about 0.3 for both gases: H 6.9 against 23 ppm/√atm at the melt; N 0.013 against 0.044%, unverified). The rest goes into the liquid still above it.
+- **Bubbles.** Bubbles form in that liquid when its gas would stand at more than 1 atm plus the surface tension of a 0.05 mm bubble (1.6 atm in all). They rise at their Stokes speed (25 mm/s at 0.1 mm across). A bubble that reaches the top first escapes. One the freezing front catches is a **pore**, in `S.pores` with its place and size.
+- **Checks:**
+  - a 3 mm arc gives 30–45 ml/100 g hydrogen and no pores;
+  - a long arc (7 mm) gives pores;
+  - gas in equals gas in the liquid, plus the solid, plus pores and escaped (exact).
+
 ## Shrinking
 - Steel heated past about 600 °C shrinks as it cools: transverse shrinkage per unit length grows with the weld's area over the wall thickness (formula and constants in `weld_physics.md`).
 - The joint's record turns it into the root gap closing ahead of the arc (fit-up changes as you weld) and, with too much heat, the pipe pulling out of line (hi-lo and angle) at that spot.
