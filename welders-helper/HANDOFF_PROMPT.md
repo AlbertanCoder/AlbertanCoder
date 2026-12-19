@@ -47,6 +47,7 @@ You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.
    - Stuck limit: after 4 tries under 8 (not 5), park it: flag it in `RESUME_HERE.md` under "Waiting on Shad" with its grade and its three-way picture, and move to the next job.
    - **The moment a job is parked (Shad, 19 Dec)**, send it to him right away (`SendUserFile`, proactive; his Duet chat itself only takes posts when he runs `/send-to-project`): the three-way picture (before, after, real reference), your grade, and one short question: "Your grade, and why?" Then move on to the next job without waiting.
    - When Shad is around, send him the three-way picture (`SendUserFile`, proactive) and ask his grade. If he says under 8, ask him exactly why, fix that, and carry on. His grade is final, and overrides the judge's any time.
+   - **Shad's grade always beats the judge's, both ways (Shad, 19 Dec).** Judged 7 and he says 8: stop, it passed, move on. Judged 8 and he says 7: stop, ask him what's wrong, rework it, then carry on. Send every before, after and real-reference picture with `SendUserFile` as soon as it's made, not in batches.
    - Every visual change gets this, as pictures or a short clip where motion matters.
 
 ---
