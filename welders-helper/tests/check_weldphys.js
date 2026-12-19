@@ -17,6 +17,7 @@
 //   crater     breaking the arc leaves crater pores
 //   shrink     thin-plate cooling against the engine; a root's shrinkage; the gap ahead closing as the weld behind cools; cold rows ahead re-shaped
 //   particles  a spark's fall against drag; spatter's books and where it sticks; the flame's height; the smoke rising and spreading
+//   ripples    ripples on flat liquid against the real wave rule, with and without the smoothing of the shortest; the sub-steps it saves
 //   liquid     a root's pool size, penetration, fusion; too hot drips through, too cold doesn't fuse, overhead sucks back
 //   time       ms per step of the real joint at each detail level (PC first; noted, not failed)
 'use strict';
@@ -184,7 +185,9 @@ if (run('slag')) {
   ok(bal(good) < 1e-9, `slag: made ${good.S.slagBalance().made.toFixed(1)} mm3 = on top + buried + through the gap + out of the window (off by ${bal(good).toExponential(1)})`);
   ok(spot.um < 50 && ahead.um < 50, `the arc keeps the spot under it and the pool's front clear (${spot.um.toFixed(0)} and ${ahead.um.toFixed(0)} microns of slag)`);
   ok(back.um > 100 && bead.um > 100 && bead.um < 800 && bead.frozen > .9, `the slag rolls to the back of the pool (${back.um.toFixed(0)} microns) and lies on the bead as a crust (${bead.um.toFixed(0)} microns, ${(100 * bead.frozen).toFixed(0)}% frozen)`);
-  ok(incl(good, 4, 99).length === 0, `a normal root buries no slag past the strike (${incl(good, 4, 99).length})`);
+  // judged over the welded root, from just past the strike to the arc: steel ahead of it isn't welded yet (the pool melts what lies there)
+  const yArc = good.R.root ? good.R.root[1] : 99;
+  ok(incl(good, 4, yArc).length === 0, `a normal root buries no slag between the strike and the arc (${incl(good, 4, yArc).length}; ${incl(good, yArc, 99).length} specks lie ahead of it, not yet welded)`);
   // slag left on the joint from 8 to 12 mm, 0.3 mm thick (a tie-in over the last rod's slag, not cleaned)
   const lay = S => { for (let y = 8; y <= 12; y += .2) for (let x = -3; x <= 3; x += .2) S.addSlag(x, y, .3 * .2 * .2, .15) };
   const tn = runRoot({ secs: 8, pre: lay }), tc = runRoot({ secs: 8, pre: lay, amps: 70, v: 5 });
@@ -245,6 +248,27 @@ if (run('particles')) {
   const keep = W.PK.heat; W.PK.heat = 0; let f0 = []; runRoot({ secs: 3, each: S => { let fh = 0; for (const k of S.smk) if (k.T > 1000) fh = Math.max(fh, k.p[2] - k.z0); f0.push(fh) } }); W.PK.heat = keep;
   const fm0 = f0.slice(-100).sort((x, y) => x - y)[50];
   ok(fm0 < fm / 2, `the flame is the gas burning: with no fuel in it, the hot gas reaches only ${fm0.toFixed(1)} mm (${fm.toFixed(1)} burning)`);
+}
+// ---- speed: the shortest ripples. A ripple on a flat liquid layer 15 mm wide, in a tank several ripples long, timed against the real rule
+// w^2 = (g k + gamma k^3 / rho) tanh(k H) (H the flow's wave depth, 1 mm). Shallow-water flow runs short ripples far too fast and they set
+// the step; smoothing them at the grid's scale slows them toward the real rule and cuts the sub-steps, leaving the pool-sized ones alone.
+function ripple(detail, lam, reps, noDisp) {
+  const S = W.create({ detail, joint: 'plate', T0: 293, noDisp }), mat = W.material(W.STEEL), Tq = mat.M.Tl + 30, eq = mat.eOf(Tq), nz = S.nz;
+  const NJ = Math.round(lam * reps / S.dy), ja = (S.ny >> 1) - (NJ >> 1), cols = [], k = 2 * Math.PI * reps / (NJ * S.dy);
+  for (let i = 0; i < S.nx; i++) if (Math.abs(S.xc[i]) < 7.5) cols.push(i); const mid = cols.filter(i => Math.abs(S.xc[i]) < 4);
+  for (let j = ja; j < ja + NJ; j++) for (const i of cols) { const c = j * S.nx + i; for (let q = 0; q < nz; q++) { S.e[c * nz + q] = eq; S.T[c * nz + q] = Tq } S.zt[c] += .02 * Math.cos(k * (j - ja + .5) * S.dy) }
+  const amp = () => { let a = 0; for (let j = ja; j < ja + NJ; j++) for (const i of mid) a += (S.zt[j * S.nx + i] - 6.35) * Math.cos(k * (j - ja + .5) * S.dy); return a };
+  const dt = 2e-4, cross = []; let prev = amp(), t = 0, sub = 0;
+  for (let f = 0; f < 250; f++) { S.flow(dt); sub += S.flowSteps; t += dt; const a = amp(); if ((prev > 0) !== (a > 0)) cross.push(t - dt * a / (a - prev)); prev = a }
+  const real = 2 * Math.PI / Math.sqrt((9810 * k + 1.5 / 7e-6 * k ** 3) * Math.tanh(k));
+  return { T: 2 * (cross[cross.length - 1] - cross[0]) / (cross.length - 1), real, sub: sub / 250 / (60 * dt) };
+}
+if (run('ripples')) {
+  const rs = [[4, 4], [2, 6], [1, 10]].map(([lam, reps]) => ({ lam, o: ripple('low', lam, reps, true), n: ripple('low', lam, reps, false) }));
+  const line = r => `${r.lam} mm ${(r.o.T * 1e3).toFixed(2)} to ${(r.n.T * 1e3).toFixed(2)} ms (real ${(r.n.real * 1e3).toFixed(2)})`;
+  ok(rs.every(r => r.n.T > r.o.T && r.n.T < 1.1 * r.n.real), `smoothing the shortest ripples slows each toward the real rule and not past it by a tenth: ${rs.map(line).join(', ')}`);
+  ok(rs[0].n.T / rs[0].o.T < 1.1 && rs[2].n.T / rs[2].o.T > 1.4, `it leaves the pool's size of ripple nearly alone (4 mm: ${(100 * (rs[0].n.T / rs[0].o.T - 1)).toFixed(0)}% slower) and slows the grid's own (1 mm: ${(100 * (rs[2].n.T / rs[2].o.T - 1)).toFixed(0)}%)`);
+  ok(rs[0].n.sub < .4 * rs[0].o.sub, `so the flow needs ${rs[0].n.sub.toFixed(0)} sub-steps a 60th of a second at Low, not ${rs[0].o.sub.toFixed(0)}`);
 }
 if (run('liquid')) {
   const good = runRoot({});

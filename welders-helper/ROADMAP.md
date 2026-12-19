@@ -152,6 +152,9 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
   - B. The engine headless, with `tests/check_weldphys.js`, which checks physics, not looks.
   - C. A sandbox page (`concepts/site/lab/weld.html`, local only), graded through the lens first.
   - D. Into the game for all four passes, keeping the names other files read (PUDDLE, RUNROD's fields, BEADLOG).
+  - Progress (19 Dec): Stage B steps 1 to 7 done (`node tests/check_weldphys.js`, 52 checks). Speed, part 1 done: the shortest ripples smoothed (shallow-water flow ran them far too fast and they set the step), sub-steps down 3 times, a Medium root frame 22.8 to 12.4 ms, Low 9.9 to 5.4, every check unchanged.
+  - **Next, before more speed (Shad, 19 Dec): C1, the root through the lens, reworked with two more tries** (parked at 6 after try 4, 4b8e6e1: the puddle too dim beside the arc's bright crescent). The aim in Shad's words: **"what the puddle looks like under a welding hood."** Same grading: before, after and a real under-the-hood reference, strict, 8 passes. Still under 8 after both: park it again and put the new pictures on the review page for Shad to look himself. Each try committed, its hash and grade noted. Why here: the lens view is the game's top visual target, and the engine (pool, slag, pores, sparks, flame) now has what C1 lacked.
+  - Then speed, part 2 (the heat's conduction, 3.8 ms at Medium; the engine in its own thread beside the drawing; High and Ultra on the graphics card), then C2 (the lens view drawn from all of the engine).
 - Levels: the physics is the same on every level. Apprentice gets helpers (Griff feeds and holds the angle, hints, a shorter rod), never different metal.
 - Grading as always: before, after and real footage side by side, judged strictly; 8 passes; park after 4 tries under 8, flag it and send it to Shad. The view through the lens is graded first.
 

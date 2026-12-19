@@ -144,6 +144,15 @@ The design decisions behind `concepts/site/play/weldphys.js`, so any session can
 - Caps per detail level (`DETAIL.spk`, `smk`): 150 and 300 sparks and smoke parcels at Low up to 4,000 and 8,000 at Ultra; a 6 s root at Low peaks at 79 and 66. Cost: nothing measurable (Low 10 ms a frame as before).
 - Checks (`--only=particles`): the spark's fall against drag; spatter's books and where it sticks; the flame's height; smoke rising and spreading; no flame without the burning.
 
+### Speed, part 1 as built: the shortest ripples (19 Dec)
+- Where a Medium root frame's time went: the flow 17.6 of 22.8 ms, the heat's conduction 3.8, everything else under 1. The flow ran 600 sub-steps a frame (the cap; it wanted 617, and High wanted about 1,700) because the fastest wave the grid holds sets the step, and that's a ripple two cells long.
+- Same sums, laid out better (no small helper functions in the hot loop, the two directions apart): 17.6 to 15.3 ms, results identical to the last digit (a fingerprint of the whole state after a 3 s root).
+- The physics: shallow-water flow makes short ripples feel the full depth, so they run far too fast (a 2 mm ripple 1.5 ms against the real 2.4; real ones only stir the liquid about their own length down, w^2 = (g k + gamma k^3/rho) tanh(kH)). The flow's pressure is now smoothed at the grid's own scale, (1 − B hx² ∂²/∂x²)(1 − B dy² ∂²/∂y²) with B 0.5 (stated), solved exactly along each run of liquid (walls at the dry ends). Ripples move toward the real rule and not past it: 1 mm at Low 0.59 to 0.93 ms (real 0.86), 2 mm 1.51 to 1.94 (2.44), 4 mm, the pool's size, only 9% (5.14 to 5.62; 7.13). Sub-steps: Low 250 to 83, Medium 667 to 250.
+- Tried and dropped: the full finite-depth rule (H²/3 in place of B hx²). It got the ripples right (2 mm: 2.35 to 2.47 ms against 2.44), but changed the pool's own flow enough that the arc dug the root through (8 holes, the bead gone), even at three times the sub-steps; the root's other stated numbers were set with the old flow. Smoothing each column only by its own depth also blew up (liquid leaving a deep column into a thin film carried a depth the film's smoothing didn't cover).
+- Result: a Medium root frame 12.4 ms (the flow 7.2, conduction 3.8), Low 5.4; the pool the same (5.2 by 8.4 mm); all 52 checks pass (one judged the slag over the whole window, ahead of the arc too, where a speck lay on steel not yet welded; it now judges from the strike to the arc).
+- Checks (`--only=ripples`): the ripples against the real rule, with and without; the sub-steps saved.
+- Still to do (part 2): the heat's conduction (3.8 ms), the engine in its own thread beside the drawing (the target's 60 frames a second at Medium with the drawing), High and Ultra on the graphics card (High 95 ms a step now).
+
 ## Detail levels (PC first)
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|

@@ -448,6 +448,7 @@ function create(o) {
       if (a1 > th0) s += ev * (a1 - Math.max(a0, th0)); lay[k] = s / (a1 - a0) }
     zt[c] = zb[c] + th1; for (let k = 0; k < nz; k++) { e[b + k] = lay[k]; T[b + k] = mat.TOf(lay[k]); if (T[b + k] > Tmax[b + k]) Tmax[b + k] = T[b + k] }
   }
+  const XA = new Float64Array(nx), XB = new Float64Array(nx), HXF = new Float64Array(nx), PT = new Float64Array(NC), PX = new Float64Array(NC), tc = new Float64Array(Math.max(nx, ny)), td = new Float64Array(Math.max(nx, ny));
   S.flow = dt => {
     let i0 = nx, i1 = -1, j0 = ny, j1 = -1;
     for (let c = 0; c < NC; c++) { hl[c] = liqDepth(c); eta[c] = zt[c]; if (hl[c] > 0) { const i = c % nx, j = (c / nx) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j } else { uf[c] = 0; vf[c] = 0 } }
@@ -456,43 +457,76 @@ function create(o) {
     i0 = Math.max(1, i0 - 2); i1 = Math.min(nx - 2, i1 + 2); j0 = Math.max(1, j0 - 2); j1 = Math.min(ny - 2, j1 + 2);
     const g = S.g, gn = -g[2] * GMM, gx = g[0] * GMM, gy = g[1] * GMM, A = S.arcP;
     // the step: the fastest wave the grid holds (shallow water with surface tension, symplectic Euler), with waves carried by at most HC of depth
+    // The shortest ripples (step 8, speed). Shallow-water flow runs ripples a few cells long far too fast: real ones only stir the liquid
+    // about their own length down, w^2 = (g k + gamma k^3 / rho) tanh(k H), so a 2 mm ripple takes 2.4 ms, not shallow water's 1.4. Those
+    // are what limit the step. The flow's pressure is smoothed at the grid's own scale, (1 - B hx^2 d2/dx2)(1 - B dy^2 d2/dy2) with B 0.5
+    // (stated): ripples two cells long swing a third as fast, 1 mm ones at Medium 2% slower, the pool's own shape barely at all.
+    // (The full finite-depth rule, H^2/3 for B hx^2, was tried 19 Dec: right for ripples, but it let the arc dig the root through.)
     let hmin = dy; for (let i = i0; i <= i1; i++) hmin = Math.min(hmin, wx[i]);
-    const wmax = Math.sqrt(8 / (hmin * hmin) * HC * (Math.abs(gn) + 8 * GAM / (RHOL * hmin * hmin))), n = Math.min(o.maxSub || 600, Math.ceil(dt * wmax / 1.6)), h = dt / n;
+    const BS = o.noDisp ? 0 : (o.rippleB == null ? .5 : o.rippleB), sx = 4 / (hmin * hmin), sy = 4 / (dy * dy); let w2 = 0;
+    for (const [lx, ly] of [[sx, 0], [0, sy], [sx, sy]]) { const L = lx + ly;
+      w2 = Math.max(w2, HC * L * (Math.abs(gn) + GAM / RHOL * L) / ((1 + BS * hmin * hmin * lx) * (1 + BS * dy * dy * ly))) }
+    const wmax = Math.sqrt(w2), n = Math.min(o.maxSub || 600, Math.ceil(dt * wmax / 1.6)), h = dt / n;
     // the arc's pressure is the same through the frame
     const pa = (x, y) => { if (!A) return 0; const r2 = (x - A.x) * (x - A.x) + (y - A.y) * (y - A.y); return A.F / (2 * Math.PI * A.s * A.s) * Math.exp(-r2 / (2 * A.s * A.s)) };
     const PA = new Float64Array((i1 - i0 + 1) * (j1 - j0 + 1)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) PA[(j - j0) * (i1 - i0 + 1) + i - i0] = pa(xc[i], S.yOfRow(j));
+    // per-column constants of the frame (the same sums as before, worked out once): x spacing to each side, face widths
+    const BW = i1 - i0 + 1, DY2 = dy * dy;
+    for (let i = i0; i <= i1; i++) { XA[i] = xc[i] - xc[i - 1]; XB[i] = xc[i + 1] - xc[i]; HXF[i] = .5 * (wx[i] + wx[i + 1]) }
     for (let q = 0; q < n; q++) {
-      // pressure: hydrostatic + arc - gamma * curvature (curvature at spacing m cells in y; in x the neighbours m cells over, nonuniform)
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i; if (hl[c] <= 0) { Pr[c] = RHOL * gn * eta[c] + PA[(j - j0) * (i1 - i0 + 1) + i - i0]; continue }
-        const xa = xc[i] - xc[i - 1], xb = xc[i + 1] - xc[i], E = (k, dd) => hl[k] > 0 ? eta[k] : Math.min(eta[c] + SLP * dd, Math.max(eta[c] - SLP * dd, eta[k]));
-        const lapx = 2 * ((E(c + 1, xb) - eta[c]) / xb - (eta[c] - E(c - 1, xa)) / xa) / (xa + xb), lapy = (E(c + nx, dy) - 2 * eta[c] + E(c - nx, dy)) / (dy * dy);
-        Pr[c] = RHOL * gn * eta[c] + PA[(j - j0) * (i1 - i0 + 1) + i - i0] - GAM * (lapx + lapy) }
-      // velocities on the faces, then the volume each moves (limited to the liquid there)
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) out[j * nx + i] = 0;
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i;
-        for (let ax = 0; ax < 2; ax++) { const c2 = ax ? c + nx : c + 1; if (ax ? j >= j1 : i >= i1) continue; const U = ax ? vf : uf;
-          if (hl[c] <= 0 && hl[c2] <= 0) { U[c] = 0; continue }
-          const hx = ax ? dy : .5 * (wx[i] + wx[i + 1]), acc = -(Pr[c2] - Pr[c]) / (RHOL * hx) + (ax ? gy : gx);
-          let u = U[c] + h * acc; const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
-          if (hf <= 0) { U[c] = 0; continue }
-          if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
-          u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u }
-      }
+      // pressure: hydrostatic + arc - gamma * curvature (in x the neighbours over, nonuniform)
+      for (let j = j0; j <= j1; j++) { const pb = (j - j0) * BW - i0; for (let i = i0; i <= i1; i++) { const c = j * nx + i; out[c] = 0; if (hl[c] <= 0) { Pr[c] = RHOL * gn * eta[c] + PA[pb + i]; continue }
+        const ec = eta[c], xa = XA[i], xb = XB[i];
+        let k = c + 1; const er = hl[k] > 0 ? eta[k] : Math.min(ec + SLP * xb, Math.max(ec - SLP * xb, eta[k])); k = c - 1; const el = hl[k] > 0 ? eta[k] : Math.min(ec + SLP * xa, Math.max(ec - SLP * xa, eta[k]));
+        k = c + nx; const eu = hl[k] > 0 ? eta[k] : Math.min(ec + SLP * dy, Math.max(ec - SLP * dy, eta[k])); k = c - nx; const ed = hl[k] > 0 ? eta[k] : Math.min(ec + SLP * dy, Math.max(ec - SLP * dy, eta[k]));
+        const lapx = 2 * ((er - ec) / xb - (ec - el) / xa) / (xa + xb), lapy = (eu - 2 * ec + ed) / DY2;
+        Pr[c] = RHOL * gn * ec + PA[pb + i] - GAM * (lapx + lapy) } }
+      // the smoothing: along each row's runs of liquid, then each column's (walls at the dry ends); dry columns keep theirs
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i; PT[c] = Pr[c]; PX[c] = Pr[c] }
+      if (BS > 0) {
+        for (let j = j0; j <= j1; j++) { let i = i0; while (i <= i1) { if (hl[j * nx + i] <= 0) { i++; continue } let e2 = i; while (e2 + 1 <= i1 && hl[j * nx + e2 + 1] > 0) e2++;
+          for (let k = i; k <= e2; k++) { const c = j * nx + k, w = 2 * BS * wx[k] * wx[k] / (XA[k] + XB[k]), lo = k > i ? w / XA[k] : 0, up = k < e2 ? w / XB[k] : 0, m = 1 + lo + up + (k > i ? lo * tc[k - 1] : 0);
+            tc[k] = -up / m; td[k] = (Pr[c] + (k > i ? lo * td[k - 1] : 0)) / m }
+          PX[j * nx + e2] = td[e2]; for (let k = e2 - 1; k >= i; k--) PX[j * nx + k] = td[k] - tc[k] * PX[j * nx + k + 1]; i = e2 + 1 } }
+        for (let i = i0; i <= i1; i++) { let j = j0; while (j <= j1) { if (hl[j * nx + i] <= 0) { j++; continue } let e2 = j; while (e2 + 1 <= j1 && hl[(e2 + 1) * nx + i] > 0) e2++;
+          for (let k = j; k <= e2; k++) { const c = k * nx + i, lo = k > j ? BS : 0, up = k < e2 ? BS : 0, m = 1 + lo + up + (k > j ? lo * tc[k - 1] : 0);
+            tc[k] = -up / m; td[k] = (PX[c] + (k > j ? lo * td[k - 1] : 0)) / m }
+          PT[e2 * nx + i] = td[e2]; for (let k = e2 - 1; k >= j; k--) PT[k * nx + i] = td[k] - tc[k] * PT[(k + 1) * nx + i]; j = e2 + 1 } } }
+      // velocities on the faces (each face on its own), then the volume each moves (limited to the liquid there)
+      { const U = uf; for (let j = j0; j <= j1; j++) for (let i = i0; i < i1; i++) { const c = j * nx + i, c2 = c + 1;
+        if (hl[c] <= 0 && hl[c2] <= 0) { U[c] = 0; continue }
+        const acc = -(PT[c2] - PT[c]) / (RHOL * HXF[i]) + gx;
+        let u = U[c] + h * acc; const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
+        if (hf <= 0) { U[c] = 0; continue }
+        if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
+        u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u } }
+      { const U = vf; for (let j = j0; j < j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i, c2 = c + nx;
+        if (hl[c] <= 0 && hl[c2] <= 0) { U[c] = 0; continue }
+        const acc = -(PT[c2] - PT[c]) / (RHOL * dy) + gy;
+        let u = U[c] + h * acc; const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
+        if (hf <= 0) { U[c] = 0; continue }
+        if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
+        u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u } }
       { const kv = h * 2 * NU; for (let ax = 0; ax < 2; ax++) { const U = ax ? vf : uf; for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const c = j * nx + i; if (!U[c]) continue;
-        Pr[c] = U[c] + kv * ((U[c + 1] - 2 * U[c] + U[c - 1]) / (wx[i] * wx[i]) + (U[c + nx] - 2 * U[c] + U[c - nx]) / (dy * dy)) }
+        Pr[c] = U[c] + kv * ((U[c + 1] - 2 * U[c] + U[c - 1]) / (wx[i] * wx[i]) + (U[c + nx] - 2 * U[c] + U[c - nx]) / DY2) }
         for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const c = j * nx + i; if (U[c]) U[c] = Pr[c] } } }
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i;
-        for (let ax = 0; ax < 2; ax++) { if (ax ? j >= j1 : i >= i1) continue; const u = (ax ? vf : uf)[c]; if (!u) continue; const up = u > 0 ? c : (ax ? c + nx : c + 1);
-          out[up] += Math.abs(u) * Math.min(Math.max(0, hl[up]), HC) * (ax ? wx[i] : dy) * h } }
+        if (i < i1) { const u = uf[c]; if (u) { const up = u > 0 ? c : c + 1; out[up] += Math.abs(u) * Math.min(Math.max(0, hl[up]), HC) * dy * h } }
+        if (j < j1) { const u = vf[c]; if (u) { const up = u > 0 ? c : c + nx; out[up] += Math.abs(u) * Math.min(Math.max(0, hl[up]), HC) * wx[i] * h } } }
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i, V = Math.max(0, hl[c]) * wx[i] * dy; eo[c] = out[c] > V ? V / out[c] : 1 }
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i;
-        for (let ax = 0; ax < 2; ax++) { if (ax ? j >= j1 : i >= i1) continue; const U = ax ? vf : uf, u = U[c]; if (!u) continue; const c2 = ax ? c + nx : c + 1, up = u > 0 ? c : c2, dn = u > 0 ? c2 : c;
-          const vol = Math.min(Math.max(0, VL[up]), Math.abs(u) * Math.min(Math.max(0, hl[up]), HC) * (ax ? wx[i] : dy) * h * eo[up]); if (vol <= 1e-15) continue;
+        if (i < i1) { const u = uf[c]; if (u) { const c2 = c + 1; { const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c;
+          const vol = Math.min(Math.max(0, VL[up]), Math.abs(u) * Math.min(Math.max(0, hl[up]), HC) * dy * h * eo[up]); if (vol > 1e-15) {
           const fq = Math.min(1, vol / VL[up]), dE = EL[up] * fq, qh = GH[up] * fq, qn = GN[up] * fq; GH[up] -= qh; GN[up] -= qn; GH[dn] += qh; GN[dn] += qn; EL[up] -= dE; VL[up] -= vol; EL[dn] += dE; VL[dn] += vol; tch[up] = 1; tch[dn] = 1; if (z0[up] > lv[dn]) lv[dn] = z0[up];
           const Au = wx[up % nx] * dy, Ad = wx[dn % nx] * dy;
-          eta[up] -= vol / Au; hl[up] -= vol / Au; eta[dn] += vol / Ad; hl[dn] += vol / Ad } }
+          eta[up] -= vol / Au; hl[up] -= vol / Au; eta[dn] += vol / Ad; hl[dn] += vol / Ad } } } }
+        if (j < j1) { const u = vf[c]; if (u) { const c2 = c + nx; { const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c;
+          const vol = Math.min(Math.max(0, VL[up]), Math.abs(u) * Math.min(Math.max(0, hl[up]), HC) * wx[i] * h * eo[up]); if (vol > 1e-15) {
+          const fq = Math.min(1, vol / VL[up]), dE = EL[up] * fq, qh = GH[up] * fq, qn = GN[up] * fq; GH[up] -= qh; GN[up] -= qn; GH[dn] += qh; GN[dn] += qn; EL[up] -= dE; VL[up] -= vol; EL[dn] += dE; VL[dn] += vol; tch[up] = 1; tch[dn] = 1; if (z0[up] > lv[dn]) lv[dn] = z0[up];
+          const Au = wx[up % nx] * dy, Ad = wx[dn % nx] * dy;
+          eta[up] -= vol / Au; hl[up] -= vol / Au; eta[dn] += vol / Ad; hl[dn] += vol / Ad } } } } }
     }
-    S.flowSteps = n;
+    S.flowSteps = n; S.flowBox = (i1 - i0 + 1) * (j1 - j0 + 1);
     // move the metal: each column that took part gives up the liquid it started the frame with and takes back the liquid it ends with, heat
     // and all (each reservoir's heat moved with its volume at every sub-step), so volume and heat are both exact
     let moved = 0;
