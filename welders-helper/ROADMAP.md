@@ -121,6 +121,7 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 - PLAN Part C: steering the rod by tilting the phone (`play/rodtilt.js`), the one permission card for mic and tilt, settings for both, fallbacks. Tilt waits on Shad's result from the phone test page (albertancoder.github.io/welders-helper/phonetest/). If it hasn't come, skip tilt, do the rest, and remind him once.
 
 **Job 3: a real welding arc and molten puddle, root, hot pass, fill and cap (Shad, 19 Dec).** Placed after voice and before the slag: slag floats on the puddle and freezes behind it, so slag built on today's puddle would be thrown away. It pulls Chapter 2's live puddle and Chapter 3's look forward for all four passes; those chapters keep only what's left (defects from their causes, the sound).
+- Why it matters on the way to Steam: the weld is the heart of the game. A buyer judges it from the trailer and the first minute under the hood, and real welders, the people Shad most wants playing, spot a fake puddle at once. Every later chapter (defects, the film, the test, the store page) is built on top of it.
 - What's wrong now: the puddle looks like a copy-pasted picture that just follows the rod.
 - What it must do: melt and wet the metal round it; lag and bend behind the rod as it moves, like a flame on a moving stick; flow on its own; freeze behind into the bead. Also the smoke, fire and glow; how fast the rod burns off and how its tip looks; the arc's light; droplets and spatter.
 - How:
@@ -131,6 +132,7 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 - Grading as always: before, after and real footage side by side, judged strictly; 8 passes; park after 4 tries under 8, flag it and send it to Shad.
 
 **Job 4: real grinders and discs (Shad, 19 Dec).** Placed right after the arc and puddle, before the slag; the wire wheel's work on slag gets checked again once the slag job has made the slag itself real.
+- Why it matters on the way to Steam: grinding, cutting and wire-wheeling are half a helper's day and the whole of the helper's role, and they're in the store page's pictures and clips. A grinder that doesn't look or sound like it's biting the steel breaks the real-pipeline feel the game is sold on.
 - What's wrong now: the grinders don't look like real angle grinders; the buffing wheels don't look like real wire wheels; and they don't look like they're really grinding or taking slag off.
 - The three a welder carries: one with a zip-cut disc, one with a grinding disc, one with a wire buffing wheel (knotted wire wheel).
 - Study real angle grinders from the big makers (photos and footage), but the game's stay unbranded: no real names or logos, the house rule.
