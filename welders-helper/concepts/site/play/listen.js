@@ -11,20 +11,36 @@
 (function(){
 const LIB=['https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.min.js','https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.5.4/dist/speech-commands.min.js'],
  OURS=new Set(['up','down','two','five']),QS=location.search,FORCE=/[?&]voice=1/.test(QS),CARDT=/[?&]voicecard=1/.test(QS),TEST=/[?&]manual=1/.test(QS)&&!CARDT,HOLD=3;
+// iPhone (Safari) only lets sound input run if it was started from a tap. The listener makes its own when the arc lights, which is no tap
+// (your thumb's been down since before the strike), so Safari kept it paused and it heard nothing. So: one sound input of ours, made and woken on
+// your taps (start, the card, the remote, any touch), and handed to the listener in place of a new one; the listener's close() keeps it.
+// The listener was trained on sound at 44.1 kHz. A phone makes it at its own rate (often 48 kHz), so the browser never resamples the mic
+// (a known trouble spot on iPhones), and each frame's spectrum is laid back onto 44.1 kHz's frequencies before the listener reads it: without
+// that, at 48 kHz every pitch read about 9% off and "up five, down down, up" came through as "up, up" (tests/check_voice.py --phone --rate=48000).
+// A computer asks for 44.1 kHz itself, as before. ?voicerate=48000 forces a rate, for that test.
+const AC0=window.AudioContext||window.webkitAudioContext,PH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches),RATE=+((QS.match(/[?&]voicerate=(\d+)/)||[])[1]||(PH?0:44100));let SH=null;
+function remap(C){const mk=C.createAnalyser.bind(C);C.createAnalyser=()=>{const a=mk();if(Math.abs(C.sampleRate-44100)<1)return a;const get=a.getFloatFrequencyData.bind(a);let t=null;
+  a.getFloatFrequencyData=o=>{if(!t||t.length!==a.frequencyBinCount)t=new Float32Array(a.frequencyBinCount);get(t);const r=44100/C.sampleRate,n=t.length-1;
+   for(let i=0;i<o.length;i++){const x=i*r,j=Math.floor(x),f=x-j;o[i]=j<n?t[j]+(t[j+1]-t[j])*f:t[n]}};return a}}
+function wake(){if(!AC0)return null;if(!SH||SH.state==='closed'){try{SH=RATE?new AC0({sampleRate:RATE}):new AC0()}catch(e){try{SH=new AC0()}catch(e2){SH=null;return null}}SH.close=()=>Promise.resolve();remap(SH)}
+ if(SH.state!=='running'&&SH.resume)SH.resume().catch(()=>{});return SH}
+for(const ev of['touchstart','touchend','pointerdown','click','keydown'])addEventListener(ev,()=>{if(L.on())wake()},{capture:true,passive:true});
 let REC=null,LB=null,loading=null,RUN=null,MISS=0,LD=-9,TL=0,W=[],timer=0,offT=0,told=false,asked=false,cardEl=null,pausedByCard=false;
 const L=window.LISTEN={state:'off',err:'',log:[],heard:[],fr:[],
  on:()=>FORCE||!!(window.PLAY&&PLAY.voice&&PLAY.voice()===true),
  // from a tap (the card, Settings): the browser's mic question comes up now, and the listener starts downloading
- ask(){if(L.state==='failed'){L.state='off';told=false}
+ ask(){if(L.state==='failed'){L.state='off';told=false}wake();/* a tap: the moment Safari lets the sound input run */
+  if(window.isSecureContext===false){fail({name:'Insecure'});return}/* phones only give a page the mic over https (tests/serve_phone.py prints that address) */
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fail({name:'NoMic'});return}
   navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop());ready().catch(fail)}).catch(fail)}};
 const load=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=()=>no(new Error('could not download '+u.split('/').pop()));document.head.append(e)});
 function ready(){if(REC)return Promise.resolve();if(!loading)loading=(async()=>{if(!window.speechCommands)for(const u of LIB)await load(u);const r=speechCommands.create('BROWSER_FFT');await r.ensureModelLoaded();LB=r.wordLabels();REC=r})().catch(e=>{loading=null;throw e});return loading}
-function fail(e){L.state='failed';const n=e&&e.name;L.err=n==='NotAllowedError'||n==='SecurityError'?'mic not allowed':n==='NotFoundError'||n==='NoMic'?'no mic':String(e&&e.message||e);
- if(!told){told=true;window.PLAY&&PLAY.say&&PLAY.say("Griff: Can't hear you. Hit the buttons, I'll turn it.",3)}}
-async function start(){if(L.state!=='off')return;L.state='starting';
+function fail(e){L.state='failed';const n=e&&e.name;L.err=n==='Insecure'?'needs the https address':n==='NotAllowedError'||n==='SecurityError'?'mic not allowed':n==='NotFoundError'||n==='NoMic'?'no mic':String(e&&e.message||e);
+ if(!told){told=true;window.PLAY&&PLAY.say&&PLAY.say(n==='Insecure'?"Griff: Can't hear you on this address. Use the https one, or hit the buttons.":"Griff: Can't hear you. Hit the buttons, I'll turn it.",3)}}
+async function start(){if(L.state!=='off')return;if(window.isSecureContext===false){fail({name:'Insecure'});return}L.state='starting';
  try{await ready();if(L.state!=='starting')return;
-  await REC.listen(async r=>frame(r.scores),{probabilityThreshold:0,overlapFactor:.875,suppressionTimeMillis:0,invokeCallbackOnNoiseAndUnknown:true,audioTrackConstraints:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const sh=wake(),kA=window.AudioContext,kW=window.webkitAudioContext;if(sh){const F=function(){return sh};window.AudioContext=F;if(kW)window.webkitAudioContext=F}
+  try{await REC.listen(async r=>frame(r.scores),{probabilityThreshold:0,overlapFactor:.875,suppressionTimeMillis:0,invokeCallbackOnNoiseAndUnknown:true,audioTrackConstraints:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}finally{window.AudioContext=kA;if(kW)window.webkitAudioContext=kW}if(sh&&sh.state!=='running')sh.resume().catch(()=>{});L.rate=sh?sh.sampleRate:0;
   TL=performance.now();if(L.state==='starting')L.state='listening';else{try{REC.stopListening()}catch(e){}}}
  catch(e){fail(e)}}
 function stop(){if(L.state==='starting'){L.state='off';return}if(L.state!=='listening')return;L.state='off';try{REC.stopListening()}catch(e){}RUN=null;MISS=0}
@@ -41,7 +57,10 @@ function frame(sc){let b=0;for(let i=1;i<sc.length;i++)if(sc[i]>sc[b])b=i;let w=
 // 0.9 s with no new word and the call is done (the listener itself is about a second behind your voice)
 function word(w){W.push(w);L.heard.push(w);if(L.heard.length>40)L.heard.shift();clearTimeout(timer);timer=setTimeout(take,900)}
 function take(){const ws=W.join(' ');W=[];if(!window.VOICE||!window.RUNROD||!window.AMPS)return;const q=VOICE.parse(ws,RUNROD.by||5);if(!q.calls.length)return;
- const d=q.set!=null?q.set-Math.round(AMPS.amps):q.d;L.log.push({heard:ws,d,t:Math.round(performance.now())});if(d)RUNROD.callAmps(d)}
+ const d=q.set!=null?q.set-Math.round(AMPS.amps):q.d;L.log.push({heard:ws,d,t:Math.round(performance.now())});if(d){RUNROD.callAmps(d);L.last={t:performance.now(),txt:'You: '+(d>0?'up ':'down ')+Math.abs(d)}}}
+// on the remote, under its meter: a red dot while it listens, the last call it heard for 2 s, or why it can't hear you
+function badge(){const a=document.getElementById('rrA');if(!a)return;let b=a.querySelector('.vc');if(!L.on()){if(b)b.textContent='';return}if(!b){b=document.createElement('div');b.className='vc';b.style.cssText='order:5;grid-column:1/-1;font:700 11px/1.2 system-ui,sans-serif;color:#cfd6dc;text-align:center;min-height:13px;white-space:normal;overflow:hidden';a.appendChild(b)}
+ const t=L.last&&performance.now()-L.last.t<2000?L.last.txt:L.state==='listening'?'\u25cf Listening':L.state==='starting'?'Mic\u2026':L.state==='failed'?(L.err==='needs the https address'?'Mic: use https':L.err==='mic not allowed'?'Mic: not allowed':L.err==='no mic'?'No mic':'Mic off'):'';if(b.textContent!==t){b.textContent=t;b.style.color=t.startsWith('You')?'#ffb35a':t.startsWith('\u25cf')?'#ff6b5a':'#cfd6dc'}}
 // the card before your first weld (answer 56): one tap allows it, Skip keeps the buttons; the world holds still while it's up
 function card(){if(cardEl)return;asked=true;const c=cardEl=document.createElement('div');c.id='lsCard';
  c.style.cssText='position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,86vw);padding:18px 18px 14px;border-radius:16px;background:rgba(14,16,18,.92);border:2px solid rgba(255,255,255,.22);color:#f2efe8;font:500 15px/1.35 system-ui,sans-serif;text-align:left;box-shadow:0 8px 30px rgba(0,0,0,.5)';
@@ -54,5 +73,5 @@ function card(){if(cardEl)return;asked=true;const c=cardEl=document.createElemen
 L.card=card;
 setInterval(()=>{if(!window.PLAY||!window.RUNROD||!window.WELD)return;const mine=RUNROD.active&&RUNROD.active();
  if(!asked&&!TEST&&!FORCE&&mine&&!(window.MYROD&&MYROD.demoing&&MYROD.demoing())/* not while Griff shows you the first inches */&&PLAY.voice&&PLAY.voice()==null&&!PLAY.paused&&(CARDT||!(RUNROD.RR&&RUNROD.RR.bot&&RUNROD.RR.bot!=='off')))card();
- if(L.on()&&mine&&!PLAY.paused&&WELD.arcOn()){offT=0;start()}else if(L.state==='listening'||L.state==='starting'){offT+=.2;if(offT>=HOLD||PLAY.paused||!L.on())stop()}},200);
+ badge();if(L.on()&&mine&&!PLAY.paused&&WELD.arcOn()){offT=0;start()}else if(L.state==='listening'||L.state==='starting'){offT+=.2;if(offT>=HOLD||PLAY.paused||!L.on())stop()}},200);
 })();
