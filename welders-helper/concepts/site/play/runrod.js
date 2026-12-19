@@ -194,7 +194,7 @@ function keyhole(dt,w,root,side){if(!root){RR.kh=0;RR.danger=0;return}if(!RR.kh)
  else if(RR.opened&&RR.kh<KHW-.1&&run<=0){RR.opened=false;RR.saves++;if(!JM()){PLAY.say(pick(LINES.saved),2);RR.nagT=4}}}
 // ---------- live amps: you call it, Griff turns the remote
 const STEPSZ=[2,5,10],CALL={q:[],el:null,by:2};try{const v=+localStorage.getItem('wh_ampstep');if(STEPSZ.includes(v))CALL.by=v}catch(e){}
-function showBy(){const el=CALL.el;if(!el)return;const b=el.children;b[0].innerHTML=`Up<b>${CALL.by}</b>`;b[1].textContent=`by ${CALL.by}`;b[2].innerHTML=`Down<b>${CALL.by}</b>`;
+function showBy(){const el=CALL.el;if(!el)return;const b=el.children;b[0].innerHTML=`<b>▲</b>Up ${CALL.by}`;b[1].textContent=`by ${CALL.by}`;b[2].innerHTML=`<b>▼</b>Down ${CALL.by}`;
  b[0].setAttribute('aria-label',`Up ${CALL.by} amps`);b[1].setAttribute('aria-label',`Amps go by ${CALL.by}. Tap to change`);b[2].setAttribute('aria-label',`Down ${CALL.by} amps`)}
 function nextBy(){CALL.by=STEPSZ[(STEPSZ.indexOf(CALL.by)+1)%STEPSZ.length];try{localStorage.setItem('wh_ampstep',CALL.by)}catch(e){}showBy()}
 // a few quick taps the same way are one call: three taps by twos is "Up 6!"
@@ -221,7 +221,8 @@ function build(){W=window.WELD;G=W&&W.G;if(!G)return;
  PUD=glowSprite([40,15,3],.012,V(0,PY+PR,0));PUD.visible=false;PUD.renderOrder=4;
  KEY=new THREE.Sprite(new THREE.SpriteMaterial({map:vTex(),transparent:true,depthWrite:false,fog:false}));KEY.scale.setScalar(.006);KEY.visible=false;KEY.renderOrder=5;scene.add(KEY);
  built=true;STEPS.push(step)}
-function step(dt){if(!built)return;const show=on();stepCalls(dt||0);if(CALL.el){const s=show&&G.ph==='weld'?'flex':'none';if(CALL.el._s!==s){CALL.el._s=s;CALL.el.style.display=s}}
+function step(dt){if(!built)return;const show=on();stepCalls(dt||0);if(CALL.el){const s=show&&G.ph==='weld'?'flex':'none';if(CALL.el._s!==s){CALL.el._s=s;CALL.el.style.display=s==='flex'?'grid':s}
+  const am=Math.round(window.AMPS?AMPS.amps:G.want);if(CALL.rd&&CALL.rd._a!==am){CALL.rd._a=am;CALL.rd.textContent=String(am).padStart(3,'0')}}/* the readout shows what the machine's at: it moves when the helper turns it */
  if(dt>0&&G){/* still enough when the crater holds its place on screen (through the hood the camera rides his head: it never stops, but the joint barely moves on screen) */
   const[x,y]=scr(W.arcPoint(_a)),mv=RR.sx==null?1e9:Math.hypot(x-RR.sx,y-RR.sy)/dt;RR.sx=x;RR.sy=y;RR.setT=mv<60&&(!W.framed||W.framed())?RR.setT+dt:0;RR.settled=RR.setT>.15}
  if(RR.pid===77&&!show)ptr('up',{pointerId:77});
@@ -231,7 +232,7 @@ function step(dt){if(!built)return;const show=on();stepCalls(dt||0);if(CALL.el){
   PUD.position.copy(ap).addScaledVector(_n,.0015);const k=Math.max(.3,Math.min(2.2,RR.k)),fl=.85+.15*Math.sin(performance.now()*.03);PUD.scale.setScalar((.006+.006*k)*fl);PUD.material.color.setRGB(40*fl,15*fl,3);
   const tv=W.toWD(_q.set(Math.cos(ph),-Math.sin(ph),0).multiplyScalar(s));KEY.position.copy(ap).addScaledVector(_n,.003).addScaledVector(tv,.002+.002*k);KEY.scale.setScalar(.0025+.003*k);
   const[x1,y1]=scr(ap),[x2,y2]=scr(_p.copy(ap).add(tv));KEY.material.rotation=Math.atan2(-(y2-y1),x2-x1)-Math.PI/2/* the V's point leads, the way you're running */}
- if(show){const w=WIN(),f=Math.max(0,Math.min(1,RR.k*(KEYED()&&PAD()?PAD().dig:1)/2));mk.style.bottom=(f*100).toFixed(1)+'%';mk.style.background=RR.k>w.bt||RR.k<w.cold?'#ff4a3a':RR.k>w.hi||RR.k<w.lo?'#ffd23a':'#fff'}
+ if(show){const w=WIN(),f=Math.max(0,Math.min(1,RR.k*(KEYED()&&PAD()?PAD().dig:1)/2));mk.style.left=(f*100).toFixed(1)+'%';mk.style.background=RR.k>w.bt||RR.k<w.cold?'#ff4a3a':RR.k>w.hi||RR.k<w.lo?'#ffd23a':'#fff'}
  // the ring: where to put your thumb so the rod strikes on the crater
  let rv=null;if(show&&RR.settled&&(G.ph==='strike'||G.ph==='lift')&&!RR.down&&(!JM()||G.ph==='strike'&&G.rodT<.05||G.ph==='lift'&&RR.liftT<-1/* Griff just handed it to you */)){line();const rb=RUNBACK();rv=thumbAt(G.u-rb)}
  let lanes=null;if(show&&WEAVE()&&!JM()&&G.ph==='weld'&&window.FILLCAP){line();const n=pass().name,D=FILLCAP.dims(n,G.side,Math.max(0,Math.min(W.N,Math.round(G.u*W.N)))),A=Math.max(0,D.hw-PW[n])*1000*PXW,b=thumbAt(G.u);
@@ -250,19 +251,22 @@ function reset(){window.RODPAD&&RODPAD.reset();RR.logU=null;RR.pace=1;RR.rope=RR
 function lift(){RR.tu=null;RR.pid=null;RR.down=false;RR.b.t=0;RR.sc=RR.scOK=null}
 addEventListener('DOMContentLoaded',()=>{
  const css=document.createElement('style');css.textContent=`
-#rrM{position:fixed;z-index:4;left:max(12px,calc(env(safe-area-inset-left) + 6px));top:50%;transform:translateY(-50%);width:16px;height:min(26vh,150px);display:none;pointer-events:none}
-#rrM .bar{position:absolute;inset:0;border-radius:8px;border:2px solid rgba(255,255,255,.6);background:linear-gradient(to top,#3a7bd5 0%,#3a7bd5 27%,#3ad07a 37.5%,#3ad07a 65%,#ff8a2a 75%,#ff3a2a 100%);opacity:.9}
-#rrM .mk{position:absolute;left:-6px;right:-6px;height:5px;margin-bottom:-2px;background:#fff;border-radius:3px;box-shadow:0 0 6px #000}
-#rrM .t{position:absolute;left:50%;transform:translateX(-50%);font:800 10px/1 system-ui,sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap}
+#rrM{grid-column:1/-1;position:relative;height:8px;margin:2px 2px 14px;display:none;pointer-events:none}
+#rrM .bar{position:absolute;inset:0;border-radius:4px;background:linear-gradient(to right,#3a7bd5 0%,#3a7bd5 27%,#3ad07a 37.5%,#3ad07a 65%,#ff8a2a 75%,#ff3a2a 100%);opacity:.9;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)}
+#rrM .mk{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:#fff;border-radius:2px;box-shadow:0 0 6px #000}
+#rrM .t{position:absolute;top:auto!important;bottom:-13px!important;font:700 9px/1 system-ui,sans-serif;letter-spacing:.08em;color:#c9ced4;white-space:nowrap}#rrM .t:nth-child(3){right:0}#rrM .t:nth-child(4){left:0}
 #rrL{position:fixed;inset:0;width:100vw;height:100vh;z-index:3;display:none;pointer-events:none}
 #rrL polyline{fill:none;stroke:rgba(78,226,122,.75);stroke-width:3;stroke-dasharray:6 7;stroke-linecap:round}
-#rrA{position:fixed;z-index:4;right:max(12px,calc(env(safe-area-inset-right) + 8px));top:30%;display:none;flex-direction:column;gap:12px}
-#rrA button{width:64px;height:58px;border:2px solid rgba(255,255,255,.35);border-radius:14px;background:rgba(14,16,18,.82);color:#f2efe8;font:800 13px/1.15 system-ui,sans-serif;touch-action:none}#rrA button b{display:block;font-size:20px}#rrA button.by{height:44px;font-size:14px;border-style:dashed}#rrA button:active{background:#ff8a2a;color:#170800}
+#rrA{position:fixed;z-index:4;right:max(14px,calc(env(safe-area-inset-right) + 10px));bottom:calc(max(26px,calc(env(safe-area-inset-bottom) + 18px)) + 50px);display:none;grid-template-columns:1fr 1fr;gap:8px;width:clamp(118px,9vw,156px);padding:10px;border-radius:16px;background:linear-gradient(160deg,#3a3f46,#1c1f24);box-shadow:0 8px 24px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.18);transform:rotate(-4deg);transform-origin:bottom right}
+#rrA .rd{order:0;grid-column:1/-1;background:#120606;border-radius:6px;padding:2px 8px;text-align:right;box-shadow:inset 0 0 10px #000;font:700 clamp(26px,2.2vw,38px)/1.15 Consolas,'Courier New',monospace;color:#ff3b2a;text-shadow:0 0 10px rgba(255,59,42,.6);letter-spacing:.06em}
+#rrA>button:nth-child(1){order:1}#rrA>button:nth-child(3){order:2}#rrA>button.by{order:3;grid-column:1/-1}#rrA>#rrM{order:4;width:auto;opacity:1}
+@media (max-width:600px){#rrA{grid-template-columns:1fr;width:80px;padding:7px;gap:6px;transform:rotate(-2deg)}#rrA .rd{font-size:21px;padding:1px 5px}#rrA button{height:46px}#rrA button.by{height:26px}}/* upright phone: one narrow column hard against the edge, clear of a thumb running the fill and cap (check_feel) */#rrA#rrA>button{background:#4a515a;border:0;color:#f2efe8}#rrA#rrA>button.by{background:#2a2e34;border:1px dashed rgba(255,255,255,.3)}#rrA>#rrM .bar{border:0}/* the hood's dimming of loose buttons doesn't reach the remote: it's in your hand, below the lens */
+#rrA button{width:100%;height:52px;border:0;border-radius:9px;background:#4a515a;box-shadow:inset 0 -3px 0 rgba(0,0,0,.4);color:#f2efe8;font:700 12px/1.1 system-ui,sans-serif;touch-action:none}#rrA button b{display:block;font-size:17px;line-height:1.1}#rrA button.by{height:28px;font-size:12px;background:#2a2e34;border:1px dashed rgba(255,255,255,.3)}#rrA button:active{background:#ff8a2a;color:#170800}
 #rrR{position:fixed;z-index:3;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:3px solid #4ee27a;display:none;pointer-events:none;box-shadow:0 0 10px rgba(78,226,122,.6)}`;
  document.head.appendChild(css);
  meter=document.createElement('div');meter.id='rrM';meter.innerHTML='<div class="bar"></div><div class="mk"></div><div class="t" style="top:-15px">HOT</div><div class="t" style="bottom:-15px">COLD</div>';document.body.appendChild(meter);mk=meter.querySelector('.mk');
  ring=document.createElement('div');ring.id='rrR';document.body.appendChild(ring);
- {const a=CALL.el=document.createElement('div');a.id='rrA';for(const f of[()=>callAmps(CALL.by),nextBy,()=>callAmps(-CALL.by)]){const b=document.createElement('button');for(const ev of['pointerup','pointermove','click'])b.addEventListener(ev,e=>e.stopPropagation());b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();f()});a.appendChild(b)}a.children[1].className='by';showBy();document.body.appendChild(a)}
+ {const a=CALL.el=document.createElement('div');a.id='rrA';for(const f of[()=>callAmps(CALL.by),nextBy,()=>callAmps(-CALL.by)]){const b=document.createElement('button');for(const ev of['pointerup','pointermove','click'])b.addEventListener(ev,e=>e.stopPropagation());b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();f()});a.appendChild(b)}a.children[1].className='by';CALL.rd=document.createElement('div');CALL.rd.className='rd';a.appendChild(CALL.rd);a.appendChild(meter);showBy();document.body.appendChild(a)}
  lane=document.createElementNS('http://www.w3.org/2000/svg','svg');lane.id='rrL';lane.innerHTML='<polyline/><polyline/>';document.body.appendChild(lane)});
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('runrod',e)}};
 window.RUNROD={wantAt,overAt,hrs,jabbed,dig:()=>KEYED()&&PAD()?PAD().dig||1:1,jabLine:()=>pick(LINES.jab),RR,WV,callAmps,KHB,KHW,ptr,strike,weld,reset,lift,active,WIN,card,bot:m=>{RR.bot=m;RR.b={t:0,u:0,lifted:false}},get GAP(){return GAP()},get ROOM(){return ROOM()},thumbAt,PXMM,
