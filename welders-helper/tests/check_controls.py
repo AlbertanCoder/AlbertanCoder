@@ -45,6 +45,15 @@ with sync_playwright() as p:
     g.evaluate("AMPS.A.on=true"); g.mouse.wheel(0, 100); g.evaluate("tick(.05,1,false)&&0"); a7 = ang(); g.evaluate("AMPS.A.on=false")
     ok(abs(a7 - a6) < .01, "with the machine's dial open the wheel turns the amps, not the rod")
     g.evaluate("RODPAD.set(70,0)"); ok(ang() <= 55, "the angle stays in the pad's range")
+    # striking (PLAN, Striking): with a mouse the tip's right at the pointer; touch and sit still and it sticks, scratch it and it lights
+    g.evaluate("RODPAD.set(14,0)"); ok(g.evaluate("RUNROD.GAP") == 0, "with a mouse there's no thumb gap: the rod tip is at the pointer")
+    say = lambda: g.locator("#say").inner_text(); t = g.evaluate("(()=>{const p=RUNROD.thumbAt(WELD.G.u);return[p.x,p.y]})()"); g.mouse.move(*t); g.mouse.down(); g.evaluate("tick(.05,12,false)&&0")
+    ok(not g.evaluate("WELD.arcOn()") and "SCRATCH" in say().upper(), "touched down and still: no arc yet, and Griff says " + say())
+    g.evaluate("tick(.05,20,false)&&0"); ok(g.evaluate("!!RUNROD.RR.sst") and g.evaluate("RUNROD.RR.sticks") == 1 and not g.evaluate("WELD.arcOn()"), "sat still too long (Apprentice 1.4 s): it sticks, " + say())
+    for i in range(6): g.mouse.move(t[0] + (34 if i % 2 == 0 else -34), t[1]); g.evaluate("tick(.05,2,false)&&0")
+    ok(not g.evaluate("!!RUNROD.RR.sst") and not g.evaluate("WELD.arcOn()"), "wiggled side to side it snaps free: " + say())
+    g.mouse.move(*t); g.evaluate("tick(.05,5,false)&&0"); g.mouse.move(t[0], t[1] + 20); g.evaluate("tick(.05,2,false)&&0")
+    ok(g.evaluate("WELD.arcOn()"), "then a quick scratch lights it"); g.mouse.up(); g.evaluate("tick(.05,4,false)&&0")
     ok(not errs, f"no errors {errs}")
     # your own hood (play/nod.js): nod it down yourself before the strike; strike with it up and you flash yourself
     g = ctx.new_page(); g.on("pageerror", lambda e: errs.append(str(e)[:200]))

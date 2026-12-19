@@ -27,7 +27,7 @@ with sync_playwright() as p:
     tk(4); sh = lambda s: ev(f"(()=>{{const e=document.querySelector('{s}');if(!e)return null;const r=e.getBoundingClientRect();return getComputedStyle(e).display==='none'?null:[r.x+r.width/2,r.y+r.height/2,r.width,r.height]}})()")
     pad = sh("#rdP"); ok(bool(pad) and ev("!RODPAD.yours()") and ev("document.querySelector('#rdP .gz').style.display") == "block", "Griff has your wrist to start with: his rod pad is up, with the green zone"); ok(bool(sh("#rdS")), "and there's a button to take it"); pg.touchscreen.tap(pad[0], pad[1]); tk(3); ok(ev("RODPAD.yours()"), "tap the pad and the angle is yours")
     r = ev("(()=>{const d=document.getElementById('rrR');return[d.style.display,parseFloat(d.style.left),parseFloat(d.style.top)]})()"); ok(r[0] == "block", "the green ring is up")
-    T("start", 1, r[1], r[2])
+    T("start", 1, r[1], r[2]); tk(); tk(); tk(); tk(); T("move", 1, r[1], r[2] + 22)  # the rod's on: scratch it like a match (play/runrod.js scratched)
     for _ in range(40):
         tk()
         if ev("WELD.G.ph") == "weld": break

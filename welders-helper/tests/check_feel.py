@@ -69,6 +69,7 @@ def touch(b):
         ev("__W.bot(null);RUNROD.bot(null);tick(.016,2,true);0"); pg.screenshot(path=str(OUT / f"touch_{name}_ring.png")); T("touchStart", ring); lit = False; gaps = []; u = ev("WELD.G.u")
         for i in range(400):
             st = ev("(tick(.05,1,false),(()=>{const G=WELD.G,s=RUNROD.spots(),R=RUNROD.RR;return{ph:G.ph,u:G.u,arc:WELD.arcOn(),tip:s.tip,v:1/(WELD.pass().rods*WELD.ROD),tx:R.tx,ty:R.ty,f:G.faults.map(f=>f.kind+':'+f.why),down:R.down}})())")
+            if not lit and i == 4: T("touchMove", [ring[0], ring[1] + 22])  # the rod's on the steel: scratch it like a match (play/runrod.js scratched)
             if st["arc"] and not lit: lit = True; u = st["u"]
             if lit and st["ph"] != "weld": break
             if lit:
