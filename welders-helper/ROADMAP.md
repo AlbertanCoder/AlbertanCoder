@@ -6,7 +6,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 
 **Bookmark:** the exact chapter and step in progress is the BOOKMARK line at the very top of `RESUME_HERE.md`. After a crash or a reboot, start from it and check it against this whole roadmap.
 
-**At 19 Dec 2026, early morning:** Chapter 0. Step 2's two bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done, each judged 8. Step 6 (floating arms while grinding): your own arms fixed and judged 8; the crew hand's grinding and brushing next.
+**At 19 Dec 2026, early morning:** Chapter 0. Step 2's two bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done, each judged 8. Step 6 (floating arms while grinding) done: your own grinding, the crew hand setting the grinder down, and your own brushing, each judged 8. Step 7 (the wire wheel on slag) next.
 
 **Done so far:**
 - The weld itself, in the browser:
@@ -22,10 +22,10 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 - Chapter 0, step 1: straight rods.
 - The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done and judged 8; step 6 (floating arms while grinding) is half done: your own arms judged 8, the crew hand's next.
+**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done and judged 8; step 6 (floating arms while grinding) done and judged 8; step 7 (slag buffing) next.
 
 **Missing, in order:**
-- Chapter 0, steps 6 and 7: floating arms while grinding, real slag buffing.
+- Chapter 0, step 7: real slag buffing.
 - Chapters 1 to 12: the rest of the game itself.
 - Chapter 13: career mode.
 - Chapter 14: music and voices.
