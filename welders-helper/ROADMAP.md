@@ -22,7 +22,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 - Chapter 0 (19 Dec): straight rods; spoken heat calls; the rod pail; crossing on the grinder side; hands on the grinder (all judged 8). Parked: the kneeling view and Griff's ducked body at the bottom (6.5), the wire wheel on slag (7.5).
 - The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 1. Shad's order (19 Dec, on a call): 1) the bottom of the pipe ("gets super weird looking ... you can't really weld it properly because it's so hard to see"), with the rod's angle right all the way round; 2) calling your amps out loud ("does not work. Whatsoever"; in real life you tell your helper up or down on your heat) on iPhone, Android and PC; 3) a real arc and molten puddle on all four passes (Shad, 19 Dec; the job below); 4) the slag while it burns and when you chip it ("doesn't look that real"), built on the new puddle. Then his four picks from the 7 (the crowded phone screen, the loud green fan, fiddly strikes and rod changes, leaning on a phone). Plan: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
+**In progress:** Chapter 1. Shad's order (19 Dec, on a call): 1) the bottom of the pipe ("gets super weird looking ... you can't really weld it properly because it's so hard to see"), with the rod's angle right all the way round; 2) calling your amps out loud ("does not work. Whatsoever"; in real life you tell your helper up or down on your heat) on iPhone, Android and PC; 3) a real arc and molten puddle on all four passes (Shad, 19 Dec; the job below); 4) real grinders and discs (Shad, 19 Dec; the job below); 5) the slag while it burns and when you chip it ("doesn't look that real"), built on the new puddle. Then his four picks from the 7 (the crowded phone screen, the loud green fan, fiddly strikes and rod changes, leaning on a phone). Plan: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
 
 **Missing, in order:**
 - Chapters 1 to 12: the rest of the game itself (Chapter 1 now).
@@ -129,6 +129,20 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
   - Rebuild the arc and puddle engine if needed (`play/puddle.js`, feeding `hood.js` and `runrod.js`; keep the names other files read).
 - Levels: apprentice can be easier and quicker; journeyman is the real deal.
 - Grading as always: before, after and real footage side by side, judged strictly; 8 passes; park after 4 tries under 8, flag it and send it to Shad.
+
+**Job 4: real grinders and discs (Shad, 19 Dec).** Placed right after the arc and puddle, before the slag; the wire wheel's work on slag gets checked again once the slag job has made the slag itself real.
+- What's wrong now: the grinders don't look like real angle grinders; the buffing wheels don't look like real wire wheels; and they don't look like they're really grinding or taking slag off.
+- The three a welder carries: one with a zip-cut disc, one with a grinding disc, one with a wire buffing wheel (knotted wire wheel).
+- Study real angle grinders from the big makers (photos and footage), but the game's stay unbranded: no real names or logos, the house rule.
+- Get right how each looks:
+  - off;
+  - powering up;
+  - running at speed: the disc's blur, the wire wheel's look, the sparks.
+- Get right how each works on the steel:
+  - the wire wheel taking slag off;
+  - the grinding disc taking metal off;
+  - the zip-cut disc cutting.
+- Grading, aggressive: before, after and real photos or footage side by side for each grinder, reworked until each reaches 8; park after 4 tries under 8, flag it and send it to Shad.
 
 **Done when:** before and after pictures of each, the checks pass (`check_controls`, `check_feel`, `check_ownrods`, `check_gamepad`, `check_version7`), committed, and Shad's next playtest rates Stage 1 8 or more (don't wait for it to start Chapter 2).
 
