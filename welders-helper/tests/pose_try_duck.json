@@ -1,0 +1,4 @@
+[
+ {"name":"old pose (the game today)","js":"0","t":3},
+ {"name":"duck, try 3 (body only: the level stinger needs ?duck=1 at load)","js":"Object.assign(__W.STN.kneel,{d:.7,yaw:.3,drop:.25,lean2:.25});__W.HTT.kneelLow=.2;Object.assign(CREW_S.byId.griff,{archMax:.6,neckUp:1})","t":3}
+]

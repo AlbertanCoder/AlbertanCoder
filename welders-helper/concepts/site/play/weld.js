@@ -187,7 +187,11 @@ function armLen(ph){const c=Math.abs(ph)*6/Math.PI,f=clamp((c-2.6)/.9,0,1),g=cla
    (side 2 mirrored; at the sides and bottom his free hand holds his stinger forearm, elbows in). While you deal with the stub he stands,
    shuffles to the next rod's spot and settles into it; nothing changes under the arc. Spots: d out from the pipe's centre, z along it from
    the joint (his right hand toward the joint), yaw turned in toward the joint. */
-const STF=1.5;/* seconds to get up or down: quicker reads as a lurch */const STN={stand:{mode:'idle',d:.7,z:.35,yaw:.2,bend:0,drop:.2,lean:.42},/* bend: see rodBend */squat:{mode:'crouch',d:.75,z:.15,yaw:.9,bend:0,drop:.13,lean:-.35,lean2:.3},kneel:{mode:'kneel',d:.6,z:.15,yaw:.6,bend:0,drop:.17,lean:0,lean2:-.12,back:-.45}};/* kneel: sinks .17 and sits up a little toward the bottom (4:25 to 5:30, KR) so he sees up into it and his hood stays off the steel; back: how far he sits back out from under with the arc off, so the hood clears the pipe going up *//* low: in along the pipe and (squatting) turned to the joint, so the stinger's in front of him and his left hand holds that wrist with the elbow bent (at z .30 it was out of reach, the arm locked straight across his chest); squatting a little further back and sat up keeps his hood off the stinger and his hands (from 2 o'clock). Kneeling turned any further, his grip slipped at the very bottom */
+const STF=1.5;/* seconds to get up or down: quicker reads as a lurch */const STN={stand:{mode:'idle',d:.7,z:.35,yaw:.2,bend:0,drop:.2,lean:.42},/* bend: see rodBend */squat:{mode:'crouch',d:.75,z:.15,yaw:.9,bend:0,drop:.13,lean:-.35,lean2:.3},kneel:{mode:'kneel',d:.6,z:.15,yaw:.6,bend:0,drop:.17,lean:0,lean2:-.12,back:-.45}};/* DUCK, PARKED (18 Dec night, Chapter 0 step 2, waiting on Shad): his head ducked under the pipe at the bottom. Kneeling .7 out, turned .3,
+   bowed in (lean2 .25) with his upper back arched (crew.js arch) to look up, the hood in to 20 cm by 5:30, and the stinger handle held level
+   under the joint. Judged 6.5 (the old pose: head above the pipe looking down at the joint); it trips check_pose (face over 45 deg off the
+   arc at 6, hood under 20 cm, grip), so it's off. ?duck=1 in the address turns it on */
+const DUCK=/[?&]duck=1/.test(location.search);if(DUCK)Object.assign(STN.kneel,{d:.7,yaw:.3,drop:.25,lean2:.25});/* kneel: sinks .17 and sits up a little toward the bottom (4:25 to 5:30, KR) so he sees up into it and his hood stays off the steel; back: how far he sits back out from under with the arc off, so the hood clears the pipe going up *//* low: in along the pipe and (squatting) turned to the joint, so the stinger's in front of him and his left hand holds that wrist with the elbow bent (at z .30 it was out of reach, the arm locked straight across his chest); squatting a little further back and sat up keeps his hood off the stinger and his hands (from 2 o'clock). Kneeling turned any further, his grip slipped at the very bottom */
 /* the stance whose comfortable reach covers the most of where this rod will run (side 2 mirrored onto 12 to 6): standing reaches 12 to
    3:30, squatting 2:30 to 4:45 (sat back off his hands, his stinger hand comes up short past that), kneeling 3:30 to 6 and the tie-in past it; a long rod over the top stands, one that ends at 6 kneels */
 const REACH={stand:[0,3.5],squat:[2.5,4.75],kneel:[3.5,6.3]};
@@ -214,7 +218,7 @@ const BRA={stand:.5,squat:.5,kneel:.55},BRZ={stand:.16,squat:.13,kneel:.13};
 function brace(ph){const s=sideSign(),st=G.st||'stand',a=Math.max(.35,Math.min(2.7,Math.abs(ph??phAt(G.side,G.u))-BRA[st])),F=window.__F,c=F&&F.G&&F.G.placed&&F.clamp&&F.clamp();
  _ln.set(s*Math.sin(a),Math.cos(a),0);if(c)_lw.set(0,PY,c.position.z+s*.07).addScaledVector(_ln,PR+.04);else _lw.set(0,PY,s*BRZ[st]).addScaledVector(_ln,PR-.008);/* (the palm settles 2 to 5 cm above the point it is given: on the ring its top is 6 cm off the pipe) */
  griff.reach('l',_lw,{flat:_ln,k:3,v:.35})}
-function stance(ph,tip){if(!griff||G.handsOff)return;const st=G.st||'stand',c=Math.cos(ph),low=Math.max(0,-c);
+function stance(ph,tip){if(!griff||G.handsOff)return;if(DUCK&&griff.archMax==null)Object.assign(griff,{archMax:.6,neckUp:1});const st=G.st||'stand',c=Math.cos(ph),low=Math.max(0,-c);
  G.lnA=0;/* pose fix: the old head back-off nudge built up over every rod (bent over the stinger his head is always near his hand) and pulled him off the handle; the stance spots keep his head clear */
  stanceBody(st,ph);freeHand(ph)}
 /* within a rod only the lean and the sink change, slowly: standing, his knees give from 2 o'clock as the arc goes under; squatting he sits up
@@ -227,14 +231,14 @@ function stanceBody(st,ph){const c=Math.cos(ph),low=Math.max(0,-c);
 /* Shad's photos: his hood comes right down over the arc, 20 to 30 cm off it. Each stance's lean gets it near; from the strike on, a trim on the
    lean holds the hood's nearest point at about 27 cm (24.5 kneeling, where leaning back strains his stinger arm; at 23.5 it dipped under 20 cm at 7 o'clock as he sits up, the welder role's no-tack root), kept per stance and per 15 degrees round the joint (both sides alike: 7 o'clock starts where 5 o'clock left off), from rod to rod.
    It's measured where the hood sits when down, so it settles while he's still nodding it shut */
-const HT={stand:.12,squat:.04,kneel:-.3},HTT={stand:.27,squat:.27,kneel:.245},HTB={stand:[],squat:[],kneel:[]},_hv=V(0,0,0),_ha=V(0,0,0),_hm=new THREE.Matrix4();let HSM=null;
+const HT={stand:.12,squat:.04,kneel:-.3},HTT={stand:.27,squat:.27,kneel:.245,kneelLow:DUCK?.2:.245},HTB={stand:[],squat:[],kneel:[]},_hv=V(0,0,0),_ha=V(0,0,0),_hm=new THREE.Matrix4();let HSM=null;
 function hoodNear(){const hs=griff.hoodG&&griff.hoodG.children[0],m=hs&&hs.children[0];if(!m||!m.geometry)return null;const ps=m.geometry.attributes.position;
  const H=griff.bones.Head,hk=H.scale.x;if(hk!==1){H.scale.setScalar(1);H.updateMatrixWorld(true)}/* the welder role through the hood (gmCam): his head's shrunk out of the lens, hood and all. Measured shrunk, the hood read about 17 cm further off than it was and the trim leaned him in too far (into the pipe at the bottom) */
  if(!HSM||HSM.m!==m){HSM={m,ix:[]};for(let i=0;i<ps.count;i+=13)HSM.ix.push(i)}arcPoint(_ha);_hm.multiplyMatrices(griff.hoodG.parent.matrixWorld,m.matrix);/* down, the hood's two pivots cancel */let d=9;for(const i of HSM.ix){_hv.fromBufferAttribute(ps,i).applyMatrix4(_hm);const e=_hv.distanceToSquared(_ha);if(e<d)d=e}
  if(hk!==1){H.scale.setScalar(hk);H.updateMatrixWorld(true)}return Math.sqrt(d)}
 function hoodTrim(st,out){if(!(st in HT))return 0;const b=HTB[st],x=Math.min(Math.PI-1e-6,Math.abs(phAt(G.side,G.u)))/Math.PI*12,i=Math.floor(x),f=x-i,v0=b[i]??htNear(b,i,HT[st]),v1=b[i+1]??v0;
  if((WELDING()||G.ph==='strike'&&griff.drv&&Math.abs(griff.drv.leanT-griff.drv.lean)<.08)&&!out&&!G.nx&&griff.hoodG&&griff.hoodG.parent){/* at the strike, only once his body has caught up with its lean, or the trim runs ahead and he nods his hood into the pipe */
-  const d=hoodNear();if(d!=null){const e=(d-HTT[st])*WDT*5;b[i]=Math.max(-.6,Math.min(.4,v0+e*(1-f)));b[i+1]=Math.max(-.6,Math.min(.4,v1+e*f))}}
+  const d=hoodNear(),tg=st==='kneel'?HTT.kneel+(HTT.kneelLow-HTT.kneel)*KR(Math.max(0,-Math.cos(phAt(G.side,G.u)))):HTT[st];/* kneeling, the hood comes in to 20 cm by 5:30 as his head ducks under the pipe */if(d!=null){const e=(d-tg)*WDT*5;b[i]=Math.max(-.6,Math.min(.4,v0+e*(1-f)));b[i+1]=Math.max(-.6,Math.min(.4,v1+e*f))}}
  return v0+(v1-v0)*f}
 function htNear(b,i,v){for(let d=1;d<=12;d++){if(b[i-d]!=null)return b[i-d];if(b[i+d]!=null)return b[i+d]}return v}
 /* the next rod's stance: he stands up if he's down, shuffles sideways to its spot, then settles into it (0.9 s) */
@@ -261,6 +265,8 @@ function stingDir(d){const s=sideSign();_w.set(s,0,-s*.75);if(griff){/* pose fix
    with room to reach), its tail and the lead hanging down and away from his face; the jaws' grooves (straight, 45, 90, 135 deg) let the rod sit how the weld needs it */
   const S=griff.bones.upperarm_r.getWorldPosition(_tp),a=V(0,0,0).copy(_j).sub(S).normalize(),bh=V(S.x-_j.x,0,S.z-_j.z);if(bh.lengthSq()<1e-6)bh.set(s,0,0);bh.normalize();
   /* the tail back toward him and down (thumb up, wrist straight): reaching out level it hangs down, reaching down it points back at him */const pd=bh.multiplyScalar(.75).add(V(0,-.66,0));pd.addScaledVector(a,-pd.dot(a));if(pd.lengthSq()<1e-4)pd.set(0,0,-s);pd.normalize();
+  const dn=DUCK?Math.max(0,Math.min(1,(-d.y-.7)/.2)):0;if(dn>0){/* under the bottom the straight rod points down at his jaws (18 Dec night): he clamps it in the 90 degree groove and holds the
+   handle level, out toward himself. Hanging in line below the jaws, its grip sat 5 cm off the snow and 21 cm out of his reach */pd.lerp(V(bh.x,0,bh.z).normalize().setY(-.15).normalize(),dn).normalize()}
   _w.copy(pd)}
  _w.normalize();
  const a=d.angleTo(_w),k=a>1e-3?Math.min(1,2.36/a):0;/* your view keeps today's 66 deg; Griff's stinger uses the 135 deg groove when he needs it */_sd.copy(d).lerp(_w,k).normalize();return _sd}// up to ~66 degrees between the rod and the handle, the way pipeliners clamp it
