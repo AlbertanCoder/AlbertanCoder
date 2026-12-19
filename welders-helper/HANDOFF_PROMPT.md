@@ -1,6 +1,6 @@
 # Handoff prompt for a fresh Claude Code session
 
-Paste everything between the lines into a new Claude Code session started in `C:\Users\SHADHUNTER\AlbertanCoder\welders-helper` (the Desktop shortcut "Welder's Helper - Pick Up Where I Left Off.bat" does this for you).
+Paste everything between the lines into a new Claude Code session started in `C:\Users\SHADHUNTER\AlbertanCoder\welders-helper` (the Desktop shortcut "Welder's Helper - Pick Up Where I Left Off.lnk" does this for you).
 
 ---
 
@@ -40,7 +40,7 @@ You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.
 10. One window per project, always (Shad, 19 Dec: he woke to about ten terminal windows, most idle, because each handoff opened a new window and never closed the old one). Never open a second Claude window for Welder's Helper; the desktop .bat closes older idle ones before it starts and won't start while another is working. Hand yourself off when the chat gets heavy (around 70% of the context used), or at the end of a chapter:
    - update the bookmark and `RESUME_HERE.md`;
    - commit and push the backup;
-   - run `python -I tools/one_window.py handoff`: it opens the desktop .bat, waits until the new window's Claude is running and working, then closes this window (its Claude and its terminal). If the new one never confirms, this window stays open: tell Shad and keep going here.
+   - run `python -I tools/one_window.py handoff`: it opens the desktop shortcut, waits until the new window's Claude is running and working, then closes this window (its Claude and its terminal). If the new one never confirms, this window stays open: tell Shad and keep going here.
    Never launch it with work uncommitted, and never keep working after launching it.
 11. Grading (Shad, 19 Dec, tightened), for every job:
    - Each job gets ONE picture with three things side by side: before, after, and the real thing (real welding video frames or photos of the same thing: a real arc, real slag, a real rod at the bottom of a pipe). `tests/pair.py <before> <after> <name> --real=<reference>` makes it. References live in `research/ref/` and `concepts/site/out/study/`; find more with `research/yt_search.py` and `research/yt_story.py` (frames from real videos).

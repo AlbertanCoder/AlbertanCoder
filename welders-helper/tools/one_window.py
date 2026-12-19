@@ -15,7 +15,11 @@
 import sys, os, json, time, re, subprocess, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # welders-helper
-BAT = pathlib.Path(os.environ["USERPROFILE"]) / "Desktop" / "Welder's Helper - Pick Up Where I Left Off.bat"
+# The desktop button is a shortcut (.lnk) to Windows Terminal + PowerShell 7 running tools/pickup.ps1, the same as Dirt Sandbox and
+# Home Network (Shad, 19 Dec: "Make them all the same shortcuts"). pickup.ps1 does the tidy itself; tidy and reap below are only for
+# windows of the old .bat.
+BAT = pathlib.Path(os.environ["USERPROFILE"]) / "Desktop" / "Welder's Helper - Pick Up Where I Left Off.lnk"
+HANDOVER = pathlib.Path(os.environ["TEMP"]) / "claude-pickup-Welder-s-Helper.handover"  # pickup.ps1 lets the new window start beside this busy one only with this note
 SESS = pathlib.Path(os.environ["USERPROFILE"]) / ".claude" / "sessions"
 PROJ = pathlib.Path(os.environ["USERPROFILE"]) / ".claude" / "projects"
 BRANCH = "claude/focused-newton-16v91f"
@@ -149,9 +153,12 @@ def handoff():
     P = procs(); self_ = me(P)
     if not self_:
         print("Not handing off: can't find this window's own Claude."); return 2
+    if not BAT.exists():
+        print(f"Not handing off: the desktop button is missing ({BAT})."); return 2
     t0 = time.time() * 1000
-    subprocess.Popen(f'cmd /c start "" "{BAT}" {self_}', shell=False)
-    print(f"opened the desktop .bat; waiting for the new window (this one is Claude {self_})", flush=True)
+    HANDOVER.write_text(str(self_))
+    os.startfile(str(BAT))
+    print(f"opened the desktop shortcut; waiting for the new window (this one is Claude {self_})", flush=True)
     new = None
     while time.time() * 1000 - t0 < 300000:
         time.sleep(5); P = procs()
@@ -166,7 +173,9 @@ def handoff():
     if not new:
         print("The new window never confirmed it was running: this window stays open."); return 1
     print(f"the new window is running and working (Claude {new['pid']}): closing this one now", flush=True)
-    close(self_, P); return 0
+    # the kit's Close-ClaudeWindow (tools/windows.ps1): a shortcut window closes cleanly (no "process exited" left up), an old .bat window is ended
+    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                    f". '{ROOT / 'tools' / 'windows.ps1'}'; Close-ClaudeWindow {self_}"]); return 0
 
 
 if __name__ == "__main__":
