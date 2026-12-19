@@ -22,7 +22,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 - Chapter 0 (19 Dec): straight rods; spoken heat calls; the rod pail; crossing on the grinder side; hands on the grinder (all judged 8). Parked: the kneeling view and Griff's ducked body at the bottom (6.5), the wire wheel on slag (7.5).
 - The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 1: finish Stage 1, see it and control it. First, check_feel's bottom failures (the rod tip off your thumb where the kneeling view eases in), then Shad's four picks from the 7. Chapter 0 is done; its parked jobs are in `RESUME_HERE.md` under "Waiting on Shad".
+**In progress:** Chapter 1. Shad's order (19 Dec, on a call): 1) the bottom of the pipe ("gets super weird looking ... you can't really weld it properly because it's so hard to see"), with the rod's angle right all the way round; 2) calling your amps out loud ("does not work. Whatsoever"; in real life you tell your helper up or down on your heat) on iPhone, Android and PC; 3) the slag while it burns and when you chip it ("doesn't look that real"). Then his four picks from the 7 (the crowded phone screen, the loud green fan, fiddly strikes and rod changes, leaning on a phone). Plan: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
 
 **Missing, in order:**
 - Chapters 1 to 12: the rest of the game itself (Chapter 1 now).
@@ -62,13 +62,12 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
    - run `python -I tools/one_window.py handoff`: it opens the desktop shortcut's .bat, waits until the new window's Claude is running and working, then closes the old window and its terminal (Shad, 19 Dec: one window per project, always; the .bat also closes older idle windows before it starts). If the new one never confirms, the old window stays open and carries on.
    Never launch it with work uncommitted, and never keep working after launching it: two sessions must not edit at once.
 
-10. **Grading, a rule every chapter follows (Shad, 18 Dec night).**
-   - Every job is graded 0 to 10. 8 or more is a pass: commit, push the backup, update the bookmark, move on. Under 8 (6, 7, 7.5) keeps being worked on.
-   - Every visual change gets a before and after from the same spot: pictures, or a short clip where motion matters.
-   - A judge grades it from the before and after only, never the code or Claude's own claims, and gives a number plus one line on why. The judge is a fresh subagent given only the picture's path (it needs no approval clicks); if one ever needs Shad to click accept, Claude does a separate judge pass from the pictures alone.
-   - Strict and hard, but not impossible.
-   - Stuck limit: a job still under 8 after 4 or 5 tries is parked. It goes in `RESUME_HERE.md` under "Waiting on Shad" with its grade and its before and after pictures, and work moves on to the next job.
-   - Shad's grade overrides the judge's any time.
+10. **Grading, a rule every chapter follows (Shad, 19 Dec, tightened).**
+   - Each job gets ONE picture with three things side by side: before, after, and the real thing (real welding video frames or photos of the same thing: a real arc, real slag, a real rod at the bottom of a pipe). `tests/pair.py <before> <after> <name> --real=<reference>` makes it. References live in `research/ref/` and `concepts/site/out/study/`; find more with `research/yt_search.py` and `research/yt_story.py` (frames from real videos).
+   - A fresh judge subagent, given only that picture, grades the AFTER against the REAL thing, 0 to 10, strictly, with one line on why. Never the code or your own claims. 8 or more passes: commit, push the backup, update the BOOKMARK, move on. Under 8 keeps being worked on.
+   - Stuck limit: after 4 tries under 8 (not 5), park it: flag it in `RESUME_HERE.md` under "Waiting on Shad" with its grade and its three-way picture, and move to the next job.
+   - When Shad is around, send him the three-way picture (`SendUserFile`, proactive) and ask his grade. If he says under 8, ask him exactly why, fix that, and carry on. His grade is final, and overrides the judge's any time.
+   - Every visual change gets this, as pictures or a short clip where motion matters.
    - Each chapter's "done when" means every job in it passed at 8 or more, or was parked under the stuck limit.
 
 Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, never push this branch to `origin`, the free web game stays frozen, no real brand names or logos in the game, Griff and Dylan are real people (work gags only), leave the Dirt Sandbox alone.

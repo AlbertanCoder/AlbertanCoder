@@ -12,7 +12,7 @@ You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.
 3. Work one fix at a time:
    - take a before picture (`python -I tests/still.py <name> ... --vp=960x540 --full`, or `tests/check_pose.py --photos` for the welder's body), through the shared heavy-work lock (rule 7);
    - make the change, then take the after picture from the same spot and put the two side by side (a short clip where motion matters);
-   - grade it (rule 11 below). 8 or more is a pass; under 8 keeps being worked on;
+   - grade it (rule 11 below): before, after and the real thing side by side, the after judged against the real thing. 8 or more is a pass; under 8 keeps being worked on;
    - run the checks that cover it (the roadmap names them);
    - commit, back up with `git push backup claude/focused-newton-16v91f` (never push this branch to `origin`), and add the hash and one plain line to `RESUME_HERE.md`.
 4. When the chapter's "done when" is met:
@@ -41,12 +41,11 @@ You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.
    - commit and push the backup;
    - run `python -I tools/one_window.py handoff`: it opens the desktop .bat, waits until the new window's Claude is running and working, then closes this window (its Claude and its terminal). If the new one never confirms, this window stays open: tell Shad and keep going here.
    Never launch it with work uncommitted, and never keep working after launching it.
-11. Grading (Shad, 18 Dec night), for every job:
-   - 0 to 10. 8 or more is a pass: commit, push the backup, update the BOOKMARK, move on. Under 8 (6, 7, 7.5) keeps being worked on.
-   - Every visual change gets a before and after from the same spot: pictures, or a short clip where motion matters.
-   - A judge grades it from the before and after only, never the code or your own claims: a number and one line on why. Use a fresh judge subagent given only the picture's path (it just reads the picture and needs no approval clicks). If a judge ever needs Shad to click accept, do a separate judge pass yourself from the pictures alone.
-   - Strict and hard, but not impossible.
-   - Stuck limit: a job still under 8 after 4 or 5 tries gets parked. Write it in `RESUME_HERE.md` under "Waiting on Shad" with its grade and its before and after pictures, and move on to the next job.
-   - Shad's grade overrides the judge's any time.
+11. Grading (Shad, 19 Dec, tightened), for every job:
+   - Each job gets ONE picture with three things side by side: before, after, and the real thing (real welding video frames or photos of the same thing: a real arc, real slag, a real rod at the bottom of a pipe). `tests/pair.py <before> <after> <name> --real=<reference>` makes it. References live in `research/ref/` and `concepts/site/out/study/`; find more with `research/yt_search.py` and `research/yt_story.py` (frames from real videos).
+   - A fresh judge subagent, given only that picture, grades the AFTER against the REAL thing, 0 to 10, strictly, with one line on why. Never the code or your own claims. 8 or more passes: commit, push the backup, update the BOOKMARK, move on. Under 8 keeps being worked on.
+   - Stuck limit: after 4 tries under 8 (not 5), park it: flag it in `RESUME_HERE.md` under "Waiting on Shad" with its grade and its three-way picture, and move to the next job.
+   - When Shad is around, send him the three-way picture (`SendUserFile`, proactive) and ask his grade. If he says under 8, ask him exactly why, fix that, and carry on. His grade is final, and overrides the judge's any time.
+   - Every visual change gets this, as pictures or a short clip where motion matters.
 
 ---

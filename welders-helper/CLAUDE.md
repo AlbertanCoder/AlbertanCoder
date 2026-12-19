@@ -13,13 +13,12 @@
     - run `python -I tools/one_window.py handoff`. It opens the desktop .bat, waits until the new window's Claude is running and working, then closes this window, its Claude and its terminal. If the new one never confirms, this window stays open: say so to Shad and keep going here.
   - Never use `cmd /c start` on the .bat by hand, never launch it with uncommitted work, and never keep working after the handoff.
 - Ask Shad only for things that are public, cost money (the $100 USD Steam fee included), can't be undone, or are his to decide (the game's name, real people's names and voices, the Top Gunn logo). One multiple-choice question at a time.
-- **Grading (Shad, 18 Dec night), for every job in every chapter:**
-  - Every job is graded 0 to 10. 8 or more is a pass: commit, push the backup, update the BOOKMARK, move on. Under 8 (6, 7, 7.5) keeps being worked on.
-  - Every visual change gets a before and after from the same spot: pictures, or a short clip where motion matters.
-  - A judge grades it from the before and after pictures only, never the code or your own claims: a number and one line on why. Use a fresh judge subagent given only the picture's path (tested 18 Dec: it just reads the picture and runs with no approval prompts). If a judge ever needs Shad to click accept, do a separate judge pass yourself from the pictures alone.
-  - Strict and hard, but not impossible.
-  - Stuck limit: if a job still isn't an 8 after 4 or 5 tries, park it. Write it in `RESUME_HERE.md` under "Waiting on Shad" with its grade and its before and after pictures, and move on to the next job. Don't burn usage on a job that barely moves.
-  - Shad's grade overrides the judge's any time.
+- **Grading (Shad, 19 Dec, tightened; replaces the 18 Dec rule), for every job in every chapter:**
+  - Each job gets ONE picture with three things side by side: before, after, and the real thing (real welding video frames or photos of the same thing: a real arc, real slag, a real rod at the bottom of a pipe). `tests/pair.py <before> <after> <name> --real=<reference>` makes it. References live in `research/ref/` and `concepts/site/out/study/`; find more with `research/yt_search.py` and `research/yt_story.py` (frames from real videos).
+  - A fresh judge subagent, given only that picture, grades the AFTER against the REAL thing, 0 to 10, strictly, with one line on why. Never the code or your own claims. 8 or more passes: commit, push the backup, update the BOOKMARK, move on. Under 8 keeps being worked on.
+  - Stuck limit: after 4 tries under 8 (not 5), park it: flag it in `RESUME_HERE.md` under "Waiting on Shad" with its grade and its three-way picture, and move to the next job.
+  - When Shad is around, send him the three-way picture (`SendUserFile`, proactive) and ask his grade. If he says under 8, ask him exactly why, fix that, and carry on. His grade is final, and overrides the judge's any time.
+  - Every visual change gets this, as pictures or a short clip where motion matters.
 - **Heat and memory, shared with Dirt Yard and Home Network Security (Shad, 18 Dec night):** one heavy job at a time across all terminals, through one lock, `%USERPROFILE%\claude-heavy.lock`, and one script, `%USERPROFILE%\claude-heavy.py`.
   - Heavy means RAM- or graphics-heavy: pictures, clips, playtests, game checks, builds. Run each one through the script:
     `python -I C:/Users/SHADHUNTER/claude-heavy.py run --owner "Welder's Helper" --log RESUME_HERE.md --wait 8 -- python -I tests/still.py ...`
