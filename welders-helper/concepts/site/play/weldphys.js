@@ -737,7 +737,7 @@ function rod(S, type, machine, o) {
   }
   // one frame. pose: {h: [x, yp, z] the holder's jaws, d: unit vector along the rod toward its tip, g: unit gravity (window frame), strike: true while scratching}
   st.step = (dt, pose) => {
-    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0;
+    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0; st.pw = []; st.subH = 0;
     const tip0 = [pose.h[0] + d[0] * st.L, pose.h[1] + d[1] * st.L, pose.h[2] + d[2] * st.L]; S.follow(tip0[1]);
     const n = Math.max(1, Math.ceil(dt / o.sub)), h = dt / n;
     for (let q = 0; q < n; q++) {
@@ -745,7 +745,7 @@ function rod(S, type, machine, o) {
       const sa = S.ray(tip, d, 25), touch = sa >= 0 && sa < .05, rt = findRoot(tip, d, 20), rd = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
       st.drop = rd;
       // the machine: constant current, dig below 18 V, the droop above the knee; a short's current ramps with the dig (2 ms, the circuit's inductance; stated)
-      const Iset = M.amps, Idig = Iset * (1 + M.dig);
+      const Iset = M.amps, Idig = Iset * (1 + M.dig), U2 = 20 + .04 * Iset, Ic = V => Iset * (1 - .0107 * (V - U2));
       if (st.state === 'stuck') {
         st.I = Idig; st.V = st.I * .02; st.La = 0;
         if (sa > 1.5 || sa < 0) { st.state = 'out'; st.stickT = 0 }          // pulled free (a twist and a yank)
@@ -767,10 +767,13 @@ function rod(S, type, machine, o) {
       if (st.state === 'arc') {
         if (touch) { st.state = 'short'; st.bridge = 0; st.Ish = st.I || Iset }       // the tip pushed into the metal: a dead short
         else if (!rt) { st.state = 'out'; st.I = 0 } else {
-          const La = rt[0]; let V = R.Vc + R.Ea * La, I = Iset;
-          if (V < 18) I = Iset + (Idig - Iset) * Math.min(1, (18 - V) / 6);
-          if (V > knee) I = Iset * Math.max(0, (ocv - V) / (ocv - knee));
-          if (I < .7 * Iset) { st.state = 'out'; st.I = 0; st.V = ocv; st.La = La }          // pulled too long: it goes out
+          // the machine's curve (M1 of Shad's digital twin): constant current with a real stick machine's droop, about 8 A for 5 V at 150 A
+          // (TWI, 1.07% a volt), so the dial's amps come at the conventional load volts (IEC 60974-1 for stick: 20 V + 0.04 V an amp) and a
+          // longer arc gets a few amps less; the dig adds current as the volts fall under 20 V (Miller); past the knee it droops to open-circuit
+          const La = rt[0], V = R.Vc + R.Ea * La; let I = Ic(V);
+          if (V < 20) I = Math.max(I, Ic(20) + (Idig - Ic(20)) * Math.min(1, (20 - V) / 6));
+          if (V > knee) I = Ic(knee) * Math.max(0, (ocv - V) / (ocv - knee));
+          if (I < .7 * Ic(knee)) { st.state = 'out'; st.I = 0; st.V = ocv; st.La = La }      // pulled too long: it goes out (stated: 70% of the machine's amps at the knee)
           else {
             st.V = V; st.I = I; st.La = La; st.root = [rt[1], rt[2], rt[3]]; st.arcOn += h; st.stickT = 0;
             // the tip melts: I Ve into the core (less what the coating takes to burn, stated 1.5 MJ/kg), from the rod's own temperature up to the droplet's
@@ -797,6 +800,8 @@ function rod(S, type, machine, o) {
       if (st.I > 0) { const P = st.I * st.I * resist(), Ar = Math.PI * R.D * st.L * 1e-6, loss = Ar * (.9 * 5.67e-8 * (Math.pow(st.Trod, 4) - Math.pow(293, 4)) + 15 * (st.Trod - 293));
         const C = Mc() * mat.cOf(Math.min(st.Trod, 1700)) + Mcoat() * 1000; st.Trod += (P - loss) * h / Math.max(1e-4, C) }
       if (st.L < 5) { st.state = 'out'; st.I = 0 }
+      // the arc's power each sub-step (M1, 2,000 times a second): the sound (M6) is its rate of change (Cayo and Alfaro: sound goes as d(V I)/dt)
+      st.pw.push(st.state === 'arc' || st.state === 'short' || st.state === 'stuck' ? st.V * st.I : 0); st.subH = h
     }
     if (Eh > 0) S.heat({ x: hx / Eh, y: hy / Eh, Q: Eh / dt, r: hr / Eh }, dt);
     // the arc's push on the pool (research/weld_physics.md): its own force mu0 I^2 / 4 pi, the coating's gas jet (stated 30 m/s) and the droplets

@@ -84,11 +84,11 @@ if (run('pool')) {
 // a hand that keeps the tip a set height above a flat plate, feeding the rod as it burns, tilted back 15 degrees along travel
 function runRod(type, amps, La, v, secs, o) {
   o = o || {}; const S = W.create({ detail: 'low', joint: 'plate', t: 8, T0: 293 }), R = W.rod(S, type, { amps, dig: o.dig == null ? .3 : o.dig }, { seed: o.seed || 3, spread: 4 });
-  const th = 15 * Math.PI / 180, d = [0, Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, Vs = 0, n = 0, out = -1, stuck = -1;
+  const th = 15 * Math.PI / 180, d = [0, Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, Vs = 0, Is = 0, n = 0, out = -1, stuck = -1;
   while (t < secs && R.L > 30) { y += v * dt; t += dt; const hgt = t < .1 ? -.05 : typeof La === 'function' ? La(t) : La, tip = [0, y, 8 + hgt / Math.cos(th) * Math.cos(th)];
     R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d });
-    if (R.state === 'arc') { Vs += R.V; n++ } if (out < 0 && t > .5 && R.state === 'out') out = t; if (stuck < 0 && R.state === 'stuck') stuck = t }
-  return { R, t, mmps: (R.spec.len - R.spec.grip - R.L) / Math.max(1e-6, R.arcOn), V: Vs / Math.max(1, n), out, stuck, shorts: R.shorts / Math.max(1e-6, R.arcOn) };
+    if (R.state === 'arc' && t >= (o.avgFrom || 0)) { Vs += R.V; Is += R.I; n++ } if (out < 0 && t > .5 && R.state === 'out') out = t; if (stuck < 0 && R.state === 'stuck') stuck = t }
+  return { R, t, mmps: (R.spec.len - R.spec.grip - R.L) / Math.max(1e-6, R.arcOn), V: Vs / Math.max(1, n), I: Is / Math.max(1, n), out, stuck, shorts: R.shorts / Math.max(1e-6, R.arcOn) };
 }
 if (run('rod')) {
   // burn-off against the makers' deposition figures (ESAB, research/weld_physics.md): consumed = deposit / efficiency, per mm of rod
@@ -109,6 +109,22 @@ if (run('rod')) {
   // jam the tip in and hold: it sticks; more dig holds it off longer
   const jam0 = runRod('6010-1/8', 90, t => t < .6 ? 2 : -.8, 0, 4, { dig: 0 }), jam1 = runRod('6010-1/8', 90, t => t < .6 ? 2 : -.8, 0, 4, { dig: 1 });
   ok(jam0.stuck > .6 && jam0.stuck < 1.5 && (jam1.stuck < 0 || jam1.stuck > jam0.stuck), `rod jammed in: sticks ${(jam0.stuck - .6).toFixed(2)} s after it's pushed in with no dig, ${jam1.stuck < 0 ? 'never' : (jam1.stuck - .6).toFixed(2) + ' s'} with full dig`);
+  // M1 of Shad's digital twin (research/digital_twin_plan.md), its own checks: 130 A and a 3 mm arc reads 24 to 30 V; a 2 mm longer arc costs a few
+  // amps by a real machine's droop (TWI: about 8 A for 5 V at 150 A; the doc's "about 3 A" assumed 1 to 2 V a mm, but a 6010 needs about 3.5 V a mm
+  // to reach its working volts, S9, so the dip is bigger); and a rod pushed into the work and held there sticks with no dig and burns free with it
+  const m3 = runRod('6010-1/8', 130, 3, 4, 3), m5 = runRod('6010-1/8', 130, t => t < .5 ? 3 : 5, 4, 3, { avgFrom: .7 }), Im3 = m3.I, Im5 = m5.I, twi = 130 * 8 / 150 / 5 * (m5.V - m3.V);
+  ok(m3.V >= 24 && m3.V <= 30 && Math.abs(Im3 - 130) < 8, `M1 volts: 130 A on the dial and a 3 mm arc reads ${m3.V.toFixed(1)} V at ${Im3.toFixed(0)} A (the doc: 24 to 30 V)`);
+  ok(Im3 - Im5 > 2 && Math.abs((Im3 - Im5) - twi) < 1.5, `M1 droop: 2 mm longer, the volts rise ${(m5.V - m3.V).toFixed(1)} V and the current dips ${(Im3 - Im5).toFixed(1)} A (TWI's slope gives ${twi.toFixed(1)} A)`);
+  const push = (dig, depth) => { const S = W.create({ detail: 'low', joint: 'plate', t: 8, T0: 293 }), R = W.rod(S, '6010-1/8', { amps: 130, dig }, { seed: 5, spread: 4 });
+    const th = 15 * Math.PI / 180, d = [0, Math.sin(th), -Math.cos(th)], dt = 1 / 60, at = tip => [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L];
+    let t = 0, h = null, stuck = -1, relit = -1;
+    while (t < 3) { t += dt; if (t < .6) R.step(dt, { h: at([0, 0, 8 + (t < .1 ? -.05 : 3)]), d }); else { if (!h) h = at([0, 0, 8 - depth]); R.step(dt, { h, d }) }
+      if (t > .6 && stuck < 0 && R.state === 'stuck') stuck = t - .6; if (t > .65 && stuck < 0 && relit < 0 && R.state === 'arc') relit = t - .6 }
+    return { stuck, relit } };
+  const p0 = push(0, .5), p1 = push(1, .5), q0 = push(0, 1), q1 = push(1, 1);
+  ok(p0.stuck > 0 && q0.stuck > 0 && p1.stuck < 0 && p1.relit > 0 && q1.stuck < 0 && q1.relit > 0, `M1 dig: pushed 0.5 or 1 mm into the work and held, it sticks in ${p0.stuck.toFixed(2)} s with no dig; with full dig it burns free and relights in ${p1.relit.toFixed(2)} and ${q1.relit.toFixed(2)} s`);
+  { let n = 0, sw = 0; const R = tight.R; for (let k = 1; k < R.pw.length; k++) { sw += Math.abs(R.pw[k] - R.pw[k - 1]) } n = R.pw.length;
+    ok(n >= 30 && R.subH > 0 && R.subH <= 1e-3, `M1 power: the arc's power logged ${n} times a step (${(1 / R.subH).toFixed(0)} a second) for the sound`) }
 }
 
 // ---- steps 3 and 4: the liquid and the root's underside. A welder's hand: strikes on the bevel, then keeps the arc at its length by feel
