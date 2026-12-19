@@ -3,9 +3,13 @@ Three addresses: /root/ goes straight to running the root, /now/ is the game as 
 (concepts/site/out/before_realweld). Nothing is cached, so a reload always gets the newest files. While the arc's on, the page counts its own
 frames and sends the average back here; each report is printed and kept in concepts/site/out/phone_fps.jsonl.
 
-Usage (from welders-helper/): python -I tests/serve_phone.py [--port=8123] [--local]   (--local: this computer only, for testing it)
+Usage (from welders-helper/): python -I tests/serve_phone.py [--port=8123] [--local] [--no-https]   (--local: this computer only, for testing it)
+Two addresses each: http on the port, and https on the next one up (8124). Calling your amps out loud needs the https one: phones only let a
+page use the microphone over https (Shad 19 Dec: on http the mic was refused and Griff said "Can't hear you"). The https certificate is this
+PC's own (made once with Git's openssl, kept in the wh-https folder in AppData\\Local, not in git), so the phone warns once: tap "Show Details" then
+"visit this website" on an iPhone, or "Advanced" then "Proceed" on Android. Nothing else changes.
 Only the game's own folder is served, and nothing can be written except the frame rate reports."""
-import sys, json, time, socket, pathlib, http.server, socketserver, urllib.parse
+import sys, os, ssl, json, time, socket, pathlib, subprocess, threading, http.server, socketserver, urllib.parse
 sys.stdout.reconfigure(encoding="utf-8")
 opt = dict((a[2:].split("=", 1) + [""])[:2] for a in sys.argv[1:] if a.startswith("--")); PORT = int(opt.get("port") or 8123); LOCAL = "local" in opt
 base = pathlib.Path(__file__).resolve().parent.parent / "concepts"; LOG = base / "site" / "out" / "phone_fps.jsonl"
@@ -49,7 +53,22 @@ class Phone(http.server.SimpleHTTPRequestHandler):
         print(f"{r['at']}  {r['which']}: {r['fps']} frames a second welding the {r['pass']} (slowest frame {r['worstMs']} ms)", flush=True)
         self.send_response(204); self.end_headers()
 
-class Server(socketserver.ThreadingTCPServer): daemon_threads = True; allow_reuse_address = True
+class Server(socketserver.ThreadingTCPServer):
+    daemon_threads = True; allow_reuse_address = True
+    def handle_error(self, *a): pass  # a phone that hasn't accepted the certificate yet drops the connection: not worth a page of errors
+
+def cert(ip):
+    """this PC's own https certificate for ip (made once, again if the Wi-Fi address changes); None if openssl isn't there"""
+    d = pathlib.Path(os.environ.get("LOCALAPPDATA") or pathlib.Path.home()) / "wh-https"; d.mkdir(parents=True, exist_ok=True)
+    c, k, f = d / "cert.pem", d / "key.pem", d / "for.txt"
+    if c.exists() and k.exists() and f.exists() and f.read_text() == ip: return c, k
+    exe = next((x for x in (r"C:\Program Files\Git\usr\bin\openssl.exe", r"C:\Program Files\Git\mingw64\bin\openssl.exe", "openssl") if x == "openssl" or pathlib.Path(x).exists()), None)
+    try:
+        subprocess.run([exe, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(k), "-out", str(c), "-days", "825", "-subj", "/CN=Welders Helper on this PC",
+                        "-addext", f"subjectAltName=IP:{ip},IP:127.0.0.1,DNS:localhost"], check=True, capture_output=True)
+    except Exception as e:
+        print(f"(no https: couldn't make a certificate, {e})"); return None
+    f.write_text(ip); return c, k
 
 if __name__ == "__main__":
     ip = "127.0.0.1"
@@ -57,5 +76,11 @@ if __name__ == "__main__":
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try: s.connect(("192.0.2.1", 9)); ip = s.getsockname()[0]  # picks this computer's Wi-Fi address; nothing is sent
         finally: s.close()
-    with Server((ip, PORT), Phone) as srv:
-        print(f"The root:    http://{ip}:{PORT}/root/\nNew game:    http://{ip}:{PORT}/now/\nBefore:      http://{ip}:{PORT}/before/", flush=True); srv.serve_forever()
+    srv = Server((ip, PORT), Phone)
+    print(f"The root:    http://{ip}:{PORT}/root/\nNew game:    http://{ip}:{PORT}/now/\nBefore:      http://{ip}:{PORT}/before/", flush=True)
+    ck = None if "no-https" in opt else cert(ip)
+    if ck:
+        sec = Server((ip, PORT + 1), Phone); cx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); cx.load_cert_chain(str(ck[0]), str(ck[1]))
+        sec.socket = cx.wrap_socket(sec.socket, server_side=True); threading.Thread(target=sec.serve_forever, daemon=True).start()
+        print(f"\nTo call your amps out loud, use the https one (the phone warns once about this PC's own certificate: go on anyway):\nNew game:    https://{ip}:{PORT + 1}/now/\nThe root:    https://{ip}:{PORT + 1}/root/", flush=True)
+    srv.serve_forever()
