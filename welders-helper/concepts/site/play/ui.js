@@ -85,6 +85,19 @@ body.injob #say{bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));max-wid
 #say#say .who{display:inline!important;background:none!important;padding:0!important;margin-right:8px!important;color:#ffb347!important;font:700 .78em/1 var(--ui-font)!important;letter-spacing:.16em!important;transform:none!important;vertical-align:1px!important}
 body.injob #say#say{max-width:min(760px,84vw)!important}
 @media (pointer:fine){body.hooddown #say#say{top:auto!important;bottom:max(44px,calc(env(safe-area-inset-bottom) + 36px))!important}}
+/* look B part 4: the title is the live jobsite, not blurred, the name big along the bottom, the menu a strip of words under it */
+#uiTitle.home{align-items:flex-end!important;justify-content:flex-start!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:linear-gradient(180deg,rgba(4,6,10,0) 28%,rgba(4,6,10,.5) 55%,rgba(4,6,10,.92))!important}
+#uiTitle.home .uiCard{width:auto;max-width:min(1200px,94vw);max-height:none;text-align:left;display:flex;flex-wrap:wrap;align-items:center;gap:6px 34px;padding:0 clamp(6px,3vw,70px) clamp(8px,5vh,60px);overflow:visible}
+#uiTitle.home .uiCard::after{content:'';flex-basis:100%;height:0;order:3}
+#uiTitle.home .uiLogo{order:0;flex-basis:100%;font:700 clamp(46px,10vh,108px)/.9 "Bahnschrift Condensed","Avenir Next Condensed",var(--ui-font);font-style:normal;letter-spacing:.02em;background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#f1ede4;filter:drop-shadow(0 4px 16px rgba(0,0,0,.7));margin-bottom:clamp(6px,2vh,18px)}
+#uiTitle.home .uiStripe{display:none}
+#uiTitle.home .uiSub{order:1;flex-basis:100%;margin:0 0 6px;text-align:left;color:#d8d2c4}
+#uiTitle.home .uiB{order:2;display:inline-block;width:auto;margin:0;min-height:0;padding:8px 0 6px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;box-shadow:none;color:#e6e2d8;font:700 clamp(18px,1.6vw,27px)/1 var(--ui-font);letter-spacing:.14em;text-shadow:0 2px 8px #000}
+#uiTitle.home .uiB.main{color:#fff;border-bottom-color:#ff9a2e;background:none;box-shadow:none;font-size:clamp(20px,1.8vw,30px)}
+#uiTitle.home .uiB:hover{color:#ffb347}
+#uiTitle.home .uiShift,#uiTitle.home .uiTGw{order:4;margin:clamp(8px,2vh,16px) 0 0}
+#uiTitle.home .uiTG{width:clamp(60px,9vh,86px)}
+@media (max-width:600px){#uiTitle.home .uiCard{flex-direction:column;align-items:flex-start;gap:4px;padding-bottom:max(14px,env(safe-area-inset-bottom))}#uiTitle.home .uiCard::after{display:none}#uiTitle.home .uiLogo{font-size:clamp(46px,14vw,64px)}#uiTitle.home .uiB{padding:7px 0 5px;font-size:20px}#uiTitle.home .uiB.main{font-size:23px}#uiTitle.home .uiShift,#uiTitle.home .uiTGw{margin-top:6px}}
 @font-face{font-family:"Soapstone";src:url(parts/fonts/Caveat-600.woff2) format("woff2");font-display:swap}
 /* look B part 3: the job's written in soapstone, the way a welder marks his pipe: no card, no box */
 #uiJob#uiJob{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:2px 4px!important}
@@ -157,14 +170,14 @@ const el=(tag,id,html,cls)=>{const e=document.createElement(tag);if(id)e.id=id;i
 const btn=(label,fn,cls)=>{const b=document.createElement('button');b.className='uiB'+(cls?' '+cls:'');b.innerHTML=label;b.addEventListener('click',e=>{e.stopPropagation();fn()});return b};
 let title,pause,job,banner,ghost,pauseB;
 // ---------- screens
-function card(box,nodes){box.innerHTML='';const c=document.createElement('div');c.className='uiCard';for(const n of nodes)c.appendChild(n);box.appendChild(c);return c}
+function card(box,nodes){box.innerHTML='';box.classList.remove('home');const c=document.createElement('div');c.className='uiCard';for(const n of nodes)c.appendChild(n);box.appendChild(c);return c}
 const div=(html,cls)=>{const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=html;return d};
 function showTitle(){UI.screen='title';PLAY.paused=!!PLAY._started;title.style.display='flex';pause.style.display='none';
  const started=!!PLAY._started;
  const sim=window.MODE==='weld',go=m=>{SET.mode=m;save();const u=new URL(location.href);for(const k of['mode','role','at','pipe'])u.searchParams.delete(k);title.querySelector('.uiCard').style.opacity=.5;location.replace(u.href)};/* the pipe and the crew are built while it loads */
- if(sim){card(title,[div("Welder's<br>Helper",'uiLogo'),div('','uiStripe'),div('8-inch pipe: root, hot pass, fill and cap','uiSub'),shiftPick(),btn(started?'Continue':'Start welding',play,'main'),btn('Crew day',()=>go('crew')),btn('How to play',()=>howTo(title,showTitle)),btn('Settings',()=>settings(title,showTitle))]);return}
+ if(sim){card(title,[div("Welder's<br>Helper",'uiLogo'),div('','uiStripe'),div('8-inch pipe: root, hot pass, fill and cap','uiSub'),shiftPick(),btn(started?'Continue':'Start welding',play,'main'),btn('Crew day',()=>go('crew')),btn('How to play',()=>howTo(title,showTitle)),btn('Settings',()=>settings(title,showTitle))]);title.classList.add('home');return}
  card(title,[div("Welder's<br>Helper",'uiLogo'),div('','uiStripe'),shiftPick(),rolePick(),...(window.TOPGUNN?[div(TOPGUNN.svg('uiTG'),'uiTGw')]:[]),
-  btn(started?'Continue':'Play',play,'main'),btn('Just weld: 8-inch',()=>go('weld')),btn('How to play',()=>howTo(title,showTitle)),btn('Settings',()=>settings(title,showTitle))])}
+  btn(started?'Continue':'Play',play,'main'),btn('Just weld: 8-inch',()=>go('weld')),btn('How to play',()=>howTo(title,showTitle)),btn('Settings',()=>settings(title,showTitle))]);title.classList.add('home')}/* look B: the live jobsite with a strip menu */
 // day or night shift: the lights are built for one or the other while loading, so picking the other one restarts the game
 function shiftPick(){const w=div('','uiShift'),cur=window.SHIFT==='day'?'day':'night';
  for(const[v,label,ic]of[['day','Day shift',I.sun],['night','Night shift',I.moon]]){const b=document.createElement('button');b.className=v===cur?'on':'';b.innerHTML=ic+label;b.setAttribute('aria-pressed',v===cur);
