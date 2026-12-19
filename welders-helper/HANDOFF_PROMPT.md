@@ -51,5 +51,5 @@ You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.
    - **Shad's grade always beats the judge's, both ways (Shad, 19 Dec).** Judged 7 and he says 8: stop, it passed, move on. Judged 8 and he says 7: stop, ask him what's wrong, rework it, then carry on. Send every before, after and real-reference picture with `SendUserFile` as soon as it's made, not in batches.
    - Every visual change gets this, as pictures or a short clip where motion matters.
 
----
 12. **New requests are plan input, not a switch (Shad, 19 Dec).** When Shad sends a new job or idea while you're working (this morning's arc and puddle job and the grinders and discs job included), don't drop the step you're on. Slot it into `ROADMAP.md` and `RESUME_HERE.md` as a numbered step in the right chapter, with why it matters and how it fits the story to Steam, and keep the "Next up" list (the top 3) at the top of `RESUME_HERE.md` true. Then finish the step you're on and carry on in plan order. Only Shad saying it goes first changes the order.
+---
