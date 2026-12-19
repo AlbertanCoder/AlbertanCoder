@@ -2,6 +2,39 @@
 
 The whole story in chapters. `RESUME_HERE.md` says which chapter is current and exactly where it stopped. `PLAN.md` has the detail behind each stage and all of Shad's answers. This file is the order and the finish line.
 
+## Where we are now (update this whenever a chapter or step finishes)
+
+**Bookmark:** the exact chapter and step in progress is the BOOKMARK line at the very top of `RESUME_HERE.md`. After a crash or a reboot, start from it and check it against this whole roadmap.
+
+**At 19 Dec 2026, start of day:** Chapter 0, step 2 (the bottom of the pipe), partly done. Last commit 06750e5.
+
+**Done so far:**
+- The weld itself, in the browser:
+  - the root run with your own thumb or mouse, rod by rod;
+  - the hot pass, fill and cap looking like the real thing (PLAN Part A, rated 7 to 8);
+  - the arc, puddle and keyhole, called good.
+- Most of Stage 1, rated 7 on 18 Dec:
+  - the green fan, nodding your own hood (with flash and spots if you forget), leaning, the lens shade;
+  - scratch strikes and arc-strike marks, the helper slapping rods in, Griff's one tip per rod;
+  - the new screen look (B, on the gear), controller support, words that match mouse or thumb.
+- The free web game (frozen) and the phone test page, both live on albertancoder.github.io/welders-helper/.
+- PLAN, this roadmap, the handoff prompt, the desktop pick-up shortcut, and the career plan with truck upgrades.
+- Chapter 0, step 1: straight rods.
+
+**In progress:** Chapter 0, step 2: the bottom of the pipe (the kneeling view switching in partway through a rod).
+
+**Missing, in order:**
+- Chapter 0, steps 3 to 7: voice calls, rod pail, crossing on the grinder side, floating arms while grinding, real slag buffing.
+- Chapters 1 to 12: the rest of the game itself.
+- Chapter 13: career mode.
+- Chapter 14: music and voices.
+- Chapter 15: graphics polish.
+- Chapter 16: the Windows app.
+- Chapter 17, everything for Steam. Nothing is started yet:
+  - no Steamworks account and no fee paid;
+  - no final name, store page, screenshots, trailer or price;
+  - no AI disclosure and no licence clearance.
+
 ## How every session works (Shad, 18 Dec 2026, night)
 
 1. Read `RESUME_HERE.md` (the top section first), then this whole file, then the current chapter's stage in `PLAN.md`.
@@ -22,7 +55,13 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
    - choices only he can make (the game's name, real people's voices or names, the Top Gunn logo).
    Everything else, decide sensibly and keep going.
 7. Mind the laptop's heat (it hit about 90 C on 18 Dec). One picture or test run at a time, small windows (960 x 540 is plenty for a look), and never two game tests at once. For pictures, use the graphics card (`tests/still.py`, which uses `--use-angle=d3d11`) rather than the slow software drawing most checks use. Check free memory before long runs.
-8. Before a long chat runs out of room, update `RESUME_HERE.md` so the next session can pick up mid-step.
+8. **Keep the bookmark current.** The BOOKMARK line right under the title of `RESUME_HERE.md` says the chapter, the step, and the exact next action. Update it after every step, so a crash or a reboot loses nothing.
+9. **Hand yourself off.** When the chat gets heavy (around 70% of the context used), or at the end of a chapter:
+   - update the bookmark and `RESUME_HERE.md`;
+   - commit and push the backup;
+   - launch the desktop shortcut, which opens a fresh Claude Code window that carries on: `cmd /c start "" "%USERPROFILE%\Desktop\Welder's Helper - Pick Up Where I Left Off.bat"`;
+   - stop working and say plainly in your own window that it's safe to close.
+   Never launch it with work uncommitted, and never keep working after launching it: two sessions must not edit at once.
 
 Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, never push this branch to `origin`, the free web game stays frozen, no real brand names or logos in the game, Griff and Dylan are real people (work gags only), leave the Dirt Sandbox alone.
 
@@ -149,22 +188,59 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 
 **Done when:** a picture of every scene beside the before, judged better; frame rate measured on Shad's phone (`tests/serve_phone.py` logs it) and on the PC; committed.
 
-## Chapter 16: the Windows build
+## Chapter 16: the Windows app
 
-**Goal:** a real Windows app (not a browser tab): a window or full screen, saves in the right place, controller and Steam Deck friendly.
-
-**Work:** wrap the game in a desktop shell (Electron or Tauri, picked then), local saves, settings for window size and full screen, controller everywhere.
-
-**Done when:** a fresh Windows PC installs and plays it from start to a career week with no browser, keyboard and mouse or controller; committed.
-
-## Chapter 17: the Steam page and launch (PLAN "Later phase B")
-
-**Goal:** Welder's Helper (or its final name) is for sale on Steam.
+**Goal:** a real Windows app, not a browser tab. It plays with no internet, saves properly, and works with mouse and keyboard, a controller and the Steam Deck.
 
 **Work:**
-- Shad decides the game's name.
-- A written okay for the Top Gunn Welding name and logo, or take them out.
-- Every licence checked for a paid game.
-- Steamworks (the fee and the tax forms are Shad's), the store page with screenshots and a trailer, achievements, cloud saves, Steam Deck check, a beta for testers, then launch.
+- Wrap the game in a desktop shell. Electron is the safe pick: it has a tested Steamworks hookup. Tauri is smaller. Decide when we get here.
+- Bundle every file inside the app: Three.js (today it comes off the internet), fonts, textures, sounds. Nothing downloads at play time.
+- Saves and settings go in the player's own folder. Window size and full screen go in settings. Every screen works on a controller (Chapter 10).
+- The Steamworks hookup: the overlay, achievements and cloud saves.
+- Measure the lowest PC it runs well on, and write the system requirements from those measurements.
+- Steam Deck: test it through Proton.
 
-**Done when:** it's live on Steam with Shad's yes at every public step.
+**Done when:**
+- a clean Windows PC with no internet plays it from start to a career week, on keyboard and mouse and on a controller;
+- it runs on a Steam Deck;
+- the system requirements are written from real measurements;
+- committed.
+
+## Chapter 17: ready to sell on Steam (the end of the story)
+
+**Goal:** the game (Welder's Helper or its final name) is for sale on Steam. Every step that's public or costs money waits for Shad's yes.
+
+**Work, in order:**
+1. **The name.** Shad decides. Check that nobody else already sells a game by that name.
+2. **Permissions.**
+   - A written okay to use the Top Gunn Welding name and logo, or take them out.
+   - A written okay from Griff and Dylan to use their names, or rename them.
+   - Every sound, texture, font, song and model cleared for a paid game, listed in `CREDITS.md`.
+3. **Steamworks account** (Shad's):
+   - Shad signs up as a Steam partner and fills in his own identity, tax and bank details.
+   - **The $100 USD Steam Direct fee** for the game: ask Shad first. Valve pays it back once the game earns $1,000; check the current terms.
+   - Valve's waiting times, to check on the current Steamworks pages when we get here: a new account waits a while before its first release, the store page has to be up as "Coming Soon" for a couple of weeks before launch, and the store page and the build each get a review of a few days.
+4. **The store page:**
+   - the short description, the full "About" (real pipeline welding is the pitch), tags, languages, and the system requirements from Chapter 16;
+   - content descriptors: frequent strong language, on by default with a clean setting;
+   - the age rating questionnaire.
+5. **AI disclosure.** Steam's content survey asks how AI was used to make the game. Answer it honestly:
+   - the game's code was written with Claude, an AI;
+   - list any art, text or sound that was AI-made;
+   - nothing is generated by AI while you play.
+   Check Valve's wording at the time. Shad reads it before it goes in.
+6. **Pictures for the store:**
+   - the capsule images in every size Valve asks for (header, small, main, vertical, the library images, logo, icon), all made from the game's own scenes;
+   - at least five screenshots at 1920 x 1080 from the real game;
+   - nothing from other games.
+7. **The trailer.** 30 to 90 seconds of real play: the arc through the hood, the lineup, the X-ray, the truck. Shad's yes before it goes up.
+8. **The price.** Compare similar sims and suggest a price range to Shad; he picks it, and any launch discount. Valve's regional prices are a starting point.
+9. **The build on Steam:**
+   - upload the Windows app (Chapter 16) through Steam's upload tool;
+   - set the launch options;
+   - test on a clean PC;
+   - open a beta branch for a few testers.
+10. **Wishlists.** The "Coming Soon" page goes up as early as Shad wants, with short posts as the work goes on. A demo for Steam Next Fest is optional, Shad's call.
+11. **Launch.** Set the date with Shad, press release with his yes, and watch the first reviews and crash reports.
+
+**Done when:** the game is live on Steam and can be bought. Shad said yes to the name, every permission, the fee, the store page, the AI disclosure, the trailer, the price and the launch date.

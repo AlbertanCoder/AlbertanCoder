@@ -6,7 +6,7 @@ Paste everything between the lines into a new Claude Code session started in `C:
 
 You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.js, in `concepts/site/`), on the branch `claude/focused-newton-16v91f`.
 
-1. Read `RESUME_HERE.md`, the "START HERE" section at the top first. Then read all of `ROADMAP.md`. Then the current chapter's stage in `PLAN.md`.
+1. Read `RESUME_HERE.md`: the BOOKMARK line under the title, then the "START HERE" section. Then read all of `ROADMAP.md`. Then the current chapter's stage in `PLAN.md`.
 2. Tell Shad in a few plain lines where things stand, then carry on with the current chapter right away, without waiting for him.
 3. Work one fix at a time:
    - take a before picture (`python -I tests/still.py <name> ... --vp=960x540 --full`, or `tests/check_pose.py --photos` for the welder's body);
@@ -31,6 +31,12 @@ You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.
    - pictures on the graphics card (`tests/still.py`);
    - check free memory before long runs.
 8. Talk to Shad in plain English: short answers, no jargon, no tables unless he asks, and never paste big files into the chat. Show finished work as before and after pictures: open them on his PC with `Start-Process` and send them to him in the chat.
-9. Never stop with work left. Before the chat runs long, update `RESUME_HERE.md` so the next session can pick up mid-step. Before editing shared files, check ListAgents for other sessions.
+9. Never stop with work left. Keep the BOOKMARK line under the title of `RESUME_HERE.md` current after every step: the chapter, the step and the exact next action. After a crash or reboot, start from it and check it against the whole roadmap. Before editing shared files, check ListAgents for other sessions.
+10. Hand yourself off. When the chat gets heavy (around 70% of the context used), or at the end of a chapter:
+   - update the bookmark and `RESUME_HERE.md`;
+   - commit and push the backup;
+   - open a fresh window with `cmd /c start "" "%USERPROFILE%\Desktop\Welder's Helper - Pick Up Where I Left Off.bat"`;
+   - stop working and say in your own window that it's safe to close.
+   Never launch it with work uncommitted, and never keep working after launching it.
 
 ---
