@@ -9,6 +9,7 @@
        cam: dist=35 (mm back along the rod)  up=6  side=4 (mm off the rod's line)  fov=30 (degrees, up and down)  exp=1 (exposure)
        view=lens|side|cut (from beside the joint; from ahead, along it)   or el=50&az=0 (degrees above the steel, bearing round the arc)  roll=0 (the helmet's tilt, degrees)  px=0 py=0 (pan, mm)
        light: gain=40000 (the camera's exposure, the one brightness scale)  tarc=6500 (arc K)  eps=0.02 (arc emissivity)  ir=0,0,0 (camera near-infrared)  bloom=.04 thr=1 rad=.4 (lens glare)  soft=1.5 (lens softness, pixels)  grain=.025
+       surface: plasma=.25 (the arc's glow over the surface, share of the column's)  lf0=.35 lr=.12 (the liquid's reflectance head on, roughness)  bellr=1 (the arc column's width, times)
      tests/lab_still.py takes pictures of it. -->
 <div id="hud"></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
@@ -61,7 +62,7 @@ function place() {
   cam.translateX(n2('px', 0)); cam.translateY(n2('py', 0));     // and where the arc sits in the picture (mm, sideways and up)
 }
 function frame() {
-  C.fin.uniforms.uExp.value = n2('exp', 1); C.bloom.strength = n2('bloom', .04); C.fin.uniforms.uSoft.value = n2('soft', 1.5); C.fin.uniforms.uGrain.value = n2('grain', .025); C.fin.uniforms.uSeed.value = (C.fin.uniforms.uSeed.value + 1.618) % 100; FX.parts.U.uDbg.value = n2('dbg', 0); FX.setGain(n2('gain', 40000)); FX.setIR(q2('ir', '0,0,0').split(',').map(Number));
+  C.fin.uniforms.uExp.value = n2('exp', 1); C.bloom.strength = n2('bloom', .04); C.fin.uniforms.uSoft.value = n2('soft', 1.5); C.fin.uniforms.uGrain.value = n2('grain', .025); C.fin.uniforms.uSeed.value = (C.fin.uniforms.uSeed.value + 1.618) % 100; FX.parts.U.uDbg.value = n2('dbg', 0); FX.bellR = n2('bellr', 1); FX.parts.U.uPlasma.value = n2('plasma', .25); FX.parts.U.uLiqF0.value = n2('lf0', .35); FX.parts.U.uLiqR.value = n2('lr', .12); FX.setGain(n2('gain', 40000)); FX.setIR(q2('ir', '0,0,0').split(',').map(Number));
   const showBell = n2('bell', 1) > 0;
   FX.update(cam, pose); place(); FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false; C.render();
   document.getElementById('hud').textContent = Q.has('hud') ? `${cfg.rod} ${cfg.amps} A  ${R.V.toFixed(1)} V  arc ${R.La.toFixed(1)} mm  ${R.state}  t ${t.toFixed(1)} s  rod ${R.L.toFixed(0)} mm  sim ${simMs.toFixed(0)} ms` : '';
