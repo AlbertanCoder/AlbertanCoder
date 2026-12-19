@@ -175,6 +175,37 @@ function create(o) {
       const Ar = wx[c % nx] * dy, V = Ar * th / nz; let E = m2 * FE.Lv * Ar * dt; const room = (e[id] - etop) * rho * V; if (E > room) E = Math.max(0, room);
       e[id] -= E / (rho * V); T[id] = mat.TOf(e[id]); S.evapE += E; S.fume += E / FE.Lv }
   };
+  // ---- metal added to the top of the joint (droplets from the rod): volume vol (mm3) at x, yp, spread over radius r, arriving with enthalpy
+  // ev (J/kg). Each column it lands on grows taller and its layers are re-spaced; the heat in the old layers and the new metal is shared out
+  // by overlap, so mass and heat are both exact. Gap columns (no metal yet) start their slab from where they are.
+  S.depM = 0; S.depE = 0;
+  S.colAt = (x, yp) => { const j = Math.floor((yp - S.Y0) / dy); if (j < 0 || j >= ny || x < xc[0] - wx[0] / 2 || x > xc[nx - 1] + wx[nx - 1] / 2) return -1;
+    let lo = 0, hi = nx - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (xc[m] + wx[m] / 2 < x) lo = m + 1; else hi = m } return j * nx + lo };
+  const lay = new Float64Array(nz);
+  S.deposit = (x, yp, vol, ev, r) => {
+    const yl = yp - S.Y0, R = 2.5 * r, j0 = Math.max(0, Math.floor((yl - R) / dy)), j1 = Math.min(ny - 1, Math.floor((yl + R) / dy)), list = []; let ws = 0;
+    for (let j = j0; j <= j1; j++) { const yy = (j + .5) * dy - yl; for (let i = 0; i < nx; i++) { const xx = xc[i] - x; if (Math.abs(xx) > R + wx[i]) continue;
+      const w = Math.exp(-(xx * xx + yy * yy) / (2 * r * r)) * wx[i] * dy; if (w > 1e-9) { list.push(j * nx + i, w); ws += w } } }
+    if (!ws) return 0;
+    for (let q = 0; q < list.length; q += 2) {
+      const c = list[q], Ar = wx[c % nx] * dy, dh = vol * list[q + 1] / ws / Ar, th0 = zt[c] - zb[c], th1 = th0 + dh, b = c * nz;
+      // new layer k spans [k, k+1] * th1/nz: what lies under th0 comes from the old layers, the rest is new metal
+      for (let k = 0; k < nz; k++) { let a0 = k * th1 / nz, a1 = (k + 1) * th1 / nz, s = 0;
+        if (th0 > 1e-9) for (let m = Math.floor(a0 / th0 * nz); m < nz && m * th0 / nz < a1; m++) { const o0 = Math.max(a0, m * th0 / nz), o1 = Math.min(a1, (m + 1) * th0 / nz); if (o1 > o0) s += e[b + m] * (o1 - o0) }
+        if (a1 > th0) s += ev * (a1 - Math.max(a0, th0)); lay[k] = s / (a1 - a0) }
+      zt[c] += dh; for (let k = 0; k < nz; k++) { e[b + k] = lay[k]; T[b + k] = mat.TOf(lay[k]); if (T[b + k] > Tmax[b + k]) Tmax[b + k] = T[b + k] }
+    }
+    S.depM += vol * rho; S.depE += vol * rho * ev; return vol;
+  };
+  // where a ray from p along unit d first meets the metal's top (or a bevel face): its distance, or -1 within maxL. p, d: [x, yp, z]
+  S.ray = (p, d, maxL) => {
+    const ds = dx * .5; let prev = 0;
+    const inside = s => { const c = S.colAt(p[0] + d[0] * s, p[1] + d[1] * s); if (c < 0) return 0; const z = p[2] + d[2] * s; return zt[c] - zb[c] > 1e-6 && z <= zt[c] && z >= zb[c] - .2 ? 1 : 0 };
+    if (inside(0)) return 0;
+    for (let s = ds; s <= maxL; s += ds) { if (inside(s)) { let a = prev, b = s; for (let it = 0; it < 6; it++) { const m = (a + b) / 2; if (inside(m)) b = m; else a = m } return b } prev = s }
+    return -1;
+  };
+  S.liquidAt = (x, yp) => { const c = S.colAt(x, yp); return c >= 0 && zt[c] - zb[c] > 1e-6 && T[c * nz + nz - 1] >= mat.M.Tl };
   S.step = (dt, arc) => {
     if (arc) { S.follow(arc.y); S.heat(arc, dt) }
     S.evaporate(dt);
@@ -192,6 +223,126 @@ function create(o) {
   return S;
 }
 
-const API = { create, material, STEEL, DETAIL, SIG };
+// ---- step 2: the rod and the arc ---------------------------------------------------------------------------------------------------------
+// A stick rod in a holder (the player's hand). It melts at its tip from the arc's heat (I times Ve, the share of the arc that goes into the tip,
+// fitted so the burn-off matches the makers' deposition figures) into a droplet, and heats along its whole length from its own current (I squared R,
+// with steel's resistance rising as it heats), so a rod burns faster as it's used up, as Pistorius and Liu measured. The arc runs from the tip to the
+// nearest metal round the rod's axis; its volts follow its length (V = Vc + Ea L, fitted to the working volts), the machine holds the current
+// (constant current, with dig as the volts drop and a droop near open-circuit volts), and it goes out when pulled too long. Droplets go over by
+// bridging (a short circuit: the crackle), by the coating's gas bursting them (explosive transfer, cellulosic rods), or by falling when big enough
+// (force balance: surface tension against gravity, the arc's pinch and the gas jet). Jam the tip in and hold it there and it sticks.
+// Numbers and sources: research/weld_physics.md. Stated models (not from a source) are marked "stated".
+const RODS = {
+  '6010-1/8':  { name: 'E6010 1/8 in', d: 3.2, D: 4.5, len: 355, grip: 25, coatG: .0115, Ve: 5.3, Vc: 19, Ea: 3.5, ocv: 70, gas: .30, slag: .45, burst: 160, cup: 1.2 },
+  '6010-5/32': { name: 'E6010 5/32 in', d: 4.0, D: 5.6, len: 350, grip: 25, coatG: .0172, Ve: 5.3, Vc: 19, Ea: 3.2, ocv: 70, gas: .30, slag: .45, burst: 120, cup: 1.4 },
+  '7018-1/8':  { name: 'E7018 1/8 in', d: 3.2, D: 5.3, len: 355, grip: 25, coatG: .0230, Ve: 6.3, Vc: 22, Ea: 2.6, ocv: 70, gas: .06, slag: .65, burst: 8, cup: .8 },
+};
+// low-carbon steel's electrical resistivity against temperature (ohm m): standard tables
+const RES = { T: [300, 500, 700, 900, 1000, 1100, 1200, 1500], r: [1.6e-7, 3.0e-7, 4.9e-7, 7.3e-7, 8.6e-7, 1.0e-6, 1.1e-6, 1.2e-6] };
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+
+// S: the heat window. type: a RODS key or spec. machine: {amps, dig (0..1), ocv?}. o: {seed, dropT (K, droplets' temperature, stated 2500), eta}
+function rod(S, type, machine, o) {
+  const R = Object.assign({}, typeof type === 'string' ? RODS[type] : type), mat = S.mat, rho = mat.M.rho, M = Object.assign({ amps: 90, dig: .3 }, machine);
+  // o.spread: spread landed metal this wide (mm) instead of where it lands, for checks that run before the liquid flows (step 3)
+  o = Object.assign({ seed: 1, dropT: 2500, eta: .8, gamma: 1.5, rc: .004, tStick: .25, sub: 5e-4 }, o || {});
+  const rnd = rng(o.seed), re = R.d / 2, A = Math.PI * re * re, eDrop = mat.eOf(o.dropT), ocv = M.ocv || R.ocv, knee = .52 * ocv;
+  const st = {
+    spec: R, machine: M, L: R.len - R.grip, Trod: 293, state: 'out', V: 0, I: 0, La: 0, root: null, tip: null, dropV: 0, drop: 0,
+    shorts: 0, bursts: 0, falls: 0, melted: 0, deposited: 0, spatM: 0, gasM: 0, slagM: 0, coatM: 0, spat: [], arcE: 0, arcOn: 0, t: 0, stickT: 0, Ish: 0, bridge: 0,
+  };
+  const Mc = () => st.L * A * rho, Mcoat = () => Math.max(0, st.L - 0) * R.coatG * 1e-3;  // kg of core and coating left beyond the holder
+  // the arc's root: the nearest metal round the axis (rings at 0, 15, 35 and 55 degrees), the hottest spots a little favoured. Returns [s, x, y, z, cos]
+  const rays = [[0, 0]]; for (const a of [15, 35, 55]) for (let k = 0; k < 8; k++) rays.push([a * Math.PI / 180, k * Math.PI / 4]);
+  function findRoot(p, d, maxL) {
+    // two directions square to d, for the rings
+    const u = Math.abs(d[2]) < .9 ? [0, 0, 1] : [1, 0, 0]; let a = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+    const la = Math.hypot(...a); a = a.map(v => v / la); const b = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]];
+    let best = null, bc = Infinity;
+    for (const [th, ph] of rays) { const s1 = Math.sin(th), c1 = Math.cos(th), r = [0, 1, 2].map(i => d[i] * c1 + (a[i] * Math.cos(ph) + b[i] * Math.sin(ph)) * s1);
+      const s = S.ray(p, r, maxL); if (s < 0) continue; const x = p[0] + r[0] * s, y = p[1] + r[1] * s, z = p[2] + r[2] * s;
+      const cost = s * (1 + 1.5 * (1 - c1)) * (S.liquidAt(x, y) ? .9 : 1); if (cost < bc) { bc = cost; best = [s, x, y, z, c1] } }
+    return best;
+  }
+  const resist = () => lerpTab(RES.T, RES.r, st.Trod) * (st.L * 1e-3) / (A * 1e-6);
+  const sparks = (m, at, d, n) => {           // spatter: m kg thrown as n particles (mean 0.3 mm, speeds 1.3/d m/s, S7)
+    st.spatM += m; const room = (S.o.sparkMax || 400) - st.spat.length;
+    for (let k = 0; k < Math.min(n, room); k++) { const dd = .08 + .44 * rnd() * rnd() * 2, sp = 1300 / dd * (.4 + .6 * rnd()), th = rnd() * Math.PI * 2, up = .3 + .7 * rnd();
+      st.spat.push({ p: at.slice(), v: [Math.cos(th) * sp * (1 - up * .5) - d[0] * sp * up, -d[1] * sp * up + Math.sin(th) * sp * .5, -d[2] * sp * up + .3 * sp], r: dd / 2, T: o.dropT, t: 0 }) }
+  };
+  function land(V, at, r) {                    // a droplet of V mm3 goes into the joint at the arc's root
+    if (V <= 0) return; S.deposit(at[0], at[1], V, eDrop, o.spread || Math.max(r, .6)); st.deposited += V * rho;   // at: [x, yp, z]
+  }
+  // one frame. pose: {h: [x, yp, z] the holder's jaws, d: unit vector along the rod toward its tip, g: unit gravity (window frame), strike: true while scratching}
+  st.step = (dt, pose) => {
+    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0;
+    const tip0 = [pose.h[0] + d[0] * st.L, pose.h[1] + d[1] * st.L, pose.h[2] + d[2] * st.L]; S.follow(tip0[1]);
+    const n = Math.max(1, Math.ceil(dt / o.sub)), h = dt / n;
+    for (let q = 0; q < n; q++) {
+      st.t += h; const tip = [pose.h[0] + d[0] * st.L, pose.h[1] + d[1] * st.L, pose.h[2] + d[2] * st.L]; st.tip = tip;
+      const sa = S.ray(tip, d, 25), touch = sa >= 0 && sa < .05, rt = findRoot(tip, d, 20), rd = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
+      st.drop = rd;
+      // the machine: constant current, dig below 18 V, the droop above the knee; a short's current ramps with the dig (2 ms, the circuit's inductance; stated)
+      const Iset = M.amps, Idig = Iset * (1 + M.dig);
+      if (st.state === 'stuck') {
+        st.I = Idig; st.V = st.I * .02; st.La = 0;
+        if (sa > 1.5 || sa < 0) { st.state = 'out'; st.stickT = 0 }          // pulled free (a twist and a yank)
+      } else if (st.state === 'out') {
+        st.I = 0; st.V = ocv; st.La = 0;
+        if (touch) { st.state = 'short'; st.bridge = 0; st.Ish = Iset * .5 }    // scratched on: a short, then the arc as it lifts
+      } else if (st.state === 'short') {
+        st.Ish += (Idig - st.Ish) * Math.min(1, h / .002); st.I = st.Ish; st.V = st.I * .02;
+        if (st.bridge > 0) {                                                     // a droplet bridging: it's drawn into the pool, then the bridge fuses
+          st.bridge -= h; if (st.bridge <= 0) { const at = rt ? [rt[1], rt[2], rt[3]] : tip, f = .04 * Math.pow(st.I / Iset, 2) * (R.gas / .3 + .3);
+            land(st.dropV * (1 - f), at, rd); sparks(st.dropV * f * rho, at, d, 4 + (10 * f) | 0);
+            st.dropV = 0; st.state = 'arc'; st.shorts++ }
+        } else if (touch) {                                                      // the tip itself in the metal: it melts back from the contact's heat, or sticks
+          const Pc = st.I * st.I * o.rc, dm = Pc * h / Math.max(1e5, eDrop - mat.eOf(st.Trod)); st.L -= dm / (rho * A); st.dropV += dm / rho; st.melted += dm;
+          st.stickT += h; if (st.stickT > o.tStick * (1 + 2 * M.dig)) { st.state = 'stuck'; st.stickT = 0 }
+        } else if (rt && rt[0] < 4) { st.state = 'arc'; st.stickT = 0 }
+        else { st.state = 'out'; st.stickT = 0 }
+      }
+      if (st.state === 'arc') {
+        if (touch) { st.state = 'short'; st.bridge = 0; st.Ish = st.I || Iset }       // the tip pushed into the metal: a dead short
+        else if (!rt) { st.state = 'out'; st.I = 0 } else {
+          const La = rt[0]; let V = R.Vc + R.Ea * La, I = Iset;
+          if (V < 18) I = Iset + (Idig - Iset) * Math.min(1, (18 - V) / 6);
+          if (V > knee) I = Iset * Math.max(0, (ocv - V) / (ocv - knee));
+          if (I < .7 * Iset) { st.state = 'out'; st.I = 0; st.V = ocv; st.La = La }          // pulled too long: it goes out
+          else {
+            st.V = V; st.I = I; st.La = La; st.root = [rt[1], rt[2], rt[3]]; st.arcOn += h; st.stickT = 0;
+            // the tip melts: I Ve into the core (less what the coating takes to burn, stated 1.5 MJ/kg), from the rod's own temperature up to the droplet's
+            const Pt = I * R.Ve, coat = R.coatG * 1e-3, eNeed = eDrop - mat.eOf(st.Trod);
+            const dL = Pt * h / (A * rho * eNeed + coat * 1.5e6); st.L -= dL; const dm = dL * A * rho; st.dropV += dm / rho; st.melted += dm;
+            st.coatM += dL * coat; st.gasM += dL * coat * R.gas; st.slagM += dL * coat * R.slag;
+            // the work gets eta V I less what went into the tip (that heat arrives in the droplets); spread by the arc's heat-flux width (S12)
+            const Pw = Math.max(0, o.eta * V * I - Pt), sq = 1e3 * (.161 * Math.pow(La * 1e-3, .976) + 2.23e-4 * Math.pow(I, .395));
+            Eh += Pw * h; hx += Pw * h * rt[1]; hy += Pw * h * rt[2]; hr += Pw * h * sq; st.arcE += o.eta * V * I * h;
+            // the droplet: bridging, bursting or falling
+            const rd2 = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
+            if (sa >= 0 && sa < 1.8 * rd2 && rd2 > .25) { st.state = 'short'; st.Ish = I; st.bridge = .003 * Math.pow(rd2, 1.5) * (100 / I) }
+            else {
+              const hot = 1 + Math.max(0, st.Trod - 300) / 300, lam = R.burst * st.dropV * hot * (I / 100);
+              if (rnd() < lam * h) { const f = .12 * (I / 100); land(st.dropV * (1 - f), st.root, rd2); sparks(st.dropV * f * rho, st.root, d, 3 + (20 * f) | 0); st.dropV = 0; st.bursts++ }
+              else { const mD = st.dropV * rho, Fg = mD * 9.81 * Math.max(0, d[0] * g[0] + d[1] * g[1] + d[2] * g[2]), Fem = 1e-7 * I * I * Math.max(0, Math.log(Math.max(rd2, re) / re) + .5),
+                  Fj = (R.coatG * 1e-3 * R.gas * dL / h) * 30, Fs = 2 * Math.PI * re * 1e-3 * o.gamma;
+                if (Fg + Fem + Fj > Fs) { land(st.dropV, st.root, rd2); st.dropV = 0; st.falls++ } }
+            }
+          }
+        }
+      }
+      // the rod heats from its current and cools to the air (radiation off the coating, stated emissivity 0.9, and air)
+      if (st.I > 0) { const P = st.I * st.I * resist(), Ar = Math.PI * R.D * st.L * 1e-6, loss = Ar * (.9 * 5.67e-8 * (Math.pow(st.Trod, 4) - Math.pow(293, 4)) + 15 * (st.Trod - 293));
+        const C = Mc() * mat.cOf(Math.min(st.Trod, 1700)) + Mcoat() * 1000; st.Trod += (P - loss) * h / Math.max(1e-4, C) }
+      if (st.L < 5) { st.state = 'out'; st.I = 0 }
+    }
+    if (Eh > 0) S.heat({ x: hx / Eh, y: hy / Eh, Q: Eh / dt, r: hr / Eh }, dt);
+    S.step(dt, null);
+    return st;
+  };
+  return st;
+}
+
+const API = { create, material, rod, RODS, STEEL, DETAIL, SIG };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.WELDPHYS = API;
 })();

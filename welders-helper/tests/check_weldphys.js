@@ -6,6 +6,8 @@
 //              in half-width and trailing length within 15%, at two detail levels
 //   energy     a still arc on a bevelled joint, real steel with latent heat and losses: the heat in the window changes by exactly
 //              what the arc put in, minus what left by the edges, the air and radiation (within 0.5%)
+//   rod        burn-off against the makers' figures, volts against working volts, mass, spatter, the crackle at a tight arc, going out
+//              when pulled long, sticking when jammed in
 //   pool       a moving root: the hottest steel and the iron boiled off, against real stick pools and fume
 //   time       ms per step of the real joint at each detail level (PC first; noted, not failed)
 'use strict';
@@ -62,6 +64,37 @@ if (run('pool')) {
   for (let s = 0; s < 240; s++) { y += 2.5 * dt; S.step(dt, { x: 0, y, Q: 1500, r: 1.6 }); if (s === 119) f0 = S.fume }
   let Tm = 0; for (let i = 0; i < S.T.length; i++) Tm = Math.max(Tm, S.T[i]); const mg = (S.fume - f0) * 1e6 / 2;
   ok(Tm > 2300 && Tm < 2800 && mg > 1 && mg < 10, `pool: a moving root's hottest steel ${Tm.toFixed(0)} K (real stick pools about 2,300 to 2,800), iron boiled off ${mg.toFixed(1)} mg a second (a few)`);
+}
+
+// ---- step 2: the rod and the arc
+// a hand that keeps the tip a set height above a flat plate, feeding the rod as it burns, tilted back 15 degrees along travel
+function runRod(type, amps, La, v, secs, o) {
+  o = o || {}; const S = W.create({ detail: 'low', joint: 'plate', t: 8, T0: 293 }), R = W.rod(S, type, { amps, dig: o.dig == null ? .3 : o.dig }, { seed: o.seed || 3, spread: 4 });
+  const th = 15 * Math.PI / 180, d = [0, Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, Vs = 0, n = 0, out = -1, stuck = -1;
+  while (t < secs && R.L > 30) { y += v * dt; t += dt; const hgt = t < .1 ? -.05 : typeof La === 'function' ? La(t) : La, tip = [0, y, 8 + hgt / Math.cos(th) * Math.cos(th)];
+    R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d });
+    if (R.state === 'arc') { Vs += R.V; n++ } if (out < 0 && t > .5 && R.state === 'out') out = t; if (stuck < 0 && R.state === 'stuck') stuck = t }
+  return { R, t, mmps: (R.spec.len - R.spec.grip - R.L) / Math.max(1e-6, R.arcOn), V: Vs / Math.max(1, n), out, stuck, shorts: R.shorts / Math.max(1e-6, R.arcOn) };
+}
+if (run('rod')) {
+  // burn-off against the makers' deposition figures (ESAB, research/weld_physics.md): consumed = deposit / efficiency, per mm of rod
+  for (const [type, amps, want] of [['6010-1/8', 100, 4.4], ['6010-1/8', 130, 5.5], ['7018-1/8', 120, 5.4]]) {
+    const r = runRod(type, amps, type[0] === '6' ? 3 : 1.6, 4, 400); const err = Math.abs(r.mmps - want) / want;
+    ok(err < .15, `rod burn-off: ${type} at ${amps} A burns ${r.mmps.toFixed(2)} mm of rod a second (from ESAB's figures ${want}), a whole rod in ${r.R.arcOn.toFixed(0)} s; the rod ends at ${(r.R.Trod - 273).toFixed(0)} C`);
+    const mass = Math.abs(r.R.melted - r.R.deposited - r.R.spatM - r.R.dropV * 7.8e-6) / r.R.melted;
+    ok(mass < 1e-9 && r.R.spatM / r.R.melted > .04 && r.R.spatM / r.R.melted < .2, `rod mass: melted = landed + spatter + the drop on the tip (off by ${mass.toExponential(1)}); spatter ${(100 * r.R.spatM / r.R.melted).toFixed(1)}% (a stick rod's about 11%)`);
+    if (type === '6010-1/8' && amps === 100) ok(r.V > 28 && r.V < 32, `rod volts: 6010 at a 3 mm arc runs ${r.V.toFixed(1)} V (working volts 28 to 32)`);
+    if (type === '7018-1/8') ok(r.V > 25 && r.V < 28, `rod volts: 7018 at a 1.6 mm arc runs ${r.V.toFixed(1)} V (working volts 25 to 28)`);
+  }
+  // the crackle: a tight 6010 arc shorts often, a 3 mm one hardly at all
+  const tight = runRod('6010-1/8', 100, 1.2, 4, 15), open = runRod('6010-1/8', 100, 3, 4, 15);
+  ok(tight.shorts > 5 && open.shorts < 2, `rod crackle: 6010 shorts ${tight.shorts.toFixed(1)} times a second at a 1.2 mm arc, ${open.shorts.toFixed(1)} at 3 mm`);
+  // pulling it long puts it out, somewhere past two or three rod widths
+  const pull = runRod('6010-1/8', 100, t => 2 + 3 * t, 4, 6);
+  ok(pull.out > 0 && 2 + 3 * pull.out > 6 && 2 + 3 * pull.out < 14, `rod pulled long: the arc goes out at ${(2 + 3 * pull.out).toFixed(1)} mm`);
+  // jam the tip in and hold: it sticks; more dig holds it off longer
+  const jam0 = runRod('6010-1/8', 90, t => t < .6 ? 2 : -.8, 0, 4, { dig: 0 }), jam1 = runRod('6010-1/8', 90, t => t < .6 ? 2 : -.8, 0, 4, { dig: 1 });
+  ok(jam0.stuck > .6 && jam0.stuck < 1.5 && (jam1.stuck < 0 || jam1.stuck > jam0.stuck), `rod jammed in: sticks ${(jam0.stuck - .6).toFixed(2)} s after it's pushed in with no dig, ${jam1.stuck < 0 ? 'never' : (jam1.stuck - .6).toFixed(2) + ' s'} with full dig`);
 }
 
 if (run('time')) {
