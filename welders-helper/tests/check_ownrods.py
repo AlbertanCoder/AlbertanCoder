@@ -52,6 +52,7 @@ with sync_playwright() as p:
         if ph() == "weld": break
         tk()
     ok(ev("MYROD.demoing()") and ph() == "weld", "Griff runs the first bit")
+    pt = ev("document.getElementById('rdP')?document.getElementById('rdP').textContent:''"); ok("·" not in pt, f"on a phone the pad shows no key letters ({pt[:60]})")
     if RUSH: tk(15); T("touchStart", 195, 500); tk(); up(); ok(not ev("MYROD.demoing()") and ev("WELD.G.u") < .05, "one tap skips him")
     else:
         for _ in range(260):

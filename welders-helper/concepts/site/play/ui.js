@@ -97,7 +97,7 @@ body.injob #say#say{max-width:min(760px,84vw)!important}
 #uiTitle.home .uiB:hover{color:#ffb347}
 #uiTitle.home .uiShift,#uiTitle.home .uiTGw{order:4;margin:clamp(8px,2vh,16px) 0 0}
 #uiTitle.home .uiTG{width:clamp(60px,9vh,86px)}
-@media (max-width:600px){#uiTitle.home .uiCard{flex-direction:column;align-items:flex-start;gap:4px;padding-bottom:max(14px,env(safe-area-inset-bottom))}#uiTitle.home .uiCard::after{display:none}#uiTitle.home .uiLogo{font-size:clamp(46px,14vw,64px)}#uiTitle.home .uiB{padding:7px 0 5px;font-size:20px}#uiTitle.home .uiB.main{font-size:23px}#uiTitle.home .uiShift,#uiTitle.home .uiTGw{margin-top:6px}}
+@media (max-width:600px){#uiTitle.home .uiCard{flex-direction:column;align-items:flex-start;gap:4px;padding-bottom:max(14px,env(safe-area-inset-bottom))}#uiTitle.home .uiCard::after{display:none}#uiTitle.home .uiLogo{font-size:clamp(46px,14vw,64px)}#uiTitle.home .uiB{padding:7px 0 5px;font-size:20px}#uiTitle.home .uiB.main{font-size:23px}#uiTitle.home .uiShift,#uiTitle.home .uiTGw{margin-top:6px}#uiTitle.home .uiTGw{align-self:flex-end;margin-top:-50px}#uiTitle.home .uiTG{width:64px}}/* the crew badge sits beside the role switch, not off the bottom of the screen */
 @font-face{font-family:"Soapstone";src:url(parts/fonts/Caveat-600.woff2) format("woff2");font-display:swap}
 /* look B part 3: the job's written in soapstone, the way a welder marks his pipe: no card, no box */
 #uiJob#uiJob{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:2px 4px!important}
