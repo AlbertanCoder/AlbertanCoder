@@ -47,6 +47,7 @@ with sync_playwright() as p:
     g.evaluate("RODPAD.set(70,0)"); ok(ang() <= 55, "the angle stays in the pad's range")
     # striking (PLAN, Striking): with a mouse the tip's right at the pointer; touch and sit still and it sticks, scratch it and it lights
     g.evaluate("RODPAD.set(14,0)"); ok(g.evaluate("RUNROD.GAP") == 0, "with a mouse there's no thumb gap: the rod tip is at the pointer")
+    c = g.evaluate("RUNROD.card()") or ""; ok("scratch" in c and "humb" not in c, f"with a mouse the words say press and scratch, not thumb ({c})")
     say = lambda: g.locator("#say").inner_text(); t = g.evaluate("(()=>{const p=RUNROD.thumbAt(WELD.G.u);return[p.x,p.y]})()"); g.mouse.move(*t); g.mouse.down(); g.evaluate("tick(.05,12,false)&&0")
     ok(not g.evaluate("WELD.arcOn()") and "SCRATCH" in say().upper(), "touched down and still: no arc yet, and Griff says " + say())
     g.evaluate("tick(.05,20,false)&&0"); ok(g.evaluate("!!RUNROD.RR.sst") and g.evaluate("RUNROD.RR.sticks") == 1 and not g.evaluate("WELD.arcOn()"), "sat still too long (Apprentice 1.4 s): it sticks, " + say())
