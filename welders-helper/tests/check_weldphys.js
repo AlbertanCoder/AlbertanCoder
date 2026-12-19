@@ -31,6 +31,9 @@ function iso(f, level) {
   return { w, back };
 }
 
+// the hottest steel in real metal (columns at least 0.05 mm thick; empty and trace columns hold no metal)
+const hottest = S => { let m = 0; for (let c = 0; c < S.nx * S.ny; c++) { if (S.zt[c] - S.zb[c] < .05) continue; for (let k = 0; k < S.nz; k++) m = Math.max(m, S.T[c * S.nz + k]) } return m };
+
 if (run('rosenthal')) {
   const k = 30, cp = 650, rho = 7.8e-6, t = 6.35, Q = 1500, v = 4, T0 = 293;
   const props = Object.assign({}, W.STEEL, { T: [200, 4200], cp: [cp, cp], k: [k, k], L: 0, Ts: 9000, Tl: 9001, kLiq: 1 });
@@ -53,17 +56,17 @@ if (run('energy')) {
   const E0 = S.energy(); S.Q = 0; S.lost = 0; S.inEdge = 0; S.evapE = 0; S.fume = 0; const dt = 1 / 60;
   for (let s = 0; s < 120; s++) S.step(dt, { x: 0, y: 0, Q: 1700, r: 1.2 });   // a still arc for 2 s (the window doesn't move)
   const E1 = S.energy(), want = S.Q + S.inEdge - S.lost - S.evapE, err = Math.abs((E1 - E0) - want) / S.Q;
-  let Tm = 0; for (let i = 0; i < S.T.length; i++) Tm = Math.max(Tm, S.T[i]);
+  const Tm = hottest(S);
   ok(err < .005, `energy: heat in the window changed ${(E1 - E0).toFixed(1)} J; arc ${S.Q.toFixed(1)} J + edges ${S.inEdge.toFixed(1)} J - air and radiation ${S.lost.toFixed(1)} J - iron boiled off ${S.evapE.toFixed(1)} J (${(S.fume * 1e6).toFixed(1)} mg of fume) = ${want.toFixed(1)} J (off by ${(err * 100).toFixed(3)}%); hottest ${(Tm - 273).toFixed(0)} C`);
 }
 
 if (run('pool')) {
-  // a root at 1500 W into the joint, 2.5 mm/s: the pool's surface must peak where real stick pools do (about 2,300 to 2,800 K, held there by
+  // a run on 6.35 mm plate at 1500 W, 2.5 mm/s (no rod: a run with no filler on an open root starves and isn't a real pass): the pool's surface must peak where real stick pools do (about 2,300 to 2,800 K, held there by
   // iron boiling off), and the iron boiled off must be a few mg a second (the iron share of a stick rod's measured fume)
-  const S = W.create({ detail: arg('detail') || 'medium', joint: 'vee', T0: 393 }); let y = 0, f0 = 0; const dt = 1 / 60;
+  const S = W.create({ detail: arg('detail') || 'medium', joint: 'plate', t: 6.35, T0: 393 }); let y = 0, f0 = 0; const dt = 1 / 60;
   for (let s = 0; s < 240; s++) { y += 2.5 * dt; S.step(dt, { x: 0, y, Q: 1500, r: 1.6 }); if (s === 119) f0 = S.fume }
-  let Tm = 0; for (let i = 0; i < S.T.length; i++) Tm = Math.max(Tm, S.T[i]); const mg = (S.fume - f0) * 1e6 / 2;
-  ok(Tm > 2300 && Tm < 2800 && mg > 1 && mg < 10, `pool: a moving root's hottest steel ${Tm.toFixed(0)} K (real stick pools about 2,300 to 2,800), iron boiled off ${mg.toFixed(1)} mg a second (a few)`);
+  const Tm = hottest(S); const mg = (S.fume - f0) * 1e6 / 2;
+  ok(Tm > 2300 && Tm < 2800 && mg > .1 && mg < 10, `pool: a moving arc's hottest steel ${Tm.toFixed(0)} K (real stick pools about 2,300 to 2,800), iron boiled off by the pool ${mg.toFixed(1)} mg a second (0.1 to 10: most of a stick rod's fume comes off the tip and the droplets, step 7)`);
 }
 
 // ---- step 2: the rod and the arc
@@ -95,6 +98,47 @@ if (run('rod')) {
   // jam the tip in and hold: it sticks; more dig holds it off longer
   const jam0 = runRod('6010-1/8', 90, t => t < .6 ? 2 : -.8, 0, 4, { dig: 0 }), jam1 = runRod('6010-1/8', 90, t => t < .6 ? 2 : -.8, 0, 4, { dig: 1 });
   ok(jam0.stuck > .6 && jam0.stuck < 1.5 && (jam1.stuck < 0 || jam1.stuck > jam0.stuck), `rod jammed in: sticks ${(jam0.stuck - .6).toFixed(2)} s after it's pushed in with no dig, ${jam1.stuck < 0 ? 'never' : (jam1.stuck - .6).toFixed(2) + ' s'} with full dig`);
+}
+
+// ---- steps 3 and 4: the liquid and the root's underside. A welder's hand: strikes on the bevel, then keeps the arc at its length by feel
+// (closer when it's long, back off on a short), dragging at 15 degrees, at a steady travel. g: gravity in the joint's frame (top of the pipe [0,0,-1]).
+function runRoot(o) {
+  o = Object.assign({ detail: 'low', amps: 90, v: 2.5, arc: 1.6, secs: 8, g: [0, 0, -1], rod: '6010-1/8', seed: 5, gap: 2.0 }, o);
+  const S = W.create({ detail: o.detail, joint: 'vee', T0: 293, gap: o.gap, land: 1.6 }), R = W.rod(S, o.rod, { amps: o.amps, dig: .3 }, { seed: o.seed });
+  const V0 = S.volume(), th = 15 * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, tz = o.arc, ms = 0, n = 0, arcF = 0;
+  while (t < o.secs) { y += o.v * dt; t += dt;
+    if (t >= .1) { if (R.state === 'arc') tz += .25 * (o.arc - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
+    const tip = t < .1 ? [1.2, y, 1.5] : [0, y, tz]; const t0 = process.hrtime.bigint();
+    R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: o.g }); ms += Number(process.hrtime.bigint() - t0) / 1e6; n++; if (R.state === 'arc') arcF++ }
+  // the finished root 6 to 9 mm behind the arc (frozen): its top and underside at the centre, fusion into each land, metal on unmelted steel
+  const row = yy => (Math.floor((yy - S.Y0) / S.dy)), res = { S, R, ms: ms / n, arcOn: arcF / n, top: 0, under: 0, fusedL: 0, fusedR: 0, lof: 0, holes: 0, rows: 0 };
+  for (let yy = y - 9; yy <= y - 6; yy += S.dy) { const j = row(yy); if (j < 0) continue; res.rows++;
+    let cmin = 0, best = 1e9; for (let i = 0; i < S.nx; i++) if (Math.abs(S.xc[i]) < best) { best = Math.abs(S.xc[i]); cmin = i }
+    const c = j * S.nx + cmin; res.top += S.zt[c]; res.under += S.zb[c]; if (S.zt[c] - S.zb[c] < .05) res.holes++;
+    for (let i = 0; i < S.nx; i++) { const x = S.xc[i], cc = j * S.nx + i; if (Math.abs(x) < o.gap / 2 + .05 || Math.abs(x) > 3.5) continue;
+      if (S.mlow[cc] < S.base[cc] - .05) { if (x < 0) res.fusedL++; else res.fusedR++ } else if (S.zt[cc] > S.base[cc] + .05) res.lof++ } }
+  res.top /= res.rows; res.under /= res.rows;
+  // the pool now: liquid top cells
+  let px0 = 1e9, px1 = -1e9, py0 = 1e9, py1 = -1e9;
+  for (let j = 0; j < S.ny; j++) for (let i = 0; i < S.nx; i++) { const c = j * S.nx + i; if (S.zt[c] - S.zb[c] < .05 || S.T[c * S.nz + S.nz - 1] < 1773) continue; px0 = Math.min(px0, S.xc[i]); px1 = Math.max(px1, S.xc[i]); const yy = S.yOfRow(j) - y; py0 = Math.min(py0, yy); py1 = Math.max(py1, yy) }
+  res.poolW = px1 - px0; res.poolL = py1 - py0;
+  res.massErr = Math.abs(S.volume() + S.outV + S.dripV - (V0 + S.inV + R.deposited / 7.8e-6)) / (R.deposited / 7.8e-6);
+  return res;
+}
+if (run('liquid')) {
+  const good = runRoot({});
+  ok(good.massErr < 1e-6, `liquid mass: metal in the window + left behind + dripped = what was there + what came in + what the rod landed (off by ${good.massErr.toExponential(1)})`);
+  ok(good.arcOn > .9 && good.poolW > 3 && good.poolW < 7.5 && good.poolL > 3 && good.poolL < 12,
+    `root at 90 A, 2.5 mm/s, 1.6 mm arc: arc on ${(good.arcOn * 100).toFixed(0)}% of the time, pool ${good.poolW.toFixed(1)} mm wide and ${good.poolL.toFixed(1)} long (a root pool's about the rod's size to twice it); ${good.ms.toFixed(1)} ms a frame at Low`);
+  ok(good.top > 2 && good.top < 4.5 && good.under < -.05 && good.under > -1.6 && good.holes === 0 && good.fusedL > 0 && good.fusedR > 0 && good.S.dripV === 0,
+    `root, finished: top ${good.top.toFixed(2)} mm, inside bead ${(-good.under).toFixed(2)} mm (0.05 to 1.6), fused into both lands (${good.fusedL} and ${good.fusedR} columns), ${good.holes} holes, ${good.S.dripV.toFixed(1)} mm3 dripped through`);
+  const hot = runRoot({ amps: 125, v: 1.2 });
+  ok(hot.S.dripV > 0 || hot.holes > 0 || hot.under < good.under - .3, `root too hot (125 A, 1.2 mm/s): ${hot.S.dripV.toFixed(1)} mm3 dripped through, ${hot.holes} holes, inside bead ${(-hot.under).toFixed(2)} mm (against ${(-good.under).toFixed(2)})`);
+  const cold = runRoot({ amps: 70, v: 5 });
+  ok(cold.fusedL + cold.fusedR < good.fusedL + good.fusedR || cold.lof > good.lof || cold.under > -.05,
+    `root too cold and fast (70 A, 5 mm/s): fused columns ${cold.fusedL + cold.fusedR} (against ${good.fusedL + good.fusedR}), metal on unmelted steel ${cold.lof} (against ${good.lof}), inside bead ${(-cold.under).toFixed(2)} mm`);
+  const over = runRoot({ g: [0, 0, 1] });
+  ok(over.under > good.under + .05, `root overhead (6 o'clock): inside bead ${(-over.under).toFixed(2)} mm against ${(-good.under).toFixed(2)} on top (gravity pulls it back out: suck-back)`);
 }
 
 if (run('time')) {
