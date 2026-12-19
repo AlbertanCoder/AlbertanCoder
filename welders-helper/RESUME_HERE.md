@@ -1,6 +1,6 @@
 # Welder's Helper: pick up here
 
-**BOOKMARK (update after every step):** ROADMAP Chapter 0, step 2 (the bottom of the pipe). Both bottom jobs are PARKED, waiting on Shad: the kneeling view (6.5) and Griff's ducked body (6.5, off by default, `?duck=1` turns it on). Step 2 is done apart from the two parked jobs. Next action: step 3, spoken heat calls: build `play/listen.js` (the phone test page's word listener) feeding `play/voice.js` into runrod.js's `CALL` queue. Also open: check_pose's grip misses at the 3 cm edge from 3 to 4 o'clock squatting (549 on the committed code, see step 2). Last game-code commit: see `git log`.
+**BOOKMARK (update after every step):** ROADMAP Chapter 0, step 4 (the rod pail). Step 3, spoken heat calls, is DONE and judged 8 (`play/listen.js`, check `tests/check_voice.py`, notes under step 3 in ROADMAP). Step 2's two bottom jobs are still PARKED, waiting on Shad: the kneeling view (6.5) and Griff's ducked body (6.5, off by default, `?duck=1`). Next action: step 4: a rod pail on the snow by the joint with the rods butt up, carried by its handle when the helper changes sides, replacing the CAN in `play/weld.js` (`kit()`, `placeCan`) and the `rodcan` tube in `parts/hoarding.js`. Also open: check_pose's grip misses at the 3 cm edge from 3 to 4 o'clock squatting (549 on the committed code, see step 2). Last game-code commit: see `git log`.
 
 ## START HERE: the 18 Dec night handoff (newest; read this before anything else)
 

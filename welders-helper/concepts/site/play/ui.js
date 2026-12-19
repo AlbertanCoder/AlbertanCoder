@@ -12,7 +12,7 @@ const SET=Object.assign({sound:true,look:1,third:false,fps:false},(()=>{try{retu
 const GAPS={'1/16':1.6,'3/32':2.4};// the root gap you set it to, in mm (no 1/8: Shad, 12 Dec, nobody welds a gap like that; a saved 1/8 reads as 1/16)
 PLAY.level=()=>{const q=new URLSearchParams(location.search).get('level');return q==='journeyman'||q==='apprentice'?q:SET.level==='journeyman'?'journeyman':'apprentice'};/* Settings > Welding; ?level= for tests */
 PLAY.gapMM=()=>GAPS[SET.gap]||1.6;PLAY.gapName=()=>(GAPS[SET.gap]?SET.gap:'1/16')+'"';
-PLAY.lessons=()=>SET.lessons!==false;PLAY.shade=()=>[9,10,11,12].includes(+SET.shade)?+SET.shade:10;/* Settings > Lens shade *//* Settings > Lessons */
+PLAY.voice=()=>SET.voice===true?true:SET.voice===false?false:null;PLAY.setVoice=v=>{SET.voice=!!v;save()};/* Settings > Call amps out loud (play/listen.js): null until the card before your first weld asks */PLAY.lessons=()=>SET.lessons!==false;PLAY.shade=()=>[9,10,11,12].includes(+SET.shade)?+SET.shade:10;/* Settings > Lens shade *//* Settings > Lessons */
 function save(){try{localStorage.setItem('wh-settings',JSON.stringify(SET))}catch(e){}}
 function apply(){PLAY.lookMul=SET.look;document.body.classList.toggle('comic',!!(window.LOOK&&LOOK.n));if(window.SITE_SOUND&&SITE_SOUND.setVol)SITE_SOUND.setVol(SET.sound?1:0);
  const S=PLAY.state;if(S&&S.fp===SET.third&&PLAY.flipCam)PLAY.flipCam();document.body.classList.toggle('showfps',SET.fps)}
@@ -236,6 +236,9 @@ function settings(box,done){const rows=div('','uiPanel');
   for(const k of[9,10,11,12]){const b=document.createElement('button');b.className='uiTog';b.textContent=k;b.dataset.k=k;bs.push(b);w.appendChild(b);
    b.addEventListener('click',e=>{e.stopPropagation();SET.shade=k;save();paint()})}
   paint();r.appendChild(w);rows.appendChild(r)}
+ {// calling your amps out loud (PLAN answers 55 and 56, play/listen.js): turning it on asks for the mic right away (this tap is the browser's permission moment)
+  const r=div('<span>Call amps out loud<br><small style="font-weight:500;color:#9aa3ad">Say up, down, down two while you weld. Listens only while the arc is on; nothing leaves this device.</small></span>','uiRow'),b=document.createElement('button');b.className='uiTog';b.id='uiVoice';const paint=()=>{b.classList.toggle('on',PLAY.voice()===true);b.textContent=PLAY.voice()===true?'On':'Off'};
+  b.addEventListener('click',e=>{e.stopPropagation();const v=PLAY.voice()!==true;PLAY.setVoice(v);if(v&&window.LISTEN)LISTEN.ask();paint()});paint();r.appendChild(b);rows.appendChild(r)}
  {// lessons (Shad 15 Dec: "we can even have that turn on and off"): one quick line after each pass on why it went the way it did (play/lessons.js)
   const r=div('<span>Lessons<br><small style="font-weight:500;color:#9aa3ad">One quick line after each pass: why it went right or wrong.</small></span>','uiRow'),b=document.createElement('button');b.className='uiTog';b.id='uiLes';const paint=()=>{b.classList.toggle('on',PLAY.lessons());b.textContent=PLAY.lessons()?'On':'Off'};
   b.addEventListener('click',e=>{e.stopPropagation();SET.lessons=!PLAY.lessons();save();paint()});paint();r.appendChild(b);rows.appendChild(r)}
