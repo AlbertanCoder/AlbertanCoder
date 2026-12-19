@@ -116,7 +116,7 @@ function spriteTex(soft) {
 // S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
 //    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: null, liqR: .15, emB: -6, liqSm: .3 }, o || {});
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: null, liqR: .15, emB: -6, liqSm: .3, spatter: true, te: 1 / 60, kSt: .03 }, o || {});
   // the liquid is opaque, so what it doesn't emit it reflects (Kirchhoff): its reflectance head on is 1 - its emissivity (about 0.6), and no matte part
   if (o.liqF0 == null) o.liqF0 = 1 - o.emL;
   const glowT = new THREE.DataTexture(new Float32Array(SPEC.tab), SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
@@ -276,6 +276,70 @@ function create(renderer, scene, S, R, o) {
   // The steel is drawn first; then the depth is cleared and the rod, its cup and the drop are drawn, and the arc is tested against them alone
   mesh.renderOrder = 0; rod.renderOrder = 1; cup.renderOrder = 2; drop.renderOrder = 2; rod.onBeforeRender = r => r.clearDepth();
   const arcS = [];
+  // ---- M4, the spatter (Shad's doc: drops thrown off as orange streaks that cool in flight and stick to the bevel as small balls). The engine
+  // flies each drop (S.spk: gravity, the air's drag, cooling by radiation and the air) and sticks it where it lands (S.stuck); this draws them.
+  // A flying drop shows as the streak it leaves while the camera's shutter (or the eye) gathers light, o.te seconds: the path it took over that
+  // time (back along its velocity, with the same gravity and drag), its temperature along it (the tail hotter, by the drop's own cooling rate),
+  // glowing by its emissivity (PK.eps, as the engine cools it). Light is kept: a point on the streak is covered only while the drop passes,
+  // (pi r / 2) / (v te) of the time; a drop narrower than a pixel and a half is widened, its radiance cut to match
+  const PKf = (typeof WELDPHYS !== 'undefined' && WELDPHYS.PK) || { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15 }, SBf = 5.67e-14, G0f = 9810, Ta = 293;
+  const SMAX = 4000, SEG = 4, SV = (SEG + 1) * 2;
+  const spPos = new Float32Array(SMAX * SV * 3), spT = new Float32Array(SMAX * SV), spK = new Float32Array(SMAX * SV), spU = new Float32Array(SMAX * SV), spIdx = [];
+  for (let s = 0; s < SMAX; s++) for (let g = 0; g < SEG; g++) { const a = s * SV + g * 2; spIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
+  for (let v = 0; v < SMAX * SV; v++) spU[v] = v & 1 ? 1 : -1;
+  const spGeo = new THREE.BufferGeometry(); spGeo.setIndex(spIdx);
+  spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spGeo.setAttribute('aT', new THREE.BufferAttribute(spT, 1)); spGeo.setAttribute('aK', new THREE.BufferAttribute(spK, 1)); spGeo.setAttribute('aU', new THREE.BufferAttribute(spU, 1));
+  // added light, depth-tested against the steel (drawn in the opaque list, after the steel and before the rod clears the depth), never hiding anything
+  const spMesh = new THREE.Mesh(spGeo, new THREE.ShaderMaterial({ uniforms: { uGlowT: U.uGlowT, uExpo: U.uExpo, uWB: U.uWB }, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
+    vertexShader: `attribute float aT; attribute float aK; attribute float aU; varying float vT; varying float vK; varying float vU; void main(){ vT = aT; vK = aK; vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    // across the streak a rounded profile whose mean is 1 (1.5 (1 - u^2)), so the light across it is the drop's
+    fragmentShader: glsl.glow + `varying float vT; varying float vK; varying float vU; void main(){ gl_FragColor = vec4(vK * 1.5 * (1. - vU * vU) * glow(vT), 1.); }` }));
+  spMesh.frustumCulled = false; spMesh.renderOrder = .5; scene.add(spMesh);
+  // the stuck ones: small balls sitting on the steel (centre .4 r above it), lit by the arc like the oxidised steel round them (a little shinier:
+  // a drop freezes smooth), glowing by their own temperature. A ball welded on by a patch of radius r / 2 loses its heat into the steel through
+  // that patch's spreading resistance, 1 / (4 k a) (k o.kSt, steel's conductivity near red heat, stated), toward the steel's own temperature under
+  // it: a 0.3 mm ball goes dark within a few hundredths of a second, one on the hot bevel next to the pool stays lit
+  const BMAX = 4000, aTb = new THREE.InstancedBufferAttribute(new Float32Array(BMAX), 1), ballGeo = new THREE.SphereGeometry(1, 12, 8); ballGeo.setAttribute('aT', aTb);
+  const ball = new THREE.InstancedMesh(ballGeo, new THREE.ShaderMaterial({ uniforms: U,
+    vertexShader: `attribute float aT; varying float vT; varying vec3 vP; varying vec3 vN; void main(){ vT = aT; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: glsl.glow + arcLight + `uniform vec3 uEm; varying float vT; varying vec3 vP; varying vec3 vN;
+      void main(){ float em = mix(uEm.y, uEm.x, smoothstep(${S.mat.M.Ts.toFixed(1)}, ${S.mat.M.Tl.toFixed(1)}, vT));
+        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .45, .06) + em * glow(vT), 1.); }` }), BMAX);
+  ball.frustumCulled = false; ball.renderOrder = .5; ball.count = 0; scene.add(ball);
+  const v2 = new THREE.Vector2(), mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), sB = new THREE.Vector3(), pB = new THREE.Vector3();
+  const spatter = cam => {
+    const L = o.spatter ? S.spk || [] : [], n = Math.min(L.length, SMAX), te = o.te, g = S.g || [0, 0, -1], yR = fx.yRef;
+    renderer.getDrawingBufferSize(v2); const mpp = 2 * Math.tan(cam.fov * Math.PI / 360) / v2.y;     // mm a pixel, a millimetre from the camera
+    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+    for (let s = 0; s < n; s++) {
+      const k = L[s], p = k.p, v = k.v, vr = Math.hypot(v[0], v[1], v[2]) || 1e-6, r = k.r;
+      const fd = .5 * PKf.rhoA * PKf.Cd * Math.PI * r * r * vr / k.m, a0 = g[0] * G0f - fd * v[0], a1 = g[1] * G0f - fd * v[1], a2 = g[2] * G0f - fd * v[2];
+      const Re = vr * 2 * r / PKf.nuA, hc = (2 + .6 * Math.sqrt(Re) * .89) * PKf.kA / (2 * r), Tdot = (PKf.eps * SBf * (k.T ** 4 - Ta ** 4) + hc * (k.T - Ta)) * 4 * Math.PI * r * r / (k.m * S.mat.cOf(k.T));
+      const span = Math.min(te, k.t), kt = Math.min(1, Math.PI * r / 2 / Math.max(vr * te, 1e-9));
+      for (let gq = 0; gq <= SEG; gq++) {
+        const sb = span * gq / SEG, ex = p[0] - v[0] * sb + .5 * a0 * sb * sb, ey = p[1] - v[1] * sb + .5 * a1 * sb * sb, ez = p[2] - v[2] * sb + .5 * a2 * sb * sb;
+        const X = ex, Y = ez, Z = -(ey - yR), tx = v[0] - a0 * sb, ty = v[2] - a2 * sb, tz = -(v[1] - a1 * sb);           // where it was, and its heading then (world)
+        const ox = cx - X, oy = cy - Y, oz = cz - Z, D = Math.hypot(ox, oy, oz) || 1;
+        let sx = ty * oz - tz * oy, sy = tz * ox - tx * oz, sz = tx * oy - ty * ox; const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl;
+        const w = Math.max(2 * r, 1.5 * D * mpp), hw = w / 2, kw = 2 * r / w, q = s * SV + gq * 2;
+        spPos[q * 3] = X - sx * hw; spPos[q * 3 + 1] = Y - sy * hw; spPos[q * 3 + 2] = Z - sz * hw; spPos[q * 3 + 3] = X + sx * hw; spPos[q * 3 + 4] = Y + sy * hw; spPos[q * 3 + 5] = Z + sz * hw;
+        spT[q] = spT[q + 1] = Math.min(k.T + Tdot * sb, 3200); spK[q] = spK[q + 1] = PKf.eps * kt * kw }
+    }
+    spGeo.setDrawRange(0, n * SEG * 6);
+    for (const nm of ['position', 'aT', 'aK']) spGeo.attributes[nm].needsUpdate = true;
+    // the stuck balls on the drawn steel (not under new weld metal, not melted back into the pool)
+    const B = o.spatter ? S.stuck || [] : [], nz = S.nz; let nb = 0;
+    for (let s = B.length - 1; s >= 0 && nb < BMAX; s--) {
+      const k = B[s], p = k.p, r = k.r; if (Math.abs(p[0]) > o.xHalf) continue;
+      const c = S.colAt(p[0], p[1]); if (c < 0) continue;
+      const zt = S.zt[c], Tb = S.T[c * nz + nz - 1]; if (zt > p[2] + .5 * r || zt < p[2] - r || Tb >= S.mat.M.Ts) continue;
+      if (k.e == null) { k.e = S.mat.eOf(k.T); k.tu = k.t }
+      if (k.T > Tb + 3) { const m = S.mat.M.rho * 4 / 3 * Math.PI * r ** 3, Rs = 1 / (2 * o.kSt * r);       // 1 / (4 k a), a = r / 2
+        for (let it = 0; k.tu < S.time && it < 200; it++) { const h = Math.min(S.time - k.tu, 1e-3); k.e -= (k.T - Tb) / (Rs * m) * h; k.T = Math.max(S.mat.TOf(k.e), Tb); k.tu += h }
+        k.tu = S.time } else { k.T = Tb; k.e = S.mat.eOf(Tb) }
+      pB.set(p[0], zt + .4 * r, -(p[1] - yR)); sB.setScalar(r); mB.compose(pB, qB, sB); ball.setMatrixAt(nb, mB); aTb.array[nb] = k.T; nb++ }
+    ball.count = nb; ball.instanceMatrix.needsUpdate = true; aTb.needsUpdate = true;
+  };
   // the arc's radiance at this exposure (linear sRGB, display units: 1 is the eye's white), at Iref amps; scaled by the current in update
   const arcL = () => { const e = expo(); return SPEC.arcT(o.Tcol, o.LB, tau).map((v, k) => v * e * wbNow[k]) };
   const Larc = arcL();
@@ -358,6 +422,7 @@ function create(renderer, scene, S, R, o) {
           bellPos[q] = tw.x + ax.x * f * Lb + e1.x * cx + e2.x * cy; bellPos[q + 1] = tw.y + ax.y * f * Lb + e1.y * cx + e2.y * cy; bellPos[q + 2] = tw.z + ax.z * f * Lb + e1.z * cx + e2.z * cy } }
       bellGeo.attributes.position.needsUpdate = true; bellGeo.computeVertexNormals(); bell.visible = true; bellU.uL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
     } else { bell.visible = false; U.uArcL.value.set(0, 0, 0); U.uFillE.value.set(0, 0, 0); U.uArcS.value = 0 }
+    spatter(cam);
   };
   return fx;
 }

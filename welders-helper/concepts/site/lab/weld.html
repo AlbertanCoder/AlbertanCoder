@@ -11,6 +11,7 @@
        light (real units, play/weldfx.js): shade=10 (the lens's shade number)  tint=true|green|bluegreen  mirror=1 (the arc's column mirrored whole in the liquid; 0 = sixteen glints, the old way)  liqsm=.3 (the liquid's normals smoothed, sigma mm; 0 = the raw grid)  liqf0= (the liquid's reflectance head on; default 1 - its emissivity)  eyed=400 (mm, the welder's eye from the arc: the eye's glare and metering go by its angles; 0 = the camera's)  meter=view|puddle (what the eye adapts to: what it sees round the arc, or the puddle's own glow)  fovea=1 (degrees)  obs=eye|camera (what's behind the lens: it meters the puddle, has a limit, a noise floor and its own glare)
          lw=180 (fix the white, cd/m2 through the lens, in place of the metering)  black=.01 (fix the floor)  tcol=6500 (the arc's colour, K)  bloom=.04 thr=1 rad=.4 (a set glow in place of the observer's glare)  soft=1.5 (lens softness, pixels)  grain=.025
        surface: plasma=0 (the arc's glow over the surface, share of the column's)  lf0=.35 lr=.15 (the liquid's reflectance head on, roughness)  bellr=1 (the arc column's width, times)  emb=-6 (where the oxide's emissivity starts, in melting ranges below the liquid)
+       spatter: spat=1 (0 = don't draw the engine's spatter)  te=.0167 (s, how long the camera or the eye gathers light: a flying drop's streak)
      tests/lab_still.py takes pictures of it. -->
 <div id="hud"></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
@@ -45,7 +46,7 @@ const w = innerWidth, h = innerHeight, renderer = new THREE.WebGLRenderer({ anti
 renderer.setSize(w, h); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(n('fov', 30), w / h, 1, 2000);
 const LW = () => Q.has('lw') || (window.CAMQ && new URLSearchParams(window.CAMQ).has('lw')) ? n2('lw', 180) : 'auto';
-const FX = WELDFX.create(renderer, scene, S, R, { shade: n('shade', 10), lw: Q.has('lw') ? n('lw', 180) : 'auto', obs: q('obs', 'eye'), tint: q('tint', 'true'), meter: q('meter', 'view'), liqSm: n('liqsm', .3), mirror: n('mirror', 1), liqF0: Q.has('liqf0') ? n('liqf0', .6) : null, Tcol: n('tcol', 6500), fume: n('fume', .02) });
+const FX = WELDFX.create(renderer, scene, S, R, { shade: n('shade', 10), lw: Q.has('lw') ? n('lw', 180) : 'auto', obs: q('obs', 'eye'), tint: q('tint', 'true'), meter: q('meter', 'view'), liqSm: n('liqsm', .3), mirror: n('mirror', 1), liqF0: Q.has('liqf0') ? n('liqf0', .6) : null, Tcol: n('tcol', 6500), fume: n('fume', .02), spatter: n('spat', 1) > 0, te: n('te', 1 / 60) });
 const C = WELDFX.composer(renderer, scene, cam, w, h, { exposure: n('exp', 1), bloom: n('bloom', .04), threshold: n('thr', 1), radius: n('rad', .4), fov: Q.has('bloom') ? 0 : n('fov', 30), obs: q('obs', 'eye') });
 // a picture tool can change the view's settings without a new run: window.CAMQ = 'el=40&exp=.5' (address settings) over the page's own
 const Q2 = () => window.CAMQ ? new URLSearchParams(window.CAMQ) : null, n2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? +z.get(k) : n(k, dd) }, q2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? z.get(k) : q(k, dd) };
