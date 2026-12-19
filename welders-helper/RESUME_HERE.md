@@ -1,20 +1,19 @@
 # Welder's Helper: pick up here
 
 **Next up (the top 3, in plan order; keep this true):**
-1. The bottom of the pipe, try 3 (tries so far: 6, then 4; park after 4 tries under 8):
-   - fix the broken hood-up view at the bottom between rods: a black screen with a garbled strip of texture along the bottom (`concepts/site/out/stills/after_bottom_touch.jpg`, third frame, about 5:45, phone upright, `--touch`);
-   - then the amps remote on a phone held sideways, still under the rod in 424 of 1148 looks (check_feel now fails on it; upright and Safari are clear);
-   - then your glove and stinger in view, and the rod's angle at every clock.
+1. The bottom of the pipe, try 4, the last before parking (tries so far: 6, 4, 5): through the hood at the bottom, make the puddle, keyhole and joint big and bright, with the pipe lit round the arc like the real lens frames, worst on a phone held sideways, where the arc is a speck (the judge on try 3). If it's still under 8, park it and send it to Shad.
+   Done in try 3 (7c1a76c): the view between rods (the hood's glass lifting, then the far spruces made soft and the lens framing kept), and the remote on a sideways phone (top left, off the rod).
+   Known: check_ownrods fails on the committed code too (cold at 4 o'clock, or no finish): the scripted welder calls down 10 amps right at 4 o'clock, where the kneeling view starts. Look at it after this job.
 2. Calling your amps out loud: the iPhone sound unlock, the "use the https address" message, the mic badge, check_voice over https on a phone-size screen; then Shad's own iPhone try.
 3. A real welding arc and molten puddle on all four passes: study real footage and the physics, a sandbox page, then rebuild the engine if needed (ROADMAP Chapter 1, job 3).
 After those: real grinders and discs (job 4), then the slag (job 5), then Shad's four picks.
-Also in the plan, waiting on Shad's own word in this chat: the Dirt Yard session relayed "all three desktop launchers open PowerShell 7 in Windows Terminal, no Command Prompt look". This means a .lnk shortcut and a .ps1 instead of the .bat, and `tools/one_window.py` handoff, tidy and reap changed to match. Helpers to copy: `C:\Users\SHADHUNTER\dirt-sandbox\web_walls\dev\launchers.ps1` and `check_launchers.ps1`.
+The desktop launcher is now a shortcut like the other two projects (Windows Terminal, PowerShell 7, `tools/pickup.ps1`, prompt in `tools/pickup_prompt.txt`), done by the Dirt Sandbox / Home Network session in 9dc77af on Shad's words to it ("Make them all the same shortcuts please and thank you"). `python -I tools/one_window.py handoff` opens the shortcut now; its first real use is still untested here.
 
 **Weekly usage:** a wind-down at about 08:15 on 19 Dec (on the warning) was too early, and Shad had work resume. Wind down only at about 90% real weekly usage, or when told to.
 
 **Pushed to GitHub at milestones (Shad, 19 Dec):** the private backup has every commit up to this wind-down. The public `origin` (AlbertanCoder/AlbertanCoder) is NOT pushed: Shad's answer on where to push is pending, asked twice on 19 Dec. The game site (the public repo AlbertanCoder/welders-helper) got only the review page: b248346 (try 1) and bc207e3 (try 2). Each milestone push goes here: what, and its commit hash.
 
-**BOOKMARK (update after every step):** ROADMAP Chapter 1, job 1, the bottom of the pipe: try 2 done (3758e43, judged 4: the remote's off the rod on an upright phone, but a frame between rods caught the hood-up view at the bottom broken). Next action: Next up 1 above. Review page: https://albertancoder.github.io/welders-helper/review/. Plan file: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
+**BOOKMARK (update after every step):** ROADMAP Chapter 1, job 1, the bottom of the pipe: try 3 done (7c1a76c, judged 5); try 4 next, the last before parking (Next up 1). Review page: https://albertancoder.github.io/welders-helper/review/. Plan file: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
 
 ## START HERE: new rules, 19 Dec morning (Shad woke to about ten pictures popped open and about ten terminal windows, most idle)
 
@@ -374,3 +373,7 @@ New page `play/index.html` = site-concept looks + the live game's rules (free-ro
 - 2026-12-19 06:57: Welder's Helper: cooled down after 6 min, carrying on with python -I check_feel.py (6.2 GB memory free, CPU 18%, 67 C)
 - 2026-12-19 07:47: Welder's Helper: paused 3 min before python -I check_feel.py: hot (5.9 GB memory free, CPU 22%, 86 C)
 - 2026-12-19 07:50: Welder's Helper: cooled down after 3 min, carrying on with python -I check_feel.py (6.0 GB memory free, CPU 12%, 56 C)
+- 2026-12-19 08:23: Welder's Helper: paused 3 min before python -I still.py: hot (6.0 GB memory free, CPU 22%, 83 C)
+- 2026-12-19 08:26: Welder's Helper: cooled down after 3 min, carrying on with python -I still.py (5.3 GB memory free, CPU 18%, 66 C)
+- 2026-12-19 08:28: Welder's Helper: paused 3 min before python -I still.py: hot (5.4 GB memory free, CPU 16%, 83 C)
+- 2026-12-19 08:31: Welder's Helper: cooled down after 3 min, carrying on with python -I still.py (5.6 GB memory free, CPU 7%, 53 C)
