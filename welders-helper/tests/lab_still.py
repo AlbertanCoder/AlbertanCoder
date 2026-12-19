@@ -1,6 +1,6 @@
 # Pictures of the welding engine's sandbox (concepts/site/lab/weld.html), through the lens. Local only.
 #   python -I tests/lab_still.py <name> [--q=<address settings, e.g. amps=90&secs=6&detail=medium>] [--vp=960x540] [--clip=<seconds>]
-#     [--views="el=40&az=20|el=60&az=-30" (several cameras from the one run, tiled)]
+#     [--views="el=40&az=20|el=60&az=-30" (several cameras from the one run, tiled)] [--labels="first|second" (written on each view)]
 # Output: concepts/site/out/lab/<name>.jpg (with --clip: <name>.mp4, the sim run live from secs= for that long at 30 fps). Uses the graphics card.
 # Heavy: run it through the shared lock (C:/Users/SHADHUNTER/claude-heavy.py run ...).
 import sys, pathlib, threading, functools, http.server, socketserver, time, subprocess, io
@@ -21,13 +21,20 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"]); ctx = b.new_context(viewport={"width": VP[0], "height": VP[1]}, device_scale_factor=1)
     cdn_cache.use(ctx); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text[:300]) if m.type in ("error", "warning") else None)
     pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/lab/weld.html?{QS}"); pg.wait_for_function("window.LAB_READY===1", timeout=600000)
-    info = pg.evaluate("({V:LAB.R.V,I:LAB.R.I,La:LAB.R.La,state:LAB.R.state,sim:LAB.simMs})")
+    info = pg.evaluate("({V:LAB.R.V,I:LAB.R.I,La:LAB.R.La,state:LAB.R.state,sim:LAB.simMs,puddleCd:LAB.FX.La,white:LAB.FX.lw(),black:LAB.C.fin.uniforms.uBlack.value,glare:LAB.C.glare&&{w:LAB.C.glare.w,sig:LAB.C.glare.sig,total:LAB.C.glare.total,err:LAB.C.glare.err}})")
     VIEWS = arg("views", None)          # several cameras from one run: --views="el=40&az=20|el=60&az=-30" (address settings each), tiled 2 across
     if VIEWS and not CLIP:
         tl = []
         for v in VIEWS.split("|"):
             pg.evaluate(f"window.CAMQ={v!r};LAB.frame()"); tl.append(Image.open(io.BytesIO(pg.screenshot(type="png"))).convert("RGB"))
         cols = 2 if len(tl) > 1 else 1; rows = (len(tl) + cols - 1) // cols; sheet = Image.new("RGB", (VP[0] * cols, VP[1] * rows))
+        LB = arg("labels", None); LB = LB.split("|") if LB else []          # --labels="Shade 9|Shade 10" written on each view
+        if LB:
+            from PIL import ImageDraw, ImageFont
+            try: fnt = ImageFont.truetype("arial.ttf", 26)
+            except Exception: fnt = ImageFont.load_default()
+            for k, im in enumerate(tl):
+                if k < len(LB): ImageDraw.Draw(im).text((14, 10), LB[k], fill=(235, 235, 235), font=fnt)
         for k, im in enumerate(tl): sheet.paste(im, ((k % cols) * VP[0], (k // cols) * VP[1]))
         sheet.save(OUT / f"{NAME}.jpg", quality=90); print(f"saved {OUT / (NAME + '.jpg')} ({len(tl)} views)  {info}  errors: {errs[:3]}")
     elif not CLIP:

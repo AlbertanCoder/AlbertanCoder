@@ -1,0 +1,70 @@
+// The lens and the eye (play/weldfx.js; Shad's step 2, and M3 of his digital twin plan, research/digital_twin_plan.md). Numbers, not looks.
+//   node tests/check_lens.js
+// shade     each shade number darker passes 10^(3/7) = 2.68 times less light (ANSI Z87.1's formula), shade 10.33 = 0.01%
+// eye       the eye meters the puddle it watches and adapts only partly (Ferwerda's cone threshold curve): the puddle near middle grey at
+//           shade 9, mid-range at 10, about a sixth of shade 9's at 13; the arc clips to white at every shade
+// joint     the joint ahead, lit only by the arc (25 mm off, at a slant), shows at shade 9, fades at 11, is black at 13 (under the eye's floor)
+// glare     the eye's glare function puts about a quarter of the light past 0.1 degrees (CIE 146:2002); the five-level fit carries the
+//           energy past 0.3 degrees; a clean camera lens scatters a tenth of that
+// adapt     the eye settles within about a second (95% of the way, in log)
+// tint      a true-colour lens changes no colour; green glass makes a 6500 K white greener than it is red or blue, more so at a darker
+//           shade; the eye's gains take most of it back (CIECAM02's D)
+'use strict';
+global.window = {}; global.THREE = { Vector2: function () {} };
+require(require('path').join(__dirname, '..', 'concepts', 'site', 'play', 'weldfx.js'));
+const { SPEC, OBS, gsf, glareFit, whiteFor } = window.WELDFX.lens;
+let fails = 0;
+const ok = (c, msg) => { console.log((c ? 'ok    ' : 'FAIL  ') + msg); if (!c) fails++ };
+const Y = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+
+// shade
+const r = SPEC.shadeT(9) / SPEC.shadeT(10);
+ok(Math.abs(r - Math.pow(10, 3 / 7)) < 1e-9 && Math.abs(r - 2.683) < .01, `shade: one shade darker passes ${r.toFixed(3)} times less light`);
+ok(Math.abs(SPEC.shadeT(10 + 1 / 3) - 1e-4) < 1e-6, `shade: 10.33 passes ${(SPEC.shadeT(10 + 1 / 3) * 100).toFixed(4)}% (0.01%)`);
+
+// eye: a root puddle's mean glow (bare liquid, emissivity 0.4, about 2,000 K mean) and the arc (Okuno's 1e8 cd/m2)
+const eye = OBS.eye, Lp = .4 * Y(SPEC.glow(2000)), La = S => Lp * SPEC.shadeT(S), Larc = Y(SPEC.arc(6500, 1.05e5));
+const v = S => La(S) / whiteFor(eye, La(S));
+console.log(`      puddle ${Lp.toExponential(2)} cd/m2 bare, arc ${Larc.toExponential(2)}; through the lens and as shown (1 = white):`);
+for (const S of [9, 10, 11, 12, 13]) console.log(`      shade ${S}: puddle ${La(S).toFixed(2)} cd/m2, white ${whiteFor(eye, La(S)).toFixed(1)}, puddle shows at ${v(S).toFixed(3)}, arc at ${(Larc * SPEC.shadeT(S) / whiteFor(eye, La(S))).toFixed(0)}`);
+ok(v(9) > .12 && v(9) <= .18, `eye: shade 9's puddle near middle grey (${v(9).toFixed(3)})`);
+ok(v(10) > .08 && v(10) < .18, `eye: shade 10's puddle mid-range (${v(10).toFixed(3)})`);
+ok(v(13) / v(9) < .3 && v(13) / v(9) > .08, `eye: shade 13's puddle a sixth or so of shade 9's (${(v(13) / v(9)).toFixed(2)})`);
+ok([9, 10, 11, 12, 13].every(S => Larc * SPEC.shadeT(S) / whiteFor(eye, La(S)) > 5), 'eye: the arc clips to white at every shade (over 5 times white, past where the film curve shows pure white)');
+ok([9, 10, 11, 12].every(S => v(S + 1) < v(S)), 'eye: every shade darker shows the puddle dimmer');
+
+// joint: steel 25 mm from an arc of 0.6 mm radius, lit at a slant (cos .5), albedo .1 (machined, lightly oxidised)
+const E = Larc * Math.PI * .6 * .6 / (25 * 25) * .5, Lj = .1 * E / Math.PI;
+const jv = S => Lj * SPEC.shadeT(S) / whiteFor(eye, La(S)), fl = S => eye.Ld / whiteFor(eye, La(S));
+for (const S of [9, 11, 13]) console.log(`      shade ${S}: the joint ahead ${(Lj * SPEC.shadeT(S)).toFixed(3)} cd/m2, shows at ${jv(S).toExponential(2)} against the floor ${fl(S).toExponential(2)}`);
+ok(jv(9) > 2 * fl(9), 'joint: seen at shade 9 (over twice the floor)');
+ok(jv(11) < 2 * fl(11) && jv(11) > .3 * fl(11), 'joint: fading at shade 11 (near the floor)');
+ok(jv(13) < .25 * fl(13), 'joint: black at shade 13 (under a quarter of the floor)');
+
+// glare: the energy in the CIE function from 0.1 to 100 degrees, and the fit at 960 x 540, 30 degrees high
+const ring = (ob, a, b) => { let e = 0; const N = 4000; for (let k = 0; k < N; k++) { const th = a * Math.pow(b / a, (k + .5) / N), dth = th * Math.log(b / a) / N; e += ob.scatter * gsf(th, ob.age, ob.pig) * 2 * Math.PI * Math.sin(th * Math.PI / 180) * dth * Math.PI / 180 } return e };
+const eTot = ring(eye, .1, 100), eFar = ring(eye, .33, 100);
+ok(eTot > .18 && eTot < .35, `glare: the eye scatters ${(eTot * 100).toFixed(1)}% past 0.1 degrees (about a quarter)`);
+const w = 960, h = 540; let rx = Math.round(w / 2), s2 = 0; const sig = [];
+[3, 5, 7, 9, 11].forEach(kr => { const t = w / rx; s2 += (kr * t) ** 2; sig.push(Math.sqrt(s2 + t * t / 3)); rx = Math.round(rx / 2) });
+const f = glareFit(h / 30, sig, eye, Math.hypot(w, h)), fw = f.w.reduce((s, x) => s + x, 0);
+ok(Math.abs(fw - eFar) / eFar < .35, `glare: the fit carries ${(fw * 100).toFixed(1)}% against ${(eFar * 100).toFixed(1)}% past 0.33 degrees (the first level's width)`);
+const fc = glareFit(h / 30, sig, OBS.camera, Math.hypot(w, h)), fcw = fc.w.reduce((s, x) => s + x, 0);
+ok(fcw / fw > .05 && fcw / fw < .12, `glare: a clean camera lens scatters ${(fcw / fw).toFixed(2)} of the eye's`);
+
+// adapt: tau .3 s, in log steps from shade 13's white to shade 9's
+{ let lw = whiteFor(eye, La(13)); const want = whiteFor(eye, La(9)), dt = 1 / 60; let t = 0;
+  while (Math.log(want / lw) > .05 * Math.log(want / whiteFor(eye, La(13)))) { lw *= Math.pow(want / lw, 1 - Math.exp(-dt / .3)); t += dt }
+  ok(t > .6 && t < 1.2, `adapt: settles 95% of the way in ${t.toFixed(2)} s (about a second)`) }
+
+// tint
+{ const n = SPEC.arcT(6500, 1.05e5, null), g10 = SPEC.arcT(6500, 1.05e5, SPEC.tint('green', 10)), g13 = SPEC.arcT(6500, 1.05e5, SPEC.tint('green', 13));
+  const ch = c => [c[0] / Y(c), c[1] / Y(c), c[2] / Y(c)];
+  ok(SPEC.tint('true', 10) === null, 'tint: a true-colour lens changes no colour');
+  ok(ch(g10)[1] > ch(n)[1] && ch(g10)[0] < ch(n)[0] && ch(g10)[2] < ch(n)[2], `tint: green glass greens the arc's white (g/r ${(g10[1] / g10[0]).toFixed(2)} against ${(n[1] / n[0]).toFixed(2)})`);
+  ok(g13[1] / g13[0] > g10[1] / g10[0], `tint: greener at shade 13 (g/r ${(g13[1] / g13[0]).toFixed(2)})`);
+  const gw = SPEC.wb(SPEC.tint('green', 10), 20), cw = ch(g10.map((x, k) => x * gw[k]));
+  ok(Math.abs(cw[1] / cw[0] - 1) < Math.abs(ch(g10)[1] / ch(g10)[0] - 1) * .3, `tint: the eye takes most of it back (g/r ${(cw[1] / cw[0]).toFixed(2)} after adapting)`) }
+
+console.log(fails ? `${fails} FAILED` : 'all pass');
+process.exit(fails ? 1 : 0);

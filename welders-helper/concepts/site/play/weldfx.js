@@ -30,16 +30,71 @@ const SPEC = (() => {
   for (let q = 0; q < N; q++) { const c = rgb(l => B(l, 300 + 10 * q)); for (let k = 0; k < 3; k++) tab[q * 4 + k] = Math.log(Math.max(c[k], 1e-30)); tab[q * 4 + 3] = 1 }
   const glow = T => { const u = Math.min(N - 1.001, Math.max(0, (T - 300) / 10)), q = u | 0, f = u - q; return [0, 1, 2].map(k => Math.exp(tab[q * 4 + k] * (1 - f) + tab[(q + 1) * 4 + k] * f)) };
   const arc = (Tcol, LB) => { let s = 0; for (let l = 380; l <= 780; l++) s += B(l, Tcol) * bh(l) * 1e-9; const A = LB / s; return rgb(l => A * B(l, Tcol)) };
-  return { N, tab, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7) };
+  // the lens's tint: a true-colour lens passes every colour alike; green glass (and a blue-green auto-darkening lens) absorbs least at its
+  // peak, its optical density rising with the square of the distance from it (stated: peak 555 nm or 520 nm, half the density added 150 nm
+  // away), the whole density scaled by the shade (a darker glass is a thicker one, so greener). tau(l, shade) is relative to the lens's
+  // luminous transmittance for illuminant A (as the standards measure it), so the shade's own transmittance still sets the overall dimming
+  const tint = (name, S) => { const pk = name === 'green' ? 555 : name === 'bluegreen' ? 520 : 0; if (!pk) return null; const c = 3 * (S - 1) / 7;
+    const t = l => Math.pow(10, -c * ((l - pk) / 150) ** 2); let a = 0, b = 0; for (let l = 380; l <= 780; l += 2) { const v = cmf(l)[1] * B(l, 2856); a += v * t(l); b += v } return l => t(l) * b / a };
+  // the glow table through a tint (the same layout as tab), and the arc's colour through it
+  const tabFor = tau => { const t = new Float32Array(N * 4); for (let q = 0; q < N; q++) { const c = rgb(l => B(l, 300 + 10 * q) * tau(l)); for (let k = 0; k < 3; k++) t[q * 4 + k] = Math.log(Math.max(c[k], 1e-30)); t[q * 4 + 3] = 1 } return t };
+  const arcT = (Tcol, LB, tau) => { const a = arc(Tcol, LB); if (!tau) return a; const n = rgb(l => B(l, Tcol)), m = rgb(l => B(l, Tcol) * tau(l)); return a.map((v, k) => v * m[k] / Math.max(n[k], 1e-30)) };
+  // the eye's chromatic adaptation to the tint (von Kries on linear sRGB, a simplification): the gains that take the tinted white (a 6500 K
+  // body seen through it) back toward white, to the degree D of CIECAM02 at the adapting luminance La (F = 1): about 0.83 at 1 cd/m2, 0.9 at 100
+  const wb = (tau, La) => { if (!tau) return [1, 1, 1]; const w = rgb(l => B(l, 6500) * tau(l)), n = rgb(l => B(l, 6500)), D = 1 - Math.exp((-La - 42) / 92) / 3.6;
+    return w.map((v, k) => Math.pow(n[k] / Math.max(v, 1e-30) * (.2126 * w[0] + .7152 * w[1] + .0722 * w[2]) / (.2126 * n[0] + .7152 * n[1] + .0722 * n[2]), D)) };
+  return { N, tab, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7), tint, tabFor, arcT, wb };
 })();
+// A real lens (Shad's five steps, step 2, 19 Dec). What's behind the filter is drawn as the real footage was filmed, a camera behind the lens
+// (the 'eye' is the other observer), with three physical traits in place of a stated white, glow and floor:
+//  - it meters the puddle (as an eye adapts to what it watches): the puddle's own mean luminance through the lens is put at middle grey (key,
+//    0.18: a reflected-light meter's calibration, ISO 2720), the arc far above it. But it can't open up past its limit: L0 is the luminance it
+//    puts at middle grey wide open (a camera at 1/30 s, f/2, ISO 3200 is about 0.5 cd/m2; an eye's cones stop adapting below their dark light,
+//    about 10 td, 1 cd/m2 through a 3.5 mm pupil: Weber's law with a dark light, dL = w (L + L0)). So white is (La + L0) / key: through shade 9
+//    the puddle sits at middle grey, through 13 (52 times darker) it's dimmer, and what the arc lights round it falls toward black;
+//  - its own noise floor, Ld (cd/m2): anything much dimmer is lost in black (a camera's read noise at full gain, about 8 stops under white
+//    wide open; an eye's Weber fraction, 2%, of its dark light). Both about 0.02 cd/m2;
+//  - glare from its own scatter, not a set bloom: the CIE's disability glare function (CIE 146:2002, Vos and van den Berg), the veil round a
+//    source per unit of the light it puts at the eye, fitted as five Gaussians on the glow pass's five levels at this picture's pixels per degree.
+//    An eye of 30 with brown eyes scatters about a quarter of the light past 0.1 degrees; a clean camera lens far less (a veiling glare index of
+//    about 2%, ISO 9358), taken as the same shape scaled to that (scatter .08).
+//  The filter itself is taken as neutral (a modern true-colour lens); a green glass filter's tint is left for later.
+//  The eye adapts only partly in this range: its cones follow Weber's law (the white in proportion to what it watches) only above about 80 cd/m2,
+//  and less and less below (Ferwerda et al. 1996, the cones' threshold against adapting luminance, tvi). So for the eye the white is
+//  tvi(La) / tvi-per-white, the same as La / key in the Weber range: through shade 9 the puddle (about 70 cd/m2) sits near middle grey, through
+//  13 (about 1.3) at a sixth of that. Its floor Ld is the cones' threshold on a dark field, 10^-0.72 cd/m2 (the same model).
+const OBS = { camera: { L0: .5, Ld: .02, key: .18, scatter: .08, age: 30, pig: .5 }, eye: { tvi: true, L0: 0, Ld: .19, key: .18, scatter: 1, age: 30, pig: .5 } };
+const tviCone = La => { const l = Math.log10(Math.max(La, 1e-9)); return Math.pow(10, l <= -2.6 ? -.72 : l >= 1.9 ? l - 1.255 : Math.pow(.249 * l + .65, 2.7) - .72) };
+// the white (cd/m2 through the lens shown as white) for an observer watching a puddle of La cd/m2
+const whiteFor = (ob, La) => ob.tvi ? tviCone(La) * Math.pow(10, 1.255) / ob.key : (La + ob.L0) / ob.key;
+const gsf = (th, A, p) => 10 / th ** 3 + (5 / th ** 2 + .1 * p / th) * (1 + (A / 62.5) ** 4) + .0025 * p;     // sr^-1, theta 0.1 to 100 degrees
+// the glare as five Gaussians of widths sig (pixels): fitted to the glare function's energy in rings from 0.1 degrees to rmax pixels
+// (relative least squares, weights kept positive: every subset of the five tried); returns the weights and the energy the function puts there
+function glareFit(ppd, sig, ob, rmax) {
+  const rad = Math.PI / 180, r0 = Math.max(.1 * ppd, .75), N = 28, q = Math.pow(rmax / r0, 1 / N), A = [], E = [];
+  for (let n = 0; n < N; n++) { const a = r0 * q ** n, b = a * q; let e = 0;
+    for (let m = 0; m < 12; m++) { const r = a * Math.pow(b / a, (m + .5) / 12), th = r / ppd; e += ob.scatter * gsf(th, ob.age, ob.pig) * 2 * Math.PI * th * (r * Math.log(b / a) / 12 / ppd) * rad * rad }
+    E.push(e); A.push(sig.map(s => (Math.exp(-a * a / (2 * s * s)) - Math.exp(-b * b / (2 * s * s))) / e)) }
+  const K = sig.length; let best = null;
+  for (let mask = 1; mask < 1 << K; mask++) {
+    const ks = [...Array(K).keys()].filter(k => mask >> k & 1), m = ks.length, M = ks.map(() => new Array(m + 1).fill(0));
+    for (let n = 0; n < N; n++) for (let i = 0; i < m; i++) { for (let j = 0; j < m; j++) M[i][j] += A[n][ks[i]] * A[n][ks[j]]; M[i][m] += A[n][ks[i]] }
+    for (let i = 0; i < m; i++) { let p = i; for (let r = i + 1; r < m; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]];
+      if (Math.abs(M[i][i]) < 1e-30) break; for (let r = 0; r < m; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c <= m; c++) M[r][c] -= f * M[i][c] } }
+    const x = ks.map((k, i) => M[i][m] / M[i][i]); if (x.some(v => !(v >= 0))) continue;
+    const w = new Array(K).fill(0); ks.forEach((k, i) => w[k] = x[i]);
+    let err = 0; for (let n = 0; n < N; n++) { let s = 0; for (let k = 0; k < K; k++) s += A[n][k] * w[k]; err += (s - 1) ** 2 }
+    if (!best || err < best.err) best = { w, err } }
+  return { w: best.w, err: best.err / N, total: E.reduce((s, v) => s + v, 0) };
+}
 const glsl = {
   glow: `
-    uniform sampler2D uGlowT; uniform float uExpo;
+    uniform sampler2D uGlowT; uniform float uExpo; uniform vec3 uWB;
     // a blackbody's linear sRGB in cd/m2 at T (from the table), times the eye's exposure through the lens
     vec3 glow(float T) {
       float u = clamp((T - 300.) / 10., 0., ${(SPEC.N - 1.001).toFixed(3)}), i = floor(u), f = u - i;
       vec3 a = texture2D(uGlowT, vec2((i + .5) / ${SPEC.N}., .5)).rgb, b = texture2D(uGlowT, vec2((i + 1.5) / ${SPEC.N}., .5)).rgb;
-      return exp(mix(a, b, f)) * uExpo;
+      return exp(mix(a, b, f)) * uExpo * uWB;
     }`,
 };
 function spriteTex(soft) {
@@ -52,17 +107,27 @@ function spriteTex(soft) {
 // S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
 //    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, shade: 10, lw: 180, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: .35, liqR: .15, emB: -6 }, o || {});
-  const glowT = new THREE.DataTexture(SPEC.tab, SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
-  const expo = () => SPEC.shadeT(o.shade) / o.lw;
-  const fx = { S, R, o, yRef: 0 };
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: .35, liqR: .15, emB: -6 }, o || {});
+  const glowT = new THREE.DataTexture(new Float32Array(SPEC.tab), SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
+  // the lens's tint (SPEC.tint): the glow table and the arc's colour through it, and the eye's gains back toward white (SPEC.wb)
+  let tau = null, tabNow = SPEC.tab, wbNow = [1, 1, 1], tintKey = '';
+  const retint = () => { const k = o.tint + '@' + o.shade; if (k === tintKey) return; tintKey = k; tau = SPEC.tint(o.tint, o.shade); tabNow = tau ? SPEC.tabFor(tau) : SPEC.tab; glowT.image.data.set(tabNow); glowT.needsUpdate = true };
+  const glowNow = T => { const u = Math.min(SPEC.N - 1.001, Math.max(0, (T - 300) / 10)), q = u | 0, f = u - q; return [0, 1, 2].map(k => Math.exp(tabNow[q * 4 + k] * (1 - f) + tabNow[(q + 1) * 4 + k] * f)) };
+  retint();
+  // the white (cd/m2 through the lens that shows as white): set by the observer from the puddle it meters (adapt, below), or fixed (o.lw a number)
+  let lw = typeof o.lw === 'number' ? o.lw : 180;
+  const expo = () => SPEC.shadeT(o.shade) / lw;
+  const fx = { S, R, o, yRef: 0, La: 0 };
+  fx.obs = () => OBS[o.obs] || OBS.camera;
+  fx.lw = () => lw;
+  fx.black = () => fx.obs().Ld / lw;           // the noise floor in the picture's units (1 = white)
   // ---- the steel: one vertex per column (the drawn part of the window), its top and its temperature
   const ii = []; for (let i = 0; i < S.nx; i++) if (Math.abs(S.xc[i]) <= o.xHalf) ii.push(i);
   const W = ii.length, H = S.ny, pos = new Float32Array(W * H * 3), aT = new Float32Array(W * H), aL = new Float32Array(W * H), aM = new Float32Array(W * H), aS = new Float32Array(W * H);
   const idx = []; for (let j = 0; j < H - 1; j++) for (let k = 0; k < W - 1; k++) { const a = j * W + k, b = a + 1, c = a + W, d = c + 1; idx.push(a, b, c, b, d, c) }   // wound to face out of the wall (+Y)
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); geo.setAttribute('aM', new THREE.BufferAttribute(aM, 1)); geo.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
-  const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGlowT: { value: glowT }, uExpo: { value: expo() }, uEm: { value: new THREE.Vector3(o.emL, o.emO, o.emS) },
+  const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGlowT: { value: glowT }, uExpo: { value: expo() }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uEm: { value: new THREE.Vector3(o.emL, o.emO, o.emS) },
     uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB } };
   // the arc's light at a point. The column from the tip (uArcA) to where it roots (uArcB) glows evenly; it's lit from sixteen points along and across
   // it, each a small sphere of radiance uArcL (together the area of one of radius uArcR): irradiance L pi r^2 / d^2, the mirror image widened by its size
@@ -153,7 +218,7 @@ function create(renderer, scene, S, R, o) {
         float s = max(dot(vP - uRodA, uRodD), 0.), Tc = 293. + 960. * exp(-s / 1.5);
         gl_FragColor = vec4(arcLit(vP, normalize(vN), alb, .8, .04) + .9 * glow(Tc), 1.); }` });
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), rodMat); scene.add(rod);
-  const glowMat = T => new THREE.ShaderMaterial({ uniforms: { uGlowT: U.uGlowT, uExpo: U.uExpo, uT: { value: T } }, side: THREE.DoubleSide, vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position,1.); vV = -p.xyz; gl_Position = projectionMatrix * p; }`,
+  const glowMat = T => new THREE.ShaderMaterial({ uniforms: { uGlowT: U.uGlowT, uExpo: U.uExpo, uWB: U.uWB, uT: { value: T } }, side: THREE.DoubleSide, vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position,1.); vV = -p.xyz; gl_Position = projectionMatrix * p; }`,
     fragmentShader: glsl.glow + `uniform float uT; varying vec3 vN; varying vec3 vV; void main(){ float m = .35 + .4 * pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.); gl_FragColor = vec4(m * glow(uT), 1.); }` });
   const cupMat = glowMat(1800), cup = new THREE.Mesh(new THREE.RingGeometry(.55, 1, 24), cupMat); scene.add(cup);
   const dropMat = glowMat(o.dropT || 2500), drop = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), dropMat); scene.add(drop);
@@ -173,21 +238,29 @@ function create(renderer, scene, S, R, o) {
   mesh.renderOrder = 0; rod.renderOrder = 1; cup.renderOrder = 2; drop.renderOrder = 2; rod.onBeforeRender = r => r.clearDepth();
   const arcS = [];
   // the arc's radiance at this exposure (linear sRGB, display units: 1 is the eye's white), at Iref amps; scaled by the current in update
-  const arcL = () => { const e = expo(); return SPEC.arc(o.Tcol, o.LB).map(v => v * e) };
+  const arcL = () => { const e = expo(); return SPEC.arcT(o.Tcol, o.LB, tau).map((v, k) => v * e * wbNow[k]) };
   const Larc = arcL();
   fx.parts = { rod, cup, drop, bell, U };
   fx.SPEC = SPEC; fx.arcCd = () => SPEC.arc(o.Tcol, o.LB);
-  fx.setExposure = (shade, lw) => { if (shade === o.shade && lw === o.lw) return; o.shade = shade; o.lw = lw; U.uExpo.value = expo(); const L = arcL(); for (let i = 0; i < 3; i++) Larc[i] = L[i] };
+  const setLw = v => { lw = v; U.uExpo.value = expo(); const L = arcL(); for (let i = 0; i < 3; i++) Larc[i] = L[i] };
+  // the lens's shade, and the white: a number fixes it, 'auto' lets the observer meter the puddle (and an observer: 'camera' or 'eye')
+  fx.setExposure = (shade, w, obs) => { if (obs) o.obs = obs; if (shade === o.shade && w === o.lw) return; o.shade = shade; o.lw = w; retint(); if (typeof w === 'number') setLw(w); else setLw(lw) };
+  fx.setTint = name => { o.tint = name || 'true'; retint(); setLw(lw) };
   const W3 = (x, y, z) => new THREE.Vector3(x, z, -(y - fx.yRef));            // engine (x across, y along, z out) to world
   fx.world = W3;
-  fx.update = (cam, pose) => {
+  fx.update = (cam, pose, dt) => {
     const nz = S.nz; fx.yRef = R.tip ? R.tip[1] : fx.yRef;
     for (let j = 0; j < H; j++) { const y = S.yOfRow(j); for (let k = 0; k < W; k++) { const i = ii[k], c = j * S.nx + i, q = j * W + k, th = S.zt[c] - S.zb[c];
       const z = th > .005 ? S.zt[c] : 0; pos[q * 3] = S.xc[i]; pos[q * 3 + 1] = z; pos[q * 3 + 2] = -(y - fx.yRef);
       const Tt = th > .005 ? S.T[c * nz + nz - 1] : 293; aT[q] = Tt; aS[q] = th > .005 && S.sl ? S.sl[c] / (S.wx[i] * S.dy) : 0; aL[q] = (Tt - S.mat.M.Ts) / (S.mat.M.Tl - S.mat.M.Ts); aM[q] = th > .005 ? Math.min(1, Math.max(0, (S.Tmax[c * nz + nz - 1] - 900) / 900)) : 0 } }
     { let A = 0, sx = 0, sy = 0, sz = 0, g = [0, 0, 0];
-      for (let q = 0; q < W * H; q++) if (aL[q] > .5) { const pl = SPEC.glow(aT[q]), cell = S.wx[ii[q % W]] * S.dy; A += cell; sx += pos[q * 3] * cell; sy += pos[q * 3 + 1] * cell; sz += pos[q * 3 + 2] * cell; for (let c = 0; c < 3; c++) g[c] += o.emL * pl[c] * cell }
-      if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); U.uPoolL.value.set(g[0] / A * e, g[1] / A * e, g[2] / A * e); U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
+      for (let q = 0; q < W * H; q++) if (aL[q] > .5) { const pl = glowNow(aT[q]), cell = S.wx[ii[q % W]] * S.dy; A += cell; sx += pos[q * 3] * cell; sy += pos[q * 3 + 1] * cell; sz += pos[q * 3 + 2] * cell; for (let c = 0; c < 3; c++) g[c] += o.emL * pl[c] * cell }
+      // the observer meters the puddle: its mean luminance through the lens (La, cd/m2) at middle grey, no brighter than its limit lets it
+      // (see OBS). With dt it adapts over tau seconds (in log steps, as an eye or a camera's exposure does); without, at once
+      fx.La = A > 0 ? (.2126 * g[0] + .7152 * g[1] + .0722 * g[2]) / A * SPEC.shadeT(o.shade) : 0;
+      wbNow = SPEC.wb(tau, fx.La); U.uWB.value.set(wbNow[0], wbNow[1], wbNow[2]);
+      if (typeof o.lw !== 'number') { const ob = fx.obs(), want = whiteFor(ob, fx.La); setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) } else setLw(lw)
+      if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); U.uPoolL.value.set(g[0] / A * e * wbNow[0], g[1] / A * e * wbNow[1], g[2] / A * e * wbNow[2]); U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
     geo.attributes.position.needsUpdate = true; geo.attributes.aT.needsUpdate = true; geo.attributes.aL.needsUpdate = true; geo.attributes.aM.needsUpdate = true; geo.attributes.aS.needsUpdate = true; geo.computeVertexNormals();
     U.uCam.value.copy(cam.position);
     // the rod, from the holder's jaws to its tip along d
@@ -253,9 +326,19 @@ function composer(renderer, scene, camera, w, h, o) {
     for (let k = 1; k <= 5; k++) cm.fragmentShader = cm.fragmentShader.replace('texture2D(blurTexture' + k + ', vUv)', 'bsp(blurTexture' + k + ', vUv, floor(uRes / ' + Math.pow(2, k).toFixed(1) + ' + .5))');
     cm.needsUpdate = true; }
   bl.radius = 0; bl.compositeMaterial.uniforms.bloomFactors.value = [1, .8, .6, .4, .2];
+  // glare from the observer's own scatter (OBS, glareFit): with o.fov (the picture's height in degrees) and o.obs, all the light scatters
+  // (no threshold, no cap), each of the five levels weighted by the fit. Each level's width in pixels: its own blur (3, 5, 7, 9, 11 texels)
+  // on top of the level before it, and the B-spline that stretches it back up (a third of a texel squared)
+  C.glareFor = (fov, obs) => {
+    const ob = OBS[obs] || OBS.camera, ppd = h / fov, sig = []; let rx = Math.round(w / 2), s2 = 0;
+    [3, 5, 7, 9, 11].forEach(kr => { const t = w / rx; s2 += (kr * t) ** 2; sig.push(Math.sqrt(s2 + t * t / 3)); rx = Math.round(rx / 2) });
+    const f = glareFit(ppd, sig, ob, Math.hypot(w, h));
+    bl.threshold = 0; bl.strength = 1; bl.compositeMaterial.uniforms.bloomFactors.value = f.w; if (hp.uniforms.uCap) hp.uniforms.uCap.value = 6e4;
+    C.glare = Object.assign({ sig, ppd, obs }, f); return C.glare };
   const hp = bl.materialHighPassFilter; hp.uniforms.uCap = { value: o.cap }; hp.fragmentShader = hp.fragmentShader.replace('uniform float smoothWidth;', 'uniform float smoothWidth; uniform float uCap;')
     .replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = mix( outputColor, min(texel, vec4(uCap)), alpha );'); hp.needsUpdate = true;
-  const fin = new THREE.ShaderPass(FinalShader); fin.uniforms.uExp.value = o.exposure; fin.uniforms.uPx.value.set(1 / w, 1 / h); fin.uniforms.uSoft.value = o.soft; fin.uniforms.uGrain.value = o.grain; C.addPass(fin); C.bloom = bl; C.fin = fin; return C;
+  const fin = new THREE.ShaderPass(FinalShader); fin.uniforms.uExp.value = o.exposure; fin.uniforms.uPx.value.set(1 / w, 1 / h); fin.uniforms.uSoft.value = o.soft; fin.uniforms.uGrain.value = o.grain; C.addPass(fin); C.bloom = bl; C.fin = fin;
+  if (o.fov) C.glareFor(o.fov, o.obs); return C;
 }
-window.WELDFX = { create, composer };
+window.WELDFX = { create, composer, lens: { SPEC, OBS, gsf, glareFit, tviCone, whiteFor } };
 })();
