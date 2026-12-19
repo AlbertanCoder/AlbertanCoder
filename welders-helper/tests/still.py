@@ -1,5 +1,5 @@
 # Close stills of the puddle through the hood, cropped round the rod tip and enlarged, side by side in one strip.
-#   python still.py <name> [--touch (a phone: touch screen, its own layout)] [--old=<commit>] [--clock=0.3] [--n=4] [--gap=0.27] [--crop=420] [--set=<js>] [--level=journeyman] [--pre=<js run once at the start, e.g. RUNROD.bot('quick')>] [--when=<js that must be true too, e.g. WELD.G.side===2>]
+#   python still.py <name> [--touch (a phone: touch screen, its own layout)] [--old=<commit>] [--clock=0.3] [--n=4] [--gap=0.27] [--crop=420] [--set=<js>] [--level=journeyman] [--pre=<js run once at the start, e.g. RUNROD.bot('quick')>] [--when=<js that must be true too, e.g. WELD.G.side===2>] [--until=<js: then run on until this is true, e.g. the hood up between rods>]
 # Built on tests/clip.py (same start, same bots). Output: concepts/site/out/stills/<name>.jpg
 # Uses the graphics card (d3d11), which keeps the laptop cooler than the software drawing the checks use. Light enough for a quick look:
 #   python -I tests/still.py bottom --clock=5.3 --n=3 --gap=2.5 --vp=960x540 --full   (whole frames as the root goes through the bottom)
@@ -36,6 +36,11 @@ with sync_playwright() as p:
         for _ in range(4000):
             if not ev("tick(1/60,6,true)&&0||WELD.arcOn()"): break
         print("arc broke; hood down:", ev("HOOD.on()"))
+    UNTIL = arg("until", None)  # e.g. --until="WELD.G.ph==='feather'&&__W.hood()<.02": the hood's up between rods
+    if UNTIL:
+        for _ in range(4000):
+            if ev(f"tick(1/60,3,true)&&0||!!({UNTIL})"): break
+        print("until reached:", ev(f"!!({UNTIL})"))
     POST = arg("post", None)
     for i in range(N):
         if POST: ev(POST + ";0")

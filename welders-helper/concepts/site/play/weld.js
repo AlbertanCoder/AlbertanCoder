@@ -768,7 +768,7 @@ let VC=null;function thumbView(P){if(!VC)VC=new T.PerspectiveCamera(58,1,.05,50)
 const thumbCam=()=>G.vcOn&&VC&&!G.lens?VC:cam;
 // your body and everything you're wearing, out of the close view of the rod (layers, so whatever shows or hides a piece of gear still works);
 // the stinger too: on a full rod over the top of the pipe it's 9 cm from your eyes and fills the screen. The rod stays
-function bareView(g,on){if(G.bare===on||!g)return;G.bare=on;const f=o=>{if(o===RODM||o===RODB)return;if(o.isMesh||o.isLine)on?o.layers.disable(0):o.layers.enable(0);for(const c of o.children)f(c)};f(g.root);f(STING)}
+const _lzq=new THREE.Vector4(),_lzm=new THREE.Matrix4();function bareView(g,on){if(G.bare===on||!g)return;G.bare=on;const f=o=>{if(o===RODM||o===RODB)return;if(o.isMesh||o.isLine)on?o.layers.disable(0):o.layers.enable(0);for(const c of o.children)f(c)};f(g.root);f(STING)}
 function gmCam(dt,t){const g=griff,P=portrait();if(!g||!g.bones||SOLO()&&!rodCam()){rootCam(dt,t);return}
  let fov=P?60:44;G.vcOn=false;if(G.ph==='strike'&&TH()&&!G.lens)G.lens=true;/* you can't strike from over there: hood back down */const sw=G.ph==='switch',lens=!!G.lens&&!sw,hd=g.bones.Head.getWorldPosition(_tp).clone(),a=g.root.rotation.y,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
  g.bones.Head.scale.setScalar(lens?.001:1);/* inside his hood his own head's out of the way */
@@ -786,6 +786,11 @@ function gmCam(dt,t){const g=griff,P=portrait();if(!g||!g.bones||SOLO()&&!rodCam
  {const lo=rodCam()&&(lens||G.ph==='strike')?.1/* close in under the pipe: your thumb is read through this view (RVC), so it can't be lifted off its spot */:.26;if(_cp.y<lo)_cp.y=lo}
  const k=1-Math.exp(-dt*(G.cut?30:sw?2:lens?12:4));G.cut=false;cam.position.lerp(_cp,k);LO.position.copy(cam.position);const tu=G.tc&&rodCam()&&(lens||G.ph==='strike');if(tu)LO.up.copy(G.tc.up);LO.lookAt(_cl);if(tu)LO.up.set(0,1,0);cam.quaternion.slerp(LO.quaternion,k);
  if(Math.abs(cam.fov-fov)>.01){cam.fov+=(fov-cam.fov)*k;cam.updateProjectionMatrix()}
+ {const hm=window.HOOD,up=lens&&!sw&&rodCam()&&!arcOn&&G.ph!=='strike'&&!!(hm&&hm.K&&hm.on)&&!hm.on();if(up||G.lz){cam.updateProjectionMatrix();G.lz=false}
+  if(up){/* the hood's up between rods: the same picture as through the lens (magnified about the crater the way hood.js does it), in daylight. It was a jump to a wide view of the ground and the trees past the pipe, which at the bottom read as a garbled strip (bottom of the pipe try 2) */
+   const z=P?hm.K.zoom:hm.K.zoomL;cam.updateMatrixWorld();_lzq.set(ap.x,ap.y,ap.z,1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);const nx=_lzq.x/_lzq.w,ny=_lzq.y/_lzq.w;
+   _lzm.set(z,0,0,nx*(1-z),0,z,0,ny*(1-z),0,0,1,0,0,0,0,1);cam.projectionMatrix.premultiply(_lzm);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();G.lz=true}
+  {const f=scene.fog;if(f&&f.isFogExp2){if(up){if(G.fogD==null)G.fogD=f.density;f.density+=(Math.max(G.fogD,.09)-f.density)*Math.min(1,dt*6)}else if(G.fogD!=null){f.density=G.fogD;G.fogD=null}}}/* your eyes are on the crater a hand's width away: everything past a few metres goes soft (haze for the blur of what you're not focused on), not a row of sharp, flickering little trees past the pipe */}
  const p=g.root.position;S.x=p.x;S.z=p.z;S.yaw=a-Math.PI;TOOL.crouch=true}
 // Griff's hood (Shad's Q5): up whenever the arc's off, a nod drops it just before he strikes (the strike phase), back up half a second
 // after the arc breaks (he looks at the crater first). In the welder role he's the helper: hood up
