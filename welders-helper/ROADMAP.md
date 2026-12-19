@@ -6,7 +6,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 
 **Bookmark:** the exact chapter and step in progress is the BOOKMARK line at the very top of `RESUME_HERE.md`. After a crash or a reboot, start from it and check it against this whole roadmap.
 
-**At 19 Dec 2026, early morning:** Chapter 0. Step 2's two bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done, each judged 8. Step 6 (floating arms while grinding) done: your own grinding, the crew hand setting the grinder down, and your own brushing, each judged 8. Step 7 (the wire wheel on slag) next.
+**At 19 Dec 2026, early morning:** Chapter 0. Step 2's two bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done, each judged 8. Step 6 (floating arms while grinding) done: your own grinding, the crew hand setting the grinder down, and your own brushing, each judged 8. Step 7 (the wire wheel on slag) parked at 7.5 after 5 tries, kept in the game. Next: the chapter's checks and wrap-up.
 
 **Done so far:**
 - The weld itself, in the browser:
@@ -22,10 +22,10 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 - Chapter 0, step 1: straight rods.
 - The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done and judged 8; step 6 (floating arms while grinding) done and judged 8; step 7 (slag buffing) next.
+**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done and judged 8; step 6 (floating arms while grinding) done and judged 8; step 7 (slag buffing) parked at 7.5, kept in the game. Now: the chapter's checks and wrap-up.
 
 **Missing, in order:**
-- Chapter 0, step 7: real slag buffing.
+- Chapter 0 wrap-up: the chapter's checks, the before and after page, the note for Shad to play it.
 - Chapters 1 to 12: the rest of the game itself.
 - Chapter 13: career mode.
 - Chapter 14: music and voices.
@@ -109,6 +109,7 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
    - `tests/grind_shots.py` now also takes `--trace` (worst palm per half hour, and each moment over 10 cm with the job state), `--settle` (a strip of 10 frames as the crew hand sets the grinder on the pipe), `--clocks=.8,1.1,5.42 --tol=.07`, and draws your body solid from the outside camera. Checks: `tests/check_version7.py` all good.
    - Seen in the pictures, for Chapter 5: on the right half the crew hand bends right over the pipe with his face close to the wheel at 3 and 5.
 7. **Buffing slag out of the weld looks fake.** The wire wheel on the hot pass and between fill and cap (`play/rootgrind.js` brush mode, `play/capjobs.js`). Study real footage of a wire wheel on pipeline slag first: dark glassy slag that cracks and flicks off in chips and flakes, bright steel and fine brush marks underneath, a spray of fine sparks and dust, the wheel's knots a blur. Then rebuild it to match.
+   - PARKED at 7.5 after 5 tries (19 Dec, 342070a, kept in the game). YouTube wouldn't play in the test browser, so the study (in `research/four_passes_study.md`) went by thumbnails and what's known. Done: the wheel's blur with a frayed edge, crust that cracks off the middle on the first pass and holds at the toes, satin brushed steel with finer ripples (the hot pass's own material), flakes, dust and short sparks. Still wanted (last judge): flakes smeared by speed, not round dots; a dust haze; the brushed bead less like an evenly white tube. Close-ups: `tests/brush_shots.py`.
 
 **Done when:** each of the seven has a before and after picture judged better, the checks pass (`tests/check_pose.py --photos` for the welder's body, `tests/check_ownrods.py` and `tests/check_controls.py` for the controls at the bottom, `tests/check_runrod.py`, a new check for the voice words, `tests/check_feel.py`), all committed with hashes in `RESUME_HERE.md`, and the pairs are on the before and after page. Then a short note for Shad to play it (`python -I tests/serve_phone.py` serves it to his PC and phone on home Wi-Fi).
 
