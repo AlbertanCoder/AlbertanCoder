@@ -6,7 +6,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 
 **Bookmark:** the exact chapter and step in progress is the BOOKMARK line at the very top of `RESUME_HERE.md`. After a crash or a reboot, start from it and check it against this whole roadmap.
 
-**At 18 Dec 2026, late night:** Chapter 0, step 2 (the bottom of the pipe). Both bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). Next: the angle pad at 6 o'clock, then step 3.
+**At 18 Dec 2026, late night:** Chapter 0, step 2 (the bottom of the pipe). Both bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). The angle pad at 6 checked and fine. Next: step 3, spoken heat calls.
 
 **Done so far:**
 - The weld itself, in the browser:
@@ -22,7 +22,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 - Chapter 0, step 1: straight rods.
 - The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 is next.
+**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 checked and fine; step 3 (spoken heat calls) is next.
 
 **Missing, in order:**
 - Chapter 0, steps 3 to 7: voice calls, rod pail, crossing on the grinder side, floating arms while grinding, real slag buffing.
