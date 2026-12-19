@@ -257,10 +257,20 @@ function create(renderer, scene, S, R, o) {
   const NS = 32, NT = 10, bellPos = new Float32Array(NS * NT * 3), bellIdx = [];
   for (let t = 0; t < NT - 1; t++) for (let k = 0; k < NS; k++) { const a = t * NS + k, b = t * NS + (k + 1) % NS, c = a + NS, d = b + NS; bellIdx.push(a, b, c, b, d, c) }   // wound so its normals face out: the near wall is the one drawn
   const bellGeo = new THREE.BufferGeometry(); bellGeo.setIndex(bellIdx); bellGeo.setAttribute('position', new THREE.BufferAttribute(bellPos, 3));
-  const bellU = { uL: { value: new THREE.Vector3() } };
+  // M2: the column is a glowing gas, brightest on its axis and falling off as a Gaussian across it (sigma a third of the bell's radius, the same
+  // width as before), from the coating's cup mouth (inside the cup it's hidden) to where it roots. Each pixel of the bell's near wall shows what
+  // its line of sight gathers: the radiance on the axis times exp(-p^2 / 2 sigma^2), p its closest pass to the axis, times how much longer the
+  // path through the column is when it's seen end on (1 / sin of the angle to the axis, at most the column's length over its width). So the edge
+  // is soft and, through a darker shade, less of it clears the white: the crescent thins
+  const bellU = { uL: { value: new THREE.Vector3() }, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uS0: { value: 1 }, uS1: { value: 1 } };
   const bell = new THREE.Mesh(bellGeo, new THREE.ShaderMaterial({ uniforms: bellU, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, transparent: true, side: THREE.FrontSide,
-    vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.); vV = -p.xyz; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `uniform vec3 uL; varying vec3 vN; varying vec3 vV; void main(){ float c = max(dot(normalize(vN), normalize(vV)), 0.); gl_FragColor = vec4(uL * exp(-4.5 * (1. - c * c)), 1.); }` }));
+    vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform vec3 uL; uniform vec3 uA; uniform vec3 uB; uniform float uS0; uniform float uS1; varying vec3 vW;
+      void main(){ vec3 rd = normalize(vW - cameraPosition), A = uA - cameraPosition, ab = uB - uA; float abl = max(dot(ab, ab), 1e-6);
+        float rb = dot(rd, ab), ra = dot(rd, A), aa = dot(A, ab), den = abl - rb * rb, u = clamp(den > 1e-6 ? (ra * rb - aa) / den : 0., 0., 1.);
+        vec3 C = A + ab * u; float t = max(dot(C, rd), 0.), p = length(C - rd * t), sg = mix(uS0, uS1, u);
+        float sn = sqrt(max(1. - rb * rb / abl, 1e-4)), path = min(1. / sn, sqrt(abl) / (2.5066 * sg));
+        gl_FragColor = vec4(uL * exp(-p * p / (2. * sg * sg)) * path, 1.); }` }));
   bell.frustumCulled = false; scene.add(bell);
   // the arc's plasma stands above the pool: only the rod and its cup hide it, not the pool's ripples (cut by them, it showed as white ribbons).
   // The steel is drawn first; then the depth is cleared and the rod, its cup and the drop are drawn, and the arc is tested against them alone
@@ -337,7 +347,13 @@ function create(renderer, scene, S, R, o) {
       const ax = r.clone().sub(tw), Lb = Math.max(ax.length(), .3); ax.normalize();
       const e1 = new THREE.Vector3(1, 0, 0).cross(ax); if (e1.lengthSq() < 1e-6) e1.set(0, 1, 0).cross(ax); e1.normalize(); const e2 = ax.clone().cross(e1);
       // its width from the engine: the core wire's at the tip, twice the arc's heat width (sigma, S12) where it meets the steel
-      for (let t = 0; t < NT; t++) { const f = t / (NT - 1), rr = (fx.bellR || 1) * (R.spec.d / 2 + (2 * sig - R.spec.d / 2) * f);
+      // its width: the core wire's at the tip, widening toward the work as the arc's heat does (S12), times 0.7, tuned against real through-the-lens
+      // video (the stated width was an estimate; the doc says to tune those against footage): the crescent past the coating is about a third of
+      // the rod's width (weldingtipsandtricks, 4fuSXbIuuiU, 115 to 160 s)
+      const Rb = f => (fx.bellR || .7) * (R.spec.d / 2 + (2 * sig - R.spec.d / 2) * f), f0 = Math.min(.95, cupL / Lb);
+      bellU.uA.value.copy(tw).addScaledVector(ax, f0 * Lb); bellU.uB.value.copy(r); bellU.uS0.value = Rb(f0) / 3; bellU.uS1.value = Rb(1) / 3;
+      // the near wall it's drawn on: from the cup mouth to the root, wide enough (1.6 times the bell, 4.8 sigma) to hold all of its glow
+      for (let t = 0; t < NT; t++) { const f = f0 + (1 - f0) * t / (NT - 1), rr = 1.6 * Rb(f);
         for (let kk = 0; kk < NS; kk++) { const ph = kk / NS * 2 * Math.PI, q = (t * NS + kk) * 3, cx = Math.cos(ph) * rr, cy = Math.sin(ph) * rr;
           bellPos[q] = tw.x + ax.x * f * Lb + e1.x * cx + e2.x * cy; bellPos[q + 1] = tw.y + ax.y * f * Lb + e1.y * cx + e2.y * cy; bellPos[q + 2] = tw.z + ax.z * f * Lb + e1.z * cx + e2.z * cy } }
       bellGeo.attributes.position.needsUpdate = true; bellGeo.computeVertexNormals(); bell.visible = true; bellU.uL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
