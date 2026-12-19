@@ -21,10 +21,10 @@ const STEEL = {
   eps: 0.8, epsLiq: 0.35, hAir: 1e-5,                    // emissivity of oxidised solid and of liquid steel; air 10 W/(m2 K) = 1e-5 W/(mm2 K)
 };
 const DETAIL = {                                          // PC first (Shad, 19 Dec): the same physics at every level, finer and fuller as it goes up
-  low:    { dx: .4,  nz: 3 },
-  medium: { dx: .25, nz: 4 },
-  high:   { dx: .15, nz: 6 },
-  ultra:  { dx: .1,  nz: 8 },
+  low:    { dx: .4,  nz: 3, spk: 150,  smk: 300 },        // spk, smk: the most spatter and smoke parcels in the air at once
+  medium: { dx: .25, nz: 4, spk: 400,  smk: 800 },
+  high:   { dx: .15, nz: 6, spk: 1500, smk: 3000 },
+  ultra:  { dx: .1,  nz: 8, spk: 4000, smk: 8000 },
 };
 const lerpTab = (X, Y, x) => { if (x <= X[0]) return Y[0]; const n = X.length - 1; if (x >= X[n]) return Y[n];
   let lo = 0, hi = n; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (X[m] <= x) lo = m; else hi = m } return Y[lo] + (Y[hi] - Y[lo]) * (x - X[lo]) / (X[hi] - X[lo]) };
@@ -79,6 +79,16 @@ const SLAG = { rho: 3000, Tf: 1473, vB: 150, kd: 2 };
 // holds the gap (mm: a quarter of an 8 inch pipe with four tacks, stated). The gap ahead closes by the mean shrinkage of the last Lr of weld,
 // easing to none at the tack. A row's shrinkage comes on as it cools, by the thin-plate (2D Rosenthal) cooling of its centreline
 const SHR = { sA: .2, sD: .05, Tl: 873, Lr: 50, Lt: 160 };
+// particles: rhoA the air (kg/mm3), Cd a sphere's drag, eps a spark's emissivity (oxidised iron, stated), kA and nuA the air's conductivity
+// (W/(mm K)) and kinematic viscosity (mm2/s), Tstick: spatter still this hot sticks where it lands (K, stated: soft near the solidus), rest
+// and fric: a hard spark's bounce (normal kept, tangential kept, stated); Tg0: the coating's burning gas as it leaves the arc (K, stated: a
+// hydrogen and carbon monoxide flame), v0 its speed up off the pool (mm/s, stated), alpha: how fast a rising parcel takes in air (the
+// plume entrainment coefficient, about 0.1), turb: its curl as a share of its speed (stated); R the pipe's outside radius (8 inch, mm).
+// The coating's gas burns as air mixes in: stated 40% hydrogen, 45% carbon monoxide, the rest CO2 and steam by volume (the hydrogen share
+// unverified), so per kg of gas: heat 12 MJ (hydrogen 120 MJ/kg, CO 10.1) and 3.1 kg of air to burn it all (the oxygen it needs over
+// air's 23%). cp: the hot gas's heat capacity (J/(kg K), stated); Tad: no hotter than hydrogen's flame in air, about 2400 K (dissociation)
+const PK = { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15, Tstick: 1700, rest: .3, fric: .7, Tg0: 1900, v0: 500, alpha: .1, turb: .3, R: 109.5,
+  heat: 12e6, air: 3.1, cp: 1200, Tad: 2400 };
 const GAS = { fH: 1.9, fN: 2.4, trap: .01, km: 30, pBulk: 3, kA: 50, kS: .2, ksH: 1, ksN: .3, pNuc: 1.6, air0: .01, airMm: 1, tStir: .1, rP: 1 };
 function create(o) {
   o = Object.assign({ detail: 'medium', t: 6.35, behind: 25, ahead: 12, xf: 8, xmax: 40, T0: 293, joint: 'vee', bevel: 30, land: 1.6, gap: 2.0, losses: true }, o || {});
@@ -352,6 +362,65 @@ function create(o) {
   // where all the slag is (mm3): made against on top, buried, through the gap, and out of the window (on top, and buried: inclusions)
   S.slagBalance = () => { let t = 0, b = 0; for (let c = 0; c < NC; c++) { t += sl[c]; b += sb[c] } const a = S.slagAcc; return { made: a.made, top: t, buried: b, sum: t + b + a.through + a.out + a.inclOut } };
   S.inclusionList = () => { const l = S.inclusions.slice(); for (let c = 0; c < NC; c++) if (sb[c] > 0) l.push({ x: xc[c % nx], y: S.yOfRow((c / nx) | 0), z: sbz[c], v: sb[c] }); return l };
+  // ---- step 7: particles. Spatter: molten drops thrown by shorts and bursts (the rod model), flying under gravity and the air's drag,
+  // cooling by radiation and the air through freezing, sticking where they land still soft (S.stuck) and bouncing off once hard. Smoke and
+  // the coating's flame: parcels of the coating's burning gas that rise by buoyancy, take in air as they go (cooling and growing), and curl
+  // with a stated turbulence; hot, they are the flame (their soot glows by its temperature), cooler, smoke.
+  S.g = [0, 0, -1]; S.spk = []; S.stuck = []; S.smk = []; S.spkAcc = { launched: 0, stuck: 0, pool: 0, gone: 0 };
+  const capSpk = D.spk || 400, capSmk = D.smk || 800, Ta = o.T0, SB = 5.67e-14, G0 = 9810;
+  S.addSpatter = list => { for (const q of list) { const m = rho * 4 / 3 * Math.PI * q.r ** 3; S.spkAcc.launched += m;
+    if (S.spk.length >= capSpk) { S.spkAcc.gone += m; continue }
+    S.spk.push({ p: q.p.slice(), v: q.v.slice(), r: q.r, m, e: mat.eOf(q.T), T: q.T, t: 0 }) } };
+  // the steel's top under a point, and its normal: the joint in the window, the pipe's outside beyond it (curving away round the pipe),
+  // nothing over the open gap (a spark falls through to the inside)
+  const surfAt = (x, yp) => { const c = S.colAt(x, yp);
+    if (c >= 0) { if (zt[c] - zb[c] <= 1e-9) return null; const i = c % nx, j = (c / nx) | 0, zl = i > 0 ? zt[c - 1] : zt[c], zr = i < nx - 1 ? zt[c + 1] : zt[c], zd = j > 0 ? zt[c - nx] : zt[c], zu = j < ny - 1 ? zt[c + nx] : zt[c];
+      const gx = -(zr - zl) / (2 * dx), gy = -(zu - zd) / (2 * dy), n = Math.hypot(gx, gy, 1); return { z: zt[c], n: [gx / n, gy / n, 1 / n], c } }
+    const off = yp - (S.ya == null ? 0 : S.ya); return { z: o.t - off * off / (2 * PK.R), n: [0, -off / PK.R, 1], c: -1 } };
+  const spkStep = h => {
+    const g = S.g;
+    for (let q = S.spk.length - 1; q >= 0; q--) { const k = S.spk[q], v = k.v, p = k.p, vr = Math.hypot(v[0], v[1], v[2]);
+      const fd = .5 * PK.rhoA * PK.Cd * Math.PI * k.r * k.r * vr / k.m;
+      for (let a = 0; a < 3; a++) { v[a] += (g[a] * G0 - fd * v[a]) * h; p[a] += v[a] * h }
+      const Re = vr * 2 * k.r / PK.nuA, hc = (2 + .6 * Math.sqrt(Re) * .89) * PK.kA / (2 * k.r), As = 4 * Math.PI * k.r * k.r;
+      k.e -= (PK.eps * SB * (k.T ** 4 - Ta ** 4) + hc * (k.T - Ta)) * As * h / k.m; k.T = mat.TOf(k.e); k.t += h;
+      const sf = Math.abs(p[0]) < 300 ? surfAt(p[0], p[1]) : null;
+      if (sf && p[2] < sf.z && p[2] > sf.z - 3) {
+        if (sf.c >= 0 && Lg[sf.c] > 1e-9) { S.spkAcc.pool += k.m; S.spk.splice(q, 1); continue }   // into the pool
+        if (S.stuck.length > 4000) S.stuck.shift();
+        if (k.T >= PK.Tstick) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue }
+        const n = sf.n, vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
+        if (vn < 0) for (let a = 0; a < 3; a++) { const vt = v[a] - vn * n[a]; v[a] = vt * PK.fric - PK.rest * vn * n[a] }
+        p[2] = sf.z + 1e-3;
+        if (Math.hypot(v[0], v[1], v[2]) < 30) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time, loose: true }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue } }
+      if (p[2] < -120 || Math.abs(p[0]) > 400 || Math.abs(p[1] - (S.ya || 0)) > 600) { S.spkAcc.gone += k.m; S.spk.splice(q, 1) } } };
+  // the coating's gas this frame (kg) leaves the pool at the arc as one parcel, burning
+  S.addSmoke = (at, mg) => { if (!(mg > 0)) return; if (S.smk.length >= capSmk) S.smk.shift();
+    const T = PK.Tg0, V = mg / (PK.rhoA * Ta / T), up = [-S.g[0], -S.g[1], -S.g[2]];
+    S.smk.push({ p: at.slice(), v: up.map(u => u * PK.v0), m: mg, f: mg, T, b: Math.cbrt(3 * V / (4 * Math.PI)), t: 0, z0: at[2] }) };   // f: its fuel not yet burnt (kg of the coating's gas)
+  // a divergence-free curl (each part depends on a different axis), at the parcel's own size, drifting in time
+  const curl = (p, b, t, out) => { const k = 1 / Math.max(.5, b), w = 3;
+    out[0] = Math.cos(p[2] * k + t * w + 1.3) + .5 * Math.cos(p[2] * 2.1 * k - t * w * 1.7 + .4);
+    out[1] = Math.cos(p[0] * k + t * w + 2.1) + .5 * Math.cos(p[0] * 2.1 * k - t * w * 1.7 + 2.9);
+    out[2] = Math.cos(p[1] * k + t * w + .7) + .5 * Math.cos(p[1] * 2.1 * k - t * w * 1.7 + 1.6); return out };
+  const cu = [0, 0, 0];
+  const smkStep = h => {
+    const g = S.g;
+    for (let q = S.smk.length - 1; q >= 0; q--) { const k = S.smk[q], v = k.v, p = k.p, vr = Math.hypot(v[0], v[1], v[2]);
+      // buoyancy: the air it pushes aside against its own weight, (T/Ta - 1) g, up
+      const aB = (k.T / Ta - 1) * G0; for (let a = 0; a < 3; a++) v[a] -= g[a] * aB * h;
+      // it takes in still air over its surface at alpha times its speed: mass up, momentum and heat shared out
+      const dm = PK.alpha * vr * PK.rhoA * 4 * Math.PI * k.b * k.b * h, f = k.m / (k.m + dm);
+      // the air burns what fuel it meets (3.1 kg of air a kg of gas), giving up its heat into the parcel
+      const burn = Math.min(k.f, dm / PK.air), Tn = Ta + ((k.T - Ta) * k.m + burn * PK.heat / PK.cp) / (k.m + dm); k.f -= burn;
+      for (let a = 0; a < 3; a++) v[a] *= f; k.T = Math.min(PK.Tad, Tn); k.m += dm; k.b = Math.cbrt(3 * k.m / (PK.rhoA * Ta / k.T) / (4 * Math.PI));
+      curl(p, k.b, S.time, cu); const tv = PK.turb * vr;
+      for (let a = 0; a < 3; a++) p[a] += (v[a] + tv * cu[a]) * h; k.t += h;
+      if (k.T - Ta < 5 || k.t > 20) S.smk.splice(q, 1) } };
+  S.partStep = dt => { const n = Math.max(1, Math.ceil(dt / 1e-3)), h = dt / n; for (let s2 = 0; s2 < n; s2++) spkStep(h);
+    const m = Math.max(1, Math.ceil(dt / 5e-3)); for (let s2 = 0; s2 < m; s2++) smkStep(dt / m) };
+  // spatter launched = in the air + stuck + into the pool + gone (kg)
+  S.spkBalance = () => { const a = S.spkAcc; let f = 0; for (const k of S.spk) f += k.m; return { launched: a.launched, sum: f + a.stuck + a.pool + a.gone } };
   // take dv mm3 off the top of column c (layers re-spaced); returns the heat it carried (J)
   function takeTop(c, dv) {
     Lg[c] = Math.max(0, Lg[c] - dv);
@@ -568,6 +637,7 @@ function create(o) {
     S.conduct(dt);
     S.meltFront();
     gasPhase(); gasRest(dt);
+    S.partStep(dt);
     for (let id = 0; id < N; id++) if (T[id] > Tmax[id]) Tmax[id] = T[id];
     S.time += dt;
   };
@@ -707,12 +777,15 @@ function rod(S, type, machine, o) {
     // the coating's slag made this frame lands on the pool with the drops, at the arc's root
     if (st.state === 'arc' && st.root) S.addSlag(st.root[0], st.root[1], (st.slagM - (st.slagPut || 0)) / (SLAG.rho * 1e-9), .6); else S.slagAcc.through += (st.slagM - (st.slagPut || 0)) / (SLAG.rho * 1e-9);
     st.slagPut = st.slagM;
+    // what flew off this frame: spatter, and the coating's gas rising off the pool at the arc
+    S.addSpatter(st.spat);
+    if (st.state === 'arc' && st.root) S.addSmoke([st.root[0], st.root[1], st.root[2]], st.gasM - (st.gasPut || 0)); st.gasPut = st.gasM;
     S.step(dt, null);
     return st;
   };
   return st;
 }
 
-const API = { create, material, rod, RODS, STEEL, DETAIL, SIG, GAS, SLAG, SHR };
+const API = { create, material, rod, RODS, STEEL, DETAIL, SIG, GAS, SLAG, SHR, PK };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.WELDPHYS = API;
 })();

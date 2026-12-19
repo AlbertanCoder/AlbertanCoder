@@ -136,6 +136,14 @@ The design decisions behind `concepts/site/play/weldphys.js`, so any session can
   - The curl comes from a turbulence model (curl noise scaled by the plume's speed). This is a stated model, not computed flow.
   - The flame's glow is its soot's temperature.
 
+### Step 7 as built: particles (19 Dec)
+- **Spatter** (`S.spk`): the drops the rod model throws on shorts and bursts (`R.spat`, about 11% of the rod melted at a 1.6 mm arc) fly under gravity and the air's drag (sphere, Cd 0.47) and cool by radiation (emissivity 0.6, stated) and the air (Ranz-Marshall), through freezing (`mat.TOf`). Landing on steel: into the pool if the column's liquid; still soft (1700 K or more, stated) it sticks (`S.stuck`, the balls the chipping hammer knocks off); hard, it bounces (keeps 30% of its speed into the steel, 70% along it, stated) and rolls off. Beyond the window the steel is the pipe's outside, curving away round an 8 inch pipe; over the open gap a spark falls through.
+- A 6 s root at 90 A: 412 mg thrown, 198 stuck (half within 4 mm of the joint's middle, the groove and bevel faces), 5 back in the pool, 188 off the pipe, the rest in the air; balance exact. A 0.3 mm spark stays soft about a tenth of a second. Fall from rest settles at 7.35 m/s against 7.37 from drag = weight.
+- **The flame and smoke** (`S.smk`): each frame's coating gas leaves the pool at the arc as one parcel (1900 K, 0.5 m/s up, stated). It rises by buoyancy, (T/Ta − 1) g, takes in still air over its surface at 0.1 of its speed (the plume entrainment coefficient), and curls (a divergence-free pattern at its own size, 30% of its speed, stated). The air it takes in burns its fuel: stated 40% hydrogen, 45% CO, the rest CO2 and steam (the hydrogen share unverified), so 12 MJ and 3.1 kg of air a kg of gas, no hotter than 2,400 K. So it stays hot until it has taken in enough air, then cools into smoke.
+- Results: the flame (gas over 1,000 K) reaches 8.6 mm over the pool (none at all without the burning); smoke rises 0.3 m/s and spreads at 0.13 of its height (a plume's about 0.1 to 0.25). Its glow and colour for the picture come in C2.
+- Caps per detail level (`DETAIL.spk`, `smk`): 150 and 300 sparks and smoke parcels at Low up to 4,000 and 8,000 at Ultra; a 6 s root at Low peaks at 79 and 66. Cost: nothing measurable (Low 10 ms a frame as before).
+- Checks (`--only=particles`): the spark's fall against drag; spatter's books and where it sticks; the flame's height; smoke rising and spreading; no flame without the burning.
+
 ## Detail levels (PC first)
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|

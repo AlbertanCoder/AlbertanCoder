@@ -16,6 +16,7 @@
 //              left slag; pushing the rod)
 //   crater     breaking the arc leaves crater pores
 //   shrink     thin-plate cooling against the engine; a root's shrinkage; the gap ahead closing as the weld behind cools; cold rows ahead re-shaped
+//   particles  a spark's fall against drag; spatter's books and where it sticks; the flame's height; the smoke rising and spreading
 //   liquid     a root's pool size, penetration, fusion; too hot drips through, too cold doesn't fuse, overhead sucks back
 //   time       ms per step of the real joint at each detail level (PC first; noted, not failed)
 'use strict';
@@ -111,7 +112,7 @@ if (run('rod')) {
 
 // ---- steps 3 and 4: the liquid and the root's underside. A welder's hand: strikes on the bevel, then keeps the arc at its length by feel
 // (closer when it's long, back off on a short), dragging at 15 degrees (lean: degrees of drag, less than 0 pushes), at a steady travel. g: gravity in the
-// joint's frame (top of the pipe [0,0,-1]). pre(S): done to the joint before the strike (slag left on it). stop: when (s) the hand breaks the arc.
+// joint's frame (top of the pipe [0,0,-1]). pre(S): done to the joint before the strike (slag left on it). each(S, R, t): after every frame. stop: when (s) the hand breaks the arc.
 function runRoot(o) {
   o = Object.assign({ detail: 'low', amps: 90, v: 2.5, arc: 1.6, secs: 8, g: [0, 0, -1], rod: '6010-1/8', seed: 5, gap: 2.0 }, o);
   const S = W.create({ detail: o.detail, joint: 'vee', T0: 293, gap: o.gap, land: 1.6 }), R = W.rod(S, o.rod, { amps: o.amps, dig: .3 }, { seed: o.seed });
@@ -123,7 +124,7 @@ function runRoot(o) {
     if (o.stop != null && t >= o.stop) { tz += .5; y -= o.v * dt }   // breaking the arc: the hand stops and pulls straight back (30 mm/s)
     else if (t >= .1) { if (R.state === 'arc') tz += .25 * (aim - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
     const tip = t < .1 ? [1.2, y, 1.5] : [0, y, tz]; const t0 = process.hrtime.bigint();
-    R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: o.g }); ms += Number(process.hrtime.bigint() - t0) / 1e6; n++; if (R.state === 'arc') arcF++ }
+    R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: o.g }); ms += Number(process.hrtime.bigint() - t0) / 1e6; n++; if (R.state === 'arc') arcF++; if (o.each) o.each(S, R, t) }
   // the finished root 6 to 9 mm behind the arc (frozen): its top and underside at the centre, fusion into each land, metal on unmelted steel
   const row = yy => (Math.floor((yy - S.Y0) / S.dy)), res = { S, R, V0, ms: ms / n, arcOn: arcF / n, top: 0, under: 0, fusedL: 0, fusedR: 0, lof: 0, holes: 0, rows: 0 };
   for (let yy = y - 9; yy <= y - 6; yy += S.dy) { const j = row(yy); if (j < 0) continue; res.rows++;
@@ -220,6 +221,30 @@ if (run('shrink')) {
   ok(g1 > g0 && merr < 1e-6, `two minutes on, the cold joint ahead has closed to a ${S.gapAt(S.yOfRow(S.ny - 2)).toFixed(2)} mm gap: the pipes moved in ${(g1 - g0).toFixed(2)} mm2 of steel per mm of joint at the far row; metal still balances (off by ${merr.toExponential(1)})`);
   const hot = sFin(runRoot({ secs: 18, amps: 110, v: 2 }));
   ok(hot.sF > sF, `a hotter, slower root (110 A, 2 mm/s) makes a bigger weld (${hot.Aw.toFixed(1)} against ${Aw.toFixed(1)} mm2) and shrinks more: ${hot.sF.toFixed(2)} mm against ${sF.toFixed(2)}`);
+}
+// ---- step 7, particles: spatter flying under gravity and drag, cooling by radiation and the air, sticking where it lands soft; the coating's
+// gas rising as a burning parcel (the flame) that takes in air and cools into smoke
+if (run('particles')) {
+  // drag: a 0.3 mm spark dropped from rest high over the joint settles at the speed where drag equals its weight, sqrt(2 m g / (rho Cd A))
+  { const S = W.create({ detail: 'low', joint: 'vee' }), r = .15, m = 7.8e-6 * 4 / 3 * Math.PI * r ** 3, P = W.PK;
+    S.addSpatter([{ p: [0, 0, 20000], v: [0, 0, 0], r, T: 293 }]); for (let i = 0; i < 150; i++) S.partStep(1 / 60);
+    const k = S.spk[0], vt = Math.sqrt(2 * m * 9810 / (P.rhoA * P.Cd * Math.PI * r * r)), got = k ? Math.abs(k.v[2]) : 0;
+    ok(Math.abs(got - vt) / vt < .02, `a 0.3 mm spark falls at ${(got / 1000).toFixed(2)} m/s after 2.5 s, against ${(vt / 1000).toFixed(2)} m/s where drag equals its weight`) }
+  let flame = [], top = [], old = null;
+  const r = runRoot({ secs: 6, each: S => { let fh = 0, tp = 0; for (const k of S.smk) { const z = k.p[2] - k.z0; if (k.T > 1000) fh = Math.max(fh, z); tp = Math.max(tp, z) } flame.push(fh); top.push(tp) } });
+  const S = r.S, a = S.spkAcc, b = S.spkBalance(), dist = S.stuck.map(q => Math.abs(q.p[0])).sort((x, y) => x - y);
+  ok(Math.abs(b.sum - b.launched) / b.launched < 1e-9 && a.stuck > 0 && a.gone > 0, `spatter's books: ${(a.launched * 1e6).toFixed(0)} mg thrown = ${(a.stuck * 1e6).toFixed(0)} stuck + ${(a.pool * 1e6).toFixed(0)} back in the pool + ${(a.gone * 1e6).toFixed(0)} off the pipe + the rest in the air`);
+  const med = dist[dist.length >> 1];
+  ok(med < 10 && S.stuck.every(q => q.T >= W.PK.Tstick || q.loose), `spatter sticks where it lands still soft, most near the weld: ${S.stuck.length} pieces, half within ${med.toFixed(1)} mm of the joint's middle`);
+  const fm = flame.slice(-200).sort((x, y) => x - y)[100];
+  ok(fm > 3 && fm < 30, `the coating's flame (its gas over 1000 K, burning as air mixes in) reaches ${fm.toFixed(1)} mm over the pool`);
+  old = S.smk.filter(k => k.t > .5)[0];
+  const up = old ? old.p[2] - old.z0 : 0, sp = old ? up / old.t : 0, spread = old ? old.b / up : 0;
+  ok(old && sp > 100 && sp < 1000 && spread > .08 && spread < .3, `smoke rises at ${(sp / 1000).toFixed(2)} m/s on average (${up.toFixed(0)} mm in ${old ? old.t.toFixed(2) : '-'} s) and spreads as it goes: radius ${spread.toFixed(2)} of its height (a rising plume's about 0.1 to 0.25)`);
+  // without the burning, the gas only cools as it mixes, and there's no flame to speak of
+  const keep = W.PK.heat; W.PK.heat = 0; let f0 = []; runRoot({ secs: 3, each: S => { let fh = 0; for (const k of S.smk) if (k.T > 1000) fh = Math.max(fh, k.p[2] - k.z0); f0.push(fh) } }); W.PK.heat = keep;
+  const fm0 = f0.slice(-100).sort((x, y) => x - y)[50];
+  ok(fm0 < fm / 2, `the flame is the gas burning: with no fuel in it, the hot gas reaches only ${fm0.toFixed(1)} mm (${fm.toFixed(1)} burning)`);
 }
 if (run('liquid')) {
   const good = runRoot({});
