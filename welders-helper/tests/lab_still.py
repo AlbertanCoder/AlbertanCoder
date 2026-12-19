@@ -27,6 +27,7 @@ with sync_playwright() as p:
         tl = []
         for v in VIEWS.split("|"):
             pg.evaluate(f"window.CAMQ={v!r};LAB.frame()"); tl.append(Image.open(io.BytesIO(pg.screenshot(type="png"))).convert("RGB"))
+            print(v, pg.evaluate("'adapted to ' + (LAB.FX.LaView || 0).toFixed(1) + ' cd/m2, puddle ' + LAB.FX.La.toFixed(2) + ', white ' + LAB.FX.lw().toFixed(1)"))
         cols = 2 if len(tl) > 1 else 1; rows = (len(tl) + cols - 1) // cols; sheet = Image.new("RGB", (VP[0] * cols, VP[1] * rows))
         LB = arg("labels", None); LB = LB.split("|") if LB else []          # --labels="Shade 9|Shade 10" written on each view
         if LB:

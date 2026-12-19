@@ -8,7 +8,7 @@
        rod=6010-1/8  g=0,0,-1 (gravity in the joint's frame; top of the pipe)  drag=15 (degrees)
        cam: dist=35 (mm back along the rod)  up=6  side=4 (mm off the rod's line)  fov=30 (degrees, up and down)  exp=1 (exposure)
        view=lens|side|cut (from beside the joint; from ahead, along it)   or el=50&az=0 (degrees above the steel, bearing round the arc)  roll=0 (the helmet's tilt, degrees)  px=0 py=0 (pan, mm)
-       light (real units, play/weldfx.js): shade=10 (the lens's shade number)  tint=true|green|bluegreen  obs=eye|camera (what's behind the lens: it meters the puddle, has a limit, a noise floor and its own glare)
+       light (real units, play/weldfx.js): shade=10 (the lens's shade number)  tint=true|green|bluegreen  meter=view|puddle (what the eye adapts to: what it sees round the arc, or the puddle's own glow)  fovea=1 (degrees)  obs=eye|camera (what's behind the lens: it meters the puddle, has a limit, a noise floor and its own glare)
          lw=180 (fix the white, cd/m2 through the lens, in place of the metering)  black=.01 (fix the floor)  tcol=6500 (the arc's colour, K)  bloom=.04 thr=1 rad=.4 (a set glow in place of the observer's glare)  soft=1.5 (lens softness, pixels)  grain=.025
        surface: plasma=0 (the arc's glow over the surface, share of the column's)  lf0=.35 lr=.15 (the liquid's reflectance head on, roughness)  bellr=1 (the arc column's width, times)  emb=-6 (where the oxide's emissivity starts, in melting ranges below the liquid)
      tests/lab_still.py takes pictures of it. -->
@@ -45,7 +45,7 @@ const w = innerWidth, h = innerHeight, renderer = new THREE.WebGLRenderer({ anti
 renderer.setSize(w, h); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(n('fov', 30), w / h, 1, 2000);
 const LW = () => Q.has('lw') || (window.CAMQ && new URLSearchParams(window.CAMQ).has('lw')) ? n2('lw', 180) : 'auto';
-const FX = WELDFX.create(renderer, scene, S, R, { shade: n('shade', 10), lw: Q.has('lw') ? n('lw', 180) : 'auto', obs: q('obs', 'eye'), tint: q('tint', 'true'), Tcol: n('tcol', 6500), fume: n('fume', .02) });
+const FX = WELDFX.create(renderer, scene, S, R, { shade: n('shade', 10), lw: Q.has('lw') ? n('lw', 180) : 'auto', obs: q('obs', 'eye'), tint: q('tint', 'true'), meter: q('meter', 'view'), Tcol: n('tcol', 6500), fume: n('fume', .02) });
 const C = WELDFX.composer(renderer, scene, cam, w, h, { exposure: n('exp', 1), bloom: n('bloom', .04), threshold: n('thr', 1), radius: n('rad', .4), fov: Q.has('bloom') ? 0 : n('fov', 30), obs: q('obs', 'eye') });
 // a picture tool can change the view's settings without a new run: window.CAMQ = 'el=40&exp=.5' (address settings) over the page's own
 const Q2 = () => window.CAMQ ? new URLSearchParams(window.CAMQ) : null, n2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? +z.get(k) : n(k, dd) }, q2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? z.get(k) : q(k, dd) };
@@ -68,7 +68,17 @@ function frame() {
   const showBell = n2('bell', 1) > 0;
   if (C.glare && C.glare.obs !== q2('obs', 'eye')) C.glareFor(n('fov', 30), q2('obs', 'eye'));
   FX.update(cam, pose); place(); FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false;
-  C.fin.uniforms.uBlack.value = Q.has('black') ? n2('black', .01) : FX.black(); C.render();
+  { const vw = FX.view(h / n('fov', 30)); C.fin.uniforms.uBlack.value = Q.has('black') ? n2('black', .01) : vw.black; C.fin.uniforms.uBeta.value = Q.has('black') ? 0 : vw.beta;
+    if (!Q.has('soft') && !Q.has('black')) C.fin.uniforms.uSoft.value = vw.soft; if (!Q.has('grain')) C.fin.uniforms.uGrain.value = Q.has('black') ? .025 : vw.grain }
+  C.render();
+  // the eye adapts toward the arc (Shad's doc, M3): meter what it sees round where the arc meets the work, then draw again with that white
+  if (FX.o.meter === 'view' && !Q.has('lw') && !(window.CAMQ && new URLSearchParams(window.CAMQ).has('lw'))) {
+    const r = R.root ? FX.world(R.root[0], R.root[1], R.root[2]) : FX.world(...(R.tip || [0, y, tz])); r.project(cam);
+    C.metering = true; C.render(); C.metering = false;
+    const ppd = h / n('fov', 30), La = C.meter((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) * ppd) * FX.lw();
+    FX.meterView(La); FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false;
+    { const vw = FX.view(ppd); if (!Q.has('black')) C.fin.uniforms.uBlack.value = vw.black }
+    C.render() }
   document.getElementById('hud').textContent = Q.has('hud') ? `${cfg.rod} ${cfg.amps} A  ${R.V.toFixed(1)} V  arc ${R.La.toFixed(1)} mm  ${R.state}  t ${t.toFixed(1)} s  rod ${R.L.toFixed(0)} mm  sim ${simMs.toFixed(0)} ms  shade ${FX.o.shade}  puddle ${FX.La.toFixed(2)} cd/m2  white ${FX.lw().toFixed(1)} cd/m2` : '';
 }
 frame(); window.LAB = { S, R, cfg, frame, stepSim, simMs, scene, cam, FX, C, renderer }; window.LAB_READY = 1;

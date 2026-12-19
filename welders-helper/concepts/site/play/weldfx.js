@@ -65,7 +65,10 @@ const SPEC = (() => {
 //  13 (about 1.3) at a sixth of that. Its floor Ld is where the centre of the eye stops seeing detail and colour: the welder looks at the
 //  puddle with the fovea, which has cones only (no rods), and below about 1 cd/m2 they lose colour and detail (Shad's plan doc, 1.6; the
 //  CIE's mesopic range runs from 5 down to 0.005 cd/m2). So through shade 12 the puddle's edge goes, through 13 all but its core.
-const OBS = { camera: { L0: .5, Ld: .02, key: .18, scatter: .08, age: 30, pig: .5 }, eye: { tvi: true, L0: 0, Ld: 1, key: .18, scatter: 1, age: 30, pig: .5 } };
+//  How the floor cuts: a camera's noise floor fades dim light smoothly (a toe); an eye either sees a thing or doesn't, by the detection curve
+//  (a Weibull psychometric function, 1 - exp(-(L/Ld)^beta), beta 3.5, Quick 1974's typical slope), so what's under its floor is gone, not dim.
+//  Sharpness: a camera's lens and screen, about 1.5 pixels here; the eye resolves about 1 arcminute (FWHM). The eye sees no film grain.
+const OBS = { camera: { L0: .5, Ld: .02, key: .18, scatter: .08, age: 30, pig: .5, beta: 0, grain: .025, softPx: 1.5 }, eye: { tvi: true, L0: 0, Ld: 1, key: .18, scatter: 1, age: 30, pig: .5, beta: 3.5, grain: 0, fwhm: 1 } };
 const tviCone = La => { const l = Math.log10(Math.max(La, 1e-9)); return Math.pow(10, l <= -2.6 ? -.72 : l >= 1.9 ? l - 1.255 : Math.pow(.249 * l + .65, 2.7) - .72) };
 // the white (cd/m2 through the lens shown as white) for an observer watching a puddle of La cd/m2
 const whiteFor = (ob, La) => ob.tvi ? tviCone(La) * Math.pow(10, 1.255) / ob.key : (La + ob.L0) / ob.key;
@@ -109,7 +112,7 @@ function spriteTex(soft) {
 // S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
 //    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: .35, liqR: .15, emB: -6 }, o || {});
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: .35, liqR: .15, emB: -6 }, o || {});
   const glowT = new THREE.DataTexture(new Float32Array(SPEC.tab), SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
   // the lens's tint (SPEC.tint): the glow table and the arc's colour through it, and the eye's gains back toward white (SPEC.wb)
   let tau = null, tabNow = SPEC.tab, wbNow = [1, 1, 1], tintKey = '';
@@ -123,6 +126,8 @@ function create(renderer, scene, S, R, o) {
   fx.obs = () => OBS[o.obs] || OBS.camera;
   fx.lw = () => lw;
   fx.black = () => fx.obs().Ld / lw;           // the noise floor in the picture's units (1 = white)
+  // the final pass's settings for this observer, at ppd pixels per degree: its floor, how it cuts (beta), its grain and its softness (2 sigma, px)
+  fx.view = ppd => { const ob = fx.obs(); return { black: ob.Ld / lw, beta: ob.beta, grain: ob.grain, soft: ob.fwhm ? 2 * ob.fwhm / 2.355 * ppd / 60 : ob.softPx } };
   // ---- the steel: one vertex per column (the drawn part of the window), its top and its temperature
   const ii = []; for (let i = 0; i < S.nx; i++) if (Math.abs(S.xc[i]) <= o.xHalf) ii.push(i);
   const W = ii.length, H = S.ny, pos = new Float32Array(W * H * 3), aT = new Float32Array(W * H), aL = new Float32Array(W * H), aM = new Float32Array(W * H), aS = new Float32Array(W * H);
@@ -247,6 +252,10 @@ function create(renderer, scene, S, R, o) {
   const setLw = v => { lw = v; U.uExpo.value = expo(); const L = arcL(); for (let i = 0; i < 3; i++) Larc[i] = L[i] };
   // the lens's shade, and the white: a number fixes it, 'auto' lets the observer meter the puddle (and an observer: 'camera' or 'eye')
   fx.setExposure = (shade, w, obs) => { if (obs) o.obs = obs; if (shade === o.shade && w === o.lw) return; o.shade = shade; o.lw = w; retint(); if (typeof w === 'number') setLw(w); else setLw(lw) };
+  // the eye adapting to what it sees round the arc (o.meter 'view'): La, cd/m2 through the lens, measured off the drawn picture (composer's
+  // C.meter, times the white it was drawn with). The white follows it, over tau seconds with dt, at once without
+  fx.meterView = (LaView, dt) => { fx.LaView = LaView; if (typeof o.lw === 'number') return; const want = whiteFor(fx.obs(), LaView);
+    setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) };
   fx.setTint = name => { o.tint = name || 'true'; retint(); setLw(lw) };
   const W3 = (x, y, z) => new THREE.Vector3(x, z, -(y - fx.yRef));            // engine (x across, y along, z out) to world
   fx.world = W3;
@@ -261,7 +270,7 @@ function create(renderer, scene, S, R, o) {
       // (see OBS). With dt it adapts over tau seconds (in log steps, as an eye or a camera's exposure does); without, at once
       fx.La = A > 0 ? (.2126 * g[0] + .7152 * g[1] + .0722 * g[2]) / A * SPEC.shadeT(o.shade) : 0;
       wbNow = SPEC.wb(tau, fx.La); U.uWB.value.set(wbNow[0], wbNow[1], wbNow[2]);
-      if (typeof o.lw !== 'number') { const ob = fx.obs(), want = whiteFor(ob, fx.La); setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) } else setLw(lw)
+      if (typeof o.lw !== 'number' && o.meter !== 'view') { const ob = fx.obs(), want = whiteFor(ob, fx.La); setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) } else setLw(lw)
       if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); U.uPoolL.value.set(g[0] / A * e * wbNow[0], g[1] / A * e * wbNow[1], g[2] / A * e * wbNow[2]); U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
     geo.attributes.position.needsUpdate = true; geo.attributes.aT.needsUpdate = true; geo.attributes.aL.needsUpdate = true; geo.attributes.aM.needsUpdate = true; geo.attributes.aS.needsUpdate = true; geo.computeVertexNormals();
     U.uCam.value.copy(cam.position);
@@ -295,15 +304,15 @@ function create(renderer, scene, S, R, o) {
 }
 // the final pass: exposure, the sensor's toe (its faintest light fades smoothly to black), a film curve (ACES), sRGB, and the black level
 // (compressed video sits a little above black)
-const FinalShader = { uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uLift: { value: .055 }, uBlack: { value: .01 }, uPx: { value: new THREE.Vector2() }, uSoft: { value: 1.5 }, uGrain: { value: .025 }, uSeed: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uExp; uniform float uLift; uniform float uBlack; uniform vec2 uPx; uniform float uSoft; uniform float uGrain; uniform float uSeed; varying vec2 vUv;
+const FinalShader = { uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uLift: { value: .055 }, uBlack: { value: .01 }, uBeta: { value: 0 }, uPx: { value: new THREE.Vector2() }, uSoft: { value: 1.5 }, uGrain: { value: .025 }, uSeed: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uExp; uniform float uLift; uniform float uBlack; uniform float uBeta; uniform vec2 uPx; uniform float uSoft; uniform float uGrain; uniform float uSeed; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
     vec3 aces(vec3 x){ x *= .6; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
     void main(){
       // the lens's softness at this range: a small Gaussian (uSoft pixels)
       vec3 c = vec3(0.); float ws = 0.;
       for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 o = vec2(float(i), float(j)); float w = exp(-dot(o, o) / 2.); c += texture2D(tDiffuse, vUv + o * uPx * uSoft * .5).rgb * w; ws += w; }
-      c = c / ws * uExp; c = c * c / (c + uBlack); c = aces(c); c = pow(c, vec3(1./2.2)); c += (hash(vUv * 977.) - .5) * uGrain; gl_FragColor = vec4(uLift + (1. - uLift) * c, 1.); }   // and the sensor's grain` };
+      c = c / ws * uExp; if (uBeta > 0.) { float y = dot(c, vec3(.2126, .7152, .0722)); c *= 1. - exp(-pow(max(y, 0.) / uBlack, uBeta)); } else c = c * c / (c + uBlack); c = aces(c); c = pow(c, vec3(1./2.2)); c += (hash(vUv * 977.) - .5) * uGrain; gl_FragColor = vec4(uLift + (1. - uLift) * c, 1.); }   // and the sensor's grain` };
 // a composer: the scene in HDR, the lens's glare (bloom), then the film curve
 function composer(renderer, scene, camera, w, h, o) {
   o = Object.assign({ bloom: .04, radius: .4, threshold: 1, exposure: 1, cap: 200, soft: 1.5, grain: .025 }, o || {});
@@ -339,6 +348,22 @@ function composer(renderer, scene, camera, w, h, o) {
     C.glare = Object.assign({ sig, ppd, obs }, f); return C.glare };
   const hp = bl.materialHighPassFilter; hp.uniforms.uCap = { value: o.cap }; hp.fragmentShader = hp.fragmentShader.replace('uniform float smoothWidth;', 'uniform float smoothWidth; uniform float uCap;')
     .replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = mix( outputColor, min(texel, vec4(uCap)), alpha );'); hp.needsUpdate = true;
+  // the eye's meter (Shad's doc, M3: the eye adapts toward the bright arc): what reaches it, glare and all, averaged into a small float picture
+  // (each cell the mean of a 4 x 4 grid of samples over its patch) and read back; C.meter(x, y, sig) is the luminance (in the picture's
+  // units, 1 = white) round x, y (0..1 across and up), weighted by a Gaussian of sig pixels. Read only when C.metering is set (it stalls the GPU)
+  { const MW = 96, MH = Math.max(8, Math.round(96 * h / w)), mrt = new THREE.WebGLRenderTarget(MW, MH, { type: THREE.FloatType }), buf = new Float32Array(MW * MH * 4);
+    const mq = new THREE.FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, uCell: { value: new THREE.Vector2(1 / MW, 1 / MH) } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uCell; varying vec2 vUv; void main(){ vec3 c = vec3(0.);
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) c += texture2D(tDiffuse, vUv + (vec2(float(i), float(j)) - 1.5) / 4. * uCell).rgb;
+        gl_FragColor = vec4(c / 16., 1.); }` }));
+    const mp = new THREE.Pass(); mp.needsSwap = false;
+    mp.render = (r, wb, rb) => { if (!C.metering) return; mq.material.uniforms.tDiffuse.value = rb.texture; r.setRenderTarget(mrt); mq.render(r); r.readRenderTargetPixels(mrt, 0, 0, MW, MH, buf); C.metered = true };
+    C.addPass(mp);
+    C.meter = (x, y, sig) => { const sc = sig * MW / w; let s = 0, ws = 0;
+      for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) { const dx = (i + .5) / MW - x, dy = (j + .5) / MH - y, wt = Math.exp(-((dx * MW) ** 2 + (dy * MH * (h / MH) / (w / MW)) ** 2) / (2 * sc * sc)), q = (j * MW + i) * 4;
+        s += wt * (.2126 * buf[q] + .7152 * buf[q + 1] + .0722 * buf[q + 2]); ws += wt }
+      return ws > 0 ? s / ws : 0 } }
   const fin = new THREE.ShaderPass(FinalShader); fin.uniforms.uExp.value = o.exposure; fin.uniforms.uPx.value.set(1 / w, 1 / h); fin.uniforms.uSoft.value = o.soft; fin.uniforms.uGrain.value = o.grain; C.addPass(fin); C.bloom = bl; C.fin = fin;
   if (o.fov) C.glareFor(o.fov, o.obs); return C;
 }
