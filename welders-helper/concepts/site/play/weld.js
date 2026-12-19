@@ -116,11 +116,15 @@ function kit(){const mat=new T.MeshStandardMaterial({vertexColors:true,roughness
  const rodG=()=>painted([[new T.CylinderGeometry(.0028,.0019,.004,12),0x8f8474,MX(0,.002,0)],[new T.CylinderGeometry(.0028,.0028,.31,12,1,true),0xb3a48f,MX(0,.159,0)],[new T.CylinderGeometry(.0021,.0028,.004,12,1,true),0x7d7264,MX(0,.316,0)],[new T.CylinderGeometry(.002,.002,.037,12),0x9a9da2,MX(0,.3365,0)]]);
  RODM=new T.Mesh(rodG(),mat);RODB=new T.Mesh(painted([[new T.CylinderGeometry(.0028,.0028,1,12),0xb3a48f,MX(0,.5,0)]]),mat);/* the tip end of a bent rod */HELD=new T.Mesh(rodG(),mat);
  STUB=new T.Mesh(painted([[new T.CylinderGeometry(.0030,.0026,.008,12),0x2a2521,MX(0,.004,0)],[new T.CylinderGeometry(.0028,.0029,.022,12),0x6f6252,MX(0,.019,0)],[new T.CylinderGeometry(.002,.002,.03,12),0x8d8f93,MX(0,.045,0)]]),mat);
- // the rod can: a steel tube lying on top of the pipe, lid open, rod butts showing; the stub bucket on the snow
- const cg=[[new T.CylinderGeometry(.045,.045,.42,14,1,true),0x7d8287,MX(0,0,0,Math.PI/2)],[new T.CircleGeometry(.045,14),0x5d6267,MX(0,0,-.21,0,Math.PI)]];
- for(let i=0;i<7;i++){const a=i/7*TAU;cg.push([new T.CylinderGeometry(.002,.002,.05,5),0x9a9da2,MX(Math.cos(a)*.022,Math.sin(a)*.022,.2,Math.PI/2)])}
- cg.push([new T.CylinderGeometry(.047,.047,.03,14,1,true),0x8a2a22,MX(0,0,.19,Math.PI/2)]);
+ // the rod pail (ROADMAP Chapter 0 step 4): a steel pail on the snow by the joint, the rods standing butt up the way most welders keep
+ // them, with a wire bail the helper carries it by (laid down on the rim while it sits). Origin at the bottom; the stub bucket on the snow
+ const sg=(a,b,r,c)=>{const d=b.clone().sub(a),l=d.length();return[new T.CylinderGeometry(r,r,l,6),c,new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5),new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()),V(1,1,1))]};
+ const cg=[[new T.CylinderGeometry(.125,.1,.25,24,1,true),0x5f666c,MX(0,.125,0)],[new T.CircleGeometry(.1,24),0x50555a,MX(0,.003,0,-Math.PI/2)],
+  [new T.TorusGeometry(.125,.005,5,28),0x464c51,MX(0,.249,0,Math.PI/2)],[new T.TorusGeometry(.113,.0035,5,28),0x464c51,MX(0,.15,0,Math.PI/2)],[new T.TorusGeometry(.105,.0035,5,28),0x464c51,MX(0,.055,0,Math.PI/2)]];
+ for(let i=0;i<18;i++){const a=i*2.4,r=.014+.08*Math.sqrt((i+.5)/18),x=Math.cos(a)*r,z=Math.sin(a)*r,b=V(x*.6,.012,z*.6),t=V(x*1.1,.368,z*1.1),m=b.clone().lerp(t,.896);/* 14" rods, bare butt up, fanned a touch */
+  cg.push(sg(b,m,.0028,0xb3a48f),sg(m,t,.002,0x9a9da2))}
  CAN=new T.Mesh(painted(cg),mat);CAN.material.side=T.DoubleSide;
+ {const bl=new T.Mesh(painted([[new T.TorusGeometry(.127,.006,6,32,Math.PI),0x1e2124,new T.Matrix4().makeScale(1,1.25,1)],[new T.CylinderGeometry(.016,.016,.1,10),0x141517,MX(0,.159,0,0,0,Math.PI/2)],[new T.SphereGeometry(.011,8,6),0x1e2124,MX(.127,0,0)],[new T.SphereGeometry(.011,8,6),0x1e2124,MX(-.127,0,0)]]),mat);bl.position.y=.235;CAN.add(bl);CAN.userData.bail=bl}/* the bail: a wire arc standing .14 over its ears, a black grip at the top */
  BUCKET=new T.Mesh(painted([[new T.CylinderGeometry(.11,.095,.24,14,1,true),0xd9d4c4,MX(0,.12,0)],[new T.CircleGeometry(.095,14),0x3a332c,MX(0,.03,0,-Math.PI/2)]]),new T.MeshStandardMaterial({vertexColors:true,roughness:.7,side:T.DoubleSide}));
  for(const m of[STING,RODM,RODB,HELD,STUB,CAN,BUCKET]){m.visible=false;scene.add(m)}}
 // ---------- build at load: every light and material now, so the loading warm-up compiles them (the arc light starts at zero)
@@ -290,7 +294,7 @@ function placeSting(tipP,d,len){const bent=(G.bendA||0)>.01&&len>BENDL+.02,b=ben
 const _p=V(0,0,0);
 function scr(v){_p.copy(v).project(cam);return[(_p.x+1)/2*innerWidth,(1-_p.y)/2*innerHeight,_p.z<1]}
 function near(e,v,r){const[x,y,ok]=scr(v);return ok&&Math.hypot(e.clientX-x,e.clientY-y)<r}
-const CANM=()=>CAN.localToWorld(V(0,0,.21)),GLOVE=()=>griff?griff.bones.hand_r.getWorldPosition(V(0,0,0)):_j.clone();
+const CANM=()=>CAN.localToWorld(V(0,.355,0)),/* the rod butts in the pail */GLOVE=()=>griff?griff.bones.hand_r.getWorldPosition(V(0,0,0)):_j.clone();
 const _ray=new THREE.Raycaster(),_pl=new THREE.Plane();
 function fingerAt(e,depthPt){const ndc=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);_ray.setFromCamera(ndc,cam);
  cam.getWorldDirection(_n);_pl.setFromNormalAndCoplanarPoint(_n,depthPt);const o=V(0,0,0);return _ray.ray.intersectPlane(_pl,o)?o:depthPt.clone()}
@@ -358,7 +362,7 @@ function swCarry(){/* the rod can and the stub bucket: picked up as you set off,
  
  const f=C.f,rx=-f.z,rz=f.x,c=C.p,k1=ss(0,.8,C.t),k2=ss(C.T-1,C.T,C.t);
  const put=(o,p1,p2,side,y)=>{_a.set(c.x-f.x*.15+rx*side*.22,c.y-y,c.z-f.z*.15+rz*side*.22);if(k2>0)o.position.copy(_a).lerp(p2,k2);else o.position.copy(p1).lerp(_a,k1)};
- put(BUCKET,V(1.15,0,-.55),V(-1.15,0,.55),-1,1.15);put(CAN,V(.03,PY+PR+.046,-.62),V(-.03,PY+PR+.046,.62),1,.95)}
+ put(BUCKET,V(1.15,0,-.55),V(-1.15,0,.55),-1,1.15);put(CAN,V(PAIL[0],0,-PAIL[1]),V(-PAIL[0],0,PAIL[1]),1,1.3);bail(Math.min(k1,1-k2))}
 const _fr=new T.Frustum(),_pm=new T.Matrix4(),_sph=new T.Sphere();
 function inView(p){cam.updateMatrixWorld();_pm.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);_fr.setFromProjectionMatrix(_pm);_sph.set(p,.3);return _fr.intersectsSphere(_sph)}
 function swSting(){/* Griff carries his stinger low in front of him, his elbow bent, the rod forward and up, clear of his legs and the steel */
@@ -485,7 +489,7 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
  // Griff walks up to the joint once the amps are set; he waits there crouched until you come help
  if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'&&griff&&!G.walked&&!PLAY.welder()){G.walked=true;const s=1;griff.setMode('idle');griff.go([[s*1.0,.5],[s*.6,s*.28]],-s*Math.PI/2);G.walkWait=true}
  if(G.walkWait&&griff&&!griff.busy()){G.walkWait=false;if(G.ph==='idle'){griff.setMode(STN[G.st||'stand'].mode);griff.lookAt(V(0,PY,0))}}
- if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'){CAN.visible=true;placeCan(1);G.nag=(G.nag??12)-dt;if(G.nag<=0&&!PLAY.tool&&!PLAY.welder()){G.nag=28;PLAY.say(pick(["Griff: I'm hooded up and waiting. Get over here with a rod.","Griff: Rod can's on the pipe. Come hand me a rod."]),5)}}
+ if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'){CAN.visible=true;placeCan(1);G.nag=(G.nag??12)-dt;if(G.nag<=0&&!PLAY.tool&&!PLAY.welder()){G.nag=28;PLAY.say(pick(["Griff: I'm hooded up and waiting. Get over here with a rod.","Griff: Rod pail's by the joint. Come hand me a rod."]),5)}}
  if(G.fly){G.fly.f+=dt/.55;const f=Math.min(1,G.fly.f),b=V(sideSign()*1.15,.2,-.55);STUB.visible=true;STUB.position.lerpVectors(G.fly.p,b,f);STUB.position.y+=Math.sin(f*Math.PI)*.18;STUB.rotation.set(f*9,f*4,0);if(f>=1){G.fly=null;STUB.visible=false}}
  if(G.cool>0){G.cool=Math.max(0,G.cool-dt/8)}
  if(G.ph==='idle'||G.ph==='done'&&!G.leaving){arcOff();if(G.ph==='done'&&PASS.beads[0].mesh.visible&&G.cool>0)setBead(G.side,1,0);return}
@@ -556,7 +560,9 @@ function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=
  stepCue(t)}
 function handTo(p){const P=PLAY.me,F=PLAY.bodyFx;if(!P||!F)return;const B=P.bones;F.ik2(B.upperarm_r,B.lowerarm_r,B.hand_r,p);P.root.updateMatrixWorld(true)}
 function engine(on){const L=window.SITE_SOUND&&SITE_SOUND.live,n=L&&L.nodes&&L.nodes.welder;if(!n||!L.ctx)return;n.s.playbackRate.setTargetAtTime(on?1:.72,L.ctx.currentTime,on?.25:.6)}
-function placeCan(s){CAN.position.set(s*.03,PY+PR+.046,-s*.62);CAN.rotation.set(0,0,0);CAN.visible=true}
+const PAIL=[.62,1.0];/* the pail on the snow: out from the pipe on your side, along it the way the stub bucket is */
+function bail(k){if(CAN.userData.bail)CAN.userData.bail.rotation.x=-.85*(1-k)}/* 1 up (carried), 0 leaning over to one side while it sits */
+function placeCan(s){CAN.position.set(s*PAIL[0],0,-s*PAIL[1]);CAN.rotation.set(0,s>0?0:Math.PI,0);bail(0);CAN.visible=true}
 // feathering: the grinder's thin wheel rides the groove on the stop, rocking a little with your finger
 function stepFeather(dt,t){const ph=G.stopPh,s=sideSign();GR.visible=true;
  const rock=Math.sin(G.fa*1.0)*.012,phr=ph+(MINE()?MYROD.rub():rock)/PR;_n.set(Math.sin(phr),Math.cos(phr),0);const dc=toW(onPipe(phr,PR-.004+(GR.userData.discR||.06),_a));
@@ -608,7 +614,7 @@ const _gs=V(0,0,0);
 const chg=()=>G.ph==='stub'||G.ph==='final'||G.ph==='feather'||G.ph==='rod'||G.ph==='clamp';
 function gGrindSpot(){const c=G.crater,s=sideSign(),lo=c.y<PY-.08;return[s*Math.max(lo?.48:.36,s*c.x+(lo?.36:.25)),-s*(c.y>PY+.02?.5:.62)]}/* a high stop: the grinder's motor sticks up, he stands bent over it; low, he gets down on his hunkers *//* in line with the grinder, which points back at him along the pipe */
 function gCanSpot(){const s=sideSign();return[s*.32,-s*.8]}
-const canTop=()=>CAN.position.clone().add(_gs.set(0,.045,0));
+const canTop=()=>CAN.position.clone().add(_gs.set(0,.355,0));
 // ---------- Griff mode (the welder role, Shad 12 Dec: "you should be able to switch to Griff and weld"). You're Griff: for a pass the
 // weld moves his body the way it does when you're his helper (stances, hood nod, over the pipe), the camera rides over his shoulder (the
 // eye button: through his hood), and the crew hand (the helper, run by the game) brings rods butt first, knocks stubs out, feathers
@@ -638,8 +644,8 @@ function crewHelps(dt){const H=crewH();if(!H||!H.drv)return;const ph=G.ph,s=side
  if(ph==='rod'&&!G.handed){const c=canTop(),jw=G.jaw;
   if(to('rod')){GH.grind=false;GH.got=false;GH.at=false;GH.went=false;H.reach('l',null);H.reach('r',null);H.drop&&H.drop(0);H.lean&&H.lean(0);H.setMode('idle')}
   if(!GH.went){if(GH.t<.45)return;GH.went=true;const[x,z]=gCanSpot();go(x,z,Math.atan2(c.x-x,c.z-z))}
-  if(!GH.got){look(c);if(free()&&GH.t>.3){if(!GH.at){GH.at=true;GH.ts=GH.t;H.lean&&H.lean(.2)}H.reach('r',c);
-    if(GH.t-GH.ts>.55){GH.got=true;GH.at=false;GH.t2=0;H.lean&&H.lean(0);const[x,z,ry]=near(jw);go(x,z,ry)}}return}/* a rod out of the can */
+  if(!GH.got){look(c);if(free()&&GH.t>.3){if(!GH.at){GH.at=true;GH.ts=GH.t;H.drop&&H.drop(.36);H.lean&&H.lean(.3)}H.reach('r',c);/* down to the pail: bent knees, not a folded back */
+    if(GH.t-GH.ts>1.1){GH.got=true;GH.at=false;GH.t2=0;H.lean&&H.lean(0);H.drop&&H.drop(0);const[x,z,ry]=near(jw);go(x,z,ry)}}return}/* a rod out of the pail */
   const hp=H.bones.hand_r.getWorldPosition(_a);HELD.visible=true;_b.copy(jw).sub(hp);const L=_b.length();if(L>1e-4)_b.multiplyScalar(1/L);/* butt first, to Griff's stinger */
   HELD.position.copy(hp).addScaledVector(_b,-.3);HELD.quaternion.setFromUnitVectors(Y1,_b);look(jw);
   if(!free()){H.reach('r',null);return}H.lean&&H.lean(jw.y<.75?.3:0);H.reach('r',jw);GH.t2+=dt;
@@ -654,7 +660,7 @@ function hSwitch(H,dt,to,s,look){
  else if(G.hs===2){if(!H.overing()){G.hs=3;G.hT=0}}
  else if(G.hs===3){G.hT+=dt;if(G.hT>.4){G.hs=4;const x=-s0*.75,z=s0*1.0;H.go([[x,z]],Math.atan2(-s0*.1-x,-z))}}
  else if(G.hs===4&&!H.busy())G.hs=5;
- if(G.hs>=1&&G.hs<5){/* low at his sides */const r=H.bones.hand_r.getWorldPosition(_o1),l=H.bones.hand_l.getWorldPosition(_o2);CAN.visible=true;CAN.position.set(r.x,r.y-.07,r.z);CAN.rotation.set(0,0,0);BUCKET.position.set(l.x,Math.max(0,l.y-.28),l.z)}
+ if(G.hs>=1&&G.hs<5){/* low at his sides */const r=H.bones.hand_r.getWorldPosition(_o1),l=H.bones.hand_l.getWorldPosition(_o2);CAN.visible=true;CAN.position.set(r.x,r.y-.44,r.z);CAN.rotation.set(0,H.root.rotation.y+Math.PI/2,0);bail(1);/* by the bail, at his side */const ry=H.root.rotation.y;BUCKET.position.set(l.x+Math.cos(ry)*.07,Math.max(0,l.y-.28),l.z-Math.sin(ry)*.07)}/* the stub bucket a touch out from his left hand, clear of his leg */
  if(griff&&griff.bones)look(griff.bones.spine_03.getWorldPosition(_tp))}
 // his camera: over his shoulder at the arc (Shad's photos), wider for a rod change, one high shot for the side change; the eye button
 // puts you in his hood. The shoulder is picked once a rod, the first whose sight line to the arc clears his head, arms and the pipe.

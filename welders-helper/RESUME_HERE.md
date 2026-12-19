@@ -1,6 +1,6 @@
 # Welder's Helper: pick up here
 
-**BOOKMARK (update after every step):** ROADMAP Chapter 0, step 4 (the rod pail). Step 3, spoken heat calls, is DONE and judged 8 (`play/listen.js`, check `tests/check_voice.py`, notes under step 3 in ROADMAP). Step 2's two bottom jobs are still PARKED, waiting on Shad: the kneeling view (6.5) and Griff's ducked body (6.5, off by default, `?duck=1`). Next action: step 4: a rod pail on the snow by the joint with the rods butt up, carried by its handle when the helper changes sides, replacing the CAN in `play/weld.js` (`kit()`, `placeCan`) and the `rodcan` tube in `parts/hoarding.js`. Also open: check_pose's grip misses at the 3 cm edge from 3 to 4 o'clock squatting (549 on the committed code, see step 2). Last game-code commit: see `git log`.
+**BOOKMARK (update after every step):** ROADMAP Chapter 0, step 5 (crossing the pipe on the grinder side). Steps 3 (spoken heat calls, `play/listen.js`) and 4 (the rod pail) are DONE, each judged 8; notes under them in ROADMAP. Step 2's two bottom jobs are still PARKED, waiting on Shad: the kneeling view (6.5) and Griff's ducked body (6.5, off by default, `?duck=1`). Next action: step 5: when the welder goes over the pipe to do the other half, he goes over on the grinder side of the joint (the grinder rack is on the pipe at `STAND.ZS`, +1.08 along it), not a metre out on whichever end he's standing (`switchFrame`, `G.gz` in `play/weld.js`); the helper's crossing (`play/crewhand.js` `ZC`, and `hSwitch` in weld.js) follows the same rule; don't climb through the rack. Take before pictures first (a short clip: motion matters). Also open: check_pose's grip misses at the 3 cm edge from 3 to 4 o'clock squatting (549 on the committed code); check_runrod's Journeyman "wander" repair (fails on the old code too); check_play_hands out of date. Last game-code commit: see `git log`.
 
 ## START HERE: the 18 Dec night handoff (newest; read this before anything else)
 
@@ -338,3 +338,8 @@ New page `play/index.html` = site-concept looks + the live game's rules (free-ro
 - `tests/fps.py <html>...`: frame rate idle and while welding (software rendering, so only compare versions against each other).
 - `tests/check_grind.py`, `tests/bot_joint.py`, `tests/check_clamp.py`: step checks. `check_grind` can overshoot on a slow run; rerun before trusting a fail.
 - Research: `research/yt_search.py "<query>"`, `research/yt_story.py <id>` (timeline preview frames and thumbnails into `research/yt/`).
+
+## Heat and memory pauses (newest last; written by claude-heavy.py)
+
+- 2026-12-19 00:14: Welder's Helper: paused 3 min before python -I check_play_hands.py: hot (5.3 GB memory free, CPU 23%, 86 C)
+- 2026-12-19 00:17: Welder's Helper: cooled down after 3 min, carrying on with python -I check_play_hands.py (4.7 GB memory free, CPU 3%, 62 C)
