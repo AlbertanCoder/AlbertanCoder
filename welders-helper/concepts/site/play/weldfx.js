@@ -52,7 +52,7 @@ function spriteTex(soft) {
 // S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
 //    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, shade: 10, lw: 180, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .05, plasma: 0, liqF0: .35, liqR: .05, emB: -6 }, o || {});
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 180, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: .35, liqR: .15, emB: -6 }, o || {});
   const glowT = new THREE.DataTexture(SPEC.tab, SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
   const expo = () => SPEC.shadeT(o.shade) / o.lw;
   const fx = { S, R, o, yRef: 0 };
@@ -168,6 +168,9 @@ function create(renderer, scene, S, R, o) {
     vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.); vV = -p.xyz; gl_Position = projectionMatrix * p; }`,
     fragmentShader: `uniform vec3 uL; varying vec3 vN; varying vec3 vV; void main(){ float c = max(dot(normalize(vN), normalize(vV)), 0.); gl_FragColor = vec4(uL * exp(-4.5 * (1. - c * c)), 1.); }` }));
   bell.frustumCulled = false; scene.add(bell);
+  // the arc's plasma stands above the pool: only the rod and its cup hide it, not the pool's ripples (cut by them, it showed as white ribbons).
+  // The steel is drawn first; then the depth is cleared and the rod, its cup and the drop are drawn, and the arc is tested against them alone
+  mesh.renderOrder = 0; rod.renderOrder = 1; cup.renderOrder = 2; drop.renderOrder = 2; rod.onBeforeRender = r => r.clearDepth();
   const arcS = [];
   // the arc's radiance at this exposure (linear sRGB, display units: 1 is the eye's white), at Iref amps; scaled by the current in update
   const arcL = () => { const e = expo(); return SPEC.arc(o.Tcol, o.LB).map(v => v * e) };
