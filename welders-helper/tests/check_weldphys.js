@@ -15,6 +15,7 @@
 //   slag       the slag balance; blown back off the arc onto the bead as a crust; buried when liquid runs over frozen slag (cold over
 //              left slag; pushing the rod)
 //   crater     breaking the arc leaves crater pores
+//   shrink     thin-plate cooling against the engine; a root's shrinkage; the gap ahead closing as the weld behind cools; cold rows ahead re-shaped
 //   liquid     a root's pool size, penetration, fusion; too hot drips through, too cold doesn't fuse, overhead sucks back
 //   time       ms per step of the real joint at each detail level (PC first; noted, not failed)
 'use strict';
@@ -124,7 +125,7 @@ function runRoot(o) {
     const tip = t < .1 ? [1.2, y, 1.5] : [0, y, tz]; const t0 = process.hrtime.bigint();
     R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: o.g }); ms += Number(process.hrtime.bigint() - t0) / 1e6; n++; if (R.state === 'arc') arcF++ }
   // the finished root 6 to 9 mm behind the arc (frozen): its top and underside at the centre, fusion into each land, metal on unmelted steel
-  const row = yy => (Math.floor((yy - S.Y0) / S.dy)), res = { S, R, ms: ms / n, arcOn: arcF / n, top: 0, under: 0, fusedL: 0, fusedR: 0, lof: 0, holes: 0, rows: 0 };
+  const row = yy => (Math.floor((yy - S.Y0) / S.dy)), res = { S, R, V0, ms: ms / n, arcOn: arcF / n, top: 0, under: 0, fusedL: 0, fusedR: 0, lof: 0, holes: 0, rows: 0 };
   for (let yy = y - 9; yy <= y - 6; yy += S.dy) { const j = row(yy); if (j < 0) continue; res.rows++;
     let cmin = 0, best = 1e9; for (let i = 0; i < S.nx; i++) if (Math.abs(S.xc[i]) < best) { best = Math.abs(S.xc[i]); cmin = i }
     const c = j * S.nx + cmin; res.top += S.zt[c]; res.under += S.zb[c]; if (S.zt[c] - S.zb[c] < .05) res.holes++;
@@ -196,6 +197,29 @@ if (run('slag')) {
 if (run('crater')) {
   const r = runRoot({ arc: 3, secs: 7.5, stop: 6 }), yc = 6 * 2.5, pl = r.S.poreList(), cr = pl.filter(p => p.y > yc - 8 && p.y < yc + 4 && p.t >= 6), b = r.S.gasBalance();
   ok(r.R.state === 'out' && cr.length > 0 && Math.abs(b.N[1] - b.N[0]) <= 1e-9 * b.N[0], `arc broken off at a 3 mm arc: ${cr.length} crater pores, the largest ${Math.max(0, ...cr.map(p => p.d)).toFixed(2)} mm, all after the arc went out (the steady weld before it has none at this arc)`);
+}
+// ---- step 6, shrinking: each row of weld shrinks across the joint as it cools below 600 C (by the thin-plate cooling of its centreline),
+// and the gap ahead closes by the last 50 mm of weld's shrinkage, easing to none at the next tack. Cold rows ahead take the new gap.
+if (run('shrink')) {
+  const r = runRoot({ secs: 24 }), S = r.S, H = S.heatPerMm();
+  const rowT = b => { const j = Math.floor((S.ya - b - S.Y0) / S.dy); let t = 0, n = 0; for (let i = 0; i < S.nx; i++) if (Math.abs(S.xc[i]) < 1) { const c = j * S.nx + i; for (let k = 0; k < S.nz; k++) { t += S.T[c * S.nz + k]; n++ } }
+    return { eng: t / n, f: S.coolT(H, S.time - S.arcT.get(Math.round(S.yOfRow(j) / S.dy))) } };
+  const t15 = rowT(15), t20 = rowT(20), near = (a, b) => Math.abs(a - b) <= .25 * (a - 293);
+  ok(near(t15.eng, t15.f) && near(t20.eng, t20.f), `thin-plate cooling against the engine's own heat, centreline: 15 mm behind ${t15.f.toFixed(0)} K against ${t15.eng.toFixed(0)}, 20 mm behind ${t20.f.toFixed(0)} against ${t20.eng.toFixed(0)} (within a quarter of the rise)`);
+  // a root's final shrinkage, from its weld area in the frozen stretch 12 to 20 mm behind the arc
+  const sFin = r => { const S = r.S; let v = 0, n = 0; for (let j = 0; j < S.ny; j++) { const b = S.ya - S.yOfRow(j); if (b < 12 || b > 20) continue; n++; for (let i = 0; i < S.nx; i++) v += S.sV[j * S.nx + i] }
+    const Aw = v / (n * S.dy); return { Aw, sF: W.SHR.sA * Aw / 6.35 + W.SHR.sD * 2 } };
+  const { sF, Aw } = sFin(r);
+  ok(sF > .3 && sF < 1.2 && Aw > 10 && Aw < 30, `a root's final shrinkage across the joint ${sF.toFixed(2)} mm from its ${Aw.toFixed(1)} mm2 of weld (a whole 60 degree V butt weld shrinks 1.5 to 3 mm, TWI)`);
+  const c0 = S.closure(0), c60 = S.closure(0, S.time + 60), c300 = S.closure(0, S.time + 300), c80 = S.closure(80, S.time + 300);
+  ok(c0 < c60 && c60 < c300 && c80 < c300 && c300 < sF, `the gap right ahead closes as the weld behind cools: ${c0.toFixed(3)} mm now, ${c60.toFixed(3)} a minute on, ${c300.toFixed(3)} five minutes on (${c80.toFixed(3)} at 80 mm, towards the next tack)`);
+  // two minutes on, the cold rows ahead in the window take the narrower gap; the metal's books still balance
+  const steel = () => { const j = S.ny - 2; let v = 0; for (let i = 0; i < S.nx; i++) v += (S.zt[j * S.nx + i] - S.zb[j * S.nx + i]) * S.wx[i]; return v };
+  const g0 = steel(); S.time += 120; S.reshapeAhead(); const g1 = steel();
+  const merr = Math.abs(S.volume() + S.outV + S.dripV - (r.V0 + S.inV + r.R.deposited / 7.8e-6)) / (r.R.deposited / 7.8e-6);
+  ok(g1 > g0 && merr < 1e-6, `two minutes on, the cold joint ahead has closed to a ${S.gapAt(S.yOfRow(S.ny - 2)).toFixed(2)} mm gap: the pipes moved in ${(g1 - g0).toFixed(2)} mm2 of steel per mm of joint at the far row; metal still balances (off by ${merr.toExponential(1)})`);
+  const hot = sFin(runRoot({ secs: 18, amps: 110, v: 2 }));
+  ok(hot.sF > sF, `a hotter, slower root (110 A, 2 mm/s) makes a bigger weld (${hot.Aw.toFixed(1)} against ${Aw.toFixed(1)} mm2) and shrinks more: ${hot.sF.toFixed(2)} mm against ${sF.toFixed(2)}`);
 }
 if (run('liquid')) {
   const good = runRoot({});

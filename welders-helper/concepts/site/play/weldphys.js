@@ -73,6 +73,12 @@ const KH = T => Math.pow(10, -1900 / T + 2.423), KN = T => 1e4 * Math.pow(10, -1
 // jet leans with the rod (times the rod's lean along the surface: a drag angle blows more slag back than forward, stated, set so a 15
 // degree drag at 12 o'clock keeps the pool's front and the spot under the arc clear and lays the slag on the bead behind)
 const SLAG = { rho: 3000, Tf: 1473, vB: 150, kd: 2 };
+// shrinking (research/weld_physics.md): sA, sD: a weld's transverse shrinkage s = sA Aw/t + sD d (Aw its area, t the wall, d the root opening; the
+// Blodgett attribution is unverified; TWI gives 1.5 to 3 mm for a whole 60 degree V butt weld, S22); Tl: the steel takes up load and pulls
+// below this as it cools (K, about 600 C, stated); Lr: the weld behind that sets the gap just ahead (mm, stated); Lt: to the next tack, which
+// holds the gap (mm: a quarter of an 8 inch pipe with four tacks, stated). The gap ahead closes by the mean shrinkage of the last Lr of weld,
+// easing to none at the tack. A row's shrinkage comes on as it cools, by the thin-plate (2D Rosenthal) cooling of its centreline
+const SHR = { sA: .2, sD: .05, Tl: 873, Lr: 50, Lt: 160 };
 const GAS = { fH: 1.9, fN: 2.4, trap: .01, km: 30, pBulk: 3, kA: 50, kS: .2, ksH: 1, ksN: .3, pNuc: 1.6, air0: .01, airMm: 1, tStir: .1, rP: 1 };
 function create(o) {
   o = Object.assign({ detail: 'medium', t: 6.35, behind: 25, ahead: 12, xf: 8, xmax: 40, T0: 293, joint: 'vee', bevel: 30, land: 1.6, gap: 2.0, losses: true }, o || {});
@@ -100,18 +106,42 @@ function create(o) {
   const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, Lg, sl, sb, sbz, inclusions: [], slagAcc: { made: 0, through: 0, out: 0, inclOut: 0 }, pores: [], hRecord: new Map(), shield: null, dropGas: null,
     gas: { inH: 0, inN: 0, outH: 0, outN: 0, poreN: 0, boilN: 0, frontN: 0, lastN: 0, dropN: 0, dripH: 0, dripN: 0, lostH: 0, lostN: 0, leftH: 0, leftN: 0 }, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
   // the joint's shape across, for a column at x: its slab
-  S.shape = x => {
+  S.shape = (x, yp) => {
     if (o.joint === 'plate') return [0, o.t];
-    const a = Math.abs(x) - o.gap / 2; if (a <= 0) return [0, 0];
+    const a = Math.abs(x) - (yp == null ? o.gap : S.gapAt(yp)) / 2; if (a <= 0) return [0, 0];
     return [0, Math.min(o.t, o.land + a / Math.tan(o.bevel * Math.PI / 180))];
   };
   const e0 = mat.eOf(o.T0);
-  S.initRow = (j, Tp) => { const ev = mat.eOf(Tp); for (let i = 0; i < nx; i++) { const c = j * nx + i, s = S.shape(xc[i]); zb[c] = s[0]; zt[c] = s[1]; base[c] = s[1]; mlow[c] = 1e9; uf[c] = 0; vf[c] = 0;
+  S.initRow = (j, Tp) => { const ev = mat.eOf(Tp); for (let i = 0; i < nx; i++) { const c = j * nx + i, s = S.shape(xc[i], S.gapAt ? S.Y0 + (j + .5) * dy : null); zb[c] = s[0]; zt[c] = s[1]; base[c] = s[1]; mlow[c] = 1e9; uf[c] = 0; vf[c] = 0;
     for (let k = 0; k < nz; k++) { e[c * nz + k] = ev; T[c * nz + k] = Tp; Tmax[c * nz + k] = Tp } } };
   for (let j = 0; j < ny; j++) S.initRow(j, o.T0);
   // the joint's record: pipe position of a row (mm, rounded to the row) -> its mean temperature when it left the window
   S.farT = yp => { const r = S.record.get(Math.round(yp / dy)); return r == null ? o.T0 : r };
   S.yOfRow = j => S.Y0 + (j + .5) * dy;
+  // ---- step 6: shrinking. S.weld: each row of weld as it leaves the window: its place, when the arc passed it, its area (mm2) and the heat
+  // put in per mm of joint then. arcT: when the arc passed each row (by its row key)
+  S.weld = []; S.arcT = new Map(); S.ya = null; S.yStart = null;
+  const rhoC = () => rho * mat.cOf(600), diffA = () => mat.kOf(600) / rhoC();   // J/(mm3 K) and mm2/s at 600 K, the middle of the cooling that counts
+  // a row's centreline temperature tau seconds after the arc passed (thin plate, 2D Rosenthal: T - T0 = (H/t) / (rho c sqrt(4 pi a tau)))
+  S.coolT = (H, tau) => o.T0 + (H / o.t) / (rhoC() * Math.sqrt(4 * Math.PI * diffA() * Math.max(1e-3, tau)));
+  // a row's shrinkage now (mm): its final s, on as it cools from SHR.Tl to T0
+  S.shrinkOf = (w, now) => { const T = S.coolT(w.H, now - w.t), f = Math.min(1, Math.max(0, (SHR.Tl - T) / (SHR.Tl - o.T0))); return w.sF * f };
+  // how far the gap has closed a mm ahead of the arc (mm), from the last SHR.Lr of weld behind it, at time now (default the engine's)
+  S.closure = (a, now) => { if (S.ya == null || a < 0 || a >= SHR.Lt) return 0; now = now == null ? S.time : now; let sum = 0;
+    for (let q = S.weld.length - 1; q >= 0; q--) { const w = S.weld[q]; if (w.y < S.ya - SHR.Lr) break; sum += S.shrinkOf(w, now) * dy }
+    return sum / SHR.Lr * (1 - a / SHR.Lt) };
+  // the heat put into the joint per mm so far (J/mm): the arc's, and the drops' above the steel's own temperature
+  S.heatPerMm = () => (S.Q + S.depE - S.depM * e0) / Math.max(1, (S.ya || 0) - (S.yStart || 0));
+  S.gapAt = yp => Math.max(0, o.gap - (S.ya == null ? 0 : S.closure(yp - S.ya)));
+  // rows ahead still cold and never melted take the gap as it is now: the pipes moved in (steel volume in counted as inV)
+  S.reshapeAhead = () => { if (S.ya == null || o.joint === 'plate') return;
+    for (let j = 0; j < ny; j++) { const yp = S.yOfRow(j); if (yp < S.ya + 1) continue; let cold = true;
+      for (let i = 0; i < nx && cold; i++) { const c = j * nx + i; if (mlow[c] < 1e8 || Lg[c] > 0 || sl[c] > 0 || T[c * nz + nz - 1] > 600) cold = false } if (!cold) continue;
+      for (let i = 0; i < nx; i++) { const c = j * nx + i, sh = S.shape(xc[i], yp), th0 = zt[c] - zb[c], th1 = sh[1] - sh[0]; if (Math.abs(th1 - th0) < 1e-9) continue;
+        const Ar = wx[i] * dy; S.inV += (th1 - th0) * Ar;
+        if (th0 <= 1e-9) { const nb = c + (xc[i] < 0 ? -1 : 1); for (let k = 0; k < nz; k++) { e[c * nz + k] = e[nb * nz + k]; T[c * nz + k] = T[nb * nz + k]; Tmax[c * nz + k] = T[c * nz + k] } }
+        if (th1 <= 1e-9) for (let k = 0; k < nz; k++) { e[c * nz + k] = e0; T[c * nz + k] = o.T0 }
+        zb[c] = sh[0]; zt[c] = sh[1]; base[c] = sh[1] } } };
   // keep the arc rowBehind rows from the back: shift rows out of the back into the record, new ones in ahead
   S.follow = ya => {
     let sh = Math.floor((ya - S.Y0) / dy) - S.rowBehind; if (sh <= 0) return;
@@ -122,6 +152,8 @@ function create(o) {
     // the weld metal's hydrogen goes on the record by row (ppm); the gas leaving the window is counted out
     for (let j = 0; j < sh; j++) { let a = 0, v = 0; for (let i = 0; i < nx; i++) { const c = j * nx + i; a += sHa[c]; v += sV[c]; if (pG[c] > 0) S.pores.push(poreOf(c)); S.gas.leftH += aH[c] + sHa[c]; S.gas.leftN += aN[c] + sNa[c] }
       if (v > 1e-9) S.hRecord.set(Math.round(S.yOfRow(j) / dy), a / v)
+      { const yp = S.yOfRow(j), t = S.arcT.get(Math.round(yp / dy)); let Aw = 0; for (let i = 0; i < nx; i++) Aw += sV[j * nx + i] / dy;
+        if (t != null && Aw > .05) S.weld.push({ y: yp, t, Aw, sF: SHR.sA * Aw / o.t + SHR.sD * S.gapAt(yp), H: S.heatPerMm() }); S.arcT.delete(Math.round(yp / dy)) }
       for (let i = 0; i < nx; i++) { const c = j * nx + i; S.slagAcc.out += sl[c]; if (sb[c] > 0) { S.inclusions.push({ x: xc[i], y: S.yOfRow(j), z: sbz[c], v: sb[c] }); S.slagAcc.inclOut += sb[c] } } }
     for (const a of GASA) { a.copyWithin(0, sh * nx); a.fill(0, (ny - sh) * nx) }
     const cs = sh * nx; zb.copyWithin(0, cs); zt.copyWithin(0, cs); base.copyWithin(0, cs); mlow.copyWithin(0, cs); uf.copyWithin(0, cs); vf.copyWithin(0, cs); e.copyWithin(0, cs * nz); T.copyWithin(0, cs * nz); Tmax.copyWithin(0, cs * nz);
@@ -528,6 +560,10 @@ function create(o) {
     gasPhase();
     if (!S.o.noFlow) { S.flow(dt); if (S.o.joint !== 'plate') S.underside(dt) }
     S.slagStep(dt);
+    // the arc's place along the joint, when it passed each row (for the shrinkage record), and the gap ahead as the weld behind shrinks
+    if (S.arcP) { const k1 = Math.round(S.arcP.y / dy); if (S.yStart == null) S.yStart = S.arcP.y; const k0 = S.ya == null ? k1 : Math.round(S.ya / dy);
+      for (let k = Math.min(k0, k1); k <= k1; k++) if (!S.arcT.has(k)) S.arcT.set(k, S.time); S.ya = Math.max(S.ya == null ? -1e9 : S.ya, S.arcP.y) }
+    S.reshapeAhead();
     S.evaporate(dt);
     S.conduct(dt);
     S.meltFront();
@@ -677,6 +713,6 @@ function rod(S, type, machine, o) {
   return st;
 }
 
-const API = { create, material, rod, RODS, STEEL, DETAIL, SIG, GAS, SLAG };
+const API = { create, material, rod, RODS, STEEL, DETAIL, SIG, GAS, SLAG, SHR };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.WELDPHYS = API;
 })();
