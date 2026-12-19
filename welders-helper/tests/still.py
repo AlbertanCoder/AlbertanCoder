@@ -1,5 +1,5 @@
 # Close stills of the puddle through the hood, cropped round the rod tip and enlarged, side by side in one strip.
-#   python still.py <name> [--old=<commit>] [--clock=0.3] [--n=4] [--gap=0.27] [--crop=420] [--set=<js>] [--level=journeyman] [--pre=<js run once at the start, e.g. RUNROD.bot('quick')>] [--when=<js that must be true too, e.g. WELD.G.side===2>]
+#   python still.py <name> [--touch (a phone: touch screen, its own layout)] [--old=<commit>] [--clock=0.3] [--n=4] [--gap=0.27] [--crop=420] [--set=<js>] [--level=journeyman] [--pre=<js run once at the start, e.g. RUNROD.bot('quick')>] [--when=<js that must be true too, e.g. WELD.G.side===2>]
 # Built on tests/clip.py (same start, same bots). Output: concepts/site/out/stills/<name>.jpg
 # Uses the graphics card (d3d11), which keeps the laptop cooler than the software drawing the checks use. Light enough for a quick look:
 #   python -I tests/still.py bottom --clock=5.3 --n=3 --gap=2.5 --vp=960x540 --full   (whole frames as the root goes through the bottom)
@@ -22,7 +22,7 @@ def old(route):
     route.fulfill(status=200, content_type="application/javascript", body=r.stdout) if r.returncode == 0 else route.continue_()
 tiles = []
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"]); ctx = b.new_context(viewport={"width": VP[0], "height": VP[1]}, device_scale_factor=1); cdn_cache.use(ctx); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:300])); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:300]))
+    b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"]); ctx = b.new_context(viewport={"width": VP[0], "height": VP[1]}, device_scale_factor=1, **({"has_touch": True, "is_mobile": True} if "--touch" in A else {})); cdn_cache.use(ctx); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:300])); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:300]))
     if OLD: pg.route("**/site/play/*.js*", old)
     pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&shift=day&level=" + LEVEL + ("" if PASS == "root" else f"&mode=weld&at={PASS}")); pg.wait_for_function("window.ready===true", timeout=300000); ev = pg.evaluate
     ev("window.NO_DEMO=1;window.NO_OWN_RODS=1;AMPS.A.bot=1;__W.bot(1);RUNROD.bot('good');__HP.bot(1);" + (f"__FC.bot('{PASS}',1);" if PASS in ("fill", "cap") else "") + "0"); pg.locator("#uiTitle .uiB.main").click(); t0 = time.time()
