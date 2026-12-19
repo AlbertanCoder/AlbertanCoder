@@ -186,9 +186,21 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 
 ## Chapter 12: more welding (PLAN "Later, after 5G downhill is great")
 
-**Goal:** upright pipe (2G) and 45 degrees (6G); uphill with 7018; a left-handed switch (needed before Steam); a second welder on the far side with bigger pipe; lying on your back for low pipe; the Crew day jobs brought up to the new standard.
+**Goal:** upright pipe (2G) and 45 degrees (6G); uphill with 7018; a second welder on the far side with bigger pipe; lying on your back for low pipe; the Crew day jobs brought up to the new standard.
 
 **Done when:** each one plays start to finish, with pictures and checks; committed.
+
+## Chapter 12b: left-handed or right-handed welder (Shad, 19 Dec: a later idea, after voice, rod angles and slag; needed before Steam)
+
+**Goal:** a Settings choice, Left-handed or Right-handed, that mirrors the whole job for a left-handed welder.
+
+**Work:**
+- Mirror the grinder stand and the remote (which side of the joint they sit on), and which side of the pipe you start and cross on.
+- Mirror the welding position and body: the stinger in the left hand, the free hand, the stances and the side changes.
+- Mirror the layout: the remote, the angle pad and the buttons swap sides on the phone and PC, and the rod leans to the other side of the picture.
+- Flip the view: the rolling and kneeling hood views, the thumb's line and the tip-above-thumb gap, so it feels the same from the other side.
+
+**Done when:** a left-handed run plays start to finish with everything on the other side, judged against pictures of a real left-handed pipe welder; check_feel, check_ownrods and check_pose pass both ways; committed.
 
 ## Chapter 13: career mode, the pipeline welder's life (PLAN "Later phase A")
 
