@@ -1,0 +1,8 @@
+[
+ {"name":"base","js":"0","t":2.5},
+ {"name":"yaw .3","js":"__W.STN.kneel.yaw=.3","t":2.5},
+ {"name":"yaw .3 d .75 drop .25","js":"Object.assign(__W.STN.kneel,{yaw:.3,d:.75,drop:.25})","t":2.5},
+ {"name":"yaw .3 d .75 drop .25 lean2 .8","js":"Object.assign(__W.STN.kneel,{yaw:.3,d:.75,drop:.25,lean2:.8})","t":2.5},
+ {"name":"+ HTT .2","js":"Object.assign(__W.STN.kneel,{yaw:.3,d:.75,drop:.25,lean2:.8});__W.HTT.kneel=.2","t":2.5},
+ {"name":"yaw .45 d .7 drop .25 lean2 .8 HTT .2","js":"Object.assign(__W.STN.kneel,{yaw:.45,d:.7,drop:.25,lean2:.8});__W.HTT.kneel=.2","t":2.5}
+]
