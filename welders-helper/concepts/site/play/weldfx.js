@@ -112,7 +112,9 @@ function spriteTex(soft) {
 // S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
 //    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: .35, liqR: .15, emB: -6 }, o || {});
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: null, liqR: .15, emB: -6, liqSm: .3 }, o || {});
+  // the liquid is opaque, so what it doesn't emit it reflects (Kirchhoff): its reflectance head on is 1 - its emissivity (about 0.6), and no matte part
+  if (o.liqF0 == null) o.liqF0 = 1 - o.emL;
   const glowT = new THREE.DataTexture(new Float32Array(SPEC.tab), SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
   // the lens's tint (SPEC.tint): the glow table and the arc's colour through it, and the eye's gains back toward white (SPEC.wb)
   let tau = null, tabNow = SPEC.tab, wbNow = [1, 1, 1], tintKey = '';
@@ -135,7 +137,7 @@ function create(renderer, scene, S, R, o) {
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); geo.setAttribute('aM', new THREE.BufferAttribute(aM, 1)); geo.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
   const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGlowT: { value: glowT }, uExpo: { value: expo() }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uEm: { value: new THREE.Vector3(o.emL, o.emO, o.emS) },
-    uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB } };
+    uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB }, uMir: { value: o.mirror == null ? 1 : o.mirror } };
   // the arc's light at a point. The column from the tip (uArcA) to where it roots (uArcB) glows evenly; it's lit from sixteen points along and across
   // it, each a small sphere of radiance uArcL (together the area of one of radius uArcR): irradiance L pi r^2 / d^2, the mirror image widened by its size
   // (Karis). The rod and its coating's cup (a cylinder from uRodA, its rim, up along uRodD, radius uRodR) block what's behind them: the part of
@@ -158,7 +160,21 @@ function create(renderer, scene, S, R, o) {
         if (ax <= 0.) return 1.;
         float rm = length(cp + dp * t); return smoothstep(uRodR - w, uRodR + w, rm);
       }
-      vec3 arcLit(vec3 P, vec3 n, float albedo, float rough, float F0) {
+      // the arc mirrored in a smooth liquid (M5): the column is one continuous capsule (from uArcA to uArcB, radius uArcR), so its image in a mirror is
+      // one shape, not sixteen glints. Where the reflected ray passes within the column's radius of its axis the liquid shows the arc's radiance times
+      // Fresnel; the liquid's slight roughness blurs that edge by the GGX lobe's spread (about 1.1 alpha radians) times the distance: a slab of half-width
+      // uArcR convolved with that Gaussian. The rod hides it as it hides the arc
+      float erfA(float x) { float x2 = x * x, a = .147; return sign(x) * sqrt(1. - exp(-x2 * (1.2732 + a * x2) / (1. + a * x2))); }
+      vec3 arcMirror(vec3 P, vec3 n, float rough, float F0) {
+        vec3 v = normalize(uCam - P), rd = reflect(-v, n); if (dot(rd, n) <= 0.) return vec3(0.);
+        vec3 A = uArcA - P, B = uArcB - P, ab = B - A; float abl = dot(ab, ab);
+        // the closest approach of the ray P + t rd to the segment A B
+        float rb = dot(rd, ab), ra = dot(rd, A), aa = dot(A, ab), den = abl - rb * rb, s = clamp(den > 1e-6 ? (ra * rb - aa) / den : 0., 0., 1.);
+        vec3 C = A + ab * s; float t = max(dot(C, rd), 0.); vec3 X = rd * t; float dm = length(C - X), dist = max(length(C), .1);
+        float al = rough * rough, w = max(1.1 * al * dist, .02), k = .5 * (erfA((uArcR - dm) / (1.4142 * w)) + erfA((uArcR + dm) / (1.4142 * w)));
+        float F = F0 + (1. - F0) * pow(1. - max(dot(v, n), 0.), 5.);
+        return uArcL * F * k * rodClear(P, P + C); }
+      vec3 arcLitM(vec3 P, vec3 n, float albedo, float rough, float F0, float mir) {
         vec3 v = normalize(uCam - P); float nv = max(dot(n, v), .05), r = uArcR * .25; vec3 sum = vec3(0.);
         vec3 ax = normalize(uArcB - uArcA), e1 = normalize(cross(abs(ax.x) < .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.), ax)), e2 = cross(ax, e1);
         for (int i = 0; i < 16; i++) {
@@ -170,7 +186,7 @@ function create(renderer, scene, S, R, o) {
           vec3 h = normalize(l + v); float nh = max(dot(n, h), 0.), F = F0 + (1. - F0) * pow(1. - max(dot(v, h), 0.), 5.);
           float al = min(1., rough * rough + r / (2. * d)), a2 = al * al, dd = nh * nh * (a2 - 1.) + 1., D = a2 / (3.14159 * dd * dd);
           float Vs = .5 / (nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2) + 1e-5);   // Smith's shadowing of the micro-facets
-          sum += vis * E * nl * (albedo / 3.14159 + F * D * Vs);
+          sum += vis * E * nl * (albedo / 3.14159 + (1. - mir) * F * D * Vs);
         }
         // the fume round the arc scatters a little of its light back onto everything near (stated: a soft source of irradiance uFillE at
         // uFill, about 5 mm across, fading out past about 20 mm)
@@ -184,13 +200,15 @@ function create(renderer, scene, S, R, o) {
         // the pool's own glow lights what faces it (the rod above it most): a glowing disc of radiance uPoolL, radius uPoolR, at uPool
         vec3 lp = uPool - P; float dp2 = max(dot(lp, lp), uPoolR * uPoolR); lp = normalize(lp);
         sum += uPoolL * 3.14159 * uPoolR * uPoolR / dp2 * max(dot(n, lp), 0.) * max(dot(vec3(0., 1., 0.), -lp), 0.) * albedo / 3.14159;
+        if (mir > 0.) sum += mir * arcMirror(P, n, rough, F0);
         return sum;
-      }`;
+      }
+      vec3 arcLit(vec3 P, vec3 n, float albedo, float rough, float F0) { return arcLitM(P, n, albedo, rough, F0, 0.); }`;
   const steel = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `
       attribute float aT; attribute float aL; attribute float aM; attribute float aS; varying float vT; varying float vL; varying float vM; varying float vS; varying vec3 vP; varying vec3 vN;
       void main() { vT = aT; vL = aL; vM = aM; vS = aS; vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: glsl.glow + arcLight + `
-      uniform float uDbg; uniform vec3 uArc; uniform float uArcS; uniform float uPlasma; uniform float uLiqF0; uniform float uLiqR; uniform float uEmB; uniform vec3 uEm; varying float vT; varying float vL; varying float vM; varying float vS; varying vec3 vP; varying vec3 vN;
+      uniform float uDbg; uniform vec3 uArc; uniform float uArcS; uniform float uPlasma; uniform float uLiqF0; uniform float uLiqR; uniform float uEmB; uniform float uMir; uniform vec3 uEm; varying float vT; varying float vL; varying float vM; varying float vS; varying vec3 vP; varying vec3 vN;
       void main() {
         vec3 n = normalize(vN); float liq = clamp(vL, 0., 1.);
         // its own glow: liquid steel's emissivity (uEm.x), oxidised solid's (uEm.y); the oxide film builds up over a few hundred K as it freezes and
@@ -201,8 +219,8 @@ function create(renderer, scene, S, R, o) {
         // lit by the arc: the bevel is machined and lightly oxidised (albedo .1, rough), once hot it's darker oxide. The liquid is a mirror (Fresnel .35, a
         // little rough from its ripples, and its thin slag film scatters a little): so the groove's walls go white round the arc while the pool
         // in the middle shows its own glow, as on real footage
-        float alb = mix(mix(mix(.1, .06, vM), .03, liq), .05, sc), rough = mix(mix(mix(.7, .75, vM), uLiqR, liq), .3, sc), F0 = mix(mix(mix(.08, .06, vM), uLiqF0, liq), .04, sc);
-        if (uDbg < 3.5) col += arcLit(vP, n, alb, rough, F0);
+        float alb = mix(mix(mix(.1, .06, vM), .03 * (1. - uMir), liq), .05, sc), rough = mix(mix(mix(.7, .75, vM), uLiqR, liq), .3, sc), F0 = mix(mix(mix(.08, .06, vM), uLiqF0, liq), .04, sc);
+        if (uDbg < 3.5) col += arcLitM(vP, n, alb, rough, F0, uMir * liq * (1. - sc));
         // the arc's plasma where it meets the work spreads over the surface as a thin glowing layer (about a quarter of the column's radiance),
         // falling off like its luminous core (Gaussian, about 0.9 mm at 90 A, 0.47 of the heat's sigma uArcS), so the rod hides its
         // middle and leaves a crescent round its end (stated)
@@ -257,6 +275,23 @@ function create(renderer, scene, S, R, o) {
   fx.meterView = (LaView, dt) => { fx.LaView = LaView; if (typeof o.lw === 'number') return; const want = whiteFor(fx.obs(), LaView);
     setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) };
   fx.setTint = name => { o.tint = name || 'true'; retint(); setLw(lw) };
+  const hs = new Float32Array(W * H), ht = new Float32Array(W * H);
+  const smoothLiquid = sg => {
+    const nr = geo.attributes.normal.array, xs = k => S.xc[ii[k]], ys = j => S.yOfRow(j), R2 = 2 * sg * sg;
+    let any = false; for (let q = 0; q < W * H; q++) if (aL[q] > 0) { any = true; break } if (!any) return;
+    for (let q = 0; q < W * H; q++) hs[q] = pos[q * 3 + 1];
+    for (let j = 0; j < H; j++) for (let k = 0; k < W; k++) { let sw = 0, sh = 0;            // across
+      for (let m = Math.max(0, k - 4); m <= Math.min(W - 1, k + 4); m++) { const dx = xs(m) - xs(k), w = Math.exp(-dx * dx / R2); sw += w; sh += w * hs[j * W + m] } ht[j * W + k] = sh / sw }
+    for (let j = 0; j < H; j++) for (let k = 0; k < W; k++) { let sw = 0, sh = 0;            // along
+      for (let m = Math.max(0, j - 4); m <= Math.min(H - 1, j + 4); m++) { const dy = ys(m) - ys(j), w = Math.exp(-dy * dy / R2); sw += w; sh += w * ht[m * W + k] } hs[j * W + k] = sh / sw }
+    for (let j = 0; j < H; j++) for (let k = 0; k < W; k++) { const q = j * W + k, wl = Math.min(1, Math.max(0, aL[q])); if (wl <= 0) continue;
+      const k0 = Math.max(0, k - 1), k1 = Math.min(W - 1, k + 1), j0 = Math.max(0, j - 1), j1 = Math.min(H - 1, j + 1);
+      const gx = (hs[j * W + k1] - hs[j * W + k0]) / (xs(k1) - xs(k0) || 1), gy = (hs[j1 * W + k] - hs[j0 * W + k]) / (ys(j1) - ys(j0) || 1);
+      let nx = -gx, ny = 1, nz = gy; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;          // world: x across, y up, z = -(engine y)
+      const sgn = nr[q * 3 + 1] < 0 ? -1 : 1, w = wl * wl * (3 - 2 * wl);
+      let ax = nr[q * 3] * (1 - w) + sgn * nx * w, ay = nr[q * 3 + 1] * (1 - w) + sgn * ny * w, az = nr[q * 3 + 2] * (1 - w) + sgn * nz * w; const al = Math.hypot(ax, ay, az) || 1;
+      nr[q * 3] = ax / al; nr[q * 3 + 1] = ay / al; nr[q * 3 + 2] = az / al }
+    geo.attributes.normal.needsUpdate = true };
   const W3 = (x, y, z) => new THREE.Vector3(x, z, -(y - fx.yRef));            // engine (x across, y along, z out) to world
   fx.world = W3;
   fx.update = (cam, pose, dt) => {
@@ -273,6 +308,10 @@ function create(renderer, scene, S, R, o) {
       if (typeof o.lw !== 'number' && o.meter !== 'view') { const ob = fx.obs(), want = whiteFor(ob, fx.La); setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) } else setLw(lw)
       if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); U.uPoolL.value.set(g[0] / A * e * wbNow[0], g[1] / A * e * wbNow[1], g[2] / A * e * wbNow[2]); U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
     geo.attributes.position.needsUpdate = true; geo.attributes.aT.needsUpdate = true; geo.attributes.aL.needsUpdate = true; geo.attributes.aM.needsUpdate = true; geo.attributes.aS.needsUpdate = true; geo.computeVertexNormals();
+    // M5, the pool a smooth moving mirror: a liquid's ripples shorter than about 1.2 mm die (viscous damping, 2 nu k^2, steel's nu about 8.6e-7 m2/s)
+    // faster than the drops (about 50 a second) renew them, and the grid's are finer still; so the liquid's normals come from its surface smoothed
+    // over o.liqSm (sigma, mm), blended in by how liquid it is, and the solid keeps its own (the edge shows as a change in shine)
+    if (o.liqSm > 0) smoothLiquid(o.liqSm);
     U.uCam.value.copy(cam.position);
     // the rod, from the holder's jaws to its tip along d
     const d = pose.d, h = pose.h, tip = R.tip || [h[0] + d[0] * R.L, h[1] + d[1] * R.L, h[2] + d[2] * R.L], cupL = R.spec.cup || 1;
