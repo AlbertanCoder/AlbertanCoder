@@ -16,8 +16,16 @@ let built=false;const HB=[],HG=[];let SEED=null;
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const list=a=>[...new Set(a)].slice(0,3).map(c=>c+" o'clock").join(', ').replace(/, ([^,]*)$/,' and $1');
 // ---------- the hot pass bead: one ribbon a side like the root's, wider and fuller, sitting in the ground U
+// the hot pass's own look (ROADMAP Chapter 0 step 7): finer ripples than the root's (one every 2.75 mm, not 5.5), softer, with the wire
+// wheel's fine scratches running along the bead; a touch rougher, so the low sun doesn't light each ripple up like a bulb
+let HMAT=null;function hotMat(){if(HMAT)return HMAT;const m=window.WELD.beadMat().clone();
+ const t=canvasTex(64,32,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data,row=[];for(let y=0;y<h;y++)row.push(Math.random());
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=.5+.5*Math.cos(x/w*2*TAU),v=Math.round(165+k*45+28*(row[y]-.5)+8*(Math.random()-.5)),o=(y*w+x)*4;D[o]=v;D[o+1]=v+2;D[o+2]=v+6;D[o+3]=255}
+  d.putImageData(im,0,0)});
+ t.wrapS=THREE.RepeatWrapping;m.map=t;m.roughness=.82;m.metalness=.25;/* satin: the low sun mustn't make a bulb of each ripple */
+ /* the comic look's ink: whatever the shared bead material is given (play/capjobs.js ink() sets it after this is made) */Object.defineProperty(m,'lookN',{get:()=>window.WELD.beadMat().lookN,configurable:true});return HMAT=m}
 function build(){const W=window.WELD;if(!W||!W.beadMat())return;const RB=W.RB(),gm=W.GLOW[0].material;
- for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-.0012,h:.0013,w:.0026});B.mesh=new THREE.Mesh(B.g,W.beadMat());B.mesh.visible=false;WELD.jf().add(B.mesh);
+ for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-.0012,h:.0013,w:.0026});B.mesh=new THREE.Mesh(B.g,hotMat());B.mesh.visible=false;WELD.jf().add(B.mesh);
   const L=new THREE.Mesh(B.gg,gm);L.visible=false;L.renderOrder=3;WELD.jf().add(L);HB.push(B);HG.push(L)}
  SEED=new Float32Array(HB[0].g.attributes.position.count);for(let i=0;i<SEED.length;i++)SEED[i]=Math.random();
  paint(()=>1);
@@ -26,13 +34,19 @@ function build(){const W=window.WELD;if(!W||!W.beadMat())return;const RB=W.RB(),
 // one point along it, from the record (play/beadlog.js form()): w width, h height (1 a good pace), rp ropey
 function shape(side,i,o){const W=window.WELD,B=HB[side-1];if(!B)return;const P=B.g.attributes.position,M=7,ph=W.phAt(side,i/W.N),sn=Math.sin(ph),cs=Math.cos(ph),w=.0026*Math.max(.4,Math.min(1.6,o.w)),h=.0013*Math.max(.3,Math.min(2.2,o.h)),e=1+.5*Math.max(0,o.rp||0);
  for(let k=0;k<M;k++){const th=k/(M-1)*Math.PI,r=PR-.0012+h*Math.pow(Math.sin(th),e);P.setXYZ(i*M+k,sn*r,PY+cs*r,-w*Math.cos(th))}P.needsUpdate=true;H.bent=true}
-// slag(ph) 0..1: the crust left at that angle round the pipe. Crust is dark glassy grey (a little lighter in patches); brushed is bright
-// steel with the pass's ripples, the toes a shade darker.
-function paint(slag){const W=window.WELD,M=7;
+// slag(ph) 0..1: the crust left at that angle round the pipe (ROADMAP Chapter 0 step 7). Crust is dark glassy grey-black, a touch cool.
+// It doesn't fade off: the shell cracks off the middle and shoulders of the bead the first time the wheel goes over it, each spot at
+// its own point (TH: smooth patches 1 to 3 cm, a little grain), so the edge at the wheel is chipped and patchy; it clings at the toes
+// (CL) as a dark line until the spot counts as clean. Under it, bright steel in fine lines along the bead (the wheel's scratches
+// run the way it turns), the toes a shade darker and cooler.
+const LINES=[.5,.8,.9,.74,.88,.79,.5],CL=[[.42,.36],[.9,.3],[.99,.25],[.99,.25],[.99,.25],[.9,.3],[.42,.36]],/* clean below a-b*TH: the middle and shoulders on the first pass, the toes by .08 (the game counts a spot clean under .1) */sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};let TH=null;
+function thresholds(){const W=window.WELD,M=7;TH=[0,1].map(()=>{const t=new Float32Array((W.N+1)*M);for(let k=0;k<M;k++){const a=Math.random()*9,b=Math.random()*9;
+ for(let i=0;i<=W.N;i++)t[i*M+k]=Math.max(.06,Math.min(.94,.5+.36*(.6*Math.sin(i*.45+a+k*.7)+.4*Math.sin(i*.9+b))+.1*(Math.random()-.5)))}return t})}
+function paint(slag){const W=window.WELD,M=7;if(!TH)thresholds();
  for(let s=0;s<2;s++){const C=HB[s].g.attributes.color;
   for(let i=0;i<=W.N;i++){const sl=Math.max(0,Math.min(1,slag(W.phAt(s+1,i/W.N))));
-   for(let k=0;k<M;k++){const o=i*M+k,toe=k<1||k>M-2,cr=.035+.06*SEED[o]+(toe?0:.015),br=toe?.55:.86,v=cr+(br-cr)*(1-sl);
-    C.setXYZ(o,v*(sl>.5?.96:1),v*(sl>.5?.97:.99),v*(sl>.5?1.03:.97))}}C.needsUpdate=true}}
+   for(let k=0;k<M;k++){const o=i*M+k,toe=k<1||k>M-2,cr=.018+.03*SEED[o]+(toe?0:.008),st=(toe?.5:LINES[k])+.06*(SEED[o]-.5),e=sl<=0?1:sl>=1?0:sm((CL[k][0]-CL[k][1]*TH[s][o]-sl)/.08+.5),v=cr+(st-cr)*e;
+    C.setXYZ(o,v*(e<.5?.92:toe?.93:.99),v*(e<.5?.95:toe?.96:.995),v*(e<.5?1.08:toe?1.06:.98))}}C.needsUpdate=true}}
 // ---------- the job: the amps, then Griff runs it
 const near=(x,z,r)=>Math.hypot(S.x-x,S.z-z)<r;
 const atJoint=()=>Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6;

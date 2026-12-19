@@ -44,7 +44,7 @@ const CN=window.LOW_GFX?90:180,CP=new Float32Array(CN*3),CC=new Float32Array(CN*
 function build(){if(!window.WELD||!window.FILLCAP||!WELD.BEAD.length)return;ink();
  GR=window.TOOLS?TOOLS.grinder({size:4.5,disc:'wire',side:'left'}):new THREE.Group();GR.visible=false;scene.add(GR);
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(CP,3));g.setAttribute('color',new THREE.BufferAttribute(CC,3));
- CHIPS=new THREE.Points(g,new THREE.PointsMaterial({size:window.LOW_GFX?.005:.0042,vertexColors:true,sizeAttenuation:true}));CHIPS.frustumCulled=false;scene.add(CHIPS);
+ CHIPS=new THREE.Points(g,new THREE.PointsMaterial({size:window.LOW_GFX?.005:.0042,vertexColors:true,sizeAttenuation:true,map:flake(),alphaTest:.5}));CHIPS.frustumCulled=false;scene.add(CHIPS);
  for(let i=0;i<CN;i++){CH.push({p:V(0,-9,0),v:V(0,0,0),life:1,max:0});CP[i*3+1]=-9}
  for(const m of['fill','cap'])if(PLAY.before(JOB[m])){SL[m].fill(0);PLAY.job[JOB[m]]={skipped:true,slagLeft:[],time:0,line:''}}
  markBuild();built=true;STEPS.push(step)}
@@ -54,8 +54,11 @@ function build(){if(!window.WELD||!window.FILLCAP||!WELD.BEAD.length)return;ink(
 // builds every shader.
 function ink(){const LK=window.LOOK,bm=WELD.beadMat();if(!LK||!LK.beadInk||!bm)return;if(!bm.lookN)bm.lookN=LK.beadInk(.6,0);
  for(const n of['fill','cap']){const k=FILLCAP.K[n];if(!k)continue;let fm=null;for(const b of k.B)if(b.mesh&&b.mesh.material===bm){if(!fm){fm=bm.clone();fm.lookN=LK.beadInk(0,FILLCAP.P[n].chev)}b.mesh.material=fm}}}
+// the chip points are drawn through this (squares read as pixels):
+// a slag flake: one irregular outline for all of them, cut sharp with alphaTest
+let FLK=null;function flake(){if(FLK)return FLK;return FLK=canvasTex(32,32,(d,w,h)=>{d.fillStyle='#fff';d.beginPath();for(let i=0;i<9;i++){const a=i/9*Math.PI*2,r=w*(.28+.17*Math.abs(Math.sin(i*2.3+1)));d[i?'lineTo':'moveTo'](w/2+Math.cos(a)*r,h/2+Math.sin(a)*r*.8)}d.fill()})}
 function chip(p,dir){const c=CH[chI=(chI+1)%CN];c.p.copy(p);c.v.copy(dir).add(V(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).multiplyScalar(.9)).normalize().multiplyScalar(rnd(.6,1.8));c.life=0;c.max=rnd(.5,1.2);
- const v=Math.random()<.25?rnd(.3,.45):rnd(.05,.16);CC[chI*3]=v;CC[chI*3+1]=v;CC[chI*3+2]=v*1.08}
+ /* slag: mostly dark glassy grey-black flakes, about one in five catching the light */const gl=Math.random()<.2,v=gl?rnd(.22,.38):rnd(.025,.075);CC[chI*3]=v*(gl?1:.92);CC[chI*3+1]=v*(gl?1:.95);CC[chI*3+2]=v*(gl?1.05:1.08)}
 function stepChips(dt){let any=false;for(let i=0;i<CN;i++){const c=CH[i];if(c.life>=c.max){if(CP[i*3+1]>-8){CP[i*3+1]=-9;any=true}continue}any=true;
   c.life+=dt;c.v.y-=9.8*dt;c.p.addScaledVector(c.v,dt);if(c.p.y<.01){c.p.y=.01;c.v.set(0,0,0)}CP[i*3]=c.p.x;CP[i*3+1]=c.p.y;CP[i*3+2]=c.p.z}
  if(any)CHIPS.geometry.attributes.position.needsUpdate=CHIPS.geometry.attributes.color.needsUpdate=true}
@@ -134,7 +137,7 @@ function pose(dt){const ph=B.ph,s=Math.sin(ph),c=Math.cos(ph),R=topR(B.mode),z=-
  mySide(dt);const ax=_e.copy(_n).add(_p.set(B.cw?B.cw.s*.6:B.sg/* yours leans harder your way: past 6 at .6 it pointed down under the pipe, the back handle 28 cm out of reach */,.25,0)).normalize().clone(),ay=V(0,0,-1),az=V().crossVectors(ax,ay);
  GR.quaternion.setFromRotationMatrix(_m.makeBasis(ax,ay,az));GR.position.set(0,0,0);GR.updateMatrixWorld(true);
  const off=GR.localToWorld(V(0,-.076,0));GR.position.copy(dc).sub(off);if(B.c>.6)GR.position.add(_p.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.0006));GR.updateMatrixWorld(true);
- if(GR.userData.disc)GR.userData.disc.rotation.y+=dt*70*B.spin;if(GR.userData.squeeze)GR.userData.squeeze(B.spin);GR.updateMatrixWorld(true);
+ if(GR.userData.disc)GR.userData.disc.rotation.y+=dt*70*B.spin;if(GR.userData.squeeze)GR.userData.squeeze(B.spin);{const dk=GR.userData.discs&&GR.userData.discs[GR.userData.discKind];if(dk&&dk.userData.spin)dk.userData.spin(B.spin)}/* (the wire wheel blurs at speed) */GR.updateMatrixWorld(true);
  return _l.set(s*R,PY+c*R,z)}
 // ---------- the wire wheel in your helper's hands (welder role), the way he brushes the hot pass: his half 12 down to 6 and back till it's
 // bright, over the pipe, the other half
@@ -196,9 +199,10 @@ function step(dt,t){if(!built)return;WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT
  const cp=pose(dt).clone();if(cw)crewBody(dt,cp);else hands(dt,cp);
  const k0=binOf(B.ph),on=B.c>.6&&live,eff=1-.65*Math.max(0,Math.min(1,(B.w-1.5)/1)),s=Math.sin(B.ph),c=Math.cos(B.ph);_n.set(s,c,0);_t.set(c,-s,0);let dirtyHere=0;// too fast and the wheel only skims
  if(on){for(let j=-HW;j<=HW;j++){const k=((k0+j)%NB+NB)%NB,wg=1-Math.pow(Math.abs(j)/(HW+1),2),a=dt*wg*eff*B.c;
-   if(A[k]>0){const was=A[k];A[k]=Math.max(0,A[k]-a*BRUSH);if(was>.05&&Math.random()<dt*(window.LOW_GFX?40:70)*wg)chip(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.8).add(_z.set(0,.3,-.5)));
+   if(A[k]>0){const was=A[k];A[k]=Math.max(0,A[k]-a*BRUSH);if(was>.05&&Math.random()<dt*(window.LOW_GFX?60:110)*wg)chip(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.8).add(_z.set(0,.3,-.5)));
     if(Math.random()<dt*22*wg*was)crackle();B.dirty=true}dirtyHere=Math.max(dirtyHere,A[k])}
-  window.WELD&&WELD.emit(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.35).add(_z.set(0,-.2,-.45)),.5,3,Math.round(dt*140))}
+  window.WELD&&WELD.emit(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.35).add(_z.set(0,-.2,-.45)),.65,3.4,Math.round(dt*210),.14);
+  if(window.WELD)if(dirtyHere>.03&&WELD.dust)WELD.dust(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.5),Math.floor(dt*(window.LOW_GFX?140:300)*Math.min(1,dirtyHere*2)+Math.random()));/* slag dust, as long as there's slag under the wheel */}
  window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',B.spin>.05&&B.dir>0,1.0-.14*B.c,on?95:86,cp);
  if(cue&&!cw){const show=live&&(B.touch||B.c>.1);cue.style.display=show?'block':'none';if(show){const[x,y]=scr(cp);cue.style.left=x+'px';cue.style.top=y+'px';cue.style.borderColor=dirtyHere>.05?'#4ee27a':'rgba(255,255,255,.85)'}}
  let n=0;for(let k=0;k<NB;k++)if(A[k]<.1)n++;B.pct=n/NB;

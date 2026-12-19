@@ -311,3 +311,29 @@ Still outside the real range, known: the white almost never vanishes (Shad picke
 
 **Filming a pass:** `python tests/clip.py <name> --pass=hot|fill|cap` and the scratchpad `still.py ... --pass=`. The page needs `&mode=weld&at=<pass>`: `at=` on its own drops into the old crew mode on 12 inch pipe.
 
+
+## The wire wheel on the hot pass slag (19 Dec 2026, Chapter 0 step 7)
+
+What we could get: YouTube wouldn't play in the test browser ("Something went wrong" on every pipeline brushing video tried), so no live frames.
+Stills: the thumbnails of qI134Jw85aY and 5hQmc8enTRY (stringer-bead wheels: twisted knots coming straight out of a steel hub, "standard knot
+width 3/8""), the storyboards of J-x4UckCneM and JJZ54dgAILk (no slag close-ups), and what the research already had (`tools_body_ref.md`:
+4 in wheel, 5 to 6 mm face, knots 22 mm out of the hub). Files in `research/yt/` (not in git).
+
+What it looks like, from those and from how the job goes:
+- The wheel at speed is a grey haze, not knots: thick and dark where the knots leave the hub, thinning to a frayed lighter edge. You can see a
+  little through the outer edge. Ours drew every knot sharp at about 670 rpm, so it strobed like a turbine standing still.
+- The slag on a hot pass is dark, glassy grey-black, a touch cool. It doesn't fade off evenly: it cracks off in pieces, so the edge of the
+  brushed stretch is chipped and patchy, and a second or third pass gets the last bits (the toes hold on longest).
+- Under it the steel is bright and satin, with fine scratches running the way the wheel turns.
+- What flies off is mostly dark flakes and dust, a few catching the light, thrown off the wheel the way it turns. The sparks are fine and
+  short (the wire's steel, not the weld's), far fewer and shorter than a grinding disc's.
+
+What changed in the game: `parts/tools.js` (the wheel's blur, `userData.spin`), `play/hotpass.js` (`paint`: the shell cracks off the
+middle and shoulders of the bead on the wheel's first pass, patch by patch, and clings at the toes as a dark line until the spot
+counts as clean; `hotMat`: the
+hot pass's own ripples, one every 2.75 mm, softer, with scratch lines along the bead, rougher so the low sun doesn't light each ripple up
+like a bulb), `play/rootgrind.js` and `play/capjobs.js` (the flakes are shown now, dark and ragged; short wire sparks through
+`WELD.emit`'s new length setting; slag dust through the new `WELD.dust` while there's slag under the wheel).
+Close-up pictures: `tests/brush_shots.py`.
+Still the same for the root and the cap: the ripple texture (`ripTex` in `play/weld.js`), 5.5 mm a ripple, which up close makes a bead
+look like a ladder of bright blobs. Worth a look when the cap's ripples get their turn.

@@ -69,18 +69,21 @@ function build(){const W=window.WELD;if(!W||!W.BEAD.length)return;try{bevelNext(
  for(const B of W.BEAD)UV0.push(Float32Array.from(B.g.attributes.uv.array));
  // slag chips: small dark flakes that pop off the hot pass and bounce on the snow
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(CP,3));g.setAttribute('color',new THREE.BufferAttribute(CC,3));
- CHIPS=new THREE.Points(g,new THREE.PointsMaterial({size:window.LOW_GFX?.005:.0042,vertexColors:true,sizeAttenuation:true}));CHIPS.frustumCulled=false;CHIPS.visible=false;scene.add(CHIPS);
+ CHIPS=new THREE.Points(g,new THREE.PointsMaterial({size:window.LOW_GFX?.005:.0042,vertexColors:true,sizeAttenuation:true,map:flake(),alphaTest:.5}));CHIPS.frustumCulled=false;CHIPS.visible=false;scene.add(CHIPS);
  for(let i=0;i<CN;i++){CH.push({p:V(0,-9,0),v:V(0,0,0),life:1,max:0});CP[i*3+1]=-9}
  G.sl.fill(1);if(PLAY.job.root){G.seeded=true;seedRoot()}// otherwise the root isn't welded yet: seeded from its stops once it's in
  if(PLAY.before('rootgrind')){G.tr.fill(0);G.cr.fill(0);G.hu.fill(0);PLAY.job.rootgrind={skipped:true,tracksLeft:[],humpsLeft:[],thin:[],time:0,line:''};G.result=PLAY.job.rootgrind}
  if(PLAY.before('brush1')){G.sl.fill(0);PLAY.job.brush1={skipped:true,slagLeft:[],time:0,line:''};G.bres=PLAY.job.brush1}
  if(G.seeded)paintRoot();paintSlag();
  built=true;STEPS.push(step)}
+// the chip points are drawn through this (squares read as pixels):
+// a slag flake: one irregular outline for all of them, cut sharp with alphaTest
+let FLK=null;function flake(){if(FLK)return FLK;return FLK=canvasTex(32,32,(d,w,h)=>{d.fillStyle='#fff';d.beginPath();for(let i=0;i<9;i++){const a=i/9*Math.PI*2,r=w*(.28+.17*Math.abs(Math.sin(i*2.3+1)));d[i?'lineTo':'moveTo'](w/2+Math.cos(a)*r,h/2+Math.sin(a)*r*.8)}d.fill()})}
 function chip(p,dir){const c=CH[chI=(chI+1)%CN];c.p.copy(p);c.v.copy(dir).add(V(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).multiplyScalar(.9)).normalize().multiplyScalar(rnd(.6,1.8));c.life=0;c.max=rnd(.5,1.2);
- const v=Math.random()<.25?rnd(.3,.45):rnd(.05,.16);CC[chI*3]=v;CC[chI*3+1]=v;CC[chI*3+2]=v*1.08}
+ /* slag: mostly dark glassy grey-black flakes, about one in five catching the light */const gl=Math.random()<.2,v=gl?rnd(.22,.38):rnd(.025,.075);CC[chI*3]=v*(gl?1:.92);CC[chI*3+1]=v*(gl?1:.95);CC[chI*3+2]=v*(gl?1.05:1.08)}
 function stepChips(dt){let any=false;for(let i=0;i<CN;i++){const c=CH[i];if(c.life>=c.max){if(CP[i*3+1]>-8){CP[i*3+1]=-9;any=true}continue}any=true;
   c.life+=dt;c.v.y-=9.8*dt;c.p.addScaledVector(c.v,dt);if(c.p.y<.01){c.p.y=.01;c.v.set(0,0,0)}CP[i*3]=c.p.x;CP[i*3+1]=c.p.y;CP[i*3+2]=c.p.z}
- if(any)CHIPS.geometry.attributes.position.needsUpdate=true;if(any)CHIPS.geometry.attributes.color.needsUpdate=true}
+ if(any)CHIPS.geometry.attributes.position.needsUpdate=true;if(any)CHIPS.geometry.attributes.color.needsUpdate=true;CHIPS.visible=any/* (made hidden on 11 Dec and never shown) */}
 // the crackle of slag letting go: short ticks of filtered noise (Web Audio, no file)
 let NZ=null;function crackle(){const L=window.SITE_SOUND&&SITE_SOUND.live,c=L&&L.ctx;if(!c||c.state!=='running')return;
  if(!NZ){NZ=c.createBuffer(1,c.sampleRate*.05|0,c.sampleRate);const d=NZ.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(d.length*.15))}
@@ -202,7 +205,7 @@ function pose(dt){const ph=G.ph,s=Math.sin(ph),c=Math.cos(ph),brush=G.mode==='br
  mySide(dt);const ax=_e.copy(_n).add(_p.set(G.cw?G.cw.s*.6:G.sg/* yours leans harder your way: past 6 at .6 it pointed down under the pipe, the back handle 28 cm out of reach */,.25,0)).normalize().clone(),ay=V(0,0,-1),az=V().crossVectors(ax,ay);
  GR.quaternion.setFromRotationMatrix(_m.makeBasis(ax,ay,az));GR.position.set(0,0,0);GR.updateMatrixWorld(true);
  const off=GR.localToWorld(V(0,brush?-.076:-.072,0));GR.position.copy(dc).sub(off);if(G.c>.6)GR.position.add(_p.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.0006));GR.updateMatrixWorld(true);
- if(GR.userData.disc)GR.userData.disc.rotation.y+=dt*70*G.spin;if(GR.userData.squeeze)GR.userData.squeeze(G.spin);GR.updateMatrixWorld(true);
+ if(GR.userData.disc)GR.userData.disc.rotation.y+=dt*70*G.spin;if(GR.userData.squeeze)GR.userData.squeeze(G.spin);{const dk=GR.userData.discs&&GR.userData.discs[GR.userData.discKind];if(dk&&dk.userData.spin)dk.userData.spin(G.spin)}/* (the wire wheel blurs at speed) */GR.updateMatrixWorld(true);
  return _l.set(s*PR,PY+c*PR,0)}
 // ---------- the welder role (Shad 12 Dec: you're Griff all game, a crew hand does the helper's work): your helper grinds the root and
 // wire-brushes the hot pass on his own. Nothing goes into your hands. He takes the half of the joint on his side, 12 down to 6, back and
@@ -285,14 +288,15 @@ function step(dt,t){if(!built)return;WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT
  const k0=binOf(G.ph),on=G.c>.6&&live,eff=1-.65*Math.max(0,Math.min(1,(G.w-1.5)/1)),s=Math.sin(G.ph),c=Math.cos(G.ph);// too fast and the wheel only skims
  _n.set(s,c,0);_t.set(c,-s,0);let thinHere=0,dirtyHere=0;
  if(on){for(let j=-HW;j<=HW;j++){const k=((k0+j)%NB+NB)%NB,wg=1-Math.pow(Math.abs(j)/(HW+1),2),a=dt*wg*eff*G.c;
-   if(brush){if(G.sl[k]>0){const was=G.sl[k];G.sl[k]=Math.max(0,G.sl[k]-a*BRUSH);if(was>.05&&Math.random()<dt*(window.LOW_GFX?40:70)*wg)chip(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.8).add(_z.set(0,.3,-.5)));
+   if(brush){if(G.sl[k]>0){const was=G.sl[k];G.sl[k]=Math.max(0,G.sl[k]-a*BRUSH);if(was>.05&&Math.random()<dt*(window.LOW_GFX?60:110)*wg)chip(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.8).add(_z.set(0,.3,-.5)));
      if(Math.random()<dt*22*wg*was)crackle();G.dirty=true}dirtyHere=Math.max(dirtyHere,G.sl[k])}
    else{const clean=G.tr[k]<.08&&G.cr[k]<.08&&G.hu[k]<.05;
     if(!clean){G.tr[k]=Math.max(0,G.tr[k]-a*RATE*1.1);G.cr[k]=Math.max(0,G.cr[k]-a*RATE);G.hu[k]=Math.max(0,G.hu[k]-a*RATE*.55)}
     else G.th[k]+=dt*wg*(G.w<.15?THIN_DWELL:THIN_MOVE);
     G.dirty=true;dirtyHere=Math.max(dirtyHere,Math.max(G.tr[k],G.cr[k],G.hu[k]));thinHere=Math.max(thinHere,G.th[k])}}
   // sparks: a tight orange fan off the wheel (the wire wheel throws a few), back along its spin
-  window.WELD&&WELD.emit(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.35).add(_z.set(0,-.2,-.45)),brush?.5:.3,brush?3:5.5,Math.round(dt*(brush?140:(window.LOW_GFX?420:800))));
+  window.WELD&&WELD.emit(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.35).add(_z.set(0,-.2,-.45)),brush?.65:.3,brush?3.4:5.5,Math.round(dt*(brush?210:(window.LOW_GFX?420:800))),brush?.14:0);/* the wire wheel's: fine, short and quick to die */
+  if(brush&&window.WELD)if(dirtyHere>.03&&WELD.dust)WELD.dust(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.5),Math.floor(dt*(window.LOW_GFX?140:300)*Math.min(1,dirtyHere*2)+Math.random()));/* slag dust, as long as there's slag under the wheel */
   if(!brush&&thinHere>.55&&!cw){G.warnT-=dt;if(G.warnT<=0){G.warnT=5;PLAY.say(`Griff: Easy! You're going through at ${clockOf(G.ph)}!`,3)}}}
  window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',G.spin>.05&&G.dir>0,(brush?1.0:1.16)-.14*G.c,on?95:86,cp);
  // the ring at the wheel: green on work still to do, white when it's clean, amber then red if you sit on clean metal

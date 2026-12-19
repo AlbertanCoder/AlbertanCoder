@@ -72,13 +72,24 @@ function sparks(){const g=new T.BufferGeometry();g.setAttribute('position',new T
  SPARKS=new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false}));SPARKS.frustumCulled=false;scene.add(SPARKS);
  for(let i=0;i<SN;i++)SPK.push({p:V(0,0,0),v:V(0,0,0),life:1,max:0,b:0,g:0})}
 const _r=V(0,0,0);
-function emit(p,dir,spread,speed,n){for(let k=0;k<n;k++){const s=SPK[spI=(spI+1)%SN];s.p.copy(p);s.v.copy(dir).add(_r.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(spread)).normalize().multiplyScalar(speed*rnd(.4,1.2));s.life=0;s.max=rnd(.25,.9);s.b=0;s.g=0}}
+// ---------- the wire wheel's dust (ROADMAP Chapter 0 step 7): a fine grey haze of slag dust thrown off the wheel, slowing fast in the air
+const DN=window.LOW_GFX?120:320,DP=new Float32Array(DN*3).fill(-9),DC=new Float32Array(DN*3),DU=[];let duI=0,DUST=null;
+function dustInit(){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(DP,3));g.setAttribute('color',new T.BufferAttribute(DC,3));
+ DUST=new T.Points(g,new T.PointsMaterial({size:window.LOW_GFX?.0024:.0019,vertexColors:true,transparent:true,opacity:.75,depthWrite:false,alphaTest:.4,map:canvasTex(16,16,(d,w,h)=>{d.fillStyle='#fff';d.beginPath();d.arc(w/2,h/2,w*.42,0,Math.PI*2);d.fill()})})/* round specks */);DUST.frustumCulled=false;scene.add(DUST);
+ for(let i=0;i<DN;i++)DU.push({p:V(0,0,0),v:V(0,0,0),life:1,max:0})}
+function dust(p,dir,n){if(!DUST)dustInit();for(let k=0;k<n;k++){const d=DU[duI=(duI+1)%DN];d.p.copy(p);d.v.copy(dir).add(_r.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.9)).normalize().multiplyScalar(rnd(.3,1.6));
+  d.life=0;d.max=rnd(.25,.65);const c=rnd(.16,.4);DC[duI*3]=c;DC[duI*3+1]=c*.98;DC[duI*3+2]=c*.95}DUST.geometry.attributes.color.needsUpdate=true}
+function stepDust(dt){if(!DUST)return;let any=false;for(let i=0;i<DN;i++){const d=DU[i];if(d.life>=d.max){if(DP[i*3+1]>-8){DP[i*3+1]=-9;any=true}continue}any=true;
+  d.life+=dt;d.v.multiplyScalar(Math.exp(-dt*5));d.v.y-=.5*dt;d.p.addScaledVector(d.v,dt);DP[i*3]=d.p.x;DP[i*3+1]=d.p.y;DP[i*3+2]=d.p.z}
+ if(any)DUST.geometry.attributes.position.needsUpdate=true;DUST.visible=any}
+/* ln: streak length times this, and a shorter life (the wire wheel's fine, short sparks: .28; ROADMAP Chapter 0 step 7) */
+function emit(p,dir,spread,speed,n,ln){for(let k=0;k<n;k++){const s=SPK[spI=(spI+1)%SN];s.p.copy(p);s.v.copy(dir).add(_r.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(spread)).normalize().multiplyScalar(speed*rnd(.4,1.2));s.life=0;s.max=rnd(.25,.9)*(ln?.55:1);s.b=0;s.g=0;s.ls=ln||1}}
 function stepSparks(dt){let any=false;const cm=!!(window.LOOK&&LOOK.n);for(let i=0;i<SN;i++){const s=SPK[i],o=i*6;if(s.life>=s.max){if(SP[o+1]!==0){SP.fill(0,o,o+6);SC.fill(0,o,o+6);any=true}continue}any=true;
   s.life+=dt;s.v.y-=9.8*dt;s.v.multiplyScalar(1-.6*dt);s.p.addScaledVector(s.v,dt);
    /* Shad's photos: the spray skips along the pipe (up to three times), then off the snow once and dies */
    {toL(s.p);toLD(s.v);const rx=s.p.x,ry=s.p.y-PY,rr=Math.hypot(rx,ry);if(rr<PR+.002&&rr>.02&&Math.abs(s.p.z)<(JFI?6:.15)){const nx=rx/rr,ny=ry/rr,vn=s.v.x*nx+s.v.y*ny;if(vn<0){s.v.x-=1.55*vn*nx;s.v.y-=1.55*vn*ny;s.v.multiplyScalar(.6);if(++s.b>3)s.life=s.max}s.p.x=nx*(PR+.002);s.p.y=PY+ny*(PR+.002)}toW(s.p);toWD(s.v)}
    if(s.p.y<.01&&s.v.y<0){if(s.g)s.life=s.max;s.p.y=.01;s.v.y*=-.3;s.v.x*=.5;s.v.z*=.5;s.g=1}
-  const k=1-s.life/s.max,sp=s.v.length()||1,len=.03+sp*.024;SP[o]=s.p.x;SP[o+1]=s.p.y;SP[o+2]=s.p.z;SP[o+3]=s.p.x-s.v.x/sp*len;SP[o+4]=s.p.y-s.v.y/sp*len;SP[o+5]=s.p.z-s.v.z/sp*len;
+  const k=1-s.life/s.max,sp=s.v.length()||1,len=(.03+sp*.024)*(s.ls||1);SP[o]=s.p.x;SP[o+1]=s.p.y;SP[o+2]=s.p.z;SP[o+3]=s.p.x-s.v.x/sp*len;SP[o+4]=s.p.y-s.v.y/sp*len;SP[o+5]=s.p.z-s.v.z/sp*len;
   if(cm){const w=k>.85?.62:.36;SC[o]=w;SC[o+1]=.8*w;SC[o+2]=.2*w;SC[o+3]=.3;SC[o+4]=.24;SC[o+5]=.06}/* the comic look paints glow over .26 flat yellow and over .5 white (under .24 it inks a black ring): yellow streaks, white when fresh */
   else{const h=.35+.65*k;SC[o]=3.2*h;SC[o+1]=(1.1+1.3*k)*h;SC[o+2]=(.15+.9*k*k*k)*h;SC[o+3]=1.5*h;SC[o+4]=.38*h;SC[o+5]=.04*h}}/* orange-yellow heads, orange tails, white-hot only when fresh (brighter than this the tone curve washes them white) */
  if(any){SPARKS.geometry.attributes.position.needsUpdate=true;SPARKS.geometry.attributes.color.needsUpdate=true}}
@@ -488,7 +499,7 @@ function noticed(){const n=G.notice;G.notice=null;if(!n)return;
  else PLAY.say("Griff: That's it. Dialed.",2.5)}
 // ---------- every frame
 const _a=V(0,0,0),_b=V(0,0,0),_c=V(0,0,0),_e=V(0,0,0);
-function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepSmoke(dt,t);stepClouds(dt,t);stepClampOff(dt);holeStep(dt);hood(dt);griffHood(dt);if(CB&&CB.visible&&CB.userData.f<1){const f=CB.userData.f=Math.min(1,CB.userData.f+dt/.35);CB.position.y=.003+.42*(1-f*f);CB.rotation.x=.5*(1-f)}
+function step(dt,t){if(!built)return;WDT=dt||.05;griff=crewG();WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT>=TM[i][0]){const f=TM[i][1];TM.splice(i,1);f()}stepSparks(dt);stepDust(dt);stepSmoke(dt,t);stepClouds(dt,t);stepClampOff(dt);holeStep(dt);hood(dt);griffHood(dt);if(CB&&CB.visible&&CB.userData.f<1){const f=CB.userData.f=Math.min(1,CB.userData.f+dt/.35);CB.position.y=.003+.42*(1-f*f);CB.rotation.x=.5*(1-f)}
  // Griff walks up to the joint once the amps are set; he waits there crouched until you come help
  if(PLAY.job.amps&&!PLAY.job.root&&G.ph==='idle'&&griff&&!G.walked&&!PLAY.welder()){G.walked=true;const s=1;griff.setMode('idle');griff.go([[s*1.0,.5],[s*.6,s*.28]],-s*Math.PI/2);G.walkWait=true}
  if(G.walkWait&&griff&&!griff.busy()){G.walkWait=false;if(G.ph==='idle'){griff.setMode(STN[G.st||'stand'].mode);griff.lookAt(V(0,PY,0))}}
@@ -832,7 +843,7 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
  if(ph==='weld'){if(G.call&&!AMPS.on()&&G.call.t>(good?.8:3))openCall();if(!good&&!G.clampOff&&overall()>.38)knockClamp();return}
  if(ph==='clamp'&&G.phT>(good?1:9))knockClamp()}
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
-window.WELD={strikeMark,catchStub,handRod,shot,get glowBits(){return[CRATER].concat(GLOW_.map(g=>g))},get spans(){return{A0,SPAN}},G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
+window.WELD={strikeMark,catchStub,handRod,shot,get glowBits(){return[CRATER].concat(GLOW_.map(g=>g))},get spans(){return{A0,SPAN}},G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,dust,CORE:()=>CORE,
  beadGeo,beadMat:()=>BMAT,runPass,onPipe,toW,toWD,toL,toLD,jf,setFrame,frameOn:()=>!JFI,pass:()=>PASS,ROOTP,get ROD(){return ROD_()},arcOn:()=>arcOn,arcPoint,later,TH,thumbCam,framed,rollCam:()=>G.tj&&G.roll&&framed()?RVC:null,rollAt,camAt,lineCam,hole:()=>HOLE};
 window.__W={sting:()=>STING,can:()=>CAN,bucket:()=>BUCKET,G,GH,STN,HT,HTT,HTB,spotOf,SMG,fh:(a,z,m)=>{FHA=a;FHZ=z;if(m!=null)AUTOM=m},put:(n,side,u)=>{/* tests: Griff in a stance at a spot on the weld */G.side=side;G.u=u;G.st=n;G.bend=G.bendA=rodBend(n,side,u,0);G.nx=null;G.ph='weld';const sp=spotOf(n,side);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);griff.drv.fade=1;cardboard(n==='kneel'?sp:null);freeHand();SMG.on=false},enter,hood:()=>HOOD,gh:()=>GH,finish,knockClamp,catchStub,handRod,stop,
  spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test
