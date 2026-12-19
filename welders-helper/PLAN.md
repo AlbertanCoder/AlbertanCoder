@@ -68,6 +68,8 @@ Shad says about 7 out of 10. My score is **5 to 6**, going by still pictures and
 
 ## Order of work
 
+**The order from 18 Dec night on is `ROADMAP.md`:** tonight's playtest fixes first (its Chapter 0), then the stages below as its Chapters 1 to 11, then more welding, career mode, music and voices, graphics polish, the Windows build and Steam. Every session reads RESUME_HERE.md and ROADMAP.md, finishes the current chapter, and moves on by itself (Shad, 18 Dec night).
+
 1. **Set-up, right after approval:** the Desktop shortcut, the plan copied into the project, the private backup, the before shots. No game changes.
 2. **Stage 0:** study the real thing.
 3. **Stages 1 to 4:** the weld. Root first, then hot pass, fill and cap.

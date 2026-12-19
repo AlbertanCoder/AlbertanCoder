@@ -1,0 +1,49 @@
+# Close stills of the puddle through the hood, cropped round the rod tip and enlarged, side by side in one strip.
+#   python still.py <name> [--old=<commit>] [--clock=0.3] [--n=4] [--gap=0.27] [--crop=420] [--set=<js>]
+# Built on tests/clip.py (same start, same bots). Output: concepts/site/out/stills/<name>.jpg
+# Uses the graphics card (d3d11), which keeps the laptop cooler than the software drawing the checks use. Light enough for a quick look:
+#   python -I tests/still.py bottom --clock=5.3 --n=3 --gap=2.5 --vp=960x540 --full   (whole frames as the root goes through the bottom)
+import sys, pathlib, threading, functools, http.server, socketserver, time, subprocess, io
+from playwright.sync_api import sync_playwright
+from PIL import Image
+P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import cdn_cache
+A = sys.argv; NAME = A[1]
+arg = lambda k, d: next((a[len(k) + 3:] for a in A if a.startswith("--" + k + "=")), d)
+OLD = arg("old", None); CLOCK = float(arg("clock", .3)); N = int(arg("n", 4)); GAP = float(arg("gap", .27)); CROP = int(arg("crop", 420)); SET = arg("set", None); PROBE = arg("probe", None); VP = [int(v) for v in arg("vp", "1920x1080").split("x")]; PASS = arg("pass", "root")
+OUT = P / "concepts/site/out/stills"; OUT.mkdir(parents=True, exist_ok=True)  # not saved in git
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+class S(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    def handle_error(self, *a): pass
+srv = S(("127.0.0.1", 0), functools.partial(Q, directory=str(P / "concepts"))); threading.Thread(target=srv.serve_forever, daemon=True).start()
+def old(route):
+    f = route.request.url.split("/site/play/")[1].split("?")[0]; r = subprocess.run(["git", "show", f"{OLD}:./concepts/site/play/{f}"], cwd=str(P), capture_output=True)
+    route.fulfill(status=200, content_type="application/javascript", body=r.stdout) if r.returncode == 0 else route.continue_()
+tiles = []
+with sync_playwright() as p:
+    b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"]); ctx = b.new_context(viewport={"width": VP[0], "height": VP[1]}, device_scale_factor=1); cdn_cache.use(ctx); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:300])); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:300]))
+    if OLD: pg.route("**/site/play/*.js*", old)
+    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&shift=day&level=apprentice" + ("" if PASS == "root" else f"&mode=weld&at={PASS}")); pg.wait_for_function("window.ready===true", timeout=300000); ev = pg.evaluate
+    ev("window.NO_DEMO=1;window.NO_OWN_RODS=1;AMPS.A.bot=1;__W.bot(1);RUNROD.bot('good');__HP.bot(1);" + (f"__FC.bot('{PASS}',1);" if PASS in ("fill", "cap") else "") + "0"); pg.locator("#uiTitle .uiB.main").click(); t0 = time.time()
+    while time.time() - t0 < 560:
+        j, arc, c, rt = ev("[tick(.05,3,false)&&WELDSIM.cur()||'film',WELD.arcOn()&&!(WELD.G.top>0),Math.abs(WELD.phAt(WELD.G.side||1,WELD.G.u))*6/Math.PI,WELD.G.rodT]")
+        if j == PASS and arc and rt > 1.2 and c > CLOCK: break
+    if SET: ev(SET + ";0")
+    ev("tick(1/60,20,true)&&0")
+    if "--after" in A:
+        for _ in range(4000):
+            if not ev("tick(1/60,6,true)&&0||WELD.arcOn()"): break
+        print("arc broke; hood down:", ev("HOOD.on()"))
+    POST = arg("post", None)
+    for i in range(N):
+        if POST: ev(POST + ";0")
+        ev(f"tick(1/60,{max(1, round(GAP * 60))},true)&&0")
+        x, y = ev("(()=>{const v=HOOD.M.pud.position.clone().project(cam);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]})()")
+        im = Image.open(io.BytesIO(pg.screenshot(type="png")))
+        if "--full" in A: tiles.append(im.resize((600, int(600 * im.size[1] / im.size[0])), Image.LANCZOS)); continue
+        h = CROP // 2; tiles.append(im.crop((int(x - h), int(y - h * .9), int(x + h), int(y + h * 1.1))).resize((600, 600), Image.LANCZOS))
+    if PROBE: print("probe:", ev(PROBE))
+    b.close()
+strip = Image.new("RGB", (600 * N, tiles[0].size[1])); [strip.paste(t, (600 * i, 0)) for i, t in enumerate(tiles)]
+strip.save(OUT / f"{NAME}.jpg", quality=90); print(f"{OUT / (NAME + '.jpg')}   page errors: {errs[:2] if errs else 'none'}")
