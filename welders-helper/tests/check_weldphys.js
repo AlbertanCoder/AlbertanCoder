@@ -105,9 +105,11 @@ if (run('rod')) {
 function runRoot(o) {
   o = Object.assign({ detail: 'low', amps: 90, v: 2.5, arc: 1.6, secs: 8, g: [0, 0, -1], rod: '6010-1/8', seed: 5, gap: 2.0 }, o);
   const S = W.create({ detail: o.detail, joint: 'vee', T0: 293, gap: o.gap, land: 1.6 }), R = W.rod(S, o.rod, { amps: o.amps, dig: .3 }, { seed: o.seed });
-  const V0 = S.volume(), th = 15 * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, tz = o.arc, ms = 0, n = 0, arcF = 0;
+  const V0 = S.volume(), th = 15 * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, tz = Math.min(o.arc, 3), ms = 0, n = 0, arcF = 0;
   while (t < o.secs) { y += o.v * dt; t += dt;
-    if (t >= .1) { if (R.state === 'arc') tz += .25 * (o.arc - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
+    // a long arc is stretched out from a working one over a second and a half, as a welder would (jump straight to it and it goes out)
+    const aim = o.arc <= 3 ? o.arc : Math.min(o.arc, 3 + (o.arc - 3) * Math.max(0, t - .1) / 1.5);
+    if (t >= .1) { if (R.state === 'arc') tz += .25 * (aim - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
     const tip = t < .1 ? [1.2, y, 1.5] : [0, y, tz]; const t0 = process.hrtime.bigint();
     R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: o.g }); ms += Number(process.hrtime.bigint() - t0) / 1e6; n++; if (R.state === 'arc') arcF++ }
   // the finished root 6 to 9 mm behind the arc (frozen): its top and underside at the centre, fusion into each land, metal on unmelted steel
@@ -124,6 +126,24 @@ function runRoot(o) {
   res.poolW = px1 - px0; res.poolL = py1 - py0;
   res.massErr = Math.abs(S.volume() + S.outV + S.dripV - (V0 + S.inV + R.deposited / 7.8e-6)) / (R.deposited / 7.8e-6);
   return res;
+}
+// ---- step 5: gas. The weld metal's hydrogen against the books, pores from a long arc, and every bit of gas accounted for. The finished weld is
+// judged from just past the strike (where a 6010 start does leave pores) to 10 mm behind the arc (the pool and its tail are still to freeze)
+if (run('gas')) {
+  const yEnd = r => 2.5 * 10, inW = (r, y, y0) => y >= y0 && y <= yEnd(r) - 10;
+  const wm = (r, y0) => { const S = r.S; let h = 0, n = 0, v = 0; for (let c = 0; c < S.nx * S.ny; c++) if (S.sV[c] > 1e-9 && S.aH[c] === 0 && inW(r, S.yOfRow((c / S.nx) | 0), y0)) { h += S.sHa[c]; n += S.sNa[c]; v += S.sV[c] } return { H: h / v, N: n / v, v } };
+  const pores = (r, y0) => r.S.poreList().filter(p => inW(r, p.y, y0)), poreVol = l => l.reduce((a, p) => a + Math.PI / 6 * p.d ** 3, 0);
+  const good = runRoot({ arc: 3, secs: 10 }), long = runRoot({ arc: 7, secs: 10 }), g = wm(good, 4), l = wm(long, 6), pg = pores(good, 4), pl = pores(long, 6);
+  const start = good.S.poreList().filter(p => p.y < 4).length, pct = (pl, w) => (100 * poreVol(pl) / w.v).toFixed(1);
+  console.log(`  3 mm arc: weld metal ${g.H.toFixed(1)} ppm H (${(g.H / .899).toFixed(0)} ml/100 g), ${g.N.toFixed(0)} ppm N, ${pg.length} pores (and ${start} at the strike); ` +
+    `7 mm arc: ${l.H.toFixed(1)} ppm H, ${l.N.toFixed(0)} ppm N, ${pl.length} pores, ${pct(pl, l)}% of the weld metal, largest ${Math.max(0, ...pl.map(p => p.d)).toFixed(2)} mm`);
+  ok(g.H / .899 >= 30 && g.H / .899 <= 45, `a 6010 at its working arc: ${(g.H / .899).toFixed(0)} ml of hydrogen per 100 g of weld metal (measured 30 to 45, S13)`);
+  ok(pg.length === 0, `a 3 mm arc leaves no pores past the strike (${pg.length})`);
+  ok(pl.length > 0, `a 7 mm arc draws in air and leaves pores (${pl.length})`);
+  ok(l.N > g.N + 25, `the long arc's weld metal holds more nitrogen (${l.N.toFixed(0)} against ${g.N.toFixed(0)} ppm; delta iron holds 168 at the bubble pressure)`);
+  ok(+pct(pl, l) > .1 && +pct(pl, l) < 10, `the long arc's pores are ${pct(pl, l)}% of its weld metal (a few per cent)`);
+  for (const [nm, r] of [['3 mm', good], ['7 mm', long]]) { const b = r.S.gasBalance();
+    ok(Math.abs(b.H[0] - b.H[1]) <= 1e-9 * b.H[0] && Math.abs(b.N[0] - b.N[1]) <= 1e-9 * b.N[0], `${nm}: gas in = liquid + weld metal + pores + out (H off ${((b.H[1] - b.H[0]) / b.H[0]).toExponential(1)}, N off ${((b.N[1] - b.N[0]) / b.N[0]).toExponential(1)})`) }
 }
 if (run('liquid')) {
   const good = runRoot({});

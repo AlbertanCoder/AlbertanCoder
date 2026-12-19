@@ -56,6 +56,16 @@ function material(M) {
 // a new weld window. o: detail ('low'..'ultra' or {dx,nz}), t wall (mm), behind/ahead (mm of joint kept), xf (fine half-width), xmax (half-width),
 // T0 (K, the pipe's temperature), joint: 'plate' (flat, for checks) or 'vee' (bevel, land, gap), props: a material (STEEL by default),
 // losses: false to switch radiation and air off (for checks)
+// ---- step 5: gas (research/weldphys_design.md "Step 5 as built"). Sieverts' constants for liquid iron, ppm by mass per root atm:
+// hydrogen log K = -1900/T + 2.423 (S17), nitrogen log %N = -188/T - 1.25 (S19)
+const KH = T => Math.pow(10, -1900 / T + 2.423), KN = T => 1e4 * Math.pow(10, -188 / T - 1.25);
+// fH, fN: the arc's split gas dissolves past Sieverts (fH set so a 6010 at its working arc gives the measured 30-45 ml H/100 g, S13; fN stated);
+// km: how fast the stirred pool evens its gas out (1/s, stated); trap: the share of the bubbles formed at a freezing front that it catches (stated, set so a 7 mm arc's pores come to a few
+// per cent of the weld, unverified); kA, kS: how fast the liquid nears the arc's gas under it, and gives hydrogen back to the air elsewhere (1/s, stated); ksH, ksN: the share the
+// freezing solid keeps (hydrogen is trapped and diffuses out later; delta iron holds about 0.3 of the liquid's nitrogen, unverified);
+// pBulk: the pressure a bubble needs to start in the pool away from a front (stated); pNuc: a bubble forms at the front past 1 atm plus a 0.05 mm bubble's surface tension, and only with the gas for at least that bubble; air0, airMm: air in the shield, 1% at a 3 mm arc,
+// doubling every 1 mm longer (stated)
+const GAS = { fH: 3, fN: 8, trap: .03, km: 30, pBulk: 3, kA: 50, kS: .2, ksH: 1, ksN: .3, pNuc: 1.6, air0: .01, airMm: 1 };
 function create(o) {
   o = Object.assign({ detail: 'medium', t: 6.35, behind: 25, ahead: 12, xf: 8, xmax: 40, T0: 293, joint: 'vee', bevel: 30, land: 1.6, gap: 2.0, losses: true }, o || {});
   const D = typeof o.detail === 'string' ? DETAIL[o.detail] : o.detail, dx = D.dx, nz = D.nz, mat = material(o.props || STEEL), rho = mat.M.rho;
@@ -66,7 +76,14 @@ function create(o) {
   const dy = dx, ny = Math.round((o.behind + o.ahead) / dy), NC = nx * ny, N = NC * nz;
   const zb = new Float64Array(NC), zt = new Float64Array(NC), e = new Float64Array(N), T = new Float64Array(N), Tmax = new Float32Array(N);
   const base = new Float64Array(NC), mlow = new Float64Array(NC), uf = new Float64Array(NC), vf = new Float64Array(NC);   // base metal's top; lowest z the steel melted to; liquid velocity on the +x and +y faces (mm/s)
-  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
+  // gas: aH, aN the hydrogen and nitrogen in each column's liquid; sHa, sNa in its weld metal (frozen from liquid), sV that metal's volume;
+  // pV the nitrogen gathering into a pore while the column freezes. All amounts in ppm mm3 (ppm by mass times volume), so they add exactly
+  const aH = new Float64Array(NC), aN = new Float64Array(NC), sHa = new Float64Array(NC), sNa = new Float64Array(NC), sV = new Float64Array(NC), pV = new Float64Array(NC), Lpre = new Float64Array(NC);
+  // pG, pZ: a column's pore (its nitrogen, ppm mm3, and height); melting down to it frees its gas into the liquid
+  const pG = new Float64Array(NC), pZ = new Float64Array(NC), rej = new Float64Array(NC);
+  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ];
+  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, pores: [], hRecord: new Map(), shield: null, dropGas: null,
+    gas: { inH: 0, inN: 0, outH: 0, outN: 0, poreN: 0, dripH: 0, dripN: 0, lostH: 0, lostN: 0, leftH: 0, leftN: 0 }, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
   // the joint's shape across, for a column at x: its slab
   S.shape = x => {
     if (o.joint === 'plate') return [0, o.t];
@@ -87,6 +104,10 @@ function create(o) {
     for (let j = 0; j < sh; j++) { let s = 0, m = 0; for (let i = 0; i < nx; i++) { const c = j * nx + i, th = zt[c] - zb[c]; if (th <= 0) continue; for (let k = 0; k < nz; k++) { s += T[c * nz + k] * wx[i] * th; m += wx[i] * th } }
       S.record.set(Math.round(S.yOfRow(j) / dy), m ? s / m : o.T0); if (S.onFreeze) S.onFreeze(S, j) }
     for (let c = 0; c < sh * nx; c++) S.outV += (zt[c] - zb[c]) * wx[c % nx] * dy;
+    // the weld metal's hydrogen goes on the record by row (ppm); the gas leaving the window is counted out
+    for (let j = 0; j < sh; j++) { let a = 0, v = 0; for (let i = 0; i < nx; i++) { const c = j * nx + i; a += sHa[c]; v += sV[c]; if (pG[c] > 0) S.pores.push(poreOf(c)); S.gas.leftH += aH[c] + sHa[c]; S.gas.leftN += aN[c] + sNa[c] }
+      if (v > 1e-9) S.hRecord.set(Math.round(S.yOfRow(j) / dy), a / v) }
+    for (const a of GASA) { a.copyWithin(0, sh * nx); a.fill(0, (ny - sh) * nx) }
     const cs = sh * nx; zb.copyWithin(0, cs); zt.copyWithin(0, cs); base.copyWithin(0, cs); mlow.copyWithin(0, cs); uf.copyWithin(0, cs); vf.copyWithin(0, cs); e.copyWithin(0, cs * nz); T.copyWithin(0, cs * nz); Tmax.copyWithin(0, cs * nz);
     S.Y0 += sh * dy; for (let j = ny - sh; j < ny; j++) { S.initRow(j, S.farT(S.yOfRow(j))); for (let i = 0; i < nx; i++) S.inV += (zt[j * nx + i] - zb[j * nx + i]) * wx[i] * dy }
   };
@@ -205,6 +226,8 @@ function create(o) {
         if (a1 > th0) s += ev * (a1 - Math.max(a0, th0)); lay[k] = s / (a1 - a0) }
       zt[c] += dh; for (let k = 0; k < nz; k++) { e[b + k] = lay[k]; T[b + k] = mat.TOf(lay[k]); if (T[b + k] > Tmax[b + k]) Tmax[b + k] = T[b + k] }
     }
+    // the drop brings the gas it took up crossing the arc (S.dropGas, ppm)
+    if (S.dropGas) for (let q = 0; q < list.length; q += 2) if (list[q + 1]) { const f = vol * list[q + 1] / ws; aH[list[q]] += f * S.dropGas[0]; aN[list[q]] += f * S.dropGas[1]; S.gas.inH += f * S.dropGas[0]; S.gas.inN += f * S.dropGas[1] }
     S.depM += vol * rho; S.depE += vol * rho * ev; return vol;
   };
   // where a ray from p along unit d first meets the metal's top (or a bevel face): its distance, or -1 within maxL. p, d: [x, yp, z]
@@ -229,6 +252,7 @@ function create(o) {
   // open gap) it can only bulge so far, so a dry step in the steel isn't taken as a cliff in the liquid. The liquid's viscosity damps waves
   // (2 nu times the velocity's Laplacian, which is what kills short ripples in about 10 ms).
   const RHOL = 7.0e-6, GAM = o.gamma || 1.5, NU = .86, GMM = 9810, HC = o.Hc || 1.0, SLP = o.edgeSlope || 1.2, HRUP = o.hRup || .15, HMIN = .005, Tmid = (mat.M.Ts + mat.M.Tl) / 2, TWET = o.Twet || 1500, HPIN = o.hPin == null ? .35 : o.hPin;
+  const GH = new Float64Array(NC), GN = new Float64Array(NC);
   const hl = new Float64Array(NC), eta = new Float64Array(NC), Pr = new Float64Array(NC), out = new Float64Array(NC), eo = new Float64Array(NC), z0 = new Float64Array(NC), lv = new Float64Array(NC).fill(-1e9), VL = new Float64Array(NC), V0 = new Float64Array(NC), EL = new Float64Array(NC), tch = new Uint8Array(NC);
   S.flowSteps = 0; S.flowV = 0;
   function liqDepth(c) {
@@ -265,7 +289,7 @@ function create(o) {
     let i0 = nx, i1 = -1, j0 = ny, j1 = -1;
     for (let c = 0; c < NC; c++) { hl[c] = liqDepth(c); eta[c] = zt[c]; if (hl[c] > 0) { const i = c % nx, j = (c / nx) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j } else { uf[c] = 0; vf[c] = 0 } }
     if (i1 < 0) return;
-    for (let c = 0; c < NC; c++) { z0[c] = zt[c]; const v = hl[c] * wx[c % nx] * dy; VL[c] = v; V0[c] = v; EL[c] = v > 0 ? peekTop(c, v) : 0; tch[c] = 0 }
+    for (let c = 0; c < NC; c++) { z0[c] = zt[c]; const v = hl[c] * wx[c % nx] * dy; VL[c] = v; V0[c] = v; EL[c] = v > 0 ? peekTop(c, v) : 0; tch[c] = 0; GH[c] = aH[c]; GN[c] = aN[c] }
     i0 = Math.max(1, i0 - 2); i1 = Math.min(nx - 2, i1 + 2); j0 = Math.max(1, j0 - 2); j1 = Math.min(ny - 2, j1 + 2);
     const g = S.g, gn = -g[2] * GMM, gx = g[0] * GMM, gy = g[1] * GMM, A = S.arcP;
     // the step: the fastest wave the grid holds (shallow water with surface tension, symplectic Euler), with waves carried by at most HC of depth
@@ -301,7 +325,7 @@ function create(o) {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i;
         for (let ax = 0; ax < 2; ax++) { if (ax ? j >= j1 : i >= i1) continue; const U = ax ? vf : uf, u = U[c]; if (!u) continue; const c2 = ax ? c + nx : c + 1, up = u > 0 ? c : c2, dn = u > 0 ? c2 : c;
           const vol = Math.min(Math.max(0, VL[up]), Math.abs(u) * Math.min(Math.max(0, hl[up]), HC) * (ax ? wx[i] : dy) * h * eo[up]); if (vol <= 1e-15) continue;
-          const dE = EL[up] * Math.min(1, vol / VL[up]); EL[up] -= dE; VL[up] -= vol; EL[dn] += dE; VL[dn] += vol; tch[up] = 1; tch[dn] = 1; if (z0[up] > lv[dn]) lv[dn] = z0[up];
+          const fq = Math.min(1, vol / VL[up]), dE = EL[up] * fq, qh = GH[up] * fq, qn = GN[up] * fq; GH[up] -= qh; GN[up] -= qn; GH[dn] += qh; GN[dn] += qn; EL[up] -= dE; VL[up] -= vol; EL[dn] += dE; VL[dn] += vol; tch[up] = 1; tch[dn] = 1; if (z0[up] > lv[dn]) lv[dn] = z0[up];
           const Au = wx[up % nx] * dy, Ad = wx[dn % nx] * dy;
           eta[up] -= vol / Au; hl[up] -= vol / Au; eta[dn] += vol / Ad; hl[dn] += vol / Ad } }
     }
@@ -310,19 +334,20 @@ function create(o) {
     // and all (each reservoir's heat moved with its volume at every sub-step), so volume and heat are both exact
     let moved = 0;
     for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii; if (!tch[c]) continue;
+      aH[c] = GH[c]; aN[c] = GN[c]; if (VL[c] <= 1e-12) { S.gas.lostH += aH[c]; S.gas.lostN += aN[c]; aH[c] = 0; aN[c] = 0 }
       if (V0[c] > 0) takeTop(c, V0[c]); if (VL[c] > 1e-12) putTop(c, VL[c], EL[c], lv[c]); else if (VL[c] < -1e-9) S.lostV = (S.lostV || 0) - VL[c]; moved += Math.abs(VL[c] - V0[c]) }
     // a fully liquid column thinner than HRUP can't hold: surface tension pulls it back to its neighbours and it opens (the keyhole; a hole).
     // Its metal and heat go to the wet neighbours by their depth. An empty column keeps its level as the rim the liquid must rise over to bridge it.
     for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii, th = zt[c] - zb[c]; if (!tch[c] || th <= 1e-9 || th >= HRUP) continue;
       if (T[c * nz] < Tmid) continue; let ws = 0; const nb = [c - 1, c + 1, c - nx, c + nx];
       for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > HRUP && T[k * nz + nz - 1] >= Tmid) ws += t2 }
-      if (!ws) continue; const V = th * wx[ii] * dy, E = takeTop(c, V); S.ruptures = (S.ruptures || 0) + 1;
-      for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > HRUP && T[k * nz + nz - 1] >= Tmid) putTop(k, V * t2 / ws, E * t2 / ws) } }
+      if (!ws) continue; const V = th * wx[ii] * dy, E = takeTop(c, V), gh = aH[c], gn = aN[c]; aH[c] = 0; aN[c] = 0; S.ruptures = (S.ruptures || 0) + 1;
+      for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > HRUP && T[k * nz + nz - 1] >= Tmid) { putTop(k, V * t2 / ws, E * t2 / ws); aH[k] += gh * t2 / ws; aN[k] += gn * t2 / ws } } }
     // a column with only a trace of metal left (under HMIN, 5 um) gives it to its thickest neighbour: it's empty
     for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii, th = zt[c] - zb[c]; if (th <= 1e-12 || th >= HMIN) continue;
       let kb = -1, tb = 0; for (const k of [c - 1, c + 1, c - nx, c + nx]) { const t2 = zt[k] - zb[k]; if (t2 > tb) { tb = t2; kb = k } }
-      if (kb < 0) continue; const V = th * wx[ii] * dy, E = takeTop(c, V); putTop(kb, V, E) }
-    for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii; lv[c] = -1e9; if (zt[c] - zb[c] <= 1e-12) { zb[c] = 0; zt[c] = 0; for (let k = 0; k < nz; k++) { e[c * nz + k] = e0; T[c * nz + k] = o.T0; Tmax[c * nz + k] = o.T0 } } }
+      if (kb < 0) continue; const V = th * wx[ii] * dy, E = takeTop(c, V); putTop(kb, V, E); aH[kb] += aH[c]; aN[kb] += aN[c]; aH[c] = 0; aN[c] = 0 }
+    for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii; lv[c] = -1e9; if (zt[c] - zb[c] <= 1e-12) { S.gas.lostH += aH[c] + sHa[c]; S.gas.lostN += aN[c] + sNa[c]; for (const a of GASA) a[c] = 0; zb[c] = 0; zt[c] = 0; for (let k = 0; k < nz; k++) { e[c * nz + k] = e0; T[c * nz + k] = o.T0; Tmax[c * nz + k] = o.T0 } } }
     S.flowV += moved;
   };
   // ---- step 4: the underside (the root's inside) ------------------------------------------------------------------------------------------
@@ -349,7 +374,8 @@ function create(o) {
         const R = Math.abs(P) > 1e-12 ? GAM / Math.abs(P) : 1e9;
         if (R <= a * 1.0001) {                                           // can't be held: a drip falls through from the middle
           const kc = j * nx + Math.round((i + i2) / 2), thc = zt[kc] - zb[kc], Vd = Math.min(thc * wx[kc % nx] * dy * .5, Math.max(.2, 2 * Math.PI * a * GAM / (RHOL * Math.max(1, Math.abs(gn))) * dt));
-          if (Vd > 1e-6 && P > 0) { const E = takeTop(kc, Vd); S.drips.push({ x: xc[kc % nx], y: S.yOfRow(j), z: zb[kc], v: Vd, e: E / (rho * Vd), t: S.time }); S.dripV += Vd; S.dripE = (S.dripE || 0) + E }
+          if (Vd > 1e-6 && P > 0) { { const Lq = liqDepth(kc) * wx[kc % nx] * dy, fq = Lq > 1e-12 ? Math.min(1, Vd / Lq) : 0, qh = aH[kc] * fq, qn = aN[kc] * fq; aH[kc] -= qh; aN[kc] -= qn; S.gas.dripH += qh; S.gas.dripN += qn }
+            const E = takeTop(kc, Vd); S.drips.push({ x: xc[kc % nx], y: S.yOfRow(j), z: zb[kc], v: Vd, e: E / (rho * Vd), t: S.time }); S.dripV += Vd; S.dripE = (S.dripE || 0) + E }
         }
         for (let k = i; k <= i2; k++) { const c = j * nx + k; if (T[c * nz] < Tmid) continue; const xx = xc[k] - xm, sg = R > a ? Math.sqrt(Math.max(0, R * R - xx * xx)) - Math.sqrt(R * R - a * a) : a;
           const target = P >= 0 ? -sg : sg, d = (target - zb[c]) * Math.min(1, dt * 60 * .5); zb[c] += d; zt[c] += d }
@@ -363,12 +389,74 @@ function create(o) {
       for (let k = nz - 1; k > 0; k--) if (T[b + k - 1] < mat.M.Ts) { const f = (T[b + k] - mat.M.Ts) / Math.max(1e-9, T[b + k] - T[b + k - 1]); zm = zb[c] + (k + .5) * dz - f * dz; break }
       if (zm < mlow[c]) mlow[c] = zm }
   };
+  // ---- step 5: gas through a frame, after the heat has moved. Lpre: each column's liquid volume before
+  function gasStep(dt) {
+    const A0 = S.arcP, sh = S.shield, Tl = mat.M.Tl, cap = GAS.ksN * KN(Tl) * Math.sqrt(GAS.pNuc);
+    for (let c = 0; c < NC; c++) {
+      const Ar = wx[c % nx] * dy, L0 = Lpre[c], L1 = liqDepth(c) * Ar; Lpre[c] = L1;
+      if (L0 <= 1e-12 && L1 <= 1e-12) continue;
+      if (L1 > L0) {        // melted: the weld metal that melted gives its gas back
+        if (pG[c] > 0 && zt[c] - L1 / Ar <= pZ[c]) { aN[c] += pG[c]; S.gas.poreN -= pG[c]; pG[c] = 0 }
+        const dV = L1 - L0; if (sV[c] > 1e-12) { const f = Math.min(1, dV / sV[c]); aH[c] += sHa[c] * f; aN[c] += sNa[c] * f; sHa[c] -= sHa[c] * f; sNa[c] -= sNa[c] * f; sV[c] -= sV[c] * f } }
+      else if (L0 > L1) {   // froze
+        const Vf = L0 - L1;
+        if (L1 > 1e-12) {
+          // hydrogen is trapped as it freezes (it diffuses out later). Nitrogen moves fast in iron this hot (back-diffusion), so the column's weld
+          // metal and its liquid share it: delta iron at ksN of the liquid's level. Past the liquid's bubble limit (delta iron at the bubble
+          // pressure) the rest comes out as bubbles at the front; most are swept up and out through the top, and the front catches GAS.trap of them
+          const kH = Vf * aH[c] / L0 * GAS.ksH; aH[c] -= kH; sHa[c] += kH;
+          const G = sNa[c] + aN[c], Sv = sV[c] + Vf, den = GAS.ksN * Sv + L1, lim = cap / GAS.ksN; let cL = G / den, ex = 0;
+          if (cL > lim) { ex = G - lim * den; cL = lim }
+          const tr = ex * GAS.trap; S.gas.outN += ex - tr; pV[c] += tr; S.gas.poreN += tr;
+          sNa[c] = GAS.ksN * cL * Sv; aN[c] = cL * L1; sV[c] = Sv;
+        } else {
+          // the column's last liquid. Its weld metal holds delta iron's share of the liquid it froze from (all of it, by back-diffusion); the
+          // front pushes the rest into the liquid still beside it (the pool, after this loop). Past the bubble limit, bubbles as above
+          sHa[c] += aH[c]; aH[c] = 0; const G = sNa[c] + aN[c], Sv = sV[c] + Vf, cL = aN[c] / L0; let keep = Math.min(G, GAS.ksN * cL * Sv), ex = 0;
+          if (keep > cap * Sv) { ex = keep - cap * Sv; keep = cap * Sv }
+          const tr = ex * GAS.trap; S.gas.outN += ex - tr; pV[c] += tr; S.gas.poreN += tr;
+          rej[c] = G - keep - ex; sNa[c] = keep; aN[c] = 0; sV[c] = Sv;
+          if (pV[c] > 0) { const i = c % nx, j = (c / nx) | 0, mol = pV[c] * 1e-6 * rho / .028, Vp = mol * 8.314 * Tl / (GAS.pNuc * 101325) * 1e9;
+            // too little gas for a bubble the size the pressure was set by (0.05 mm): it stays in the metal, supersaturated
+            if (Math.cbrt(6 * Vp / Math.PI) < .05) { sNa[c] += pV[c]; S.gas.poreN -= pV[c] }
+            else { pZ[c] = pG[c] > 0 ? Math.min(pZ[c], zb[c] + (zt[c] - zb[c]) * .5) : zb[c] + (zt[c] - zb[c]) * .5; pG[c] += pV[c] }
+            pV[c] = 0 }
+          continue } }
+      // the liquid takes up the arc's gas under it, and gives its hydrogen back to the air elsewhere
+      const Tt = T[c * nz + nz - 1]; let w = 0;
+      if (A0) { const ddx = xc[c % nx] - A0.x, ddy = S.yOfRow((c / nx) | 0) - A0.y; w = Math.exp(-(ddx * ddx + ddy * ddy) / (2 * A0.s * A0.s)) }
+      if (w > 1e-4 && sh) { const r = 1 - Math.exp(-GAS.kA * w * dt), dH = (GAS.fH * KH(Tt) * Math.sqrt(sh.pH) - aH[c] / L1) * r * L1, dN = (GAS.fN * KN(Tt) * Math.sqrt(sh.pN) - aN[c] / L1) * r * L1;
+        aH[c] += dH; aN[c] += dN; S.gas.inH += dH; S.gas.inN += dN }
+      // away from a freezing front a bubble needs more pressure to start (GAS.pBulk); past it the pool boils the gas off through its top
+      { const cb = KN(Tt) * Math.sqrt(GAS.pBulk) * L1; if (aN[c] > cb) { S.gas.outN += aN[c] - cb; aN[c] = cb } }
+      const rH = (1 - Math.exp(-GAS.kS * (1 - w) * dt)) * aH[c]; aH[c] -= rH; S.gas.outH += rH
+    }
+    // the pool is stirred hard by its own surface-tension flow (0.1 to 0.5 m/s turns a 5 mm pool over in tens of ms), so its gas evens out
+    // through it at GAS.km (stated); the total is unchanged
+    let tl = 0, th = 0, tn = 0, rs = 0; for (let c = 0; c < NC; c++) { rs += rej[c]; if (Lpre[c] > 1e-12) { tl += Lpre[c]; th += aH[c]; tn += aN[c] } }
+    // what the last of the columns pushed out goes into the pool; with no pool left (the crater at the end) it comes out as bubbles there
+    if (rs > 0) { if (tl > 0) { for (let c = 0; c < NC; c++) if (Lpre[c] > 1e-12) aN[c] += rs * Lpre[c] / tl; tn += rs }
+      else for (let c = 0; c < NC; c++) if (rej[c] > 0) { const tr = rej[c] * GAS.trap; S.gas.outN += rej[c] - tr; S.gas.poreN += tr; if (!(pG[c] > 0)) pZ[c] = zb[c] + (zt[c] - zb[c]) * .5; pG[c] += tr }
+      rej.fill(0) }
+    if (tl > 0) { const f = 1 - Math.exp(-GAS.km * dt), ch = th / tl, cn = tn / tl;
+      for (let c = 0; c < NC; c++) if (Lpre[c] > 1e-12) { aH[c] += (ch * Lpre[c] - aH[c]) * f; aN[c] += (cn * Lpre[c] - aN[c]) * f } }
+  }
+  // a column's pore as a record: place and size (its nitrogen as gas at the melt and the bubble pressure)
+  function poreOf(c) { const mol = pG[c] * 1e-6 * rho / .028, Vp = mol * 8.314 * mat.M.Tl / (GAS.pNuc * 101325) * 1e9;
+    return { x: xc[c % nx], y: S.yOfRow((c / nx) | 0), z: pZ[c], d: Math.cbrt(6 * Vp / Math.PI), n: pG[c] } }
+  // every pore so far: those gone out of the window, and those in it now
+  S.poreList = () => { const l = S.pores.slice(); for (let c = 0; c < NC; c++) if (pG[c] > 0) l.push(poreOf(c)); return l };
+  // where all the gas is (ppm mm3): what came in against what's in the liquid, the weld metal, pores, drips, out of the window, lost
+  S.gasBalance = () => { let lH = 0, lN = 0, wH = 0, wN = 0, pN = 0; for (let c = 0; c < NC; c++) { lH += aH[c]; lN += aN[c]; wH += sHa[c]; wN += sNa[c]; pN += pV[c] }
+    const g = S.gas; return { H: [g.inH, lH + wH + g.outH + g.dripH + g.lostH + g.leftH], N: [g.inN, lN + wN + g.poreN + g.outN + g.dripN + g.lostN + g.leftN], pending: pN } };
   S.step = (dt, arc) => {
     if (arc) { S.follow(arc.y); S.heat(arc, dt) }
     if (!S.o.noFlow) { S.flow(dt); if (S.o.joint !== 'plate') S.underside(dt) }
     S.evaporate(dt);
+    for (let c = 0; c < NC; c++) Lpre[c] = liqDepth(c) * wx[c % nx] * dy;
     S.conduct(dt);
     S.meltFront();
+    gasStep(dt);
     for (let id = 0; id < N; id++) if (T[id] > Tmax[id]) Tmax[id] = T[id];
     S.time += dt;
   };
@@ -392,9 +480,9 @@ function create(o) {
 // (force balance: surface tension against gravity, the arc's pinch and the gas jet). Jam the tip in and hold it there and it sticks.
 // Numbers and sources: research/weld_physics.md. Stated models (not from a source) are marked "stated".
 const RODS = {
-  '6010-1/8':  { name: 'E6010 1/8 in', d: 3.2, D: 4.5, len: 355, grip: 25, coatG: .0115, Ve: 5.3, Vc: 19, Ea: 3.5, ocv: 70, gas: .30, slag: .45, burst: 160, cup: 1.2 },
-  '6010-5/32': { name: 'E6010 5/32 in', d: 4.0, D: 5.6, len: 350, grip: 25, coatG: .0172, Ve: 5.3, Vc: 19, Ea: 3.2, ocv: 70, gas: .30, slag: .45, burst: 120, cup: 1.4 },
-  '7018-1/8':  { name: 'E7018 1/8 in', d: 3.2, D: 5.3, len: 355, grip: 25, coatG: .0230, Ve: 6.3, Vc: 22, Ea: 2.6, ocv: 70, gas: .06, slag: .65, burst: 8, cup: .8 },
+  '6010-1/8':  { name: 'E6010 1/8 in', d: 3.2, D: 4.5, len: 355, grip: 25, coatG: .0115, Ve: 5.3, Vc: 19, Ea: 3.5, ocv: 70, gas: .30, slag: .45, burst: 160, cup: 1.2, h2: .4 },
+  '6010-5/32': { name: 'E6010 5/32 in', d: 4.0, D: 5.6, len: 350, grip: 25, coatG: .0172, Ve: 5.3, Vc: 19, Ea: 3.2, ocv: 70, gas: .30, slag: .45, burst: 120, cup: 1.4, h2: .4 },
+  '7018-1/8':  { name: 'E7018 1/8 in', d: 3.2, D: 5.3, len: 355, grip: 25, coatG: .0230, Ve: 6.3, Vc: 22, Ea: 2.6, ocv: 70, gas: .06, slag: .65, burst: 8, cup: .8, h2: .02 },
 };
 // low-carbon steel's electrical resistivity against temperature (ohm m): standard tables
 const RES = { T: [300, 500, 700, 900, 1000, 1100, 1200, 1500], r: [1.6e-7, 3.0e-7, 4.9e-7, 7.3e-7, 8.6e-7, 1.0e-6, 1.1e-6, 1.2e-6] };
@@ -501,6 +589,10 @@ function rod(S, type, machine, o) {
     S.g = g;
     if (st.state === 'arc' && st.root) { const I = st.I, La = Math.max(.3, st.La) * 1e-3, sp = 1e3 * (7.03e-2 * Math.pow(La, .823) + 2.04e-4 * Math.pow(I, .376)), mdot = st.I * R.Ve / Math.max(1e5, eDrop - mat.eOf(st.Trod));
       S.arcP = { x: st.root[0], y: st.root[1], F: 1e-4 * I * I + R.coatG * 1e-3 * R.gas * (mdot / (A * rho)) * 3e4 + mdot * 1500, s: sp } } else S.arcP = null;
+    // the shield: the coating's gas (cellulosic about 40% hydrogen, unverified) with air drawn in as the arc lengthens; drops take up gas
+    // crossing the arc at about 2500 K
+    if (st.state === 'arc') { const air = Math.min(.5, GAS.air0 * Math.pow(2, (st.La - 3) / GAS.airMm)), pH = (R.h2 || 0) * (1 - air), pN = .79 * air;
+      S.shield = { pH, pN, air }; S.dropGas = [GAS.fH * KH(2500) * Math.sqrt(pH), GAS.fN * KN(2500) * Math.sqrt(pN)] } else S.shield = null;
     S.step(dt, null);
     return st;
   };

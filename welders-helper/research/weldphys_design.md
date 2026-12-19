@@ -87,19 +87,24 @@ The design decisions behind `concepts/site/play/weldphys.js`, so any session can
   - Slag under freezing metal, or a previous pass's slag left on and not melted out by the next, is a **slag inclusion**.
   - Slag freezes at its own temperature into the crust (its look is job 5).
 
-### Step 5 as built (gas and pores; slag next)
-- Each column's liquid carries its dissolved hydrogen and nitrogen (ppm by mass), moved with the liquid's volume and heat in `S.flow` as one more reservoir, so gas is exact like mass and heat. The pool is well stirred, so a column's liquid is one mix.
-- **Pick-up under the arc.** Liquid within the arc's spot moves toward a(T) = f·K(T)·√p at about 50 /s. K is Sieverts' constant for liquid iron (H: log K = −1900/T + 2.423, ppm/√atm; N: log %N = −188/T − 1.25). p is the gas's share of the shield:
-  - a cellulosic shield is about 40% H2 (unverified);
-  - the air drawn into the shield grows with arc length (stated: 1% at the working 3 mm, plus 2.5% for each mm longer), and is 79% N2;
-  - f = 1.6 for the arc's split (monatomic) gas, set so a 6010 at its working arc gives the measured 30–45 ml H per 100 g (S13).
-- **Losing gas.** Away from the arc, the pool's top surface gives gas back toward the plain air's level (H about 0, N 0.79 atm) at about 5 /s. That's a stated rate.
-- **Freezing.** Where a column's liquid gets shallower by freezing, the solid keeps what δ-iron holds at 1 atm, as a share of the liquid (about 0.3 for both gases: H 6.9 against 23 ppm/√atm at the melt; N 0.013 against 0.044%, unverified). The rest goes into the liquid still above it.
-- **Bubbles.** Bubbles form in that liquid when its gas would stand at more than 1 atm plus the surface tension of a 0.05 mm bubble (1.6 atm in all). They rise at their Stokes speed (25 mm/s at 0.1 mm across). A bubble that reaches the top first escapes. One the freezing front catches is a **pore**, in `S.pores` with its place and size.
-- **Checks:**
-  - a 3 mm arc gives 30–45 ml/100 g hydrogen and no pores;
-  - a long arc (7 mm) gives pores;
-  - gas in equals gas in the liquid, plus the solid, plus pores and escaped (exact).
+### Step 5 as built (gas and pores; slag next), 19 Dec, work in progress
+- Each column's liquid carries its hydrogen and nitrogen as amounts (ppm by mass times mm3), moved with the liquid in `S.flow` like its heat. So gas is exact: `S.gasBalance()`, off by about 1e-14.
+- **Pick-up under the arc:** toward f·K(T)·√p at 50 /s (Sieverts: H log K = −1900/T + 2.423; N log %N = −188/T − 1.25).
+  - Shield: cellulosic about 40% H2 (unverified). Air is 1% at a 3 mm arc, doubling every 1 mm longer (stated).
+  - fH = 3, set so the weld metal holds 30–45 ml H/100 g (S13). fN = 8 (stated).
+  - Drops bring gas taken up at 2500 K.
+- **Losing gas:** hydrogen goes back to the air at 0.2 /s away from the arc. Nitrogen boils off where the pool passes 3 atm (pBulk, stated).
+- **Stirring:** the pool evens its gas out at 30 /s (km, stated: Marangoni flow turns a pool over in tens of ms).
+- **Freezing:** hydrogen is trapped, and diffuses out later. Nitrogen follows the lever rule (back-diffusion: the column's solid holds 0.3 of its liquid's level).
+  - Past the liquid's limit (δ-iron at 1.6 atm, 168 ppm in the solid), bubbles form at the front. The front catches 3% of them (trap, stated); the rest go out through the top.
+  - A column's last liquid pushes what its solid can't hold into the pool. With no pool left, that gas is crater bubbles.
+  - Bubbles too small for the 0.05 mm nucleus stay dissolved.
+- **Pores:** held per column (pG and pZ) and freed if the metal melts back down to them. `S.poreList()` lists them.
+- **State of the checks** (`node tests/check_weldphys.js --only=gas`):
+  - passing: the balance is exact; the 7 mm arc leaves pores; it holds more nitrogen (165 against 61 ppm);
+  - hydrogen is at 45 ml, the top edge (lower fH to about 2.7);
+  - 12 small pores past the strike at a 3 mm arc (to find: where and why);
+  - the 7 mm pore share reads 31.8%, implausible for 25 pores under 0.5 mm (check the weld-metal volume the test divides by).
 
 ## Shrinking
 - Steel heated past about 600 °C shrinks as it cools: transverse shrinkage per unit length grows with the weld's area over the wall thickness (formula and constants in `weld_physics.md`).
