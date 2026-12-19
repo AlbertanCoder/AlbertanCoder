@@ -17,6 +17,10 @@ How they're found and grabbed:
 | ygLbldJF_dc | TimWelds (with a Kron Technologies high-speed camera) | Welding in super slow motion: the stick puddle up close, ripples freezing, slag islands floating on it | https://www.youtube.com/watch?v=ygLbldJF_dc |
 | qMQc4ZIM-oY | WeldTube | Downhill stick on a 24 in pipeline pipe: two welders on one joint, sparks and smoke | https://www.youtube.com/watch?v=qMQc4ZIM-oY |
 | r_XEsimCQ-o | weldingtipsandtricks | A 6010 downhill root (used for the bottom of the pipe) | https://www.youtube.com/watch?v=r_XEsimCQ-o |
+| fyMmDWJekBs | Waldo's World | What does a welder see through a welding helmet? (for Shad's "under a welding hood") | https://www.youtube.com/watch?v=fyMmDWJekBs |
+| 7mFr-OKZcYs | SewingWithFireWelding | How to run an E6010 open root, flat, step by step: through the lens | https://www.youtube.com/watch?v=7mFr-OKZcYs |
+| j3J2zZUZ180 | WeldTube | 3G open root pass with 6010: through the lens | https://www.youtube.com/watch?v=j3J2zZUZ180 |
+| wUQmylYpzNI | TimWelds | Stick welding: how to read the puddle (weld camera; lens moments found, not grabbed yet) | https://www.youtube.com/watch?v=wUQmylYpzNI |
 | ygKWbgWvzHo | TheWeldProfessor | Amps on the machine against the remote (used for the voice job) | https://www.youtube.com/watch?v=ygKWbgWvzHo |
 
 Also searched, with lens moments found (`find/`) but nothing grabbed yet:
@@ -41,3 +45,5 @@ Also searched, with lens moments found (`find/`) but nothing grabbed yet:
 - **cap:** -GsZD-qadjc at 200, 205, 215, 275, 290, 295 and 370 s, plus a clip from 290 s.
 - **puddle:** ygLbldJF_dc at 315, 320, 370, 380, 390, 445 and 455 s, plus a clip from 370 s (high-speed, the puddle and the slag).
 - **pipeline:** qMQc4ZIM-oY at 115, 120, 590 and 595 s.
+- **hood** (Shad, 19 Dec: "what the puddle looks like under a welding hood"): fyMmDWJekBs at 30, 40 and 50 s; 7mFr-OKZcYs at 275, 285 and 310 s; j3J2zZUZ180 at 125, 135 and 285 s. In `research/ref/lens/hood/`.
+- Light from heat (Shad's step 1, 19 Dec) is graded against 4fuSXbIuuiU at 115 s (the rod, the crescent and the orange pool behind).

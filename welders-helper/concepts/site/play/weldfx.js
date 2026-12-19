@@ -6,30 +6,42 @@
 // origin at the joint's centre at yRef (follows the arc).
 (function () {
 'use strict';
-// the light model, one scale for everything (stated, tuned once against real footage):
-//  - every hot surface glows by Planck's law at 610, 550 and 465 nm (the camera's red, green and blue), times its emissivity;
-//  - a video camera may also see near-infrared (about 850 nm) through its red and blue filters, which turns hot steel pink on some footage;
-//    uIR is how much of that each channel takes (none by default: most of the real root footage shows it orange);
-//  - o.gain is the camera's exposure: one number for the whole scene. 40,000 matches the real root footage (a solid bead at 1,700 K reads
-//    bright orange, the pool saturates to yellow, the arc's light whitens the groove's walls within about 5 mm);
-//  - the arc is a thin plasma glowing at about 6,500 K with an emissivity of about 0.02: that puts its luminance near 10^7 to 10^8 cd/m2, a few
-//    hundred times liquid steel's, as measured for welding arcs. Its bell is drawn from the engine's arc width; its light comes from its core
-//    (about 1.2 mm across) as a sphere of light, and the liquid reflects it as a mirror (Fresnel from liquid iron, about 0.35 head on).
+// Light from heat (Shad's five steps, step 1, 19 Dec): everything in real units, nothing tuned by eye.
+//  - every hot surface glows with Planck's radiance at its temperature times its emissivity, taken through the eye's colour matching
+//    (CIE 1931, the Wyman-Sloan-Shirley fit) to luminance in cd/m2 and linear sRGB. Checked: a blackbody at 2,042 K gives 6.0e5 cd/m2,
+//    the old candela's definition. Emissivity: liquid steel 0.4 (0.45 in S12's model; liquid iron is about 0.37 at 650 nm), oxidised solid
+//    0.7 (EN 1993-1-2), molten and frozen slag 0.85 (stated: oxide glass);
+//  - the arc: light from lines of iron, hydrogen and the coating's vapour, bluish white (its colour taken as a Tcol body, stated 6500 K),
+//    held to Okuno's measured blue-light radiance for stick welding on mild steel, 10.5 W/(cm2 sr) (Industrial Health 26, 1988), at
+//    Iref (stated 120 A) and rising with the current. That's about 1e8 cd/m2, some 2,600 times the pool's edge and 175 times its middle;
+//  - what reaches the eye: the lens lets through 10^(-3 (shade - 1) / 7) (shade 10 by default), and lw is the eye's white, the luminance
+//    through the lens that shows as white (stated 40 cd/m2). Brighter than that saturates and glares, as the arc does.
+const SPEC = (() => {
+  const g = (l, m, s1, s2) => { const t = (l - m) / (l < m ? s1 : s2); return Math.exp(-.5 * t * t) };
+  const cmf = l => [1.056 * g(l, 599.8, 37.9, 31) + .362 * g(l, 442, 16, 26.7) - .065 * g(l, 501.1, 20.4, 26.2), .821 * g(l, 568.8, 46.9, 40.5) + .286 * g(l, 530.9, 16.3, 31.1), 1.217 * g(l, 437, 11.8, 36) + .681 * g(l, 459, 26, 13.8)];
+  const B = (lnm, T) => { const l = lnm * 1e-9; return 1.191042e-16 / l ** 5 / (Math.exp(Math.min(1.4387769e-2 / (l * T), 700)) - 1) };   // W/(m2 sr m)
+  const rgb = f => { const X = [0, 0, 0]; for (let l = 380; l <= 780; l += 2) { const c = cmf(l), v = f(l) * 2e-9 * 683; for (let k = 0; k < 3; k++) X[k] += c[k] * v }
+    return [3.2406 * X[0] - 1.5372 * X[1] - .4986 * X[2], -.9689 * X[0] + 1.8758 * X[1] + .0415 * X[2], .0557 * X[0] - .2040 * X[1] + 1.0570 * X[2]].map(v => Math.max(v, 0)) };
+  // blue-light hazard weighting (ACGIH / ICNIRP), for holding the arc to Okuno's measurement
+  const BH = [380, .006, 385, .012, 390, .025, 395, .05, 400, .1, 405, .2, 410, .4, 415, .8, 420, .9, 425, .95, 430, .98, 435, 1, 440, 1, 445, .97, 450, .94, 455, .9, 460, .8, 465, .7, 470, .62, 475, .55, 480, .45, 485, .4, 490, .22, 495, .16, 500, .1];
+  const bh = l => { if (l > 500) return Math.pow(10, (450 - l) / 50); for (let k = 0; k < BH.length - 2; k += 2) if (l <= BH[k + 2]) return BH[k + 1] + (BH[k + 3] - BH[k + 1]) * (l - BH[k]) / (BH[k + 2] - BH[k]); return 0 };
+  // the glow table: ln of linear sRGB (cd/m2) of a blackbody, 300 to 4300 K by 10 K
+  const N = 401, tab = new Float32Array(N * 4);
+  for (let q = 0; q < N; q++) { const c = rgb(l => B(l, 300 + 10 * q)); for (let k = 0; k < 3; k++) tab[q * 4 + k] = Math.log(Math.max(c[k], 1e-30)); tab[q * 4 + 3] = 1 }
+  const glow = T => { const u = Math.min(N - 1.001, Math.max(0, (T - 300) / 10)), q = u | 0, f = u - q; return [0, 1, 2].map(k => Math.exp(tab[q * 4 + k] * (1 - f) + tab[(q + 1) * 4 + k] * f)) };
+  const arc = (Tcol, LB) => { let s = 0; for (let l = 380; l <= 780; l++) s += B(l, Tcol) * bh(l) * 1e-9; const A = LB / s; return rgb(l => A * B(l, Tcol)) };
+  return { N, tab, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7) };
+})();
 const glsl = {
-  planck: `
-    uniform vec3 uIR;
-    vec3 planck(float T) {
-      vec3 lam = vec3(.61, .55, .465);
-      vec3 c = 14388. / (lam * max(T, 300.));
-      vec3 vis = 1. / (lam * lam * lam * lam * lam * (exp(min(c, vec3(80.))) - 1.));
-      float ir = 1. / (.4437 * (exp(min(14388. / (.85 * max(T, 300.)), 80.)) - 1.));
-      return vis + uIR * ir;
+  glow: `
+    uniform sampler2D uGlowT; uniform float uExpo;
+    // a blackbody's linear sRGB in cd/m2 at T (from the table), times the eye's exposure through the lens
+    vec3 glow(float T) {
+      float u = clamp((T - 300.) / 10., 0., ${(SPEC.N - 1.001).toFixed(3)}), i = floor(u), f = u - i;
+      vec3 a = texture2D(uGlowT, vec2((i + .5) / ${SPEC.N}., .5)).rgb, b = texture2D(uGlowT, vec2((i + 1.5) / ${SPEC.N}., .5)).rgb;
+      return exp(mix(a, b, f)) * uExpo;
     }`,
 };
-function planckJS(T, ir) {
-  const f = l => 1 / (Math.pow(l, 5) * (Math.exp(Math.min(14388 / (l * T), 80)) - 1)), i = f(.85);
-  return [f(.61) + ir[0] * i, f(.55) + ir[1] * i, f(.465) + ir[2] * i];
-}
 function spriteTex(soft) {
   // a Gaussian, 1/e at half the sprite's half-width, brought to zero at its edge; float data (no 8-bit steps)
   const N = 128, data = new Float32Array(N * N * 4);
@@ -37,17 +49,20 @@ function spriteTex(soft) {
   const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
-// S: the engine's window, R: its rod. o: {xHalf: mm across to draw, gain (the scene's one brightness scale), Tarc, epsArc, ir (camera's near-infrared per channel)}
+// S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
+//    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, gain: 40000, Tarc: 6500, epsArc: .02, ir: [0, 0, 0], dropT: 2500, fume: .05, plasma: .25, liqF0: .35, liqR: .12, Tcol: 9000, arcIR: 0, emB: -6 }, o || {});
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 40, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .05, plasma: 0, liqF0: .35, liqR: .05, emB: -6 }, o || {});
+  const glowT = new THREE.DataTexture(SPEC.tab, SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
+  const expo = () => SPEC.shadeT(o.shade) / o.lw;
   const fx = { S, R, o, yRef: 0 };
   // ---- the steel: one vertex per column (the drawn part of the window), its top and its temperature
   const ii = []; for (let i = 0; i < S.nx; i++) if (Math.abs(S.xc[i]) <= o.xHalf) ii.push(i);
-  const W = ii.length, H = S.ny, pos = new Float32Array(W * H * 3), aT = new Float32Array(W * H), aL = new Float32Array(W * H), aM = new Float32Array(W * H);
+  const W = ii.length, H = S.ny, pos = new Float32Array(W * H * 3), aT = new Float32Array(W * H), aL = new Float32Array(W * H), aM = new Float32Array(W * H), aS = new Float32Array(W * H);
   const idx = []; for (let j = 0; j < H - 1; j++) for (let k = 0; k < W - 1; k++) { const a = j * W + k, b = a + 1, c = a + W, d = c + 1; idx.push(a, b, c, b, d, c) }   // wound to face out of the wall (+Y)
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); geo.setAttribute('aM', new THREE.BufferAttribute(aM, 1));
-  const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGain: { value: o.gain }, uIR: { value: new THREE.Vector3().fromArray(o.ir) },
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); geo.setAttribute('aM', new THREE.BufferAttribute(aM, 1)); geo.setAttribute('aS', new THREE.BufferAttribute(aS, 1));
+  const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGlowT: { value: glowT }, uExpo: { value: expo() }, uEm: { value: new THREE.Vector3(o.emL, o.emO, o.emS) },
     uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB } };
   // the arc's light at a point. The column from the tip (uArcA) to where it roots (uArcB) glows evenly; it's lit from sixteen points along and across
   // it, each a small sphere of radiance uArcL (together the area of one of radius uArcR): irradiance L pi r^2 / d^2, the mirror image widened by its size
@@ -100,20 +115,21 @@ function create(renderer, scene, S, R, o) {
         return sum;
       }`;
   const steel = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `
-      attribute float aT; attribute float aL; attribute float aM; varying float vT; varying float vL; varying float vM; varying vec3 vP; varying vec3 vN;
-      void main() { vT = aT; vL = aL; vM = aM; vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: glsl.planck + arcLight + `
-      uniform float uGain; uniform float uDbg; uniform vec3 uArc; uniform float uArcS; uniform float uPlasma; uniform float uLiqF0; uniform float uLiqR; uniform float uEmB; varying float vT; varying float vL; varying float vM; varying vec3 vP; varying vec3 vN;
+      attribute float aT; attribute float aL; attribute float aM; attribute float aS; varying float vT; varying float vL; varying float vM; varying float vS; varying vec3 vP; varying vec3 vN;
+      void main() { vT = aT; vL = aL; vM = aM; vS = aS; vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: glsl.glow + arcLight + `
+      uniform float uDbg; uniform vec3 uArc; uniform float uArcS; uniform float uPlasma; uniform float uLiqF0; uniform float uLiqR; uniform float uEmB; uniform vec3 uEm; varying float vT; varying float vL; varying float vM; varying float vS; varying vec3 vP; varying vec3 vN;
       void main() {
         vec3 n = normalize(vN); float liq = clamp(vL, 0., 1.);
-        // its own glow: liquid steel's emissivity about 0.35, oxidised solid about 0.8; the oxide film and slag build up over about 300 K as it freezes and cools,
-        // so the glow falls off steadily from the pool rather than leaving a bright ring at its edge
-        float em = mix(.8, .35, smoothstep(uEmB, 1., vL));
-        vec3 col = uDbg > 3.5 || uDbg < 2.5 ? em * planck(vT) * uGain : vec3(0.);
+        // its own glow: liquid steel's emissivity (uEm.x), oxidised solid's (uEm.y); the oxide film builds up over a few hundred K as it freezes and
+        // cools, so the glow falls off steadily from the pool rather than leaving a bright ring at its edge. Slag on top (vS, the engine's slag, its
+        // cover 1 - exp(-thickness / 20 um), stated) glows as oxide glass (uEm.z) and is no mirror (reflects 4% head on, a little rough)
+        float sc = 1. - exp(-vS / .02), em = mix(mix(uEm.y, uEm.x, smoothstep(uEmB, 1., vL)), uEm.z, sc);
+        vec3 col = uDbg > 3.5 || uDbg < 2.5 ? em * glow(vT) : vec3(0.);
         // lit by the arc: the bevel is machined and lightly oxidised (albedo .1, rough), once hot it's darker oxide. The liquid is a mirror (Fresnel .35, a
         // little rough from its ripples, and its thin slag film scatters a little): so the groove's walls go white round the arc while the pool
         // in the middle shows its own glow, as on real footage
-        float alb = mix(mix(.1, .06, vM), .03, liq), rough = mix(mix(.7, .75, vM), uLiqR, liq), F0 = mix(mix(.08, .06, vM), uLiqF0, liq);
+        float alb = mix(mix(mix(.1, .06, vM), .03, liq), .05, sc), rough = mix(mix(mix(.7, .75, vM), uLiqR, liq), .3, sc), F0 = mix(mix(mix(.08, .06, vM), uLiqF0, liq), .04, sc);
         if (uDbg < 3.5) col += arcLit(vP, n, alb, rough, F0);
         // the arc's plasma where it meets the work spreads over the surface as a thin glowing layer (about a quarter of the column's radiance),
         // falling off like its luminous core (Gaussian, about 0.9 mm at 90 A, 0.47 of the heat's sigma uArcS), so the rod hides its
@@ -125,7 +141,7 @@ function create(renderer, scene, S, R, o) {
   const mesh = new THREE.Mesh(geo, steel); mesh.frustumCulled = false; scene.add(mesh); fx.mesh = mesh;
   // ---- the rod: its coating (lit by the arc), the coating's glowing cup at the end, and the droplet hanging off the core
   const rodMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `varying vec3 vP; varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: glsl.planck + arcLight + `uniform float uGain; varying vec3 vP; varying vec3 vN;
+    fragmentShader: glsl.glow + arcLight + `varying vec3 vP; varying vec3 vN;
       float hs(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(mix(hs(i), hs(i + vec3(1, 0, 0)), f.x), mix(hs(i + vec3(0, 1, 0)), hs(i + vec3(1, 1, 0)), f.x), f.y),
@@ -135,10 +151,10 @@ function create(renderer, scene, S, R, o) {
         float alb = .3 * (.55 + .35 * vn(vP * 1.7) + .3 * vn(vP * 5.3));
         // and the last couple of millimetres are red hot from the arc in the cup: about 1250 K at the rim, falling off over 1.5 mm up the rod
         float s = max(dot(vP - uRodA, uRodD), 0.), Tc = 293. + 960. * exp(-s / 1.5);
-        gl_FragColor = vec4(arcLit(vP, normalize(vN), alb, .8, .04) + .9 * planck(Tc) * uGain, 1.); }` });
+        gl_FragColor = vec4(arcLit(vP, normalize(vN), alb, .8, .04) + .9 * glow(Tc), 1.); }` });
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true), rodMat); scene.add(rod);
-  const glowMat = T => new THREE.ShaderMaterial({ uniforms: { uGain: U.uGain, uIR: U.uIR, uT: { value: T } }, side: THREE.DoubleSide, vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position,1.); vV = -p.xyz; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: glsl.planck + `uniform float uGain; uniform float uT; varying vec3 vN; varying vec3 vV; void main(){ float m = .35 + .4 * pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.); gl_FragColor = vec4(m * planck(uT) * uGain, 1.); }` });
+  const glowMat = T => new THREE.ShaderMaterial({ uniforms: { uGlowT: U.uGlowT, uExpo: U.uExpo, uT: { value: T } }, side: THREE.DoubleSide, vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position,1.); vV = -p.xyz; gl_Position = projectionMatrix * p; }`,
+    fragmentShader: glsl.glow + `uniform float uT; varying vec3 vN; varying vec3 vV; void main(){ float m = .35 + .4 * pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.); gl_FragColor = vec4(m * glow(uT), 1.); }` });
   const cupMat = glowMat(1800), cup = new THREE.Mesh(new THREE.RingGeometry(.55, 1, 24), cupMat); scene.add(cup);
   const dropMat = glowMat(o.dropT || 2500), drop = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), dropMat); scene.add(drop);
   // ---- the arc: its plasma column as a glowing bell round the line from the tip to where it roots, as narrow as the rod's core up in the coating's
@@ -153,25 +169,23 @@ function create(renderer, scene, S, R, o) {
     fragmentShader: `uniform vec3 uL; varying vec3 vN; varying vec3 vV; void main(){ float c = max(dot(normalize(vN), normalize(vV)), 0.); gl_FragColor = vec4(uL * exp(-4.5 * (1. - c * c)), 1.); }` }));
   bell.frustumCulled = false; scene.add(bell);
   const arcS = [];
-  // the arc's radiance at this exposure: as bright as a thin plasma at Tarc (emissivity epsArc) in the green, but its colour is not a glowing
-  // body's: its light is lines from the iron, hydrogen and coating vapour, mostly in the blue to green and near ultraviolet, with little in the
-  // near-infrared a camera picks up (arcIR of the camera's response there, 0 by default). Its colour is taken from a Tcol body (bluish white)
-  const arcL = () => { const c = planckJS(o.Tcol, o.ir.map(v => v * o.arcIR)), g = planckJS(o.Tarc, [0, 0, 0])[1] / c[1]; return c.map(v => v * g * o.epsArc * o.gain) };
+  // the arc's radiance at this exposure (linear sRGB, display units: 1 is the eye's white), at Iref amps; scaled by the current in update
+  const arcL = () => { const e = expo(); return SPEC.arc(o.Tcol, o.LB).map(v => v * e) };
   const Larc = arcL();
   fx.parts = { rod, cup, drop, bell, U };
-  fx.setIR = ir => { if (ir.join() === o.ir.join()) return; o.ir = ir; U.uIR.value.fromArray(ir); const L = arcL(); for (let i = 0; i < 3; i++) Larc[i] = L[i] };
-  fx.setGain = gn => { if (gn === o.gain) return; const f = gn / o.gain; o.gain = gn; U.uGain.value = gn; for (let i = 0; i < 3; i++) Larc[i] *= f };
+  fx.SPEC = SPEC; fx.arcCd = () => SPEC.arc(o.Tcol, o.LB);
+  fx.setExposure = (shade, lw) => { if (shade === o.shade && lw === o.lw) return; o.shade = shade; o.lw = lw; U.uExpo.value = expo(); const L = arcL(); for (let i = 0; i < 3; i++) Larc[i] = L[i] };
   const W3 = (x, y, z) => new THREE.Vector3(x, z, -(y - fx.yRef));            // engine (x across, y along, z out) to world
   fx.world = W3;
   fx.update = (cam, pose) => {
     const nz = S.nz; fx.yRef = R.tip ? R.tip[1] : fx.yRef;
     for (let j = 0; j < H; j++) { const y = S.yOfRow(j); for (let k = 0; k < W; k++) { const i = ii[k], c = j * S.nx + i, q = j * W + k, th = S.zt[c] - S.zb[c];
       const z = th > .005 ? S.zt[c] : 0; pos[q * 3] = S.xc[i]; pos[q * 3 + 1] = z; pos[q * 3 + 2] = -(y - fx.yRef);
-      const Tt = th > .005 ? S.T[c * nz + nz - 1] : 293; aT[q] = Tt; aL[q] = (Tt - S.mat.M.Ts) / (S.mat.M.Tl - S.mat.M.Ts); aM[q] = th > .005 ? Math.min(1, Math.max(0, (S.Tmax[c * nz + nz - 1] - 900) / 900)) : 0 } }
+      const Tt = th > .005 ? S.T[c * nz + nz - 1] : 293; aT[q] = Tt; aS[q] = th > .005 && S.sl ? S.sl[c] / (S.wx[i] * S.dy) : 0; aL[q] = (Tt - S.mat.M.Ts) / (S.mat.M.Tl - S.mat.M.Ts); aM[q] = th > .005 ? Math.min(1, Math.max(0, (S.Tmax[c * nz + nz - 1] - 900) / 900)) : 0 } }
     { let A = 0, sx = 0, sy = 0, sz = 0, g = [0, 0, 0];
-      for (let q = 0; q < W * H; q++) if (aL[q] > .5) { const pl = planckJS(aT[q], o.ir), cell = S.wx[ii[q % W]] * S.dy; A += cell; sx += pos[q * 3] * cell; sy += pos[q * 3 + 1] * cell; sz += pos[q * 3 + 2] * cell; for (let c = 0; c < 3; c++) g[c] += .35 * pl[c] * cell }
-      if (A > 0) { U.uPool.value.set(sx / A, sy / A + .2, sz / A); U.uPoolL.value.set(g[0] / A * o.gain, g[1] / A * o.gain, g[2] / A * o.gain); U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
-    geo.attributes.position.needsUpdate = true; geo.attributes.aT.needsUpdate = true; geo.attributes.aL.needsUpdate = true; geo.attributes.aM.needsUpdate = true; geo.computeVertexNormals();
+      for (let q = 0; q < W * H; q++) if (aL[q] > .5) { const pl = SPEC.glow(aT[q]), cell = S.wx[ii[q % W]] * S.dy; A += cell; sx += pos[q * 3] * cell; sy += pos[q * 3 + 1] * cell; sz += pos[q * 3 + 2] * cell; for (let c = 0; c < 3; c++) g[c] += o.emL * pl[c] * cell }
+      if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); U.uPoolL.value.set(g[0] / A * e, g[1] / A * e, g[2] / A * e); U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
+    geo.attributes.position.needsUpdate = true; geo.attributes.aT.needsUpdate = true; geo.attributes.aL.needsUpdate = true; geo.attributes.aM.needsUpdate = true; geo.attributes.aS.needsUpdate = true; geo.computeVertexNormals();
     U.uCam.value.copy(cam.position);
     // the rod, from the holder's jaws to its tip along d
     const d = pose.d, h = pose.h, tip = R.tip || [h[0] + d[0] * R.L, h[1] + d[1] * R.L, h[2] + d[2] * R.L], cupL = R.spec.cup || 1;
@@ -183,7 +197,7 @@ function create(renderer, scene, S, R, o) {
     // the arc
     const on = R.state === 'arc' && R.root;
     if (on) {
-      const r = W3(R.root[0], R.root[1], R.root[2]), P = R.V * R.I, k = Math.sqrt(P / 2250);       // brighter with more power (stated)
+      const r = W3(R.root[0], R.root[1], R.root[2]), k = R.I / o.Iref;       // radiance rising with the current (Okuno's group; in proportion, stated)
       const sig = .161 * Math.pow(R.La * 1e-3, .976) * 1e3 + .223 * Math.pow(R.I, .395);           // the arc's width on the steel (the engine's, S12)
       U.uArc.value.copy(tw).lerp(r, .55); U.uArcA.value.copy(tw); U.uArcB.value.copy(r); U.uArcS.value = sig;
       // the fume's fill: the arc's light output (radiance times its glowing area, pi r^2 each way) times the share the fume scatters back, o.fume
