@@ -649,11 +649,11 @@ function overFrame(P,dt){const D=P.drv,o=D.ov,r=P.root;
  r.updateMatrixWorld(true);
  /* each leg a pendulum from his hip, swung back long and straight to just over hip height (any bend drops the knee into the steel: a
     leg swung back points its knee down), carried across over the top, and down on the far side; eased out of and into its planted spot */
- const swing=(i,a,b)=>{const e=ss(a,b,c),f=P.feet[i],sn=Math.sin(Math.PI*e),ex=ss(.3,.72,e),th=1.72*sn,hp=wp(f.th),L=.82;
+ const swing=(i,a,b)=>{const e=ss(a,b,c),f=P.feet[i],sn=Math.sin(Math.PI*e),ex=ss(.3,.72,e),th=1.5*sn/* up to 86 deg: the boot clears the top of an 8-inch pipe by about 15 cm (at 98 deg it was kicked out higher than his hip, like a dive) */,hp=wp(f.th),L=.82;
   const pend=new T.Vector3(o.f0[i].x+(o.f1[i].x-o.f0[i].x)*ex,hp.y-L*Math.cos(th),hp.z+bz*L*Math.sin(th));
   f.p.copy(e<.5?o.f0[i]:o.f1[i]).lerp(pend,sm(Math.min(1,2*sn)));f.q.copy(o.q0[i]);f.pole=e>0&&e<1?new T.Vector3(0,-.3,-bz):null;return sn};
  const b1=swing(o.near,.04,.46),b2=swing(1-o.near,.52,.94);
- P.lean(.12+.45*Math.max(b1,b2));/* he tips forward as each leg goes up behind him */
+ P.lean(.12+.3*Math.max(b1,b2));/* he tips forward as each leg goes up behind him (at .57 rad he lay along the pipe, head out over whatever was ahead of him) */
  /* the hand on the pipe's side on the top, a little ahead of him, till he's over (the other hand keeps what it has) */
  const nh=o.near?'r':'l';if(c<.84){P.reach(nh,new T.Vector3(0,o.top+.012,o.z-bz*.2),{flat:new T.Vector3(0,1,0),k:5,v:1.2});o.hand=1}else if(o.hand){o.hand=0;P.reach(nh,null,{k:5})}/* let go while the second leg lands, so it's back at his side before he turns to walk (later, it was pulled across his belly) */
  r.updateMatrixWorld(true);

@@ -341,10 +341,13 @@ function knockClamp(){if(G.clampOff||!PASS.clamp)return;G.clampOff=true;G.clampA
  if(G.side===1&&G.u<1){const c=clockOf(phAt(1,G.u));G.faults.push({clock:c,kind:'crack',why:'clamp early'});PLAY.say("Griff: Not yet! I'm not halfway! You'll crack my root pulling that early!",4.5)}
  else{G.clampLate=+G.phT.toFixed(1);PLAY.say(G.phT>8?"Griff: About time. Hurry up fuck.":"Kurt: Clamp's off. Keep 'er lit.",3);later(.9,()=>{if(G.ph==='clamp')toSide2()})}}
 function toSide2(){G.ph='switch';G.phT=0;G.swapped=false;G.sw=null;G.swC=null;PLAY.say(G.gm?"Helper: Your side's done, Griff. Can's coming round.":"Griff: Other side.",2.5)}
-/* ---------- the side change (pose fix step 5, Shad's Q6: no fade). Griff stands, walks a metre along the line from his end of the
-   joint, climbs over the pipe there (right leg, sat across it a moment, left leg) and walks back to the far side of the joint; you go
-   over at your own end carrying the rod can and the stub bucket. All in view, nothing jumps. */
-const SWZ=1.0,SWX=.44,sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x),ss=(a,b,x)=>sm((x-a)/(b-a));
+/* ---------- the side change (pose fix step 5, Shad's Q6: no fade). Griff stands and goes over the pipe on the grinder side of the joint
+   (ROADMAP Chapter 0 step 5), close in: between the joint and the grinder rack (STAND.ZS, its plate starts .73 along), facing the rack, his
+   legs swung back over the joint (swung the other way they went through the rack). He used to go a metre out on whichever end he stood,
+   and kneeling for the bottom he stands just to the grinder side, so that was through the rack. Then he walks to the far side of the
+   joint. The helper (you, or the crew hand) carries the rod pail and the stub bucket round past the far end of the rack and over there,
+   on the grinder side too. All in view, nothing jumps. */
+const SWZ=.26/* his hips; leaning in as his legs go up, his head comes about 25 cm toward the rack */,SWX=.44,sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x),ss=(a,b,x)=>sm((x-a)/(b-a));
 function swapSides(){G.top=0;G.swapped=true;G.side=2;G.u=0;G.rodT=0;setBead(1,1,0);G.ph2=true;
  
  G.nextMax=rodSecs();const n=rodStance(2,0,G.nextMax);G.st=n;G.nx=null;G.bend=rodBend(n,2,0,G.nextMax);return spotOf(n,2)}
@@ -371,7 +374,7 @@ function swSting(){/* Griff carries his stinger low in front of him, his elbow b
 function switchFrame(dt){const P=portrait();
  if(!griff){if(!G.swapped&&G.phT>.5)swapSides();if(G.phT>1){G.ph='strike';G.phT=0}return}
  const D=griff.drv,s=1;
- if(G.sw==null){G.sw=0;G.swT=0;G.swUp=0;G.swOff=0;G.gz=(Math.sign(griff.root.position.z)||1)*SWZ;window.CREW_JOBS&&CREW_JOBS.side2&&CREW_JOBS.side2()/* helping, your new spot is where Kurt and Smitty stand: they step back to the other end (welding, that other end is yours: they stay put) */;
+ if(G.sw==null){G.sw=0;G.swT=0;G.swUp=0;G.swOff=0;G.gz=SWZ;window.CREW_JOBS&&CREW_JOBS.side2&&CREW_JOBS.side2()/* helping, your new spot is where Kurt and Smitty stand: they step back to the other end (welding, that other end is yours: they stay put) */;
   griff.reach('l',null,{k:3});griff.lean&&griff.lean(0);griff.drop&&griff.drop(0);if(D.mode!=='idle')griff.setMode('idle',STF);G.swKn=G.st==='kneel';G.swX0=griff.root.position.x;if(G.swKn)cardboard(null);G.st='stand';
   const A=V(P?.7:.55,P?1.4:1.1,-(P?1.45:1.15)),B=V(-(P?.7:.55),P?1.4:1.1,P?1.45:1.15),zc=B.z+Math.sign(B.z)*.5;/* along your own side to the end your new spot's at, and over well past where he does (the view eases in behind the path and cut the corner past his back) */
   const curve=swPath(A,B,zc,true);G.swC={curve,t:0,u:0,T:curve.L/.9,p:A.clone(),f:V(0,0,1),l0:V(.12,PY+(P?-.05:.02),.02),l1:V(-.12,PY+(P?-.05:.02),-.02)}}
@@ -380,8 +383,8 @@ function switchFrame(dt){const P=portrait();
  G.bendA=(G.bendA||0)+Math.max(-dt*1.2,Math.min(dt*1.2,(G.sw>=3?G.bend||0:0)-(G.bendA||0)));/* the rod's bend eases out for the carry (its side flips over there) and back in for the new side */
  if(G.sw===0&&G.swKn&&!griff.busy())griff.root.position.x=G.swX0+Math.sign(G.swX0)*.22*ss(0,1.2,G.swT);/* he pushes back off the pipe as he gets up: the kneel let go, his body came 17 cm in toward it at pipe height and the raised hood went into the steel */
  if(G.sw===0&&G.swKn)griff.lean((D.kw||0)>.25?STN.kneel.back:0);/* off his knee sat back, hood up and clear of the steel over him; upright once he's off it (straightened at once, he tipped forward still low and the hood dipped under the pipe) */
- if(G.sw===0&&(G.swT>STF+.15&&(D.lean||0)<.22&&Math.abs(D.lean||0)<.22&&Math.abs(D.drop||0)<.04&&(D.kw||0)<.1||G.swT>3)){griff.go([[s*SWX,G.gz]],G.gz>0?Math.PI:0);G.sw=1}/* side-on to the pipe, facing along it toward the joint */
- if(G.sw===1&&!griff.busy()){const e=D.ry-griff.root.rotation.y;if(Math.abs(Math.atan2(Math.sin(e),Math.cos(e)))<.06){griff.over({x0:s*SWX,x1:-s*SWX,z:G.gz,back:Math.sign(G.gz),T:3.6});G.sw=2}}
+ if(G.sw===0&&(G.swT>STF+.15&&(D.lean||0)<.22&&Math.abs(D.lean||0)<.22&&Math.abs(D.drop||0)<.04&&(D.kw||0)<.1||G.swT>3)){griff.go([[s*SWX,G.gz]],0);G.sw=1}/* side-on to the pipe, facing along it toward the rack */
+ if(G.sw===1&&!griff.busy()){const e=D.ry-griff.root.rotation.y;if(Math.abs(Math.atan2(Math.sin(e),Math.cos(e)))<.06){griff.over({x0:s*SWX,x1:-s*SWX,z:G.gz,back:-1,T:3.6});G.sw=2}}
  if(G.sw===2&&!griff.overing()&&(G.swOff=(G.swOff||0)+dt)>.4){/* a moment on both feet, his hand back at his side, before he turns to walk */const sp=swapSides();G.swSp=sp;G.sw=3;griff.go([[sp.x,sp.z]],sp.ry)}
  if(G.sw===3&&!griff.busy()){G.sw=4;G.swT=0;{const n=G.st;griff.setMode(STN[n].mode,STF);if(n==='kneel')cardboard(G.swSp)}}
  {const lk=G.sw<2?V(s*.2,PY+PR,G.gz):G.sw===2?V(-s*.6,.4,G.gz):V(0,PY,0);griff.lookAt(lk);griff.gazeAt&&griff.gazeAt(lk)}/* his eyes on where he's going (let go all at once, his head jumped back) */
@@ -650,11 +653,12 @@ function crewHelps(dt){const H=crewH();if(!H||!H.drv)return;const ph=G.ph,s=side
   HELD.position.copy(hp).addScaledVector(_b,-.3);HELD.quaternion.setFromUnitVectors(Y1,_b);look(jw);
   if(!free()){H.reach('r',null);return}H.lean&&H.lean(jw.y<.75?.3:0);H.reach('r',jw);GH.t2+=dt;
   if(GH.t2>.7){HELD.visible=false;H.reach('r',null);H.lean&&H.lean(0);handRod()}return}}
-// the side change: he takes the can and the bucket, goes along his side past Griff's end, climbs over once Griff's across, and walks
-// to his spot on the new side
+// the side change: he takes the pail and the bucket, goes along his side past the far end of the grinder rack, climbs over there once
+// Griff's across (on the grinder side of the joint, like Griff, but clear of the rack: Griff goes over between it and the joint), and
+// walks to his spot on the new side
 function hSwitch(H,dt,to,s,look){
  if(to('switch')){G.hS0=s;G.hs=0;H.reach('r',null);H.reach('l',null);H.drop&&H.drop(0);H.lean&&H.lean(0);H.setMode('idle');const x=s*.62,z=-s*.7;H.go([[x,z]],Math.atan2(s*.03-x,-s*.62-z))}
- const s0=G.hS0,ZC=s0*1.75,x0=s0*SWX;
+ const s0=G.hS0,ZC=2.0/* well past the rack's far end (1.41): he leans toward it as he climbs (at 1.75 he looked to be against it) */,x0=s0*SWX;
  if(G.hs===0){if(!H.busy()&&GH.t>.5){G.hs=1;H.go([[s0*1.0,-s0*.4],[s0*1.0,s0*1.05],[x0,ZC]],ZC>0?Math.PI:0)}}
  else if(G.hs===1){if(!H.busy()&&G.sw>=3){const e=H.drv.ry-H.root.rotation.y;if(Math.abs(Math.atan2(Math.sin(e),Math.cos(e)))<.06){H.over({x0,x1:-x0,z:ZC,back:Math.sign(ZC),T:3.6});G.hs=2}}}
  else if(G.hs===2){if(!H.overing()){G.hs=3;G.hT=0}}

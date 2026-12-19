@@ -6,7 +6,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 
 **Bookmark:** the exact chapter and step in progress is the BOOKMARK line at the very top of `RESUME_HERE.md`. After a crash or a reboot, start from it and check it against this whole roadmap.
 
-**At 18 Dec 2026, late night:** Chapter 0, step 2 (the bottom of the pipe). Both bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). The angle pad at 6 checked and fine. Step 3 (spoken heat calls) done, judged 8. Step 4 (the rod pail) done, judged 8. Next: step 5, crossing on the grinder side.
+**At 19 Dec 2026, early morning:** Chapter 0. Step 2's two bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done, each judged 8. Next: step 6, floating arms while grinding.
 
 **Done so far:**
 - The weld itself, in the browser:
@@ -22,10 +22,10 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 - Chapter 0, step 1: straight rods.
 - The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls) and 4 (the rod pail) done and judged 8; step 5 (crossing on the grinder side) is next.
+**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done and judged 8; step 6 (floating arms while grinding) is next.
 
 **Missing, in order:**
-- Chapter 0, steps 3 to 7: voice calls, rod pail, crossing on the grinder side, floating arms while grinding, real slag buffing.
+- Chapter 0, steps 6 and 7: floating arms while grinding, real slag buffing.
 - Chapters 1 to 12: the rest of the game itself.
 - Chapter 13: career mode.
 - Chapter 14: music and voices.
@@ -95,6 +95,10 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
    - Learned: holding the arms out with `H.reach` while he walks makes him hunch, whatever the height; let the walk swing them. The judge's small knocks for later: the pail is small and partly hidden in the joint shot, the crouch is a bit stiff, the glove hovers over the rods.
    - `tests/check_play_hands.py` fails before and after the pail at the same place (the "Help Griff on the root" button never shows: the game now opens with you welding), so it's out of date, not broken by this.
 5. **Crossing the pipe on the grinder side.** When the welder goes over the pipe to do the other half, he goes over on the grinder side of the joint (the grinder rack is on the pipe at `STAND.ZS`, +1.08 along it). Today he crosses a metre out on whichever end he's standing (`switchFrame`, `G.gz` in `play/weld.js`). The helper's crossing (`play/crewhand.js` `ZC`) follows the same rule. Don't climb through the rack itself.
+   - DONE 19 Dec, judged 8 on the third try (7, 7, 8; `reports/before_after/pairs/cross_grinder_side_try1.jpg` to `try3.jpg`). Found: kneeling for the bottom, Griff ends up just to the grinder side (z +.15), so "a metre out on his own end" put him through the rack (it covers .73 to 1.41 along the pipe). Now Griff goes over at `SWZ` .26 along (between the joint and the rack), facing the rack (`ry` 0, `back:-1`), his legs swung back over the joint. The helper goes over at 2.0, well past the rack's far end, both at the side change (`hSwitch` in `play/weld.js`) and for his other jobs (`play/crewhand.js` `ZC`). In the climb itself (`overFrame` in `parts/crew.js`) the leg swings up to 86 degrees (was 98, kicked out above the hip) and he leans in up to .42 rad (was .57, lay along the pipe with his head out over the rack).
+   - Pictures: `tests/cross_shots.py <name> [--old=<commit>]` (one fixed camera, a frame a second from the start of the side change; bystanders hidden). `tests/pair.py <before> <after> <name>` stacks a before and after for the judge and the page.
+   - Check: `tests/check_ownrods.py` passes ("over to side two").
+   - The judge's small knocks for later: the climb is still a stiff bike-mount leg swing (PLAN 5c's movement test, Chapter 5); from that camera Griff's hood comes close to the remote box in one frame.
 6. **Floating arms while grinding.** Not fixed yet (no record of it anywhere). Find it in pictures: the helper grinding the root and brushing (`play/rootgrind.js`, `play/capjobs.js` `carry`), and your own arms when you grind. The hands have to sit on the grinder's grips and the arms reach them.
 7. **Buffing slag out of the weld looks fake.** The wire wheel on the hot pass and between fill and cap (`play/rootgrind.js` brush mode, `play/capjobs.js`). Study real footage of a wire wheel on pipeline slag first: dark glassy slag that cracks and flicks off in chips and flakes, bright steel and fine brush marks underneath, a spray of fine sparks and dust, the wheel's knots a blur. Then rebuild it to match.
 
