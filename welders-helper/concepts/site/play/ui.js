@@ -85,6 +85,13 @@ body.injob #say{bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));max-wid
 #say#say .who{display:inline!important;background:none!important;padding:0!important;margin-right:8px!important;color:#ffb347!important;font:700 .78em/1 var(--ui-font)!important;letter-spacing:.16em!important;transform:none!important;vertical-align:1px!important}
 body.injob #say#say{max-width:min(760px,84vw)!important}
 @media (pointer:fine){body.hooddown #say#say{top:auto!important;bottom:max(44px,calc(env(safe-area-inset-bottom) + 36px))!important}}
+@font-face{font-family:"Soapstone";src:url(parts/fonts/Caveat-600.woff2) format("woff2");font-display:swap}
+/* look B part 3: the job's written in soapstone, the way a welder marks his pipe: no card, no box */
+#uiJob#uiJob{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:2px 4px!important}
+#uiJob#uiJob .k{font:600 18px/1 "Soapstone",var(--ui-font)!important;letter-spacing:.02em!important;text-transform:none!important;color:#d9d4c8!important;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.6)}
+#uiJob#uiJob .t{font:600 clamp(28px,2.4vw,40px)/1 "Soapstone",var(--ui-font)!important;text-transform:none!important;letter-spacing:.01em!important;color:#f1ede4!important;text-shadow:0 0 1px rgba(255,255,255,.45),0 1px 3px #000,0 0 12px rgba(0,0,0,.65);transform:rotate(-1.5deg);transform-origin:left center;margin:1px 0 2px!important}
+body:not(.hooddown) #uiJob#uiJob .s{color:#e6e9ee!important;text-shadow:0 1px 2px #000,0 0 8px #000;font-size:13px!important}
+#uiJob#uiJob.done .k{color:#7cf29a!important}
 #act{border-radius:14px!important;font:900 20px var(--ui-font)!important;letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(180deg,#ffb13b,#ff7a12)!important;color:#170800!important;box-shadow:0 4px 0 #8a3a06,0 8px 24px rgba(255,120,30,.45);animation:uiPulse 1.6s ease-in-out infinite}
 @keyframes uiPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.15)}}
 #tdone{border-radius:12px!important;font:900 18px var(--ui-font)!important;letter-spacing:.06em;text-transform:uppercase;right:auto!important;bottom:auto!important;left:max(12px,env(safe-area-inset-left))!important;top:calc(max(10px,env(safe-area-inset-top)) + 96px)!important}
