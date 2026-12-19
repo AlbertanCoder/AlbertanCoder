@@ -422,6 +422,7 @@ All asked one at a time. Each one is worked into the stage it belongs to above.
 | 55 | What listens for your amp calls? | A small private word listener inside the game, phone and PC. No voice leaves the device, every browser, no signal needed |
 | 56 | When does the game ask for the mic and tilt? | One card before your first weld. One tap allows both, Skip keeps the buttons and pad, changeable in settings. Listens only while the arc is on |
 | 57 | Where does the voice and tilt test page live? | The phone test page already online. Only that folder is pushed; the free game stays frozen |
+| 58 | Which look do the welding and title screens get? | B, on the gear (18 Dec): no cards; amps on the remote in your other hand, the job in soapstone on the pipe, Griff in subtitles; the title is the live jobsite with a strip menu along the bottom (`reports/before_after/hud_pick_B.jpg`) |
 
 ## Before and after, at every milestone
 
