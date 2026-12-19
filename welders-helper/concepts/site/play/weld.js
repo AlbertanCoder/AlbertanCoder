@@ -677,29 +677,69 @@ function rodView(lens,P){const key=viewKey(lens);if(G.tcKey!==key){G.tcKey=key;G
     the puddle the view went under the pipe, a hand off the snow, staring straight up past it at the sky, with the rod pointing at your eye so its angle
     couldn't be seen. Instead it's where a welder's head is for the bottom: kneeling on his own side, head down low beside the pipe and a little along it
     from the joint, looking up and in. It holds still for the rod and the puddle runs along the joint on screen (your thumb follows that line: runrod.js) */
- if(Math.abs(phAt(G.side,s0))*6/Math.PI>3.6&&Math.abs(phAt(G.side,s0+left))*6/Math.PI>4.6){/* only a rod that starts low and runs into the bottom: one starting up the side keeps the rolling view (from there the kneeling eye put the strike ring off the joint: check_ownrods) */const ss=G.side===1?1:-1,p=V(ss*.30,PY-PR-.12,zs*.14),l=M.clone(),up=V(0,1,0),C=FITC||(FITC=new THREE.PerspectiveCamera(58,1,.05,50));let fov=fv;
-  const pts=[];for(let i=0;i<=10;i++)pts.push(toW(onPipe(phAt(G.side,s0+left*i/10),PR,V())));
-  for(let k=0;k<6;k++){C.fov=fov;C.aspect=cam.aspect;C.position.copy(toW(p));C.up.copy(toWD(up.clone()));C.lookAt(toW(l));C.updateProjectionMatrix();C.updateMatrixWorld(true);C.matrixWorldInverse.copy(C.matrixWorld).invert();
-   let lo=9,hi=-9,xl=9,xr=-9;for(const q of pts){const v=q.clone().project(C),x=(v.x+1)/2,y=(1-v.y)/2;lo=Math.min(lo,y);hi=Math.max(hi,y);xl=Math.min(xl,x);xr=Math.max(xr,x)}
-   const big=Math.max((hi-lo)/(E-T),(xr-xl)/.7),tf=Math.tan(fov*Math.PI/360),dist=p.distanceTo(l),dy=(hi+lo)/2-(T+E)/2,dx=(xl+xr)/2-.5;
-   const f=l.clone().sub(p).normalize(),rt=f.clone().cross(up).normalize(),uu=rt.clone().cross(f);l.addScaledVector(uu,-dy*2*tf*dist).addScaledVector(rt,dx*2*tf*C.aspect*dist);
-   if(big>1)fov=Math.min(76,2*Math.atan(tf*big*1.04)*180/Math.PI);else if(big<.7)fov=Math.max(fv,2*Math.atan(tf*big/.7)*180/Math.PI)}
-  G.roll={s0,end,left,fixed:true};G.tj={p:p.clone(),l:l.clone(),up:up.clone()};G.tc={p:toW(p),l:toW(l),up:toWD(up.clone()),fov}}
+ if(Math.abs(phAt(G.side,s0))*6/Math.PI>3.6&&Math.abs(phAt(G.side,s0+left))*6/Math.PI>4.6){/* only a rod that starts low and runs into the bottom: one starting up the side keeps the rolling view (from there the kneeling eye put the strike ring off the joint: check_ownrods) */const k=kneelFit(s0,s0+left,zs,fv,T,E);
+  G.roll={s0,end,left,fixed:true};G.tj={p:k.p.clone(),l:k.l.clone(),up:k.up.clone()};G.tc={p:toW(k.p.clone()),l:toW(k.l.clone()),up:toWD(k.up.clone()),fov:k.fov}}
  else{let d=Math.max(.18,Math.min(.6,L/(2*(E-T)*tn))),c=-(T+E-1);const set=()=>{const q=d*(lens?1:1.25),X=M.clone().addScaledVector(dn,c*d*tn);
   const p=X.clone().addScaledVector(n,q).add(V(0,0,zs*q*(lens?.1:.45))),up=dn.clone().negate();G.tj={p:p.clone(),l:X.clone(),up:up.clone()};G.tc={p:toW(p),l:toW(X),up:toWD(up),fov:fv}};set();
  /* then see where the joint really lands: the pipe curves away at the ends of a long rod and bows past B. Back off and slide till it's all between T and E */
  if(lens)for(let k=0;k<4;k++){const C=FITC||(FITC=new THREE.PerspectiveCamera(58,1,.05,50));C.fov=fv;C.aspect=cam.aspect;C.position.copy(G.tc.p);C.up.copy(G.tc.up);C.lookAt(G.tc.l);C.updateProjectionMatrix();C.updateMatrixWorld(true);C.matrixWorldInverse.copy(C.matrixWorld).invert();
   let lo=9,hi=-9;for(let i=0;i<=10;i++){const y=(1-toW(onPipe(phAt(G.side,s0+left*i/10),PR,V())).project(C).y)/2;lo=Math.min(lo,y);hi=Math.max(hi,y)}
   const big=(hi-lo)/(E-T),mid=(hi+lo)/2-(T+E)/2;if(big<1.01&&hi<E+.004&&lo>T-.02)break;c+=mid*2;if(big>1)d=Math.min(.75,d*big);set()}}
+ G.roll.fov0=G.tc.fov;
  RVC.fov=G.tc.fov;RVC.aspect=cam.aspect;RVC.position.copy(G.tc.p);RVC.up.copy(G.tc.up);RVC.lookAt(G.tc.l);RVC.updateProjectionMatrix();RVC.updateMatrixWorld(true);RVC.matrixWorldInverse.copy(RVC.matrixWorld).invert();
  /* how far down the screen each bit of the stretch in view lands (0 to 1): the curve bunches up the ends, and the roll takes that back out */
- const ys=[];for(let i=0;i<=24;i++)ys.push(-toW(onPipe(phAt(G.side,s0+left*i/24),PR,V())).project(RVC).y);G.roll.f=ys.map(y=>(y-ys[0])/((ys[24]-ys[0])||1))}
- const a=rollAt(G.u),j=G.tj;toW(spin(G.tc.p.copy(j.p),a,PY));toW(spin(G.tc.l.copy(j.l),a,PY));toWD(spin(G.tc.up.copy(j.up),a,0));
+ const ys=[];for(let i=0;i<=24;i++)ys.push(-toW(onPipe(phAt(G.side,s0+left*i/24),PR,V())).project(RVC).y);G.roll.f=ys.map(y=>(y-ys[0])/((ys[24]-ys[0])||1));
+ /* a rod that starts up the side and runs on into the bottom (Shad, 18 Dec night): rolling on round with the puddle put your eye under the pipe a hand off the
+    snow, staring up. So from 4 o'clock to half past the view eases over to the kneeling one, framed on the rest of the rod. It still depends only on where
+    the puddle is (camAt), and your thumb's line is drawn through the same cameras (lineCam, runrod.js line()) */
+ if(!G.roll.fixed&&end>uAt(4)+.02){const ua=Math.max(s0,uAt(4)),ub=Math.max(end,ua+.03);G.roll.kn=Object.assign(kneelMatch(ua,ub,zs,fv,T,E),{u0:ua,u1:ua+uAt(4.5)-uAt(4)})}}
+ const o=camAt(G.u);toW(G.tc.p.copy(o.p));toW(G.tc.l.copy(o.l));toWD(G.tc.up.copy(o.up));G.tc.fov=o.fov;
  _cp.copy(G.tc.p);_cl.copy(G.tc.l)}
 /* how far round the pipe (radians) the view has rolled with the puddle at u. Past the quick end of the green the puddle only creeps lower and the view does the rest */
 const RVC=new THREE.PerspectiveCamera(58,1,.05,50);
 function rollAt(u){const r=G.roll;if(!r||r.fixed)return 0;/* the kneeling view at the bottom holds still */if(u<=r.s0)return 0;const q=u<r.end||r.end>=1?(u-r.s0)/Math.max(.01,r.end-r.s0):1+.06*(u-r.end)/(1-r.end),f=r.f;let w=q;
  if(q<1){let i=1;while(i<24&&f[i]<q)i++;w=(i-1+(q-f[i-1])/Math.max(1e-4,f[i]-f[i-1]))/24}return phAt(G.side,u-r.left*w)-phAt(G.side,r.s0)}
+const uAt=h=>(h*Math.PI/6+A0)/SPAN;/* how far along a side the clock hour h is */
+/* the kneeling view for the bottom, framed on the stretch ua..ub between T and E down the screen: head low beside the pipe on his own side, a little along
+   it from the joint, looking up and in. In the joint's own space */
+function kneelFit(ua,ub,zs,fv,T,E){const ss=G.side===1?1:-1,p=V(ss*.30,PY-PR-.12,zs*.14),l=onPipe(phAt(G.side,ua),PR,V()).add(onPipe(phAt(G.side,ub),PR,V())).multiplyScalar(.5),up=V(0,1,0),C=FITC||(FITC=new THREE.PerspectiveCamera(58,1,.05,50));let fov=fv;
+ const pts=[];for(let i=0;i<=10;i++)pts.push(toW(onPipe(phAt(G.side,ua+(ub-ua)*i/10),PR,V())));
+ for(let k=0;k<6;k++){C.fov=fov;C.aspect=cam.aspect;C.position.copy(toW(p.clone()));C.up.copy(toWD(up.clone()));C.lookAt(toW(l.clone()));C.updateProjectionMatrix();C.updateMatrixWorld(true);C.matrixWorldInverse.copy(C.matrixWorld).invert();
+   let lo=9,hi=-9,xl=9,xr=-9;for(const q of pts){const v=q.clone().project(C),x=(v.x+1)/2,y=(1-v.y)/2;lo=Math.min(lo,y);hi=Math.max(hi,y);xl=Math.min(xl,x);xr=Math.max(xr,x)}
+   const big=Math.max((hi-lo)/(E-T),(xr-xl)/.7),tf=Math.tan(fov*Math.PI/360),dist=p.distanceTo(l),dy=(hi+lo)/2-(T+E)/2,dx=(xl+xr)/2-.5;
+   const f=l.clone().sub(p).normalize(),rt=f.clone().cross(up).normalize(),uu=rt.clone().cross(f);l.addScaledVector(uu,-dy*2*tf*dist).addScaledVector(rt,dx*2*tf*C.aspect*dist);
+   if(big>1)fov=Math.min(76,2*Math.atan(tf*big*1.04)*180/Math.PI);else if(big<.7)fov=Math.max(fv,2*Math.atan(tf*big/.7)*180/Math.PI)}
+ return{p,l,up,fov}}
+/* the kneeling view for the rest of a rod that runs on into the bottom: from the same spot low beside the pipe, turned and zoomed so the puddle at 4 o'clock
+   (ua) is where the rolling view has it, and the rest of the rod (to ub) runs on from there the way the kneeling view naturally shows it (across the screen),
+   never back up it. (Framed on its own, the kneeling view put 4 o'clock back near the top of the screen: to go forward your thumb had to go back up, and the
+   bot stalled and blew through at 4 and 8: check_ownrods. Held to the rolling view's own pace instead, a long rod had so little screen left below the
+   puddle that it zoomed right out and the joint vanished) */
+function setC(C,c){C.fov=c.fov;C.aspect=cam.aspect;C.position.copy(toW(c.p.clone()));C.up.copy(toWD(c.up.clone()));C.lookAt(toW(c.l.clone()));C.updateProjectionMatrix();C.updateMatrixWorld(true);C.matrixWorldInverse.copy(C.matrixWorld).invert();return C}
+function kneelMatch(ua,ub,zs,fv,T,E){const ss=G.side===1?1:-1,C=FITC||(FITC=new THREE.PerspectiveCamera(58,1,.05,50)),A=onPipe(phAt(G.side,ua),PR,V()),B=onPipe(phAt(G.side,ub),PR,V()),
+  sp=(c,q)=>{const v=toW(q.clone()).project(setC(C,c));return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]},rc=u=>{const o=camAt(u,{p:V(0,0,0),l:V(0,0,0),up:V(0,0,0),fov:58},true);return{p:o.p.clone(),l:o.l.clone(),up:o.up.clone(),fov:o.fov}},
+  ang=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1]),len=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]),k=kneelFit(ua,ub,zs,fv,T,E),a0=sp(k,A),b0=sp(k,B),ta=sp(rc(ua),A),
+  W=innerWidth,H=innerHeight,L0=len(a0,b0),th0=ang(a0,b0),
+  room=t=>{const dx=Math.sin(t),dy=Math.cos(t);return Math.min(dx>.01?(.8*W-ta[0])/dx:dx<-.01?(ta[0]-.08*W)/-dx:1e9,dy>.01?(E*H-ta[1])/dy:dy<-.01?(ta[1]-T*H)/-dy:1e9)};
+ /* which way the rest runs on screen from the puddle: the nearest to the way the kneeling view has it that has room for it at its own size (never more
+    than a little back up the screen); failing that, the way with the most room */
+ let th=th0,best=-1;for(let i=-35;i<=35;i++){const t=i*.05,r=room(t),w=Math.abs(Math.atan2(Math.sin(t-th0),Math.cos(t-th0)));if(r>=L0*.9){if(best<0||w<best){best=w;th=t}}}
+ if(best<0){let rm=-1;for(let i=-35;i<=35;i++){const r=room(i*.05);if(r>rm){rm=r;th=i*.05}}}
+ const L=Math.max(40,Math.min(L0,room(th))),tb=[ta[0]+Math.sin(th)*L,ta[1]+Math.cos(th)*L];
+ k.fov0=k.fov;k.dbg=[ta,a0,b0,tb].map(q=>q.map(Math.round).join(',')).join(' ');
+ for(let i=0;i<14;i++){let a=sp(k,A),b=sp(k,B);const f=k.l.clone().sub(k.p).normalize();
+  /* turn it so A to B runs the way it's meant to (ta to tb) */let d=ang(ta,tb)-ang(a,b);d=Math.atan2(Math.sin(d),Math.cos(d));k.up.applyAxisAngle(f,d);
+  /* zoom so it's as long */a=sp(k,A);b=sp(k,B);k.fov=Math.max(24,Math.min(84,2*Math.atan(Math.tan(k.fov*Math.PI/360)*len(a,b)/Math.max(8,len(ta,tb)))*180/Math.PI));
+  /* and slide the look so A lands on its spot */a=sp(k,A);const tf=Math.tan(k.fov*Math.PI/360),dist=k.p.distanceTo(k.l),rt=f.clone().cross(k.up).normalize(),uu=rt.clone().cross(f),dx=2*(a[0]-ta[0])/innerWidth,dy=2*(a[1]-ta[1])/innerHeight;
+  k.l.addScaledVector(rt,dx*tf*cam.aspect*dist).addScaledVector(uu,-dy*tf*dist)}
+ const a=sp(k,A),b=sp(k,B);k.miss=Math.round(Math.max(len(a,ta),len(b,tb)));/* px: how near it got (for the tests) */return k}
+/* your eye when the puddle's at u (joint space): rolled round with it, then from 4 to half past eased over to the kneeling view (roll only: just the rolling one) */
+const _ca={p:V(0,0,0),l:V(0,0,0),up:V(0,0,0),fov:58};
+function camAt(u,o=_ca,roll){const r=G.roll,j=G.tj,a=rollAt(u);spin(o.p.copy(j.p),a,PY);spin(o.l.copy(j.l),a,PY);spin(o.up.copy(j.up),a,0);o.fov=r.fov0||G.tc.fov;
+ const k=!roll&&r.kn;if(k&&u>k.u0){let w=Math.min(1,(u-k.u0)/(k.u1-k.u0));w=w*w*(3-2*w);o.p.lerp(k.p,w);o.l.lerp(k.l,w);o.up.lerp(k.up,w).normalize();o.fov+=(k.fov-o.fov)*w}return o}
+/* the camera you'll have when the puddle gets to u, for runrod.js line(): each bit of the joint goes where it'll be on screen then */
+let LC=null;const _lp=V(0,0,0),_ll=V(0,0,0),_lu=V(0,0,0);
+function lineCam(u){if(!(G.tj&&G.roll&&framed()))return null;const o=camAt(u);if(!LC)LC=new THREE.PerspectiveCamera(58,1,.05,50);LC.fov=o.fov;LC.aspect=cam.aspect;LC.position.copy(toW(_lp.copy(o.p)));LC.up.copy(toWD(_lu.copy(o.up)));LC.lookAt(toW(_ll.copy(o.l)));LC.updateProjectionMatrix();LC.updateMatrixWorld(true);LC.matrixWorldInverse.copy(LC.matrixWorld).invert();return LC}
 function spin(v,a,y0){const x=v.x,y=v.y-y0,c=Math.cos(a),s=Math.sin(a);v.x=x*c+y*s;v.y=y0-x*s+y*c;return v}
 // stepped back: the welder, the arc and the pipe all in it. The first spot with a clear line to the arc, kept for the rod
 const WCAM=[[-.55,.5,1],[.55,.5,1],[.9,.35,.55],[-.9,.35,.55],[.6,.1,1],[.6,.05,-1],[.9,.3,-.6],[1,.1,.2],[.7,-.1,.8],[.5,-.2,1],[.5,-.2,-1],[1,.6,0]];/* x: out on his side of the pipe; y up; z: along the pipe, away from him */
@@ -776,7 +816,7 @@ function bot(dt){const good=!!G.bot;G.botT+=dt;const ph=G.ph;
  if(ph==='clamp'&&G.phT>(good?1:9))knockClamp()}
 const st0=PLAY.start;PLAY.start=function(){st0();try{build()}catch(e){console.error('weld',e)}};
 window.WELD={strikeMark,catchStub,handRod,shot,get glowBits(){return[CRATER].concat(GLOW_.map(g=>g))},get spans(){return{A0,SPAN}},G,upNext,BEAD,GLOW:GLOW_,N,M:7,A0,SPAN,RB:()=>RB,H0,W0,phAt,clockOf,setBead,GR:()=>GR,ARCL:()=>ARCL,emit,CORE:()=>CORE,
- beadGeo,beadMat:()=>BMAT,runPass,onPipe,toW,toWD,toL,toLD,jf,setFrame,frameOn:()=>!JFI,pass:()=>PASS,ROOTP,get ROD(){return ROD_()},arcOn:()=>arcOn,arcPoint,later,TH,thumbCam,framed,rollCam:()=>G.tj&&G.roll&&framed()?RVC:null,rollAt,hole:()=>HOLE};
+ beadGeo,beadMat:()=>BMAT,runPass,onPipe,toW,toWD,toL,toLD,jf,setFrame,frameOn:()=>!JFI,pass:()=>PASS,ROOTP,get ROD(){return ROD_()},arcOn:()=>arcOn,arcPoint,later,TH,thumbCam,framed,rollCam:()=>G.tj&&G.roll&&framed()?RVC:null,rollAt,camAt,lineCam,hole:()=>HOLE};
 window.__W={sting:()=>STING,can:()=>CAN,bucket:()=>BUCKET,G,GH,STN,spotOf,SMG,fh:(a,z,m)=>{FHA=a;FHZ=z;if(m!=null)AUTOM=m},put:(n,side,u)=>{/* tests: Griff in a stance at a spot on the weld */G.side=side;G.u=u;G.st=n;G.bend=G.bendA=rodBend(n,side,u,0);G.nx=null;G.ph='weld';const sp=spotOf(n,side);griff.place(sp.x,sp.z,sp.ry);griff.setMode(STN[n].mode);griff.drv.fade=1;cardboard(n==='kneel'?sp:null);freeHand();SMG.on=false},enter,hood:()=>HOOD,gh:()=>GH,finish,knockClamp,catchStub,handRod,stop,
  spots:()=>({stub:G.stubTip?scr(G.stubTip):null,can:scr(CANM()),glove:scr(GLOVE()),crater:G.crater?scr(G.crater):null}),// screen points, for the hand-play test
  bot:m=>{G.bot=m;if(window.AMPS)AMPS.A.bot=m;if(window.__W.grind)__W.grind.bot(m);for(const k of['__RG','__HP','__BR'])if(window[k])window[k].bot(m)},amps:window.AMPS,jobs:(window.__W&&__W.jobs)||{}};

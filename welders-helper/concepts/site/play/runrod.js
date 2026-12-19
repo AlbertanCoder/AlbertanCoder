@@ -41,9 +41,10 @@ const _jw=V(0,0,0);function jointPt(u,out,roll){/* in the joint's own space: W.t
 // the joint on screen, from behind the crater to the end of the side: points with their u, and which way a millimetre across the gap goes
 // Behind the crater it carries straight on back the way you're dragging: over the top of the pipe the real joint runs away from you and
 // bunches up on screen, where a thumb a little to one side would read as pulled back (the rod stalls and blows through).
-// The view rolls round the pipe with the puddle (play/weld.js rodView), so each point is where the tip will be on screen when it gets there.
-function line(){const L=RR.line,C=W.rollCam&&W.rollCam();L.length=0;const u0=G.u-RUNBACK()/* a restart: the real joint from where you'll strike, an inch back on the bead */,u1=Math.min(1.02,G.u+.7),n=56;
- for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n;jointPt(u,_q,C?W.rollAt(u):0);const[x,y,ok]=scr(W.toW(_jw.copy(_q)),C);if(!ok)continue;_q.z=.001;const[x2,y2]=scr(W.toW(_q),C);L.push({u,x,y,ax:x2-x,ay:y2-y})}
+// The view rolls round the pipe with the puddle, and from 4 to half past eases over to the kneeling view (play/weld.js rodView, camAt), so each point is
+// drawn through the camera you'll have when the puddle gets there (W.lineCam): it's where the tip will be on screen then.
+function line(){const L=RR.line,LC=!!(W.lineCam&&W.lineCam(G.u));L.length=0;const u0=G.u-RUNBACK()/* a restart: the real joint from where you'll strike, an inch back on the bead */,u1=Math.min(1.02,G.u+.7),n=56;
+ for(let i=0;i<=n;i++){const u=u0+(u1-u0)*i/n,C=LC?W.lineCam(u):null;jointPt(u,_q,0);const[x,y,ok]=scr(W.toW(_jw.copy(_q)),C);if(!ok)continue;_q.z=.001;const[x2,y2]=scr(W.toW(_q),C);L.push({u,x,y,ax:x2-x,ay:y2-y})}
  if(L.length<2)return;const a=L[0];let k=1;while(k<L.length-1&&Math.hypot(L[k].x-a.x,L[k].y-a.y)<24)k++;
  const c=L[k],dx=a.x-c.x,dy=a.y-c.y,dl=Math.hypot(dx,dy)||1,du=(c.u-a.u)/dl,bk=[];
  for(let j=12;j>=1;j--){const s=j*14;bk.push({u:a.u-du*s,x:a.x+dx/dl*s,y:a.y+dy/dl*s,ax:a.ax,ay:a.ay})}L.unshift(...bk)}

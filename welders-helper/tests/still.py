@@ -1,5 +1,5 @@
 # Close stills of the puddle through the hood, cropped round the rod tip and enlarged, side by side in one strip.
-#   python still.py <name> [--old=<commit>] [--clock=0.3] [--n=4] [--gap=0.27] [--crop=420] [--set=<js>]
+#   python still.py <name> [--old=<commit>] [--clock=0.3] [--n=4] [--gap=0.27] [--crop=420] [--set=<js>] [--level=journeyman] [--pre=<js run once at the start, e.g. RUNROD.bot('quick')>] [--when=<js that must be true too, e.g. WELD.G.side===2>]
 # Built on tests/clip.py (same start, same bots). Output: concepts/site/out/stills/<name>.jpg
 # Uses the graphics card (d3d11), which keeps the laptop cooler than the software drawing the checks use. Light enough for a quick look:
 #   python -I tests/still.py bottom --clock=5.3 --n=3 --gap=2.5 --vp=960x540 --full   (whole frames as the root goes through the bottom)
@@ -9,7 +9,7 @@ from PIL import Image
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import cdn_cache
 A = sys.argv; NAME = A[1]
 arg = lambda k, d: next((a[len(k) + 3:] for a in A if a.startswith("--" + k + "=")), d)
-OLD = arg("old", None); CLOCK = float(arg("clock", .3)); N = int(arg("n", 4)); GAP = float(arg("gap", .27)); CROP = int(arg("crop", 420)); SET = arg("set", None); PROBE = arg("probe", None); VP = [int(v) for v in arg("vp", "1920x1080").split("x")]; PASS = arg("pass", "root")
+OLD = arg("old", None); CLOCK = float(arg("clock", .3)); N = int(arg("n", 4)); GAP = float(arg("gap", .27)); CROP = int(arg("crop", 420)); SET = arg("set", None); PROBE = arg("probe", None); VP = [int(v) for v in arg("vp", "1920x1080").split("x")]; PASS = arg("pass", "root"); LEVEL = arg("level", "apprentice"); WHEN = arg("when", "true"); PRE = arg("pre", None)
 OUT = P / "concepts/site/out/stills"; OUT.mkdir(parents=True, exist_ok=True)  # not saved in git
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -24,11 +24,12 @@ tiles = []
 with sync_playwright() as p:
     b = p.chromium.launch(args=["--use-gl=angle", "--use-angle=d3d11", "--ignore-gpu-blocklist"]); ctx = b.new_context(viewport={"width": VP[0], "height": VP[1]}, device_scale_factor=1); cdn_cache.use(ctx); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)[:300])); pg.on("console", lambda m: m.type == "error" and errs.append(m.text[:300]))
     if OLD: pg.route("**/site/play/*.js*", old)
-    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&shift=day&level=apprentice" + ("" if PASS == "root" else f"&mode=weld&at={PASS}")); pg.wait_for_function("window.ready===true", timeout=300000); ev = pg.evaluate
+    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&shift=day&level=" + LEVEL + ("" if PASS == "root" else f"&mode=weld&at={PASS}")); pg.wait_for_function("window.ready===true", timeout=300000); ev = pg.evaluate
     ev("window.NO_DEMO=1;window.NO_OWN_RODS=1;AMPS.A.bot=1;__W.bot(1);RUNROD.bot('good');__HP.bot(1);" + (f"__FC.bot('{PASS}',1);" if PASS in ("fill", "cap") else "") + "0"); pg.locator("#uiTitle .uiB.main").click(); t0 = time.time()
+    if PRE: ev(PRE + ";0")
     while time.time() - t0 < 560:
         j, arc, c, rt = ev("[tick(.05,3,false)&&WELDSIM.cur()||'film',WELD.arcOn()&&!(WELD.G.top>0),Math.abs(WELD.phAt(WELD.G.side||1,WELD.G.u))*6/Math.PI,WELD.G.rodT]")
-        if j == PASS and arc and rt > 1.2 and c > CLOCK: break
+        if j == PASS and arc and rt > 1.2 and c > CLOCK and ev(WHEN): break
     if SET: ev(SET + ";0")
     ev("tick(1/60,20,true)&&0")
     if "--after" in A:
