@@ -39,7 +39,7 @@ with sync_playwright() as p:
             if q[0] == "block": break
             tk()
         if q[0] != "block": ok(False, "the green ring showed where to strike"); return
-        T("touchStart", float(q[1][:-2]), float(q[2][:-2])); extra[0] = 0
+        T("touchStart", float(q[1][:-2]), float(q[2][:-2])); extra[0] = 0; tk(); tk(); tk(); tk(); T("touchMove", float(q[1][:-2]), float(q[2][:-2]) + 22)  # the rod's on: scratch it (play/runrod.js scratched)
         for _ in range(60):
             if ph() == "weld": break
             tk()

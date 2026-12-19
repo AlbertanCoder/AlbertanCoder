@@ -54,6 +54,12 @@ with sync_playwright() as p:
     ok(not g.evaluate("!!RUNROD.RR.sst") and not g.evaluate("WELD.arcOn()"), "wiggled side to side it snaps free: " + say())
     g.mouse.move(*t); g.evaluate("tick(.05,5,false)&&0"); g.mouse.move(t[0], t[1] + 20); g.evaluate("tick(.05,2,false)&&0")
     ok(g.evaluate("WELD.arcOn()"), "then a quick scratch lights it"); g.mouse.up(); g.evaluate("tick(.05,4,false)&&0")
+    # an arc strike: struck off the groove, it leaves a mark on the pipe and the inspector finds it (Griff says so on Apprentice)
+    ok(not g.evaluate("(WELD.G.strikes||[]).length"), "a strike on the joint leaves no mark"); g.evaluate("tick(.05,50,false)&&0")
+    t2 = g.evaluate("(()=>{const G=WELD.G,p=RUNROD.thumbAt(G.u),L=RUNROD.RR.line;let b=L[0],bd=1e9;for(const q of L){const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;b=q}}const al=Math.hypot(b.ax,b.ay)||1;return[p.x+b.ax/al*6.5*RUNROD.PXMM,p.y+b.ay/al*6.5*RUNROD.PXMM]})()")
+    g.mouse.move(*t2); g.mouse.down(); g.evaluate("tick(.05,5,false)&&0"); g.mouse.move(t2[0], t2[1] + 20); g.evaluate("tick(.05,3,false)&&0"); st = g.evaluate("JSON.stringify((WELD.G.strikes||[]).map(x=>[x.clock,Math.round(x.off*1e4)/10]))")
+    ok(g.evaluate("WELD.arcOn()") and g.evaluate("(WELD.G.strikes||[]).length") == 1 and g.evaluate("scene.children.filter(o=>o.name==='arcStrike').length") == 1, "struck 6.5 mm off the joint: an arc strike, marked on the pipe (clock, mm off) " + st)
+    ok("ARC STRIKE" in say().upper(), "and Griff says so: " + say()); g.mouse.up(); g.evaluate("tick(.05,4,false)&&0")
     ok(not errs, f"no errors {errs}")
     # your own hood (play/nod.js): nod it down yourself before the strike; strike with it up and you flash yourself
     g = ctx.new_page(); g.on("pageerror", lambda e: errs.append(str(e)[:200]))
