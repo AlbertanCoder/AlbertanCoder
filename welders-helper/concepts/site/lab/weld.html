@@ -8,7 +8,7 @@
        rod=6010-1/8  g=0,0,-1 (gravity in the joint's frame; top of the pipe)  drag=15 (degrees)
        cam: dist=35 (mm back along the rod)  up=6  side=4 (mm off the rod's line)  fov=30 (degrees, up and down)  exp=1 (exposure)
        view=lens|side|cut (from beside the joint; from ahead, along it)   or el=50&az=0 (degrees above the steel, bearing round the arc)  roll=0 (the helmet's tilt, degrees)  px=0 py=0 (pan, mm)
-       light (real units, play/weldfx.js): shade=10 (the lens's shade number)  tint=true|green|bluegreen  mirror=1 (the arc's column mirrored whole in the liquid; 0 = sixteen glints, the old way)  liqsm=.3 (the liquid's normals smoothed, sigma mm; 0 = the raw grid)  liqf0= (the liquid's reflectance head on; default 1 - its emissivity)  meter=view|puddle (what the eye adapts to: what it sees round the arc, or the puddle's own glow)  fovea=1 (degrees)  obs=eye|camera (what's behind the lens: it meters the puddle, has a limit, a noise floor and its own glare)
+       light (real units, play/weldfx.js): shade=10 (the lens's shade number)  tint=true|green|bluegreen  mirror=1 (the arc's column mirrored whole in the liquid; 0 = sixteen glints, the old way)  liqsm=.3 (the liquid's normals smoothed, sigma mm; 0 = the raw grid)  liqf0= (the liquid's reflectance head on; default 1 - its emissivity)  eyed=400 (mm, the welder's eye from the arc: the eye's glare and metering go by its angles; 0 = the camera's)  meter=view|puddle (what the eye adapts to: what it sees round the arc, or the puddle's own glow)  fovea=1 (degrees)  obs=eye|camera (what's behind the lens: it meters the puddle, has a limit, a noise floor and its own glare)
          lw=180 (fix the white, cd/m2 through the lens, in place of the metering)  black=.01 (fix the floor)  tcol=6500 (the arc's colour, K)  bloom=.04 thr=1 rad=.4 (a set glow in place of the observer's glare)  soft=1.5 (lens softness, pixels)  grain=.025
        surface: plasma=0 (the arc's glow over the surface, share of the column's)  lf0=.35 lr=.15 (the liquid's reflectance head on, roughness)  bellr=1 (the arc column's width, times)  emb=-6 (where the oxide's emissivity starts, in melting ranges below the liquid)
      tests/lab_still.py takes pictures of it. -->
@@ -63,10 +63,14 @@ function place() {
   cam.rotateZ(n2('roll', 0) * Math.PI / 180);       // the helmet's tilt
   cam.translateX(n2('px', 0)); cam.translateY(n2('py', 0));     // and where the arc sits in the picture (mm, sideways and up)
 }
+const eyeFov = () => n2('eyed', 400) > 0 ? 2 * Math.atan(Math.tan(n('fov', 30) * Math.PI / 360) * n2('dist', 35) / n2('eyed', 400)) * 180 / Math.PI : n('fov', 30);
 function frame() {
   C.fin.uniforms.uExp.value = n2('exp', 1); if (!C.glare) C.bloom.strength = n2('bloom', .04); C.fin.uniforms.uSoft.value = n2('soft', 1.5); C.fin.uniforms.uGrain.value = n2('grain', .025); C.fin.uniforms.uSeed.value = (C.fin.uniforms.uSeed.value + 1.618) % 100; FX.parts.U.uDbg.value = n2('dbg', 0); FX.bellR = n2('bellr', 1); FX.parts.U.uEmB.value = n2('emb', -6); FX.parts.U.uPlasma.value = n2('plasma', 0); FX.parts.U.uLiqF0.value = n2('lf0', .35); FX.parts.U.uLiqR.value = n2('lr', .15); FX.setExposure(n2('shade', 10), LW(), q2('obs', 'eye')); if (FX.o.tint !== q2('tint', 'true')) FX.setTint(q2('tint', 'true'));
   const showBell = n2('bell', 1) > 0;
-  if (C.glare && C.glare.obs !== q2('obs', 'eye')) C.glareFor(n('fov', 30), q2('obs', 'eye'));
+  // the eye's angles (Shad's doc 1.2: a welder looks at the arc from about 40 cm): this camera sits dist mm from the tip, so what it shows across
+  // its fov the welder's eye sees across eyeFov; the eye's glare and what its fovea meters go by that (a camera's own by its fov)
+  const gfov = q2('obs', 'eye') === 'eye' ? eyeFov() : n('fov', 30);
+  if (C.glare && (C.glare.obs !== q2('obs', 'eye') || Math.abs(C.glare.fov - gfov) > 1e-4)) C.glareFor(gfov, q2('obs', 'eye'));
   FX.update(cam, pose); place(); FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false;
   { const vw = FX.view(h / n('fov', 30)); C.fin.uniforms.uBlack.value = Q.has('black') ? n2('black', .01) : vw.black; C.fin.uniforms.uBeta.value = Q.has('black') ? 0 : vw.beta;
     if (!Q.has('soft') && !Q.has('black')) C.fin.uniforms.uSoft.value = vw.soft; if (!Q.has('grain')) C.fin.uniforms.uGrain.value = Q.has('black') ? .025 : vw.grain }
@@ -75,7 +79,7 @@ function frame() {
   if (FX.o.meter === 'view' && !Q.has('lw') && !(window.CAMQ && new URLSearchParams(window.CAMQ).has('lw'))) {
     const r = R.root ? FX.world(R.root[0], R.root[1], R.root[2]) : FX.world(...(R.tip || [0, y, tz])); r.project(cam);
     C.metering = true; C.render(); C.metering = false;
-    const ppd = h / n('fov', 30), La = C.meter((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) * ppd) * FX.lw();
+    const ppd = h / n('fov', 30), La = C.meter((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) * h / gfov) * FX.lw();
     FX.meterView(La); FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false;
     { const vw = FX.view(ppd); if (!Q.has('black')) C.fin.uniforms.uBlack.value = vw.black }
     C.render() }

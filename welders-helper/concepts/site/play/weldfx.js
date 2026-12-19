@@ -80,15 +80,19 @@ function glareFit(ppd, sig, ob, rmax) {
   for (let n = 0; n < N; n++) { const a = r0 * q ** n, b = a * q; let e = 0;
     for (let m = 0; m < 12; m++) { const r = a * Math.pow(b / a, (m + .5) / 12), th = r / ppd; e += ob.scatter * gsf(th, ob.age, ob.pig) * 2 * Math.PI * th * (r * Math.log(b / a) / 12 / ppd) * rad * rad }
     E.push(e); A.push(sig.map(s => (Math.exp(-a * a / (2 * s * s)) - Math.exp(-b * b / (2 * s * s))) / e)) }
-  const K = sig.length; let best = null;
+  // inside 0.1 degrees the function says nothing (that's the image's own blur, not glare), so light a Gaussian puts there is light added: one more
+  // ring, from 0 to 0.1 degrees, whose target is none, scaled by the function's energy in the ring just outside it (from 0.1 to 0.2 degrees)
+  { let e = 0; const a = r0, b = 2 * r0; for (let m = 0; m < 12; m++) { const r = a * Math.pow(b / a, (m + .5) / 12), th = r / ppd; e += ob.scatter * gsf(th, ob.age, ob.pig) * 2 * Math.PI * th * (r * Math.log(b / a) / 12 / ppd) * rad * rad }
+    A.push(sig.map(s => (1 - Math.exp(-r0 * r0 / (2 * s * s))) / e)); A.inner = true }
+  const K = sig.length, NI = A.length; let best = null;
   for (let mask = 1; mask < 1 << K; mask++) {
     const ks = [...Array(K).keys()].filter(k => mask >> k & 1), m = ks.length, M = ks.map(() => new Array(m + 1).fill(0));
-    for (let n = 0; n < N; n++) for (let i = 0; i < m; i++) { for (let j = 0; j < m; j++) M[i][j] += A[n][ks[i]] * A[n][ks[j]]; M[i][m] += A[n][ks[i]] }
+    for (let n = 0; n < NI; n++) for (let i = 0; i < m; i++) { for (let j = 0; j < m; j++) M[i][j] += A[n][ks[i]] * A[n][ks[j]]; if (n < N) M[i][m] += A[n][ks[i]] }
     for (let i = 0; i < m; i++) { let p = i; for (let r = i + 1; r < m; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]];
       if (Math.abs(M[i][i]) < 1e-30) break; for (let r = 0; r < m; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c <= m; c++) M[r][c] -= f * M[i][c] } }
     const x = ks.map((k, i) => M[i][m] / M[i][i]); if (x.some(v => !(v >= 0))) continue;
     const w = new Array(K).fill(0); ks.forEach((k, i) => w[k] = x[i]);
-    let err = 0; for (let n = 0; n < N; n++) { let s = 0; for (let k = 0; k < K; k++) s += A[n][k] * w[k]; err += (s - 1) ** 2 }
+    let err = 0; for (let n = 0; n < NI; n++) { let s = 0; for (let k = 0; k < K; k++) s += A[n][k] * w[k]; err += (n < N ? s - 1 : s) ** 2 }
     if (!best || err < best.err) best = { w, err } }
   return { w: best.w, err: best.err / N, total: E.reduce((s, v) => s + v, 0) };
 }
@@ -251,7 +255,7 @@ function create(renderer, scene, S, R, o) {
   // cup and widening toward the work (its spread over the surface is drawn on the steel itself). A thin gas glows by how much of it you look through: brightest through its middle, fading to its rim (n.v). It's a
   // real shape in the scene, so the rod and the groove's walls hide what's behind them (that's what leaves the crescent you see past the rod).
   const NS = 32, NT = 10, bellPos = new Float32Array(NS * NT * 3), bellIdx = [];
-  for (let t = 0; t < NT - 1; t++) for (let k = 0; k < NS; k++) { const a = t * NS + k, b = t * NS + (k + 1) % NS, c = a + NS, d = b + NS; bellIdx.push(a, c, b, b, c, d) }
+  for (let t = 0; t < NT - 1; t++) for (let k = 0; k < NS; k++) { const a = t * NS + k, b = t * NS + (k + 1) % NS, c = a + NS, d = b + NS; bellIdx.push(a, b, c, b, d, c) }   // wound so its normals face out: the near wall is the one drawn
   const bellGeo = new THREE.BufferGeometry(); bellGeo.setIndex(bellIdx); bellGeo.setAttribute('position', new THREE.BufferAttribute(bellPos, 3));
   const bellU = { uL: { value: new THREE.Vector3() } };
   const bell = new THREE.Mesh(bellGeo, new THREE.ShaderMaterial({ uniforms: bellU, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, transparent: true, side: THREE.FrontSide,
@@ -384,7 +388,7 @@ function composer(renderer, scene, camera, w, h, o) {
     [3, 5, 7, 9, 11].forEach(kr => { const t = w / rx; s2 += (kr * t) ** 2; sig.push(Math.sqrt(s2 + t * t / 3)); rx = Math.round(rx / 2) });
     const f = glareFit(ppd, sig, ob, Math.hypot(w, h));
     bl.threshold = 0; bl.strength = 1; bl.compositeMaterial.uniforms.bloomFactors.value = f.w; if (hp.uniforms.uCap) hp.uniforms.uCap.value = 6e4;
-    C.glare = Object.assign({ sig, ppd, obs }, f); return C.glare };
+    C.glare = Object.assign({ sig, ppd, obs, fov }, f); return C.glare };
   const hp = bl.materialHighPassFilter; hp.uniforms.uCap = { value: o.cap }; hp.fragmentShader = hp.fragmentShader.replace('uniform float smoothWidth;', 'uniform float smoothWidth; uniform float uCap;')
     .replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = mix( outputColor, min(texel, vec4(uCap)), alpha );'); hp.needsUpdate = true;
   // the eye's meter (Shad's doc, M3: the eye adapts toward the bright arc): what reaches it, glare and all, averaged into a small float picture

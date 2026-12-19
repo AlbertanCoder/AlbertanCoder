@@ -58,6 +58,12 @@ const f = glareFit(h / 30, sig, eye, Math.hypot(w, h)), fw = f.w.reduce((s, x) =
 ok(Math.abs(fw - eFar) / eFar < .35, `glare: the fit carries ${(fw * 100).toFixed(1)}% against ${(eFar * 100).toFixed(1)}% past 0.33 degrees (the first level's width)`);
 const fc = glareFit(h / 30, sig, OBS.camera, Math.hypot(w, h)), fcw = fc.w.reduce((s, x) => s + x, 0);
 ok(fcw / fw > .05 && fcw / fw < .12, `glare: a clean camera lens scatters ${(fcw / fw).toFixed(2)} of the eye's`);
+// at a welder's true angles (the lab's 30 degree view from 28 mm is about 2.15 degrees from 40 cm) the fit keeps its light outside 0.1 degrees:
+// the five levels together add no more than the function's own share (it carries under a third), and next to nothing inside 0.1 degrees
+{ const sg = [6.11, 21.0, 59.9, 156.2, 385.4], ppd = 540 / 2.15, f = glareFit(ppd, sg, OBS.eye, Math.hypot(960, 540)), tot = f.w.reduce((a, b) => a + b, 0),
+    inner = f.w.reduce((a, w, k) => a + w * (1 - Math.exp(-((.1 * ppd) ** 2) / (2 * sg[k] * sg[k]))), 0);
+  let e12 = 0; for (let m = 0; m < 200; m++) { const th = .1 * Math.pow(2, (m + .5) / 200), dth = .1 * Math.pow(2, (m + .5) / 200) * Math.log(2) / 200; e12 += gsf(th, 30, .5) * 2 * Math.PI * th * dth * (Math.PI / 180) ** 2 }
+  ok(tot < .35 && inner < e12, `glare at the eye's angles: the levels carry ${(100 * tot).toFixed(1)}% in all, ${(100 * inner).toFixed(1)}% inside 0.1 degrees (under the ${(100 * e12).toFixed(1)}% the function itself puts from 0.1 to 0.2)`) }
 
 // adapt: tau .3 s, in log steps from shade 13's white to shade 9's
 { let lw = whiteFor(eye, La(13)); const want = whiteFor(eye, La(9)), dt = 1 / 60; let t = 0;
