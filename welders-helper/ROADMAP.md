@@ -6,7 +6,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 
 **Bookmark:** the exact chapter and step in progress is the BOOKMARK line at the very top of `RESUME_HERE.md`. After a crash or a reboot, start from it and check it against this whole roadmap.
 
-**At 19 Dec 2026, start of day:** Chapter 0, step 2 (the bottom of the pipe), partly done. Last game-code commit 06750e5.
+**At 18 Dec 2026, late night:** Chapter 0, step 2 (the bottom of the pipe). The kneeling view in the hood is parked at 6.5 after 4 tries (waiting on Shad); next is Griff's body from outside at the bottom. Last game-code commit c2f3396.
 
 **Done so far:**
 - The weld itself, in the browser:
@@ -20,8 +20,9 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 - The free web game (frozen) and the phone test page, both live on albertancoder.github.io/welders-helper/.
 - PLAN, this roadmap, the handoff prompt, the desktop pick-up shortcut, and the career plan with truck upgrades.
 - Chapter 0, step 1: straight rods.
+- The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 0, step 2: the bottom of the pipe (the kneeling view switching in partway through a rod).
+**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5, waiting on Shad); Griff's own kneeling body and the angle pad at 6 are next.
 
 **Missing, in order:**
 - Chapter 0, steps 3 to 7: voice calls, rod pail, crossing on the grinder side, floating arms while grinding, real slag buffing.

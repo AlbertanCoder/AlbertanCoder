@@ -6,6 +6,8 @@
 
 **Read `ROADMAP.md` next.** It is the whole story in chapters, from tonight's fixes to the Steam launch, with how every session works. This file says where the current chapter stopped. `PLAN.md` has the detail and all of Shad's answers.
 
+**New rules (Shad, 18 Dec, late night; in CLAUDE.md, HANDOFF_PROMPT.md rule 11 and ROADMAP rule 10):** every job is graded 0 to 10 by a fresh judge subagent that sees only the before and after picture (8 passes; under 8 keeps being worked on; park after 4 or 5 tries in "Waiting on Shad" below). Every heavy step (pictures, clips, checks) goes through the shared lock: `python -I C:/Users/SHADHUNTER/claude-heavy.py run --owner "Welder's Helper" --log RESUME_HERE.md --wait 8 -- <command>`. Dirt Yard uses the same lock all night, so exit 75 means it's their turn: do light work and retry. Pauses for heat are written at the end of this file.
+
 **How to work (Shad, 18 Dec night):**
 - Take a before picture, make the change, take the after picture from the same spot, and look at them side by side.
 - If the after is a clear improvement, treat it as fixed and keep going. Don't wait for his yes; he'll say later if it isn't really fixed.
@@ -25,6 +27,8 @@
 5. [ ] Go over the pipe on the grinder side: `switchFrame` in `play/weld.js` sets `G.gz=(sign of Griff's z)*SWZ` (near line 363); the grinder rack is at +1.08 along the pipe (`play/stand.js` `ZS`); the helper's crossing is `ZC=1.75` in `play/crewhand.js`.
 6. [ ] Floating arms while grinding: never fixed. Find it in pictures first (the helper's root grind and brushing in the welder role, `play/rootgrind.js`, `play/capjobs.js` `carry`).
 7. [ ] Buffing slag looks fake: the wire wheel (`play/rootgrind.js` brush mode, `play/capjobs.js`). Study real wire-wheel footage first.
+
+**Also done tonight (late):** the grading rule and the shared heat lock (8bd8260; Home Network 48881bc); the kneeling view eased in from 4 o'clock (22ef9dc, c2f3396, parked at 6.5); `tests/still.py` takes `--level`, `--pre` (e.g. `RUNROD.bot('quick')`, which makes a rod run from the top into the bottom) and `--when`.
 
 **Also done tonight:** controller support (`play/gamepad.js`, 5715bbd); this session's pictures on the before and after page (0290180); no key letters on the phone's angle pad, crew badge fits the phone title (0ce8343); career mode plan with truck upgrades and the pipeline welder's life, and how trucks get built (ec7621b, PLAN "Later phase A").
 
