@@ -6,7 +6,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 
 **Bookmark:** the exact chapter and step in progress is the BOOKMARK line at the very top of `RESUME_HERE.md`. After a crash or a reboot, start from it and check it against this whole roadmap.
 
-**At 19 Dec 2026, early morning:** Chapter 0. Step 2's two bottom jobs are parked at 6.5 after 4 tries (waiting on Shad): the kneeling view in the hood, and Griff's body ducked under the pipe (off by default, `?duck=1`). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done, each judged 8. Step 6 (floating arms while grinding) done: your own grinding, the crew hand setting the grinder down, and your own brushing, each judged 8. Step 7 (the wire wheel on slag) parked at 7.5 after 5 tries, kept in the game. Next: the chapter's checks and wrap-up.
+**At 19 Dec 2026, early morning:** Chapter 0 DONE. Steps 1, 3, 4, 5 and 6 judged 8; step 2's two bottom jobs (the kneeling view, Griff's ducked body) parked at 6.5 and step 7 (the wire wheel on slag) parked at 7.5, waiting on Shad. Chapter checks: check_ownrods, check_controls, check_voice and check_version7 pass; check_runrod only the old Journeyman wander repair; check_pose and check_feel fail at the bottom of the pipe (Griff's hand off the stinger, and the rod tip off your thumb, both from the step 2 bottom work as far as the runs show). Next: Chapter 1, starting with check_feel.
 
 **Done so far:**
 - The weld itself, in the browser:
@@ -19,14 +19,13 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
   - the new screen look (B, on the gear), controller support, words that match mouse or thumb.
 - The free web game (frozen) and the phone test page, both live on albertancoder.github.io/welders-helper/.
 - PLAN, this roadmap, the handoff prompt, the desktop pick-up shortcut, and the career plan with truck upgrades.
-- Chapter 0, step 1: straight rods.
+- Chapter 0 (19 Dec): straight rods; spoken heat calls; the rod pail; crossing on the grinder side; hands on the grinder (all judged 8). Parked: the kneeling view and Griff's ducked body at the bottom (6.5), the wire wheel on slag (7.5).
 - The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 0, step 2: the bottom of the pipe. The view eases to kneeling from 4 o'clock (parked at 6.5) and Griff's ducked body (parked at 6.5: the kneeling clip is bowed too far to look up from under the pipe; a new bottom pose belongs with Chapter 5). The angle pad at 6 checked and fine. Steps 3 (spoken heat calls), 4 (the rod pail) and 5 (crossing on the grinder side) done and judged 8; step 6 (floating arms while grinding) done and judged 8; step 7 (slag buffing) parked at 7.5, kept in the game. Now: the chapter's checks and wrap-up.
+**In progress:** Chapter 1: finish Stage 1, see it and control it. First, check_feel's bottom failures (the rod tip off your thumb where the kneeling view eases in), then Shad's four picks from the 7. Chapter 0 is done; its parked jobs are in `RESUME_HERE.md` under "Waiting on Shad".
 
 **Missing, in order:**
-- Chapter 0 wrap-up: the chapter's checks, the before and after page, the note for Shad to play it.
-- Chapters 1 to 12: the rest of the game itself.
+- Chapters 1 to 12: the rest of the game itself (Chapter 1 now).
 - Chapter 13: career mode.
 - Chapter 14: music and voices.
 - Chapter 15: graphics polish.
@@ -77,7 +76,7 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 
 ---
 
-## Chapter 0: tonight's playtest fixes (18 Dec, night): CURRENT
+## Chapter 0: tonight's playtest fixes (18 Dec, night): DONE 19 Dec (steps 2 and 7 parked, waiting on Shad)
 
 **Goal:** everything Shad hit on his 18 Dec night playtest is fixed and looks right in pictures.
 
@@ -113,7 +112,7 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 
 **Done when:** each of the seven has a before and after picture judged better, the checks pass (`tests/check_pose.py --photos` for the welder's body, `tests/check_ownrods.py` and `tests/check_controls.py` for the controls at the bottom, `tests/check_runrod.py`, a new check for the voice words, `tests/check_feel.py`), all committed with hashes in `RESUME_HERE.md`, and the pairs are on the before and after page. Then a short note for Shad to play it (`python -I tests/serve_phone.py` serves it to his PC and phone on home Wi-Fi).
 
-## Chapter 1: finish Stage 1, see it and control it
+## Chapter 1: finish Stage 1, see it and control it: CURRENT
 
 **Goal:** the controls are easy on phone and PC, and Stage 1 reaches Shad's 8 (he rated it 7 on 18 Dec).
 
