@@ -22,7 +22,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 - Chapter 0 (19 Dec): straight rods; spoken heat calls; the rod pail; crossing on the grinder side; hands on the grinder (all judged 8). Parked: the kneeling view and Griff's ducked body at the bottom (6.5), the wire wheel on slag (7.5).
 - The grading rule (a judge that sees only the before and after; 8 passes; park after 4 or 5 tries) and the shared heat and memory lock with Dirt Yard and Home Network Security (`%USERPROFILE%\claude-heavy.py`), 18 Dec night.
 
-**In progress:** Chapter 1. Shad's order (19 Dec, on a call): 1) the bottom of the pipe ("gets super weird looking ... you can't really weld it properly because it's so hard to see"), with the rod's angle right all the way round; 2) calling your amps out loud ("does not work. Whatsoever"; in real life you tell your helper up or down on your heat) on iPhone, Android and PC; 3) the slag while it burns and when you chip it ("doesn't look that real"). Then his four picks from the 7 (the crowded phone screen, the loud green fan, fiddly strikes and rod changes, leaning on a phone). Plan: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
+**In progress:** Chapter 1. Shad's order (19 Dec, on a call): 1) the bottom of the pipe ("gets super weird looking ... you can't really weld it properly because it's so hard to see"), with the rod's angle right all the way round; 2) calling your amps out loud ("does not work. Whatsoever"; in real life you tell your helper up or down on your heat) on iPhone, Android and PC; 3) a real arc and molten puddle on all four passes (Shad, 19 Dec; the job below); 4) the slag while it burns and when you chip it ("doesn't look that real"), built on the new puddle. Then his four picks from the 7 (the crowded phone screen, the loud green fan, fiddly strikes and rod changes, leaning on a phone). Plan: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
 
 **Missing, in order:**
 - Chapters 1 to 12: the rest of the game itself (Chapter 1 now).
@@ -119,6 +119,16 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 **Work:**
 - His four picks from the 7: the phone screen is crowded at the bottom while welding; the green fan is too loud; striking and the rod change feel fiddly; there's no way to lean in on a phone.
 - PLAN Part C: steering the rod by tilting the phone (`play/rodtilt.js`), the one permission card for mic and tilt, settings for both, fallbacks. Tilt waits on Shad's result from the phone test page (albertancoder.github.io/welders-helper/phonetest/). If it hasn't come, skip tilt, do the rest, and remind him once.
+
+**Job 3: a real welding arc and molten puddle, root, hot pass, fill and cap (Shad, 19 Dec).** Placed after voice and before the slag: slag floats on the puddle and freezes behind it, so slag built on today's puddle would be thrown away. It pulls Chapter 2's live puddle and Chapter 3's look forward for all four passes; those chapters keep only what's left (defects from their causes, the sound).
+- What's wrong now: the puddle looks like a copy-pasted picture that just follows the rod.
+- What it must do: melt and wet the metal round it; lag and bend behind the rod as it moves, like a flame on a moving stick; flow on its own; freeze behind into the bead. Also the smoke, fire and glow; how fast the rod burns off and how its tip looks; the arc's light; droplets and spatter.
+- How:
+  - Study real arc footage frame by frame (through the lens, every pass, every position) and the physics, chemistry and mechanics: heat flow, surface tension, gravity by position, arc force, slag. Write it up in `research/`.
+  - Build a small sandbox first, a page of its own with just a plate or pipe, the rod and the puddle, and tune it against the footage.
+  - Rebuild the arc and puddle engine if needed (`play/puddle.js`, feeding `hood.js` and `runrod.js`; keep the names other files read).
+- Levels: apprentice can be easier and quicker; journeyman is the real deal.
+- Grading as always: before, after and real footage side by side, judged strictly; 8 passes; park after 4 tries under 8, flag it and send it to Shad.
 
 **Done when:** before and after pictures of each, the checks pass (`check_controls`, `check_feel`, `check_ownrods`, `check_gamepad`, `check_version7`), committed, and Shad's next playtest rates Stage 1 8 or more (don't wait for it to start Chapter 2).
 
