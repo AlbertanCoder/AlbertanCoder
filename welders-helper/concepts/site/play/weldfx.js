@@ -48,7 +48,7 @@ function create(renderer, scene, S, R, o) {
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); geo.setAttribute('aM', new THREE.BufferAttribute(aM, 1));
   const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGain: { value: o.gain }, uIR: { value: new THREE.Vector3().fromArray(o.ir) },
-    uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 } };
+    uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 } };
   // the arc's light at a point. The column from the tip (uArcA) to where it roots (uArcB) glows evenly; it's lit from sixteen points along and across
   // it, each a small sphere of radiance uArcL (together the area of one of radius uArcR): irradiance L pi r^2 / d^2, the mirror image widened by its size
   // (Karis). The rod and its coating's cup (a cylinder from uRodA, its rim, up along uRodD, radius uRodR) block what's behind them: the part of
@@ -97,16 +97,22 @@ function create(renderer, scene, S, R, o) {
       attribute float aT; attribute float aL; attribute float aM; varying float vT; varying float vL; varying float vM; varying vec3 vP; varying vec3 vN;
       void main() { vT = aT; vL = aL; vM = aM; vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: glsl.planck + arcLight + `
-      uniform float uGain; uniform float uDbg; uniform vec3 uArc; varying float vT; varying float vL; varying float vM; varying vec3 vP; varying vec3 vN;
+      uniform float uGain; uniform float uDbg; uniform vec3 uArc; uniform float uArcS; varying float vT; varying float vL; varying float vM; varying vec3 vP; varying vec3 vN;
       void main() {
         vec3 n = normalize(vN); float liq = clamp(vL, 0., 1.);
-        // its own glow: liquid steel's emissivity about 0.35, oxidised solid about 0.8
-        vec3 col = uDbg > 3.5 || uDbg < 2.5 ? mix(.8, .35, liq) * planck(vT) * uGain : vec3(0.);
+        // its own glow: liquid steel's emissivity about 0.35, oxidised solid about 0.8; the oxide film thins over about 150 K up to the melt,
+        // so the change is gradual rather than a ring at the pool's edge
+        float em = mix(.8, .35, smoothstep(-1.2, 1., vL));
+        vec3 col = uDbg > 3.5 || uDbg < 2.5 ? em * planck(vT) * uGain : vec3(0.);
         // lit by the arc: the bevel is machined and lightly oxidised (albedo .1, rough), once hot it's darker oxide. The liquid is a mirror (Fresnel .35, a
         // little rough from its ripples, and its thin slag film scatters a little): so the groove's walls go white round the arc while the pool
         // in the middle shows its own glow, as on real footage
         float alb = mix(mix(.1, .06, vM), .03, liq), rough = mix(mix(.7, .75, vM), .12, liq), F0 = mix(mix(.08, .06, vM), .35, liq);
         if (uDbg < 3.5) col += arcLit(vP, n, alb, rough, F0);
+        // the arc's plasma where it meets the work spreads over the surface as a thin glowing layer (about a quarter of the column's radiance),
+        // falling off like its luminous core (Gaussian, 0.8 of the heat's sigma uArcS): white just past the rod's edge, so the rod hides its
+        // middle and leaves a crescent round its end (stated)
+        { vec3 dr = vP - uArcB; float sg = .8 * uArcS, q2 = dot(dr, dr) / (2. * sg * sg); if (uArcS > 0. && uDbg < 3.5) col += .25 * uArcL * exp(-q2); }
         if (uDbg > .5 && uDbg < 2.5) { vec3 l = mix(uArcA, uArcB, .5) - vP; float d = length(l); col = uDbg < 1.5 ? n * .5 + .5 : vec3(max(dot(n, l / d), 0.), d / 20., 0.); }   // checks: 1 normals, 2 light angle and distance, 3 the arc's light only, 4 the metal's own glow only
         gl_FragColor = vec4(col, 1.);
       }` });
@@ -119,8 +125,8 @@ function create(renderer, scene, S, R, o) {
     fragmentShader: glsl.planck + `uniform float uGain; uniform float uT; varying vec3 vN; varying vec3 vV; void main(){ float m = .35 + .4 * pow(1. - abs(dot(normalize(vN), normalize(vV))), 2.); gl_FragColor = vec4(m * planck(uT) * uGain, 1.); }` });
   const cupMat = glowMat(1800), cup = new THREE.Mesh(new THREE.RingGeometry(.55, 1, 24), cupMat); scene.add(cup);
   const dropMat = glowMat(o.dropT || 2500), drop = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), dropMat); scene.add(drop);
-  // ---- the arc: its plasma as a glowing bell round the line from the tip to where it roots: as narrow as the rod's core up in the coating's cup,
-  // flaring where its jet hits the pool and spreads along it, out to about 2.5 sigma of its heat on the steel (stated). A thin gas glows by how much of it you look through: brightest through its middle, fading to its rim (n.v). It's a
+  // ---- the arc: its plasma column as a glowing bell round the line from the tip to where it roots, as narrow as the rod's core up in the coating's
+  // cup and widening toward the work (its spread over the surface is drawn on the steel itself). A thin gas glows by how much of it you look through: brightest through its middle, fading to its rim (n.v). It's a
   // real shape in the scene, so the rod and the groove's walls hide what's behind them (that's what leaves the crescent you see past the rod).
   const NS = 32, NT = 10, bellPos = new Float32Array(NS * NT * 3), bellIdx = [];
   for (let t = 0; t < NT - 1; t++) for (let k = 0; k < NS; k++) { const a = t * NS + k, b = t * NS + (k + 1) % NS, c = a + NS, d = b + NS; bellIdx.push(a, c, b, b, c, d) }
@@ -159,40 +165,59 @@ function create(renderer, scene, S, R, o) {
     if (on) {
       const r = W3(R.root[0], R.root[1], R.root[2]), P = R.V * R.I, k = Math.sqrt(P / 2250);       // brighter with more power (stated)
       const sig = .161 * Math.pow(R.La * 1e-3, .976) * 1e3 + .223 * Math.pow(R.I, .395);           // the arc's width on the steel (the engine's, S12)
-      U.uArc.value.copy(tw).lerp(r, .55); U.uArcA.value.copy(tw); U.uArcB.value.copy(r);
+      U.uArc.value.copy(tw).lerp(r, .55); U.uArcA.value.copy(tw); U.uArcB.value.copy(r); U.uArcS.value = sig;
       // the fume's fill: the arc's light output (radiance times its glowing area, pi r^2 each way) times the share the fume scatters back, o.fume
       U.uFill.value.copy(r).add(new THREE.Vector3(0, 6, 0)); { const sc = o.fume * 4 * Math.PI * U.uArcR.value * U.uArcR.value * Math.PI / (4 * Math.PI * 100); U.uFillE.value.set(Larc[0] * k * sc * 4, Larc[1] * k * sc * 4, Larc[2] * k * sc * 4) } U.uArcL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
       U.uArcR.value = .6 * Math.sqrt(R.I / 90);      // the light comes from the arc's bright core, about 1.2 mm across at 90 A (stated)
       // the bell, round the axis from the tip to the root
       const ax = r.clone().sub(tw), Lb = Math.max(ax.length(), .3); ax.normalize();
       const e1 = new THREE.Vector3(1, 0, 0).cross(ax); if (e1.lengthSq() < 1e-6) e1.set(0, 1, 0).cross(ax); e1.normalize(); const e2 = ax.clone().cross(e1);
-      for (let t = 0; t < NT; t++) { const f = t / (NT - 1), rr = R.spec.d / 2 + (2.5 * sig - R.spec.d / 2) * Math.pow(f, 2.5);
+      for (let t = 0; t < NT; t++) { const f = t / (NT - 1), rr = R.spec.d / 2 + (1.2 * sig - R.spec.d / 2) * Math.pow(f, 1.5);
         for (let kk = 0; kk < NS; kk++) { const ph = kk / NS * 2 * Math.PI, q = (t * NS + kk) * 3, cx = Math.cos(ph) * rr, cy = Math.sin(ph) * rr;
           bellPos[q] = tw.x + ax.x * f * Lb + e1.x * cx + e2.x * cy; bellPos[q + 1] = tw.y + ax.y * f * Lb + e1.y * cx + e2.y * cy; bellPos[q + 2] = tw.z + ax.z * f * Lb + e1.z * cx + e2.z * cy } }
       bellGeo.attributes.position.needsUpdate = true; bellGeo.computeVertexNormals(); bell.visible = true; bellU.uL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
-    } else { bell.visible = false; U.uArcL.value.set(0, 0, 0); U.uFillE.value.set(0, 0, 0) }
+    } else { bell.visible = false; U.uArcL.value.set(0, 0, 0); U.uFillE.value.set(0, 0, 0); U.uArcS.value = 0 }
   };
   return fx;
 }
 // the final pass: exposure, the sensor's toe (its faintest light fades smoothly to black), a film curve (ACES), sRGB, and the black level
 // (compressed video sits a little above black)
-const FinalShader = { uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uLift: { value: .055 }, uBlack: { value: .01 } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uExp; uniform float uLift; uniform float uBlack; varying vec2 vUv;
+const FinalShader = { uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uLift: { value: .055 }, uBlack: { value: .01 }, uPx: { value: new THREE.Vector2() }, uSoft: { value: 1.5 }, uGrain: { value: .025 }, uSeed: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uExp; uniform float uLift; uniform float uBlack; uniform vec2 uPx; uniform float uSoft; uniform float uGrain; uniform float uSeed; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
     vec3 aces(vec3 x){ x *= .6; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
-    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb * uExp; c = c * c / (c + uBlack); c = aces(c); c = pow(c, vec3(1./2.2)); gl_FragColor = vec4(uLift + (1. - uLift) * c, 1.); }` };
+    void main(){
+      // the lens's softness at this range: a small Gaussian (uSoft pixels)
+      vec3 c = vec3(0.); float ws = 0.;
+      for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 o = vec2(float(i), float(j)); float w = exp(-dot(o, o) / 2.); c += texture2D(tDiffuse, vUv + o * uPx * uSoft * .5).rgb * w; ws += w; }
+      c = c / ws * uExp; c = c * c / (c + uBlack); c = aces(c); c = pow(c, vec3(1./2.2)); c += (hash(vUv * 977.) - .5) * uGrain; gl_FragColor = vec4(uLift + (1. - uLift) * c, 1.); }   // and the sensor's grain` };
 // a composer: the scene in HDR, the lens's glare (bloom), then the film curve
 function composer(renderer, scene, camera, w, h, o) {
-  o = Object.assign({ bloom: .35, radius: .4, threshold: 1, exposure: 1, cap: 30 }, o || {});
+  o = Object.assign({ bloom: .04, radius: .4, threshold: 1, exposure: 1, cap: 200, soft: 1.5, grain: .025 }, o || {});
   const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }), C = new THREE.EffectComposer(renderer, rt);
   C.addPass(new THREE.RenderPass(scene, camera)); const bl = new THREE.UnrealBloomPass(new THREE.Vector2(w, h), o.bloom, o.radius, o.threshold); C.addPass(bl);
-  // the glare takes the bright parts, capped at o.cap (30 times white): past that its faint outer levels show their edges
+  // the glare takes the bright parts at their real brightness (capped at o.cap, 200 times white); o.bloom is the share a lens scatters: past that its faint outer levels show their edges
   // the add-on cuts each blur's Gaussian off at one sigma, which leaves hard square edges round a very bright source: carry each to four sigmas
+  // its buffers are 8-bit: that clips the arc to plain white before it glares (so it glares no more than a white wall would) and cuts faint
+  // glare into 1/255 steps that show as rings. Floating point keeps the arc's real brightness and a smooth falloff
+  [bl.renderTargetBright, ...bl.renderTargetsHorizontal, ...bl.renderTargetsVertical].forEach(rt => { rt.texture.type = THREE.HalfFloatType });
   bl.separableBlurMaterials.forEach(m => { m.defines.KERNEL_RADIUS = 4 * m.defines.SIGMA; m.needsUpdate = true });
-  // the coarsest level (1/32 of the screen) stretched back up leaves straight-edged gradients round a bright source: leave it out
-  bl.radius = 0; bl.compositeMaterial.uniforms.bloomFactors.value = [1, .8, .6, .3, 0];
+  // the levels are stretched back up with straight-line (bilinear) blending, which leaves straight-edged steps round a bright source: blend
+  // them with a cubic B-spline instead (four taps each), so the glare falls off smoothly at every level
+  { const cm = bl.compositeMaterial; cm.uniforms.uRes = { value: new THREE.Vector2(w, h) };
+    cm.fragmentShader = cm.fragmentShader.replace('uniform float bloomStrength;', `uniform float bloomStrength; uniform vec2 uRes;
+      vec4 bsp(sampler2D t, vec2 uv, vec2 sz) {
+        vec2 x = uv * sz - .5, i = floor(x), f = x - i, f2 = f * f, f3 = f2 * f;
+        vec2 w0 = (1. - f) * (1. - f) * (1. - f) / 6., w1 = (4. - 6. * f2 + 3. * f3) / 6., w2 = (1. + 3. * f + 3. * f2 - 3. * f3) / 6., w3 = f3 / 6.;
+        vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 1. + w1 / g0 + .5) / sz, h1 = (i + 1. + w3 / g1 + .5) / sz;
+        return g0.y * (g0.x * texture2D(t, h0) + g1.x * texture2D(t, vec2(h1.x, h0.y))) + g1.y * (g0.x * texture2D(t, vec2(h0.x, h1.y)) + g1.x * texture2D(t, h1));
+      }`);
+    for (let k = 1; k <= 5; k++) cm.fragmentShader = cm.fragmentShader.replace('texture2D(blurTexture' + k + ', vUv)', 'bsp(blurTexture' + k + ', vUv, floor(uRes / ' + Math.pow(2, k).toFixed(1) + ' + .5))');
+    cm.needsUpdate = true; }
+  bl.radius = 0; bl.compositeMaterial.uniforms.bloomFactors.value = [1, .8, .6, .4, .2];
   const hp = bl.materialHighPassFilter; hp.uniforms.uCap = { value: o.cap }; hp.fragmentShader = hp.fragmentShader.replace('uniform float smoothWidth;', 'uniform float smoothWidth; uniform float uCap;')
     .replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = mix( outputColor, min(texel, vec4(uCap)), alpha );'); hp.needsUpdate = true;
-  const fin = new THREE.ShaderPass(FinalShader); fin.uniforms.uExp.value = o.exposure; C.addPass(fin); C.bloom = bl; C.fin = fin; return C;
+  const fin = new THREE.ShaderPass(FinalShader); fin.uniforms.uExp.value = o.exposure; fin.uniforms.uPx.value.set(1 / w, 1 / h); fin.uniforms.uSoft.value = o.soft; fin.uniforms.uGrain.value = o.grain; C.addPass(fin); C.bloom = bl; C.fin = fin; return C;
 }
 window.WELDFX = { create, composer };
 })();
