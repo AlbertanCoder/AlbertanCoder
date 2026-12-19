@@ -694,9 +694,10 @@ function create(o) {
 // bridging (a short circuit: the crackle), by the coating's gas bursting them (explosive transfer, cellulosic rods), or by falling when big enough
 // (force balance: surface tension against gravity, the arc's pinch and the gas jet). Jam the tip in and hold it there and it sticks.
 // Numbers and sources: research/weld_physics.md. Stated models (not from a source) are marked "stated".
+// (Ve, the tip's heating per amp, fitted to ESAB's burn-off for each size: the 5/32's to its 4.0 mm figures at 140 and 170 A, M4 of Shad's twin)
 const RODS = {
   '6010-1/8':  { name: 'E6010 1/8 in', d: 3.2, D: 4.5, len: 355, grip: 25, coatG: .0115, Ve: 5.3, Vc: 19, Ea: 3.5, ocv: 70, gas: .30, slag: .45, burst: 160, cup: 1.2, h2: .4 },
-  '6010-5/32': { name: 'E6010 5/32 in', d: 4.0, D: 5.6, len: 350, grip: 25, coatG: .0172, Ve: 5.3, Vc: 19, Ea: 3.2, ocv: 70, gas: .30, slag: .45, burst: 120, cup: 1.4, h2: .4 },
+  '6010-5/32': { name: 'E6010 5/32 in', d: 4.0, D: 5.6, len: 350, grip: 25, coatG: .0172, Ve: 6.1, Vc: 19, Ea: 3.2, ocv: 70, gas: .30, slag: .45, burst: 120, cup: 1.4, h2: .4 },
   '7018-1/8':  { name: 'E7018 1/8 in', d: 3.2, D: 5.3, len: 355, grip: 25, coatG: .0230, Ve: 6.3, Vc: 22, Ea: 2.6, ocv: 70, gas: .06, slag: .65, burst: 8, cup: .8, h2: .02 },
 };
 // low-carbon steel's electrical resistivity against temperature (ohm m): standard tables

@@ -92,11 +92,14 @@ function runRod(type, amps, La, v, secs, o) {
 }
 if (run('rod')) {
   // burn-off against the makers' deposition figures (ESAB, research/weld_physics.md): consumed = deposit / efficiency, per mm of rod
-  for (const [type, amps, want] of [['6010-1/8', 100, 4.4], ['6010-1/8', 130, 5.5], ['7018-1/8', 120, 5.4]]) {
+  for (const [type, amps, want, eff] of [['6010-1/8', 100, 4.4, .763], ['6010-1/8', 130, 5.5, .688], ['6010-5/32', 140, 4.23, .736], ['6010-5/32', 170, 4.86, .641], ['7018-1/8', 120, 5.4, .716]]) {
     const r = runRod(type, amps, type[0] === '6' ? 3 : 1.6, 4, 400); const err = Math.abs(r.mmps - want) / want;
     ok(err < .15, `rod burn-off: ${type} at ${amps} A burns ${r.mmps.toFixed(2)} mm of rod a second (from ESAB's figures ${want}), a whole rod in ${r.R.arcOn.toFixed(0)} s; the rod ends at ${(r.R.Trod - 273).toFixed(0)} C`);
     const mass = Math.abs(r.R.melted - r.R.deposited - r.R.spatM - r.R.dropV * 7.8e-6) / r.R.melted;
-    ok(mass < 1e-9 && r.R.spatM / r.R.melted > .04 && r.R.spatM / r.R.melted < .2, `rod mass: melted = landed + spatter + the drop on the tip (off by ${mass.toExponential(1)}); spatter ${(100 * r.R.spatM / r.R.melted).toFixed(1)}% (a stick rod's about 11%)`);
+    // ESAB's efficiency is the deposit over the whole rod burned, coating and all; over the core alone it's eff / (1 - the coating's share), and
+    // the rest of the core is lost (spatter and fume): about 10% at 100 A on a 1/8 rod, 25% at 170 A on a 5/32
+    const sp = r.R.spatM / r.R.melted, coatF = r.R.spec.coatG / (r.R.spec.coatG + Math.PI * (r.R.spec.d / 2) ** 2 * 7.85e-3), loss = 1 - eff / (1 - coatF);
+    ok(mass < 1e-9 && Math.abs(sp - loss) < .07, `rod mass: melted = landed + spatter + the drop on the tip (off by ${mass.toExponential(1)}); spatter ${(100 * sp).toFixed(1)}% (ESAB's figures lose ${(100 * loss).toFixed(1)}% of the core)`);
     if (type === '6010-1/8' && amps === 100) ok(r.V > 28 && r.V < 32, `rod volts: 6010 at a 3 mm arc runs ${r.V.toFixed(1)} V (working volts 28 to 32)`);
     if (type === '7018-1/8') ok(r.V > 25 && r.V < 28, `rod volts: 7018 at a 1.6 mm arc runs ${r.V.toFixed(1)} V (working volts 25 to 28)`);
   }
@@ -123,6 +126,10 @@ if (run('rod')) {
     return { stuck, relit } };
   const p0 = push(0, .5), p1 = push(1, .5), q0 = push(0, 1), q1 = push(1, 1);
   ok(p0.stuck > 0 && q0.stuck > 0 && p1.stuck < 0 && p1.relit > 0 && q1.stuck < 0 && q1.relit > 0, `M1 dig: pushed 0.5 or 1 mm into the work and held, it sticks in ${p0.stuck.toFixed(2)} s with no dig; with full dig it burns free and relights in ${p1.relit.toFixed(2)} and ${q1.relit.toFixed(2)} s`);
+  // M4 of Shad's twin: a 5/32 rod at 130 A (Lincoln: about a rod a minute on a root; ESAB's measured 4.0 mm figures give about 70 s at 140 A), and
+  // the drops leaving at tens to a hundred-plus a second (the doc: 30 to 150), counting bursts, falls and shorts
+  { const r = runRod('6010-5/32', 130, t => Math.min(4, 1 + 10 * t), 4, 400), ev = (r.R.bursts + r.R.falls + r.R.shorts) / r.R.arcOn, r8 = runRod('6010-1/8', 90, 3, 4, 20), ev8 = (r8.R.bursts + r8.R.falls + r8.R.shorts) / r8.R.arcOn;
+    ok(r.R.arcOn > 55 && r.R.arcOn < 85 && ev > 30 && ev < 150 && ev8 > 30 && ev8 < 150, `M4 rod life: a 5/32 rod at 130 A burns to its stub in ${r.R.arcOn.toFixed(0)} s (Lincoln: about a minute; ESAB's figures about 75); drops leave ${ev.toFixed(0)} a second (1/8 at 90 A: ${ev8.toFixed(0)}; the doc: 30 to 150)`) }
   { let n = 0, sw = 0; const R = tight.R; for (let k = 1; k < R.pw.length; k++) { sw += Math.abs(R.pw[k] - R.pw[k - 1]) } n = R.pw.length;
     ok(n >= 30 && R.subH > 0 && R.subH <= 1e-3, `M1 power: the arc's power logged ${n} times a step (${(1 / R.subH).toFixed(0)} a second) for the sound`) }
 }
