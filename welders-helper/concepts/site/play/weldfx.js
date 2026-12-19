@@ -62,8 +62,10 @@ const SPEC = (() => {
 //  The eye adapts only partly in this range: its cones follow Weber's law (the white in proportion to what it watches) only above about 80 cd/m2,
 //  and less and less below (Ferwerda et al. 1996, the cones' threshold against adapting luminance, tvi). So for the eye the white is
 //  tvi(La) / tvi-per-white, the same as La / key in the Weber range: through shade 9 the puddle (about 70 cd/m2) sits near middle grey, through
-//  13 (about 1.3) at a sixth of that. Its floor Ld is the cones' threshold on a dark field, 10^-0.72 cd/m2 (the same model).
-const OBS = { camera: { L0: .5, Ld: .02, key: .18, scatter: .08, age: 30, pig: .5 }, eye: { tvi: true, L0: 0, Ld: .19, key: .18, scatter: 1, age: 30, pig: .5 } };
+//  13 (about 1.3) at a sixth of that. Its floor Ld is where the centre of the eye stops seeing detail and colour: the welder looks at the
+//  puddle with the fovea, which has cones only (no rods), and below about 1 cd/m2 they lose colour and detail (Shad's plan doc, 1.6; the
+//  CIE's mesopic range runs from 5 down to 0.005 cd/m2). So through shade 12 the puddle's edge goes, through 13 all but its core.
+const OBS = { camera: { L0: .5, Ld: .02, key: .18, scatter: .08, age: 30, pig: .5 }, eye: { tvi: true, L0: 0, Ld: 1, key: .18, scatter: 1, age: 30, pig: .5 } };
 const tviCone = La => { const l = Math.log10(Math.max(La, 1e-9)); return Math.pow(10, l <= -2.6 ? -.72 : l >= 1.9 ? l - 1.255 : Math.pow(.249 * l + .65, 2.7) - .72) };
 // the white (cd/m2 through the lens shown as white) for an observer watching a puddle of La cd/m2
 const whiteFor = (ob, La) => ob.tvi ? tviCone(La) * Math.pow(10, 1.255) / ob.key : (La + ob.L0) / ob.key;

@@ -3,7 +3,8 @@
 // shade     each shade number darker passes 10^(3/7) = 2.68 times less light (ANSI Z87.1's formula), shade 10.33 = 0.01%
 // eye       the eye meters the puddle it watches and adapts only partly (Ferwerda's cone threshold curve): the puddle near middle grey at
 //           shade 9, mid-range at 10, about a sixth of shade 9's at 13; the arc clips to white at every shade
-// joint     the joint ahead, lit only by the arc (25 mm off, at a slant), shows at shade 9, fades at 11, is black at 13 (under the eye's floor)
+// joint     the joint ahead, lit only by the arc (25 mm off, at a slant): some of it at shade 9, faded at 11, black at 13 (under the eye's floor)
+// puddle    Shad's plan doc's table: the puddle's edge (1,780 K) seen through 11, going at 12; its core (2,500 K) still seen at 13
 // glare     the eye's glare function puts about a quarter of the light past 0.1 degrees (CIE 146:2002); the five-level fit carries the
 //           energy past 0.3 degrees; a clean camera lens scatters a tenth of that
 // adapt     the eye settles within about a second (95% of the way, in log)
@@ -37,9 +38,15 @@ ok([9, 10, 11, 12].every(S => v(S + 1) < v(S)), 'eye: every shade darker shows t
 const E = Larc * Math.PI * .6 * .6 / (25 * 25) * .5, Lj = .1 * E / Math.PI;
 const jv = S => Lj * SPEC.shadeT(S) / whiteFor(eye, La(S)), fl = S => eye.Ld / whiteFor(eye, La(S));
 for (const S of [9, 11, 13]) console.log(`      shade ${S}: the joint ahead ${(Lj * SPEC.shadeT(S)).toFixed(3)} cd/m2, shows at ${jv(S).toExponential(2)} against the floor ${fl(S).toExponential(2)}`);
-ok(jv(9) > 2 * fl(9), 'joint: seen at shade 9 (over twice the floor)');
-ok(jv(11) < 2 * fl(11) && jv(11) > .3 * fl(11), 'joint: fading at shade 11 (near the floor)');
+ok(jv(9) > fl(9), 'joint: some of it seen at shade 9 (over the floor)');
+ok(jv(11) < .5 * fl(11), 'joint: faded at shade 11 (under half the floor)');
 ok(jv(13) < .25 * fl(13), 'joint: black at shade 13 (under a quarter of the floor)');
+
+// puddle: edge and core, emissivity .35 as in the doc
+{ const Le = .35 * Y(SPEC.glow(1780)), Lc = .35 * Y(SPEC.glow(2500)), sv = (L, S) => L * SPEC.shadeT(S) / whiteFor(eye, La(S)) / fl(S);
+  for (const S of [9, 10, 11, 12, 13]) console.log(`      shade ${S}: puddle edge ${(Le * SPEC.shadeT(S)).toFixed(2)} cd/m2 (${sv(Le, S).toFixed(1)} times the floor), core ${(Lc * SPEC.shadeT(S)).toFixed(1)} (${sv(Lc, S).toFixed(0)} times)`);
+  ok(sv(Le, 11) > 1 && sv(Le, 12) < 1.2, 'puddle: its edge seen through shade 11, going at 12');
+  ok(sv(Lc, 13) > 3, 'puddle: its core still seen at shade 13') }
 
 // glare: the energy in the CIE function from 0.1 to 100 degrees, and the fit at 960 x 540, 30 degrees high
 const ring = (ob, a, b) => { let e = 0; const N = 4000; for (let k = 0; k < N; k++) { const th = a * Math.pow(b / a, (k + .5) / N), dth = th * Math.log(b / a) / N; e += ob.scatter * gsf(th, ob.age, ob.pig) * 2 * Math.PI * Math.sin(th * Math.PI / 180) * dth * Math.PI / 180 } return e };
