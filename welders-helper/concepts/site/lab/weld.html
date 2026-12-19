@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Weld lab</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block}#hud{position:fixed;left:8px;bottom:6px;color:#7d8794;font:12px monospace;white-space:pre}</style>
+</head><body>
+<!-- The welding engine's sandbox (ROADMAP Chapter 1 job 3, Stage C). Local only, never published. A welder's hand runs a pass in the engine
+     (play/weldphys.js) and it's drawn through the lens (play/weldfx.js). Settings in the address:
+       detail=low|medium|high  amps=90  v=2.5 (mm/s)  arc=1.6 (mm, the length the hand keeps)  secs=6 (run this long first)  play=1 (then keep going live)
+       rod=6010-1/8  g=0,0,-1 (gravity in the joint's frame; top of the pipe)  drag=15 (degrees)
+       cam: dist=35 (mm back along the rod)  up=6  side=4 (mm off the rod's line)  fov=30 (degrees, up and down)  exp=1 (exposure)
+       view=lens|side|cut (from beside the joint; from ahead, along it)   or el=50&az=0 (degrees above the steel, bearing round the arc)  roll=0 (the helmet's tilt, degrees)
+       light: gain=40000 (the camera's exposure, the one brightness scale)  tarc=6500 (arc K)  eps=0.02 (arc emissivity)  ir=0,0,0 (camera near-infrared)  bloom=.35 thr=1 rad=.4 (lens glare)
+     tests/lab_still.py takes pictures of it. -->
+<div id="hud"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/Pass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="../play/weldphys.js"></script>
+<script src="../play/weldfx.js"></script>
+<script>
+'use strict';
+const Q = new URLSearchParams(location.search), q = (k, d) => Q.has(k) ? Q.get(k) : d, n = (k, d) => +q(k, d);
+const cfg = { detail: q('detail', 'medium'), amps: n('amps', 90), v: n('v', 2.5), arc: n('arc', 1.6), secs: n('secs', 6), rod: q('rod', '6010-1/8'), g: q('g', '0,0,-1').split(',').map(Number), drag: n('drag', 15), seed: n('seed', 5) };
+const S = WELDPHYS.create({ detail: cfg.detail, joint: 'vee', T0: 293, gap: n('gap', 2.0), land: 1.6 });
+const R = WELDPHYS.rod(S, cfg.rod, { amps: cfg.amps, dig: .3 }, { seed: cfg.seed });
+const th = cfg.drag * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60;
+let y = 0, t = 0, tz = cfg.arc, pose = null;
+// the welder's hand: strikes on the bevel, then keeps the arc at its length by feel, travelling steadily
+function stepSim() {
+  y += cfg.v * dt; t += dt;
+  if (t >= .1) { if (R.state === 'arc') tz += .25 * (cfg.arc - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
+  const tip = t < .1 ? [1.2, y, 1.5] : [0, y, tz];
+  pose = { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: cfg.g };
+  R.step(dt, pose);
+}
+const t0 = performance.now(); while (t < cfg.secs) stepSim(); const simMs = performance.now() - t0;
+// the view
+const w = innerWidth, h = innerHeight, renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(w, h); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(n('fov', 30), w / h, 1, 2000);
+const FX = WELDFX.create(renderer, scene, S, R, { gain: n('gain', 40000), Tarc: n('tarc', 6500), epsArc: n('eps', .02), ir: q('ir', '0,0,0').split(',').map(Number), fume: n('fume', .05) });
+const C = WELDFX.composer(renderer, scene, cam, w, h, { exposure: n('exp', 1), bloom: n('bloom', .35), threshold: n('thr', 1), radius: n('rad', .4) });
+// a picture tool can change the view's settings without a new run: window.CAMQ = 'el=40&exp=.5' (address settings) over the page's own
+const Q2 = () => window.CAMQ ? new URLSearchParams(window.CAMQ) : null, n2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? +z.get(k) : n(k, dd) }, q2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? z.get(k) : q(k, dd) };
+function place() {
+  // behind the rod, back along it, a little above and to the side, looking at the arc
+  const tip = R.tip || [0, y, tz], W3 = FX.world, dw = new THREE.Vector3(d[0], d[2], -d[1]).normalize();
+  const tw = W3(tip[0], tip[1], tip[2]), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(dw, up).normalize();
+  cam.position.copy(tw).addScaledVector(dw, -n2('dist', 35)).addScaledVector(up, n2('up', 6)).addScaledVector(side, n2('side', 4));
+  const look = R.root ? W3(R.root[0], R.root[1], R.root[2]).lerp(tw, .4) : tw; cam.lookAt(look);
+  if (q2('el', '') !== '') {          // or by elevation above the steel and bearing round the arc (0 = from ahead, along the joint, the holder's side; 90 = from the right)
+    const el = n2('el', 50) * Math.PI / 180, az = n2('az', 0) * Math.PI / 180, D = n2('dist', 35);
+    cam.position.copy(tw).add(new THREE.Vector3(D * Math.cos(el) * Math.sin(az), D * Math.sin(el), -D * Math.cos(el) * Math.cos(az))); cam.lookAt(look) }
+  if (q2('view', 'lens') === 'side') { cam.position.copy(tw).add(new THREE.Vector3(n2('dist', 35), n2('up', 6), n2('side', 0))); cam.lookAt(tw) }   // from beside the joint, across it
+  if (q2('view', 'lens') === 'cut') { FX.mesh.material.side = THREE.DoubleSide; cam.position.copy(tw).add(new THREE.Vector3(0, n2('up', 2), -n2('dist', 35))); cam.lookAt(tw) }   // from ahead, along the joint
+  cam.rotateZ(n2('roll', 0) * Math.PI / 180);       // the helmet's tilt
+}
+function frame() {
+  C.fin.uniforms.uExp.value = n2('exp', 1); C.bloom.strength = n2('bloom', .35); FX.parts.U.uDbg.value = n2('dbg', 0); FX.setGain(n2('gain', 40000)); FX.setIR(q2('ir', '0,0,0').split(',').map(Number));
+  const showBell = n2('bell', 1) > 0;
+  FX.update(cam, pose); place(); FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false; C.render();
+  document.getElementById('hud').textContent = Q.has('hud') ? `${cfg.rod} ${cfg.amps} A  ${R.V.toFixed(1)} V  arc ${R.La.toFixed(1)} mm  ${R.state}  t ${t.toFixed(1)} s  rod ${R.L.toFixed(0)} mm  sim ${simMs.toFixed(0)} ms` : '';
+}
+frame(); window.LAB = { S, R, cfg, frame, stepSim, simMs, scene, cam, FX, C, renderer }; window.LAB_READY = 1;
+if (Q.has('play')) { const loop = () => { stepSim(); frame(); requestAnimationFrame(loop) }; requestAnimationFrame(loop) }
+</script></body></html>
