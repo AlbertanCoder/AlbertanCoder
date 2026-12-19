@@ -67,6 +67,12 @@ const KH = T => Math.pow(10, -1900 / T + 2.423), KN = T => 1e4 * Math.pow(10, -1
 // pBulk: the pressure a bubble needs to start in the pool away from a front (stated); pNuc: a bubble forms at the front past 1 atm plus a 0.05 mm bubble's surface tension, and only with the gas for at least that bubble; air0, airMm: air in the shield, 1% at a 3 mm arc,
 // doubling every 1 mm longer (stated); tStir: how long the pool stays stirred once the arc goes out (s, stated); rP: a growing bubble draws its gas from about this far (mm,
 // stated: scattered porosity sits a mm or more apart), so pores closer than that are one pore
+// slag (research/weld_physics.md, S21): rho its density (kg/m3; cellulosic unverified, about 3000 used); Tf: it freezes into the crust below
+// this (K; basic slag is fully molten at 1130-1230 C and rutile at 1240-1270, S21; cellulosic unverified, 1200 C used); vB: how fast the
+// arc's push and gas blow it out over the pool (mm/s at the arc's pressure width, falling off as a wall jet does, stated); kd: how much the
+// jet leans with the rod (times the rod's lean along the surface: a drag angle blows more slag back than forward, stated, set so a 15
+// degree drag at 12 o'clock keeps the pool's front and the spot under the arc clear and lays the slag on the bead behind)
+const SLAG = { rho: 3000, Tf: 1473, vB: 150, kd: 2 };
 const GAS = { fH: 1.9, fN: 2.4, trap: .01, km: 30, pBulk: 3, kA: 50, kS: .2, ksH: 1, ksN: .3, pNuc: 1.6, air0: .01, airMm: 1, tStir: .1, rP: 1 };
 function create(o) {
   o = Object.assign({ detail: 'medium', t: 6.35, behind: 25, ahead: 12, xf: 8, xmax: 40, T0: 293, joint: 'vee', bevel: 30, land: 1.6, gap: 2.0, losses: true }, o || {});
@@ -88,8 +94,10 @@ function create(o) {
   // Lg: the liquid volume each column's gas belongs to. Every move of liquid (takeTop, putTop, a drop landing) changes it with the gas, so
   // when the liquid there now differs from it, the difference melted or froze, whichever step did it
   const Lg = new Float64Array(NC);
-  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg];
-  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, pores: [], hRecord: new Map(), shield: null, dropGas: null,
+  // slag: sl on top of each column (mm3), sb buried in it (an inclusion while it stays there) at height sbz
+  const sl = new Float64Array(NC), sb = new Float64Array(NC), sbz = new Float64Array(NC);
+  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg, sl, sb, sbz];
+  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, Lg, sl, sb, sbz, inclusions: [], slagAcc: { made: 0, through: 0, out: 0, inclOut: 0 }, pores: [], hRecord: new Map(), shield: null, dropGas: null,
     gas: { inH: 0, inN: 0, outH: 0, outN: 0, poreN: 0, boilN: 0, frontN: 0, lastN: 0, dropN: 0, dripH: 0, dripN: 0, lostH: 0, lostN: 0, leftH: 0, leftN: 0 }, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
   // the joint's shape across, for a column at x: its slab
   S.shape = x => {
@@ -113,7 +121,8 @@ function create(o) {
     for (let c = 0; c < sh * nx; c++) S.outV += (zt[c] - zb[c]) * wx[c % nx] * dy;
     // the weld metal's hydrogen goes on the record by row (ppm); the gas leaving the window is counted out
     for (let j = 0; j < sh; j++) { let a = 0, v = 0; for (let i = 0; i < nx; i++) { const c = j * nx + i; a += sHa[c]; v += sV[c]; if (pG[c] > 0) S.pores.push(poreOf(c)); S.gas.leftH += aH[c] + sHa[c]; S.gas.leftN += aN[c] + sNa[c] }
-      if (v > 1e-9) S.hRecord.set(Math.round(S.yOfRow(j) / dy), a / v) }
+      if (v > 1e-9) S.hRecord.set(Math.round(S.yOfRow(j) / dy), a / v)
+      for (let i = 0; i < nx; i++) { const c = j * nx + i; S.slagAcc.out += sl[c]; if (sb[c] > 0) { S.inclusions.push({ x: xc[i], y: S.yOfRow(j), z: sbz[c], v: sb[c] }); S.slagAcc.inclOut += sb[c] } } }
     for (const a of GASA) { a.copyWithin(0, sh * nx); a.fill(0, (ny - sh) * nx) }
     const cs = sh * nx; zb.copyWithin(0, cs); zt.copyWithin(0, cs); base.copyWithin(0, cs); mlow.copyWithin(0, cs); uf.copyWithin(0, cs); vf.copyWithin(0, cs); e.copyWithin(0, cs * nz); T.copyWithin(0, cs * nz); Tmax.copyWithin(0, cs * nz);
     S.Y0 += sh * dy; for (let j = ny - sh; j < ny; j++) { S.initRow(j, S.farT(S.yOfRow(j))); for (let i = 0; i < nx; i++) S.inV += (zt[j * nx + i] - zb[j * nx + i]) * wx[i] * dy }
@@ -227,7 +236,7 @@ function create(o) {
       if (!list[q + 1]) continue;
       const c = list[q], Ar = wx[c % nx] * dy, dh = vol * list[q + 1] / ws / Ar, th0 = zt[c] - zb[c], th1 = th0 + dh, b = c * nz;
       if (th0 <= 1e-9) { zb[c] = 0; zt[c] = 0 }      // open gap or hole: fills from the inside surface up
-      Lg[c] += dh * Ar;
+      slagUnder(c); Lg[c] += dh * Ar;
       // new layer k spans [k, k+1] * th1/nz: what lies under th0 comes from the old layers, the rest is new metal
       for (let k = 0; k < nz; k++) { let a0 = k * th1 / nz, a1 = (k + 1) * th1 / nz, s = 0;
         if (th0 > 1e-9) for (let m = Math.floor(a0 / th0 * nz); m < nz && m * th0 / nz < a1; m++) { const o0 = Math.max(a0, m * th0 / nz), o1 = Math.min(a1, (m + 1) * th0 / nz); if (o1 > o0) s += e[b + m] * (o1 - o0) }
@@ -268,6 +277,49 @@ function create(o) {
     for (let k = nz - 1; k > 0; k--) if (T[b + k - 1] < Tmid) { const f = (T[b + k] - Tmid) / Math.max(1e-9, T[b + k] - T[b + k - 1]); return Math.min(th, (nz - 1 - k) * dz + dz / 2 + f * dz) }
     return th;
   }
+  // ---- slag. Liquid metal landing on a column whose slag has frozen (the steel under it below the slag's freezing point) runs over it
+  // and buries it: lighter or not, frozen slag can't float up. Molten slag rides up through the new liquid and stays on top.
+  function slagUnder(c) {
+    if (!(sl[c] > 0) || zt[c] - zb[c] <= 1e-9 || T[c * nz + nz - 1] >= SLAG.Tf) return;
+    sbz[c] = sb[c] > 0 ? (sbz[c] * sb[c] + zt[c] * sl[c]) / (sb[c] + sl[c]) : zt[c]; sb[c] += sl[c]; sl[c] = 0 }
+  // slag made by the burning coating (vol mm3), landing with the drops round (x, yp) over radius r: on the liquid there, else on whatever
+  // metal is there, else it falls through the open gap
+  S.addSlag = (x, yp, vol, r) => {
+    if (!(vol > 0)) return; S.slagAcc.made += vol;
+    const yl = yp - S.Y0, R = 2.5 * r, j0 = Math.max(0, Math.floor((yl - R) / dy)), j1 = Math.min(ny - 1, Math.floor((yl + R) / dy)), wl = [], wm = []; let sL = 0, sM = 0;
+    for (let j = j0; j <= j1; j++) { const yy = (j + .5) * dy - yl; for (let i = 0; i < nx; i++) { const xx = xc[i] - x; if (Math.abs(xx) > R + wx[i]) continue;
+      const c = j * nx + i, w = Math.exp(-(xx * xx + yy * yy) / (2 * r * r)) * wx[i] * dy; if (w < 1e-12 || zt[c] - zb[c] <= 1e-9) continue;
+      if (Lg[c] > 1e-9) { wl.push(c, w); sL += w } else { wm.push(c, w); sM += w } } }
+    const l = sL > 0 ? wl : wm, ws = sL > 0 ? sL : sM; if (!ws) { S.slagAcc.through += vol; return }
+    for (let q = 0; q < l.length; q += 2) sl[l[q]] += vol * l[q + 1] / ws };
+  // slag on the pool rides the liquid (its depth-averaged speed on each face), and the arc's jet blows it out over the pool; it moves
+  // only between columns that are both liquid, so it piles up at the pool's edges and stays on the bead as that freezes. Slag on a column
+  // with no metal left (the keyhole, a hole) falls through; buried slag the metal melts down to, or loses its cover over, floats back up.
+  const sfx = new Float64Array(NC), sfy = new Float64Array(NC);
+  // the arc's gas jet hits the pool and spreads over it as a wall jet (fastest at the arc's pressure width s, falling as s/r: blow is that
+  // speed per mm of offset), and leans with the rod: kd times the rod's lean along the surface, falling as s/r
+  const lean = (r2, A, k) => A.d ? SLAG.kd * SLAG.vB * A.d[k] * Math.min(1, A.s / Math.max(Math.sqrt(r2), 1e-9)) : 0;
+  const blow = (r2, sg) => { const r = Math.sqrt(r2) + 1e-9; return SLAG.vB * Math.min(r / sg, sg / r) / r };
+  S.slagStep = dt => {
+    let i0 = nx, i1 = -1, j0 = ny, j1 = -1;
+    for (let c = 0; c < NC; c++) {
+      if (zt[c] - zb[c] <= 1e-9) { if (sl[c] > 0 || sb[c] > 0) { S.slagAcc.through += sl[c] + sb[c]; sl[c] = 0; sb[c] = 0 } continue }
+      if (sb[c] > 0 && (zt[c] <= sbz[c] + 1e-6 || (Lg[c] > 1e-9 && zt[c] - Lg[c] / (wx[c % nx] * dy) <= sbz[c]))) { sl[c] += sb[c]; sb[c] = 0 }
+      if (Lg[c] > 1e-9) { const i = c % nx, j = (c / nx) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j } }
+    if (i1 < 0) return; i0 = Math.max(0, i0 - 1); i1 = Math.min(nx - 2, i1); j0 = Math.max(0, j0 - 1); j1 = Math.min(ny - 2, j1);
+    const A = S.arcP, liq = c => Lg[c] > 1e-9; let vmax = 0, hmin = dy; for (let i = i0; i <= i1; i++) hmin = Math.min(hmin, wx[i]);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i; sfx[c] = 0; sfy[c] = 0;
+      if (liq(c) && liq(c + 1)) { let u = uf[c]; if (A) { const xx = (xc[i] + xc[i + 1]) / 2 - A.x, yy = S.yOfRow(j) - A.y; u += xx * blow(xx * xx + yy * yy, A.s) + lean(xx * xx + yy * yy, A, 0) } sfx[c] = u }
+      if (liq(c) && liq(c + nx)) { let v = vf[c]; if (A) { const xx = xc[i] - A.x, yy = S.yOfRow(j) + dy / 2 - A.y; v += yy * blow(xx * xx + yy * yy, A.s) + lean(xx * xx + yy * yy, A, 1) } sfy[c] = v }
+      vmax = Math.max(vmax, Math.abs(sfx[c]), Math.abs(sfy[c])) }
+    const n = Math.min(60, Math.max(1, Math.ceil(vmax * dt / (.5 * hmin)))), h = dt / n;
+    for (let s2 = 0; s2 < n; s2++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i;
+      if (sfx[c]) { const up = sfx[c] > 0 ? c : c + 1, dn = up === c ? c + 1 : c, q = Math.min(.5 * sl[up], Math.abs(sfx[c]) * h * sl[up] / wx[up % nx]); sl[up] -= q; sl[dn] += q }
+      if (sfy[c]) { const up = sfy[c] > 0 ? c : c + nx, dn = up === c ? c + nx : c, q = Math.min(.5 * sl[up], Math.abs(sfy[c]) * h * sl[up] / dy); sl[up] -= q; sl[dn] += q } }
+  };
+  // where all the slag is (mm3): made against on top, buried, through the gap, and out of the window (on top, and buried: inclusions)
+  S.slagBalance = () => { let t = 0, b = 0; for (let c = 0; c < NC; c++) { t += sl[c]; b += sb[c] } const a = S.slagAcc; return { made: a.made, top: t, buried: b, sum: t + b + a.through + a.out + a.inclOut } };
+  S.inclusionList = () => { const l = S.inclusions.slice(); for (let c = 0; c < NC; c++) if (sb[c] > 0) l.push({ x: xc[c % nx], y: S.yOfRow((c / nx) | 0), z: sbz[c], v: sb[c] }); return l };
   // take dv mm3 off the top of column c (layers re-spaced); returns the heat it carried (J)
   function takeTop(c, dv) {
     Lg[c] = Math.max(0, Lg[c] - dv);
@@ -287,7 +339,7 @@ function create(o) {
   }
   // put dv mm3 carrying E joules on top of column c
   function putTop(c, dv, E, lev) {
-    Lg[c] += dv;
+    slagUnder(c); Lg[c] += dv;
     const Ar = wx[c % nx] * dy, th0 = zt[c] - zb[c], dh = dv / Ar, th1 = th0 + dh, b = c * nz, ev = E / (rho * dv);
     if (th0 <= 1e-9) zb[c] = 0;     // an empty column (the open gap, a hole): metal fills it from the inside surface up; its underside then hangs (S.underside)
     for (let k = 0; k < nz; k++) { const a0 = k * th1 / nz, a1 = (k + 1) * th1 / nz; let s = 0;
@@ -357,7 +409,7 @@ function create(o) {
     for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii, th = zt[c] - zb[c]; if (th <= 1e-12 || th >= HMIN) continue;
       let kb = -1, tb = 0; for (const k of [c - 1, c + 1, c - nx, c + nx]) { const t2 = zt[k] - zb[k]; if (t2 > tb) { tb = t2; kb = k } }
       if (kb < 0) continue; const V = th * wx[ii] * dy, E = takeTop(c, V); putTop(kb, V, E); aH[kb] += aH[c]; aN[kb] += aN[c]; aH[c] = 0; aN[c] = 0 }
-    for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii; lv[c] = -1e9; if (zt[c] - zb[c] <= 1e-12) { S.gas.lostH += aH[c] + sHa[c]; S.gas.lostN += aN[c] + sNa[c]; for (const a of GASA) a[c] = 0; zb[c] = 0; zt[c] = 0; for (let k = 0; k < nz; k++) { e[c * nz + k] = e0; T[c * nz + k] = o.T0; Tmax[c * nz + k] = o.T0 } } }
+    for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii; lv[c] = -1e9; if (zt[c] - zb[c] <= 1e-12) { S.gas.lostH += aH[c] + sHa[c]; S.gas.lostN += aN[c] + sNa[c]; S.slagAcc.through += sl[c] + sb[c]; for (const a of GASA) a[c] = 0; zb[c] = 0; zt[c] = 0; for (let k = 0; k < nz; k++) { e[c * nz + k] = e0; T[c * nz + k] = o.T0; Tmax[c * nz + k] = o.T0 } } }
     S.flowV += moved;
   };
   // ---- step 4: the underside (the root's inside) ------------------------------------------------------------------------------------------
@@ -475,6 +527,7 @@ function create(o) {
     if (arc) { S.follow(arc.y); S.heat(arc, dt) }
     gasPhase();
     if (!S.o.noFlow) { S.flow(dt); if (S.o.joint !== 'plate') S.underside(dt) }
+    S.slagStep(dt);
     S.evaporate(dt);
     S.conduct(dt);
     S.meltFront();
@@ -610,17 +663,20 @@ function rod(S, type, machine, o) {
     // landing (stated 1.5 m/s), over the arc's pressure width sigma_p (TIG formula, stated for stick). Units kg mm/s^2 (1 = 1 mN).
     S.g = g;
     if (st.state === 'arc' && st.root) { const I = st.I, La = Math.max(.3, st.La) * 1e-3, sp = 1e3 * (7.03e-2 * Math.pow(La, .823) + 2.04e-4 * Math.pow(I, .376)), mdot = st.I * R.Ve / Math.max(1e5, eDrop - mat.eOf(st.Trod));
-      S.arcP = { x: st.root[0], y: st.root[1], F: 1e-4 * I * I + R.coatG * 1e-3 * R.gas * (mdot / (A * rho)) * 3e4 + mdot * 1500, s: sp } } else S.arcP = null;
+      S.arcP = { x: st.root[0], y: st.root[1], F: 1e-4 * I * I + R.coatG * 1e-3 * R.gas * (mdot / (A * rho)) * 3e4 + mdot * 1500, s: sp, d: pose.d } } else S.arcP = null;
     // the shield: the coating's gas (cellulosic about 40% hydrogen, unverified) with air drawn in as the arc lengthens; drops take up gas
     // crossing the arc at about 2500 K
     if (st.state === 'arc') { const air = Math.min(.5, GAS.air0 * Math.pow(2, (st.La - 3) / GAS.airMm)), pH = (R.h2 || 0) * (1 - air), pN = .79 * air;
       S.shield = { pH, pN, air }; S.dropGas = [GAS.fH * KH(2500) * Math.sqrt(pH), GAS.fN * KN(2500) * Math.sqrt(pN)] } else S.shield = null;
+    // the coating's slag made this frame lands on the pool with the drops, at the arc's root
+    if (st.state === 'arc' && st.root) S.addSlag(st.root[0], st.root[1], (st.slagM - (st.slagPut || 0)) / (SLAG.rho * 1e-9), .6); else S.slagAcc.through += (st.slagM - (st.slagPut || 0)) / (SLAG.rho * 1e-9);
+    st.slagPut = st.slagM;
     S.step(dt, null);
     return st;
   };
   return st;
 }
 
-const API = { create, material, rod, RODS, STEEL, DETAIL, SIG };
+const API = { create, material, rod, RODS, STEEL, DETAIL, SIG, GAS, SLAG };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.WELDPHYS = API;
 })();

@@ -87,7 +87,7 @@ The design decisions behind `concepts/site/play/weldphys.js`, so any session can
   - Slag under freezing metal, or a previous pass's slag left on and not melted out by the next, is a **slag inclusion**.
   - Slag freezes at its own temperature into the crust (its look is job 5).
 
-### Step 5 as built (gas and pores done 19 Dec; slag next)
+### Step 5 as built (gas and pores, slag, the crater: done 19 Dec)
 - Each column's liquid carries its hydrogen and nitrogen as amounts (ppm by mass times mm3), moved with the liquid in `S.flow` like its heat. So gas is exact: `S.gasBalance()`, off by about 1e-14.
 - **Melting and freezing are booked against `Lg`**, the liquid volume each column's gas belongs to. Every move of liquid (`takeTop`, `putTop`, a drop landing) changes `Lg` with the gas; once before the flow and once after conduction, the liquid there now is compared with `Lg`, and the difference melted or froze, whichever step did it. (Two earlier ways were wrong: a snapshot after the flow missed the arc's own melting and hot liquid re-melting frozen metal, so weld metal was counted twice, 44 mm2 against a 26 mm2 melted zone; working weld metal out from the shape broke where a column's top sank below the old steel.) The weld metal tally now matches the melted zone (25.7 against 26.2 mm2; the rest is the mushy edge).
 - **Pick-up under the arc:** toward f·K(T)·√p at 50 /s (Sieverts: H log K = −1900/T + 2.423; N log %N = −188/T − 1.25).
@@ -99,13 +99,23 @@ The design decisions behind `concepts/site/play/weldphys.js`, so any session can
 - **Stirring:** the pool evens its gas out at 30 /s (km, stated: Marangoni flow turns a pool over in tens of ms).
 - **Freezing, while the arc stirs the pool** (within tStir, 0.1 s, of the arc being on): the solute layer at the front is far thinner than the freezing outruns (Burton, Prim and Slichter: v·δ/D about 12 with δ about 25 µm from the pool's flow), so the metal freezes at the pool's own level (k_eff about 1). The liquid right at the front sits at that level over ksN (0.3), so past the cap (δ-iron at the bubble pressure, 1.6 atm: 168 ppm) the rest comes out as bubbles at the front. The front catches 1% of them (trap, stated); the rest go out through the top. Hydrogen is trapped as it freezes (it diffuses out later).
   - Replaced 19 Dec: the old rule had each column's whole frozen part share nitrogen with its liquid (the lever rule). That pinned the column's last liquid at the bubble limit, so even a 3 mm arc leaked pores, and the weld metal sat at 0.3 of the pool.
-- **Freezing with the arc off** (the crater): Scheil within each column (each bit takes ksN of the liquid it froze from); the last liquid's excess goes into the liquid still beside it, and with none left it comes out as crater bubbles. Not checked yet.
+- **Freezing with the arc off** (the crater): Scheil within each column (each bit takes ksN of the liquid it froze from); the last liquid's excess goes into the liquid still beside it, and with none left it comes out as crater bubbles. Checked (`--only=crater`): breaking the arc at a 3 mm arc leaves about 29 crater pores up to 0.9 mm, all formed after the arc went out, where the steady weld before it has none. Welders fill the crater for exactly this; the game's hand can learn to (a pause or a whip back before breaking).
 - **Pores:** a growing bubble draws its gas from about 1 mm round it (rP, stated), so gas for a pore joins the nearest pore that close; otherwise it starts one if there's the gas for a 0.05 mm bubble. Held per column (pG and pZ, with how it formed in pS and when in pT) and freed if the metal melts back down to them. `S.poreList()` lists them.
 - **State of the checks** (`node tests/check_weldphys.js --only=gas,gaslevels`), all passing:
   - 39 ml H/100 g at a 3 mm arc;
   - no pores past the strike at 3 mm; 55 at 6 mm, 3.8% of the weld metal, the largest 0.93 mm (by arc length: 3 and 4 mm clean, 5 mm 2.7%, 6 mm about 4%; the arc goes out near 7.8 mm);
   - the long arc's weld metal holds more nitrogen (167 against 95 ppm);
   - the balance is exact; Low and Medium detail agree (N 167 and 167 ppm, pores 3.9% and 4.4%).
+
+### Step 5 as built: slag (19 Dec)
+- **Made** by the burning coating (`R.slagM`: coating mass times the rod's slag share), landed each frame on the liquid round the arc's root (`S.addSlag`), at 3,000 kg/m3 (unverified for cellulosic). A 6010 1/8 at 90 A makes about 6 mm3 a second.
+- **Moves** only between columns that are both liquid (`S.slagStep`, after the flow): with the liquid's depth-averaged speed, plus the arc's gas jet spreading over the pool as a wall jet (vB 150 mm/s at the arc's pressure width, falling as s/r, stated), leaning with the rod (kd 2 times the rod's lean along the surface, stated). So it piles at the pool's back and sides and stays on the bead as that freezes.
+  - Tried and dropped: a Gaussian blow under the arc only. With the depth-averaged flow (which runs back into the arc's dent) it held the slag in a ring 3 to 6 mm behind the arc, 1.2 mm thick, and the bead got almost none; without the lean, half of it ran ahead of the arc.
+- **Freezes** into the crust where the steel under it is below Tf, 1,473 K (1,200 C: basic slag is fully molten at 1,130 to 1,230 C, rutile 1,240 to 1,270, S21; cellulosic unverified).
+- **Buried** (an inclusion, `S.inclusionList()`): liquid metal landing on a column whose slag has frozen (`putTop`, a drop landing) runs over it; frozen slag can't float. It floats back up if the metal melts down to it or loses its cover. Slag on a column with no metal (the keyhole, a hole) goes through to the inside.
+- **Balance:** made = on top + buried + through + out of the window, exact (`S.slagBalance()`).
+- **Checks** (`node tests/check_weldphys.js --only=slag`), all passing: a normal root keeps the spot under the arc and the pool's front clear (5 and 4 microns), the slag rolls to the back of the pool (352) and lies on the bead as a frozen crust (344 microns); no inclusions past the strike (the cold strike itself traps a little, as real 6010 starts do); over slag left on the joint (a tie-in), a normal root melts it out and a cold fast one (70 A, 5 mm/s) buries 1.24 mm3 in 37 pieces; pushing the rod blows slag ahead of the arc (849 microns against 4 dragging).
+- Not yet: slag on the bead slowing its cooling (a blanket), slag running downhill at 3 o'clock beyond what the liquid carries, and how it looks (job 5 builds on this record).
 
 ## Shrinking
 - Steel heated past about 600 °C shrinks as it cools: transverse shrinkage per unit length grows with the weld's area over the wall thickness (formula and constants in `weld_physics.md`).

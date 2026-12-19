@@ -12,6 +12,9 @@
 //   gas        a 6010's weld metal hydrogen and nitrogen against the books; no pores at a 3 mm arc, a few per cent at 6 mm; every bit of gas
 //              accounted for (add --pores to list each pore: where, size, when, and how it formed)
 //   gaslevels  the gas the same at Low and Medium detail
+//   slag       the slag balance; blown back off the arc onto the bead as a crust; buried when liquid runs over frozen slag (cold over
+//              left slag; pushing the rod)
+//   crater     breaking the arc leaves crater pores
 //   liquid     a root's pool size, penetration, fusion; too hot drips through, too cold doesn't fuse, overhead sucks back
 //   time       ms per step of the real joint at each detail level (PC first; noted, not failed)
 'use strict';
@@ -106,15 +109,18 @@ if (run('rod')) {
 }
 
 // ---- steps 3 and 4: the liquid and the root's underside. A welder's hand: strikes on the bevel, then keeps the arc at its length by feel
-// (closer when it's long, back off on a short), dragging at 15 degrees, at a steady travel. g: gravity in the joint's frame (top of the pipe [0,0,-1]).
+// (closer when it's long, back off on a short), dragging at 15 degrees (lean: degrees of drag, less than 0 pushes), at a steady travel. g: gravity in the
+// joint's frame (top of the pipe [0,0,-1]). pre(S): done to the joint before the strike (slag left on it). stop: when (s) the hand breaks the arc.
 function runRoot(o) {
   o = Object.assign({ detail: 'low', amps: 90, v: 2.5, arc: 1.6, secs: 8, g: [0, 0, -1], rod: '6010-1/8', seed: 5, gap: 2.0 }, o);
   const S = W.create({ detail: o.detail, joint: 'vee', T0: 293, gap: o.gap, land: 1.6 }), R = W.rod(S, o.rod, { amps: o.amps, dig: .3 }, { seed: o.seed });
-  const V0 = S.volume(), th = 15 * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, tz = Math.min(o.arc, 3), ms = 0, n = 0, arcF = 0;
+  if (o.pre) o.pre(S);
+  const V0 = S.volume(), th = (o.lean == null ? 15 : o.lean) * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, tz = Math.min(o.arc, 3), ms = 0, n = 0, arcF = 0;
   while (t < o.secs) { y += o.v * dt; t += dt;
     // a long arc is stretched out from a working one over a second and a half, as a welder would (jump straight to it and it goes out)
     const aim = o.arc <= 3 ? o.arc : Math.min(o.arc, 3 + (o.arc - 3) * Math.max(0, t - .1) / 1.5);
-    if (t >= .1) { if (R.state === 'arc') tz += .25 * (aim - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
+    if (o.stop != null && t >= o.stop) { tz += .5; y -= o.v * dt }   // breaking the arc: the hand stops and pulls straight back (30 mm/s)
+    else if (t >= .1) { if (R.state === 'arc') tz += .25 * (aim - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
     const tip = t < .1 ? [1.2, y, 1.5] : [0, y, tz]; const t0 = process.hrtime.bigint();
     R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: o.g }); ms += Number(process.hrtime.bigint() - t0) / 1e6; n++; if (R.state === 'arc') arcF++ }
   // the finished root 6 to 9 mm behind the arc (frozen): its top and underside at the centre, fusion into each land, metal on unmelted steel
@@ -162,6 +168,34 @@ if (run('gaslevels')) {
     const pv = S.poreList().filter(p => p.y >= 5 && p.y <= 10).reduce((a, p) => a + Math.PI / 6 * p.d ** 3, 0); return { N: n / v, H: h / v, por: 100 * pv / v } };
   const lo = one('low'), md = one('medium'), near = (a, b, f) => Math.abs(a - b) <= f * Math.max(a, b);
   ok(near(lo.N, md.N, .05) && near(lo.H, md.H, .1) && near(lo.por, md.por, .35), `a 6 mm arc at Low and Medium detail: N ${lo.N.toFixed(0)} and ${md.N.toFixed(0)} ppm, H ${lo.H.toFixed(1)} and ${md.H.toFixed(1)} ppm, pores ${lo.por.toFixed(2)}% and ${md.por.toFixed(2)}% of the weld metal`);
+}
+// ---- step 5, slag: the coating's slag on the pool, blown back by the arc, laid on the bead as a crust, and buried where liquid runs over
+// slag that has frozen. Judged past the strike (a cold start does trap some, as on a real 6010 start)
+if (run('slag')) {
+  const band = (r, d0, d1) => { const S = r.S, ya = r.R.root ? r.R.root[1] : 0; let v = 0, a = 0, fr = 0;
+    for (let j = 0; j < S.ny; j++) { const d = ya - S.yOfRow(j); if (d < d0 || d >= d1) continue;
+      for (let i = 0; i < S.nx; i++) { if (Math.abs(S.xc[i]) > 4) continue; const c = j * S.nx + i; v += S.sl[c]; a += S.wx[i] * S.dy; if (S.T[c * S.nz + S.nz - 1] < W.SLAG.Tf) fr += S.sl[c] } }
+    return { um: 1000 * v / a, frozen: v > 0 ? fr / v : 1 } };
+  const incl = (r, y0, y1) => r.S.inclusionList().filter(q => q.y >= y0 && q.y <= y1), vol = l => l.reduce((a, q) => a + q.v, 0);
+  const bal = r => { const b = r.S.slagBalance(); return Math.abs(b.sum - b.made) / b.made };
+  const good = runRoot({ secs: 8 }), spot = band(good, -1, 1), ahead = band(good, -4, -1), back = band(good, 6, 9), bead = band(good, 9, 16);
+  ok(bal(good) < 1e-9, `slag: made ${good.S.slagBalance().made.toFixed(1)} mm3 = on top + buried + through the gap + out of the window (off by ${bal(good).toExponential(1)})`);
+  ok(spot.um < 50 && ahead.um < 50, `the arc keeps the spot under it and the pool's front clear (${spot.um.toFixed(0)} and ${ahead.um.toFixed(0)} microns of slag)`);
+  ok(back.um > 100 && bead.um > 100 && bead.um < 800 && bead.frozen > .9, `the slag rolls to the back of the pool (${back.um.toFixed(0)} microns) and lies on the bead as a crust (${bead.um.toFixed(0)} microns, ${(100 * bead.frozen).toFixed(0)}% frozen)`);
+  ok(incl(good, 4, 99).length === 0, `a normal root buries no slag past the strike (${incl(good, 4, 99).length})`);
+  // slag left on the joint from 8 to 12 mm, 0.3 mm thick (a tie-in over the last rod's slag, not cleaned)
+  const lay = S => { for (let y = 8; y <= 12; y += .2) for (let x = -3; x <= 3; x += .2) S.addSlag(x, y, .3 * .2 * .2, .15) };
+  const tn = runRoot({ secs: 8, pre: lay }), tc = runRoot({ secs: 8, pre: lay, amps: 70, v: 5 });
+  ok(incl(tn, 7, 13).length === 0 && vol(incl(tc, 7, 13)) > .2 && bal(tc) < 1e-9, `over slag left on the joint: a normal root melts it out (${incl(tn, 7, 13).length} buried), a cold fast one (70 A, 5 mm/s) runs over it and buries ${vol(incl(tc, 7, 13)).toFixed(2)} mm3 (${incl(tc, 7, 13).length} pieces)`);
+  // pushing the rod (15 degrees the wrong way) blows the slag ahead of the arc, where the arc then runs over it
+  const push = runRoot({ secs: 8, lean: -15 }), pa = band(push, -4, -1);
+  ok(pa.um > 3 * Math.max(10, ahead.um), `pushing the rod blows slag ahead of the arc: ${pa.um.toFixed(0)} microns 1 to 4 mm ahead against ${ahead.um.toFixed(0)} dragging; ${incl(push, 4, 99).length} pieces buried past the strike`);
+}
+// ---- breaking the arc: the hand stops and pulls straight back at 6 s. Unstirred, the crater freezes as Scheil has it, its last liquid
+// richest, and the nitrogen a steady weld holds comes out there as crater pores (a 6010 broken off short leaves them; welders fill the crater)
+if (run('crater')) {
+  const r = runRoot({ arc: 3, secs: 7.5, stop: 6 }), yc = 6 * 2.5, pl = r.S.poreList(), cr = pl.filter(p => p.y > yc - 8 && p.y < yc + 4 && p.t >= 6), b = r.S.gasBalance();
+  ok(r.R.state === 'out' && cr.length > 0 && Math.abs(b.N[1] - b.N[0]) <= 1e-9 * b.N[0], `arc broken off at a 3 mm arc: ${cr.length} crater pores, the largest ${Math.max(0, ...cr.map(p => p.d)).toFixed(2)} mm, all after the arc went out (the steady weld before it has none at this arc)`);
 }
 if (run('liquid')) {
   const good = runRoot({});
