@@ -59,8 +59,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
 9. **Hand yourself off.** When the chat gets heavy (around 70% of the context used), or at the end of a chapter:
    - update the bookmark and `RESUME_HERE.md`;
    - commit and push the backup;
-   - launch the desktop shortcut, which opens a fresh Claude Code window that carries on: `cmd /c start "" "%USERPROFILE%\Desktop\Welder's Helper - Pick Up Where I Left Off.bat"`;
-   - stop working and say plainly in your own window that it's safe to close.
+   - run `python -I tools/one_window.py handoff`: it opens the desktop shortcut's .bat, waits until the new window's Claude is running and working, then closes the old window and its terminal (Shad, 19 Dec: one window per project, always; the .bat also closes older idle windows before it starts). If the new one never confirms, the old window stays open and carries on.
    Never launch it with work uncommitted, and never keep working after launching it: two sessions must not edit at once.
 
 10. **Grading, a rule every chapter follows (Shad, 18 Dec night).**

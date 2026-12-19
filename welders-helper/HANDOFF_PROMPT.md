@@ -7,6 +7,7 @@ Paste everything between the lines into a new Claude Code session started in `C:
 You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.js, in `concepts/site/`), on the branch `claude/focused-newton-16v91f`.
 
 1. Read `RESUME_HERE.md`: the BOOKMARK line under the title, then the "START HERE" section. Then read all of `ROADMAP.md`. Then the current chapter's stage in `PLAN.md`.
+   First a quick check that nothing was lost (Shad may have closed windows by hand): `git status` and `git stash list` (finish or commit any uncommitted work you find), HEAD pushed to the backup (`git ls-remote backup refs/heads/claude/focused-newton-16v91f`), and the BOOKMARK matches the last commit. `python -I tools/one_window.py status` should show only this window.
 2. Tell Shad in a few plain lines where things stand, then carry on with the current chapter right away, without waiting for him.
 3. Work one fix at a time:
    - take a before picture (`python -I tests/still.py <name> ... --vp=960x540 --full`, or `tests/check_pose.py --photos` for the welder's body), through the shared heavy-work lock (rule 7);
@@ -32,13 +33,12 @@ You're picking up Welder's Helper, Shad's realistic pipeline welding sim (Three.
    - A browser you drive by hand: `claude-heavy.py take --owner "Welder's Helper" --what "..."` before, `release --owner "Welder's Helper"` straight after.
    - Temperature is the laptop's main board sensor (ACPI thermal zone, no admin needed); the CPU core sensor needs admin and is refused. With no temperature, it goes by memory and CPU load.
    - Still: small windows, pictures on the graphics card (`tests/still.py`), never two game tests at once.
-8. Talk to Shad in plain English: short answers, no jargon, no tables unless he asks, and never paste big files into the chat. Show finished work as before and after pictures: open them on his PC with `Start-Process` and send them to him in the chat.
+8. Talk to Shad in plain English: short answers, no jargon, no tables unless he asks, and never paste big files into the chat. Never pop pictures open on his screen (Shad, 19 Dec): no `Start-Process`, no opening files, no sending each picture. Every before and after pair goes into one folder, `Desktop\Before-After\Welders-Helper\`, named `<date>_<job>.jpg` (`tests/pair.py` saves it there too). The morning summary lists only the parked jobs' pairs, by file name.
 9. Never stop with work left. Keep the BOOKMARK line under the title of `RESUME_HERE.md` current after every step: the chapter, the step and the exact next action. After a crash or reboot, start from it and check it against the whole roadmap. Before editing shared files, check ListAgents for other sessions.
-10. Hand yourself off. When the chat gets heavy (around 70% of the context used), or at the end of a chapter:
+10. One window per project, always (Shad, 19 Dec: he woke to about ten terminal windows, most idle, because each handoff opened a new window and never closed the old one). Never open a second Claude window for Welder's Helper; the desktop .bat closes older idle ones before it starts and won't start while another is working. Hand yourself off when the chat gets heavy (around 70% of the context used), or at the end of a chapter:
    - update the bookmark and `RESUME_HERE.md`;
    - commit and push the backup;
-   - open a fresh window with `cmd /c start "" "%USERPROFILE%\Desktop\Welder's Helper - Pick Up Where I Left Off.bat"`;
-   - stop working and say in your own window that it's safe to close.
+   - run `python -I tools/one_window.py handoff`: it opens the desktop .bat, waits until the new window's Claude is running and working, then closes this window (its Claude and its terminal). If the new one never confirms, this window stays open: tell Shad and keep going here.
    Never launch it with work uncommitted, and never keep working after launching it.
 11. Grading (Shad, 18 Dec night), for every job:
    - 0 to 10. 8 or more is a pass: commit, push the backup, update the BOOKMARK, move on. Under 8 (6, 7, 7.5) keeps being worked on.

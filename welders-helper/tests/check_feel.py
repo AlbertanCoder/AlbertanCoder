@@ -27,19 +27,20 @@ def page(b, w, h, level="apprentice"):
     ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, has_touch=True, is_mobile=True); cdn_cache.use(ctx); pg = ctx.new_page(); pg.errs = []
     pg.on("pageerror", lambda e: pg.errs.append(str(e)[:300])); pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/play.html?manual=1&ui=1&seed=5&shift=day&level={level}"); pg.wait_for_function("window.ready===true", timeout=300000); return ctx, pg
 def tip(b):
-    for name, w, h in (("upright", 390, 844), ("Safari with its bars", 390, 664), ("sideways", 844, 390)):
-        ctx, pg = page(b, w, h); ev = pg.evaluate; ev(BOTS); pg.locator("#uiTitle .uiB.main").tap(); n = 0; bad = []; seen = set(); up = []; low = 0; t0 = time.time(); shots = 0; done = False
+    for name, w, h in [v for v in (("upright", 390, 844), ("Safari with its bars", 390, 664), ("sideways", 844, 390)) if not opt.get("sizes") or v[0].split()[0] in opt["sizes"].split(",")]:
+        ctx, pg = page(b, w, h); ev = pg.evaluate; ev(BOTS); pg.locator("#uiTitle .uiB.main").tap(); n = 0; bad = []; seen = set(); up = []; low = 0; t0 = time.time(); shots = 0; done = False; alls = []
         while time.time() - t0 < 170:
             r = ev("""(tick(.05,5,false),(()=>{const j=WELDSIM.cur()||'film',G=WELD.G,R=RUNROD.RR;if(!['root','hot','fill','cap'].includes(j)||!WELD.arcOn()||!R.down||R.stuck||G.phT<.6)return[j];const s=RUNROD.spots(),e=document.elementFromPoint(R.tx,R.ty);
-              return[j,WELD.clockOf(WELD.phAt(G.side,G.u)),s.tip[0]-R.tx,R.ty-s.tip[1],R.tx,R.ty,e?e.id||e.tagName:'off the screen',G.side,RUNROD.GAP]})())""")
+              const q=RUNROD.thumbAt(G.u)||{ax:1,ay:0};return[j,WELD.clockOf(WELD.phAt(G.side,G.u)),s.tip[0]-R.tx,R.ty-s.tip[1],R.tx,R.ty,e?e.id||e.className||e.tagName:'off the screen',G.side,RUNROD.GAP,q.ax,q.ay]})())""")
             if r[0] == "film": done = True; break
             if len(r) < 9: continue
-            j, c, dx, dy, x, y, el, side, gap = r; n += 1; seen.add((j, side, c)); up.append(dy); low = max(low, y)
+            j, c, dx, dy, x, y, el, side, gap, ax, ay = r; alls.append([j, c, round(dx), round(dy), round(x), round(y), el, round(ax, 2), round(ay, 2)]); n += 1; seen.add((j, side, c)); up.append(dy); low = max(low, y)
             # on the fill and cap your thumb swings wider than the rod does
             if not (gap * .7 < dy < gap * 1.35 and abs(dx) < (34 if j in ('root', 'hot') else 50)) or not (8 < x < w - 8 and 60 < y < h - 20) or el != "touch": bad.append((j, c, round(dx), round(dy), round(x), round(y), el))
             if side == 1 and j in ("root", "cap") and c in (1, 3, 5) and (j, c, "pic") not in seen: seen.add((j, c, "pic")); ev("tick(1/60,12,true);" + THUMB); pg.screenshot(path=str(OUT / f"tip_{name.split()[0]}_{j}_{c}.png")); ev("document.getElementById('thumbPic').remove()"); shots += 1
         clocks = {(j, s, c) for q in seen if len(q) == 3 and q[2] != "pic" for j, s, c in [q]}
         ok(done and len(clocks) >= 52, f"{name}: all four passes, {len(clocks)} clock spots looked at ({n} looks)")
+        (OUT / f"tip_bad_{name.split()[0]}.json").write_text(__import__("json").dumps(bad)); (OUT / f"tip_all_{name.split()[0]}.json").write_text(__import__("json").dumps(alls))
         ok(len(bad) <= n * .01, f"{name}: tip above the thumb and the thumb free on the screen (gap {min(up):.0f} to {max(up):.0f} px, lowest thumb {low:.0f} of {h}); off {len(bad)}: {bad[:4]}"); ok(not pg.errs, f"{name}: no errors {pg.errs[:2]}"); ctx.close()
 def quick(b):
     ctx, pg = page(b, 390, 844); ev = pg.evaluate; ev(BOTS); ev("RUNROD.bot('quick');0"); pg.locator("#uiTitle .uiB.main").tap(); run = {}; gaps = []; kinds = {}; t0 = time.time(); done = False

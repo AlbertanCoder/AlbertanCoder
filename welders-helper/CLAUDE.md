@@ -1,14 +1,17 @@
 # Welder's Helper: rules for every session in this folder
 
 - Start at `RESUME_HERE.md`: the BOOKMARK line under its title is the exact chapter, step and next action. Then read all of `ROADMAP.md` (the whole story to a Steam release, and how sessions work), then that chapter's stage in `PLAN.md`. `HANDOFF_PROMPT.md` is the full start-up prompt.
+- **First, a quick check that nothing was lost (Shad, 19 Dec)**, since he may have closed windows by hand: `git status` (any uncommitted work: look at it, finish or commit it), `git stash list`, that HEAD is pushed to the backup (`git rev-parse HEAD` against `git ls-remote backup refs/heads/claude/focused-newton-16v91f`), and that the BOOKMARK matches the last commit. One line on it to Shad.
 - Work the current chapter fix by fix: before picture, change, after picture from the same spot. If the after is clearly better, treat it as fixed and keep going without waiting for Shad. Run the checks the roadmap names, commit, `git push backup claude/focused-newton-16v91f`, and update the BOOKMARK.
 - At the start of every new chapter, re-read the whole `ROADMAP.md`.
-- Self-handoff: when the context is around 70% used, or at the end of a chapter:
-  - update the BOOKMARK and `RESUME_HERE.md`;
-  - commit and push the backup;
-  - run `cmd /c start "" "%USERPROFILE%\Desktop\Welder's Helper - Pick Up Where I Left Off.bat"`, which opens a fresh Claude Code window that carries on;
-  - stop working and say in this window that it's safe to close.
-  Never launch it with uncommitted work, and never keep working after launching it.
+- **One window per project, always (Shad, 19 Dec: he woke to about ten terminal windows, most idle, because each handoff opened a new window and never closed the old one).**
+  - Never open a second Claude window for Welder's Helper. `python -I tools/one_window.py status` shows the ones open, busy or idle.
+  - The desktop .bat (`tools/Welder's Helper - Pick Up Where I Left Off.bat`, the same file as the Desktop one) closes this project's older idle Claude windows before it starts (`one_window.py tidy`), and won't start a second one while another is working.
+  - Self-handoff: when the context is around 70% used, or at the end of a chapter:
+    - update the BOOKMARK and `RESUME_HERE.md`;
+    - commit and push the backup (the handoff refuses otherwise);
+    - run `python -I tools/one_window.py handoff`. It opens the desktop .bat, waits until the new window's Claude is running and working, then closes this window, its Claude and its terminal. If the new one never confirms, this window stays open: say so to Shad and keep going here.
+  - Never use `cmd /c start` on the .bat by hand, never launch it with uncommitted work, and never keep working after the handoff.
 - Ask Shad only for things that are public, cost money (the $100 USD Steam fee included), can't be undone, or are his to decide (the game's name, real people's names and voices, the Top Gunn logo). One multiple-choice question at a time.
 - **Grading (Shad, 18 Dec night), for every job in every chapter:**
   - Every job is graded 0 to 10. 8 or more is a pass: commit, push the backup, update the BOOKMARK, move on. Under 8 (6, 7, 7.5) keeps being worked on.
@@ -26,4 +29,5 @@
   - The temperature is the laptop's main board sensor (Windows' ACPI thermal zone, readable without admin). The CPU core sensor needs admin and is refused. If no temperature can be read, the check says so and goes by memory and CPU load.
   - Still: small windows, pictures on the graphics card (`tests/still.py`), never two game tests at once.
 - Never push this branch to `origin`. The free web game stays frozen; only `phonetest/` may be published, with Shad's yes. No real brand names or logos in the game. Griff and Dylan are real people: work gags only.
-- Talk to Shad in plain English, briefly, with no tables unless asked. Show work as before and after pictures, opened on his PC and sent in the chat.
+- Talk to Shad in plain English, briefly, with no tables unless asked.
+- **Never pop pictures open on his screen (Shad, 19 Dec)**: no `Start-Process`, no opening files, no sending each picture. Every before and after pair goes into one folder, `Desktop\Before-After\Welders-Helper\`, named `<date>_<job>.jpg` (`tests/pair.py` saves it there as well as `reports/before_after/pairs/`). The morning summary lists only the parked jobs' pairs, by file name in that folder.
