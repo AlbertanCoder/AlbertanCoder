@@ -91,7 +91,7 @@ const atJoint=()=>Math.abs(S.x)>.2&&Math.abs(S.x)<2.6&&S.z>-2.1&&S.z<1.6;
 const wantGrind=()=>built&&PLAY.ready('rootgrind')&&!PLAY.job.rootgrind,wantBrush=()=>built&&PLAY.ready('brush1')&&!PLAY.job.brush1;
 PLAY.ACTS.unshift({label:'Grind the root',can:()=>!crewRole()&&wantGrind()&&!PLAY.tool&&!S.busy&&atJoint(),run:()=>enter('grind')});
 PLAY.ACTS.unshift({label:'Wire-brush the hot pass',can:()=>!crewRole()&&wantBrush()&&!PLAY.tool&&!S.busy&&atJoint(),run:()=>enter('brush')});
-function enter(mode){if(G.on)return;G.sgT=null;/* pick your side afresh (mySide) */G.mode=mode;G.on=true;G.dir=1;G.glide=0;G.touched=false;G.touch=false;G.pid=null;G.doneT=0;G.warnT=0;G.c=0;G.spin=0;
+function enter(mode){if(G.on)return;G.sgT=null;RO.x=RO.z=0;RO.sd=0;/* pick your side afresh (mySide) */G.mode=mode;G.on=true;G.dir=1;G.glide=0;G.touched=false;G.touch=false;G.pid=null;G.doneT=0;G.warnT=0;G.c=0;G.spin=0;
  g0.p.copy(cam.position);g0.q.copy(cam.quaternion);G.target=G.ph;G.phc=G.ph;
  GR.userData.setDisc&&GR.userData.setDisc(mode==='brush'?'wire':'wheel');GR.visible=true;PLAY.tool=TOOL;
  $('camb').style.display='none';$('tback').style.display='block';const d=$('tdone');doneLabel=d.textContent;d.textContent='Done';d.style.display='none';
@@ -164,6 +164,7 @@ const TOOL={body:true,crouch:true,
   const P=portrait(),fz=lerp(P?78:62,P?58:48,f);if(Math.abs(cam.fov-fz)>.01){cam.fov=fz;cam.updateProjectionMatrix()}
   // your body kneels on your side of the joint, behind the grinder's back handle, facing the wheel
   if(G.dir>0&&GR.userData.grips){const g=GR.localToWorld(GR.userData.grips.rear.c.clone()),sd=G.sg<0?-1:1,lo=Math.max(0,Math.min(1,(.72-g.y)/.3));let x=sd*Math.max(.45-.07*lo,sd*g.x*1.15),z=g.z-.42+.14*lo;/* on your side (mySide); in closer as the back handle goes down under the pipe (at the bottom your hands stopped 13 to 15 cm short of the handles) */
+   const ro=reachIn(dt,sd);x+=ro.x;z+=ro.z;if(sd*x<.3)x=sd*.3;/* (never nearer the pipe than 30 cm) */
    S.x=x;S.z=z;S.yaw=Math.atan2(-(CPT.x-x),-(CPT.z-z));S.pitch=-.3}
   S.headHidden=true;// (the view is across the joint from your own head)
   if(G.dir<0&&G.glide<=0){PLAY.tool=null;G.on=false;GR.visible=false;setFade(1);$('camb').style.display='';window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false)}}};
@@ -184,6 +185,17 @@ function hands(dt,cp){const P=PLAY.me,F=PLAY.bodyFx,gp=GR.userData.grips;if(!P||
    toward you on your side and a little up, the way your helper holds it (a bit further your way than his). It used to trail back along the groove: on the left half that
    hung it straight down under the pipe at the bottom, the back handle 25 cm out of your reach, at 2 o'clock the side handle sat across
    the top of the pipe (left hand 11 cm off it), and your body jumped sides partway down each half where the back handle crossed over */
+/* PLAN 5b: if a handle's out of reach from your spot, you shuffle in toward it, and ease back out once both hands have room (ROADMAP
+   Chapter 0 step 6). Kneeling just past 12 on your right half, the side handle stands up over the top of the pipe, 60 cm from your left
+   shoulder (your left palm stopped 16 cm short of it), and just past 6 the back handle hangs under the far side of the pipe (your right
+   palm 13 cm short). REACH: shoulder to the handle's middle, m, a little short of a straight arm. Mirrored across when you change sides */
+const RO={x:0,z:0,sd:0},REACH=.46,_ra=V(0,0,0);
+function reachIn(dt,sd){const P=PLAY.me,g=grips();if(!P||!P.bones||!P.bones.upperarm_l||!g)return RO;if(RO.sd&&RO.sd!==sd)RO.x=-RO.x;RO.sd=sd;
+ let nx=0,nz=0,need=false,slack=9;
+ for(const sh of['r','l']){const gp=sh==='r'?g.r:g.l,s=P.bones['upperarm_'+sh].getWorldPosition(_ra),dx=gp.x-s.x,dy=gp.y-s.y,dz=gp.z-s.z,d=Math.hypot(dx,dy,dz),h=Math.hypot(dx,dz),ex=d-REACH;slack=Math.min(slack,-ex);
+  if(ex>0&&h>.05){const k=Math.min(.25,ex*d/h)/h;nx+=dx*k;nz+=dz*k;need=true}}
+ if(need){const f=1-Math.exp(-dt*8);RO.x+=nx*f;RO.z+=nz*f}else if(slack>.03){const r=1-Math.exp(-dt*1.5);RO.x-=RO.x*r;RO.z-=RO.z*r}
+ const l=Math.hypot(RO.x,RO.z);if(l>.3){RO.x*=.3/l;RO.z*=.3/l}return RO}
 function mySide(dt){const s=Math.sin(G.ph);if(G.sgT==null)G.sgT=G.sg=s<-.05?-1:1;else if(s*G.sgT<-.25)G.sgT=-G.sgT;G.sg+=(G.sgT-G.sg)*(1-Math.exp(-(dt||0)*5))}
 function pose(dt){const ph=G.ph,s=Math.sin(ph),c=Math.cos(ph),brush=G.mode==='brush';_n.set(s,c,0);_t.set(c,-s,0);
  const dr=(GR.userData.discR||.06),lift=(1-G.c)*.008,dc=_a.set(s,c,0).multiplyScalar(PR-(brush?.001:.0035)+dr+lift).add(_b.set(0,PY,0));
@@ -202,7 +214,7 @@ const EDGE=.15,HALF_MAX=60,wr=a=>Math.atan2(Math.sin(a),Math.cos(a));/* how far 
 const inHalf=(ph,s)=>{const u=wr(ph)*s;return u>=-EDGE||u<=-Math.PI+EDGE};
 const binClean=k=>G.mode==='brush'?G.sl[k]<.1:G.tr[k]<.08&&G.cr[k]<.08&&G.hu[k]<.05;
 function halfClean(s){for(let k=0;k<NB;k++)if(inHalf(phOfBin(k),s)&&!binClean(k))return false;return true}
-const _gp=V(0,0,0),_gs=V(0,0,0),_bx=V(0,0,0),_by=V(0,0,0),_bz=V(0,0,0);
+const _gp=V(0,0,0),_gs=V(0,0,0),_bx=V(0,0,0),_by=V(0,0,0),_bz=V(0,0,0),_gq=new THREE.Quaternion();
 function grips(){const g=GR.userData.grips;if(!g||!g.rear)return null;GR.localToWorld(_gp.copy(g.rear.c));GR.localToWorld(_gs.copy((g.side||g.rear).c));return{r:_gp,l:_gs}}
 // where he crouches or stands: behind the grinder's back handle, out from the pipe on his side, facing the wheel
 function spotFor(cp){const g=grips(),s=G.cw.s;const x=s*Math.max(.45,s*(g?g.r.x:cp.x)*1.15),z=(g?g.r.z:cp.z)-.42;return{x,z,ry:Math.atan2(cp.x-x,cp.z-z),low:(g?g.r.y:cp.y)<.9}}
@@ -211,10 +223,10 @@ function crewStart(mode){G.mode=mode;G.dir=1;G.c=0;G.spin=0;G.w=0;G.botOn=false;
  if(c)c.job(mode==='brush'?'brush1':'rootgrind',mode==='brush'?"Your helper's brushing the hot pass.":"Your helper's grinding the root.",()=>G.pct);
  PLAY.say(mode==='brush'?pick(["Helper: Wire wheel. I got 'er, Griff.","Helper: I'll knock the slag off. Set your amps."]):pick(["Helper: I got the root. Go have a dart, Griff.","Helper: Grinding 'er now. Hot pass in five, eh."]),3.5)}
 function crewFrame(dt){const w=G.cw,c=CRW(),H=c&&c.H();w.t+=dt;
- if(w.st==='wait'){carry(H);if(w.t>1.2){w.st='go';w.t=0}return}
- if(w.st==='go'){G.ph=G.target=w.s*(-.1);G.phc=G.ph;const cp=pose(0).clone(),sp=spotFor(cp);if(c)c.to(sp.x,sp.z,sp.ry);w.st='walk';w.t=0;return}
- if(w.st==='walk'){carry(H);if(!c||c.there()&&w.t>.3){w.st='settle';w.t=0;w.work=true;w.ht=0}return}
- if(w.st==='settle'&&w.t>.6){w.st='work';w.t=0;w.drive=true}
+ if(w.st==='wait'){carry(H,dt);if(w.t>1.2){w.st='go';w.t=0}return}
+ if(w.st==='go'){const q0=GR.quaternion.clone(),p0=GR.position.clone();G.ph=G.target=w.s*(-.1);G.phc=G.ph;const cp=pose(0).clone(),sp=spotFor(cp);GR.quaternion.copy(q0);GR.position.copy(p0);if(c)c.to(sp.x,sp.z,sp.ry);w.st='walk';w.t=0;w.cq=w.halves?.6:0;carry(H,0);return}
+ if(w.st==='walk'){carry(H,dt);if(!c||c.there()&&w.t>.3){w.st='settle';w.t=0;w.work=true;w.ht=0;w.c0={p:GR.position.clone(),q:GR.quaternion.clone()}}return}
+ if(w.st==='settle'&&w.t>.9){w.st='work';w.t=0;w.drive=true}
  if(w.st==='work'){w.ht+=dt;if(halfClean(w.s)||w.ht>HALF_MAX){w.st='lift';w.t=0;w.drive=false}}
  if(w.st==='lift'&&w.t>.7){w.halves++;w.work=false;G.c=G.spin=0;window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false);if(w.halves<2&&!(G.pct>=1)){w.s=-w.s;w.st='go'}else crewDone();return}
  G.botOn=w.drive;if(w.drive){const k=binOf(G.ph),brush=G.mode==='brush',work=brush?G.sl[k]:Math.max(G.tr[k],G.cr[k],G.hu[k]),u=G.ph*w.s;
@@ -222,11 +234,19 @@ function crewFrame(dt){const w=G.cw,c=CRW(),H=c&&c.H();w.t+=dt;
 // his body and hands on the grinder while it's on the pipe (after pose() has put it there)
 function crewBody(dt,cp){const c=CRW(),H=c&&c.H();if(!H)return;const w=G.cw,sp=spotFor(cp),p=H.root.position,f=1-Math.exp(-dt*3);
  if(!w.placed){w.placed=true;w.bx=p.x;w.bz=p.z}w.bx+=(sp.x-w.bx)*f;w.bz+=(sp.z-w.bz)*f;H.place(w.bx,w.bz,Math.atan2(cp.x-w.bx,cp.z-w.bz));
- H.setMode(sp.low?'crouch':'idle');H.lean&&H.lean(sp.low?.12:.35);const g=grips();if(g){H.reach('r',g.r,{tight:true});H.reach('l',g.l,{tight:true})}c.look(cp)}
-// walking with it: the grinder hangs from his right hand by the back handle, nose down and forward
-function carry(H){if(!H||!GR.userData.grips){GR.visible=false;return}const w=G.cw;w.placed=false;GR.visible=true;H.root.updateMatrixWorld(true);const hp=H.bones.hand_r.getWorldPosition(_gp),ry=H.root.rotation.y;
+ H.setMode(sp.low?'crouch':'idle');H.lean&&H.lean(sp.low?.12:.35);handOn(w);const g=grips();if(g){const gp=GR.userData.grips,gs=gp.side||gp.rear;H.reach('r',g.r,{tight:true,v:4,k:10,dir:_bx.copy(gp.rear.ax).transformDirection(GR.matrixWorld).negate(),r:gp.rear.r});H.reach('l',g.l,{tight:true,v:4,k:10,dir:_by.copy(gs.ax).transformDirection(GR.matrixWorld).negate(),r:gs.r})}
+ /* a tool grip on each handle (dir: pinky to index, the grips' ax run the other way), locked to it: the grinder leads and his hands keep up. As plain holds they
+    were capped at .6 m/s and trailed it 50 cm as he set it on the pipe */c.look(cp)}
+/* ROADMAP Chapter 0 step 6 (floating arms): the grinder used to jump from his hand onto the pipe the moment he got to his spot, his hands
+   catching up 60 to 70 cm behind it over half a second. Now, settling in (.9 s), his left hand comes onto the side handle (.3 s) and the
+   grinder goes from where it hung onto the pipe (.6 s); lifting off at the end of a half, it comes up off the pipe, his hands on it all the way */
+function handOn(w){if(w.st==='settle'&&w.c0){const e=ease(Math.max(0,Math.min(1,(w.t-.3)/.6)));if(e<1){_gq.copy(w.c0.q).slerp(GR.quaternion,e);GR.position.lerpVectors(w.c0.p,GR.position,e);GR.quaternion.copy(_gq);GR.updateMatrixWorld(true)}}
+ else if(w.st==='lift'){const e=ease(Math.min(1,w.t/.7));GR.position.addScaledVector(_p.set(Math.sin(G.ph),Math.cos(G.ph),0),.07*e);GR.position.y+=.05*e;GR.updateMatrixWorld(true)}}
+// walking with it: the grinder hangs from his right hand by the back handle, nose down and forward (turning into that over .6 s after it comes off the pipe)
+function carry(H,dt){if(!H||!GR.userData.grips){GR.visible=false;return}const w=G.cw;w.placed=false;GR.visible=true;H.root.updateMatrixWorld(true);const hp=H.bones.hand_r.getWorldPosition(_gp),ry=H.root.rotation.y;
  _bx.set(-Math.sin(ry),.55,-Math.cos(ry)).normalize();_by.set(0,1,0).addScaledVector(_bx,-_bx.y).normalize();_bz.crossVectors(_bx,_by);
- GR.quaternion.setFromRotationMatrix(_m.makeBasis(_bx,_by,_bz));GR.position.copy(hp).addScaledVector(_bx,-(GR.userData.grips.rear.c.x||.39));GR.updateMatrixWorld(true)}
+ _gq.setFromRotationMatrix(_m.makeBasis(_bx,_by,_bz));if(w.cq>0){w.cq-=dt||0;GR.quaternion.slerp(_gq,1-Math.exp(-(dt||0)*8))}else GR.quaternion.copy(_gq);
+ GR.position.copy(hp).sub(_p.copy(GR.userData.grips.rear.c).applyQuaternion(GR.quaternion));GR.updateMatrixWorld(true)}
 // both halves done (or his time's up): what he says, the result as your own grind would give it, and back to his spot
 function crewDone(){const c=CRW(),H=c&&c.H(),brush=G.mode==='brush';G.cw=null;G.botOn=false;G.c=0;G.spin=0;GR.visible=false;window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',false);
  if(H){H.reach('r',null);H.reach('l',null);H.lean&&H.lean(0);H.setMode('idle');H.lookAt(null);c.done(brush?'brush1':'rootgrind');c.to(.8,-1.05,Math.atan2(.1-.8,1.05))}
