@@ -1,6 +1,6 @@
 """You change your own rods on the root, with a real finger at upright iPhone size (play/rodchange.js, and the strike an inch back in play/runrod.js).
-Griff shows you first: one run lets him finish, the other taps to skip. Then the whole root: jab and lift near the end of each rod, flick the stub out, drag
-a fresh rod into the jaws, rub the grinder over the stop, strike on the green ring, run up the bead and drop in. Checks every change is 12 s or less
+Griff shows you first: one run lets him finish, the other taps to skip. Then the whole root: jab and lift near the end of each rod, flick the stub out, hold the
+stinger out for the helper to slap a rod in, rub the grinder over the stop, strike on the green ring, run up the bead and drop in. Checks every change is 12 s or less
 and leaves no fault, the side swap, and the last stub. --rush runs up the bead too quick on the first restart: that has to be one cold tie-in.
 Usage (from welders-helper/): python -I tests/check_ownrods.py [--level=journeyman] [--rush]"""
 import sys, pathlib, threading, functools, http.server, socketserver
@@ -73,7 +73,8 @@ with sync_playwright() as p:
         for _ in range(40):
             if ph() == "rod": break
             tk()
-        tk(8); j = ev("MYROD.jaw()"); drag(ev("[MYROD.M.rx,MYROD.M.ry]"), (j[0], j[1] + 46), 7); tk(4); up(); tk(4); c = ev("(()=>{const p=WELD.G.crater.clone().project(cam);return[(p.x+1)/2*innerWidth,(1-p.y)/2*innerHeight]})()"); T("touchStart", *c); k = 0
+        tk(8); j = ev("MYROD.jaw()"); T("touchStart", j[0], j[1]); tk(16); slapped = ev("!!(MYROD.M.sl&&MYROD.M.sl.in)"); up(); tk(4)  # squeeze the stinger and hold it out: he slaps a rod in; let go to clamp
+        n == 1 and ok(slapped and ev("WELD.G.handed||WELD.G.ph!=='rod'"), "hold the stinger out: the helper slaps a rod in, let go and it's clamped"); c = ev("(()=>{const p=WELD.G.crater.clone().project(cam);return[(p.x+1)/2*innerWidth,(1-p.y)/2*innerHeight]})()"); T("touchStart", *c); k = 0
         while ph() == "feather" and k < 300: k += 1; T("touchMove", c[0] + (30 if k % 4 < 2 else -30), c[1]); tk()
         up()
         if u >= .999:
