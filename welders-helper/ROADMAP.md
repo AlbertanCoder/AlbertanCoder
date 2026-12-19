@@ -43,7 +43,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
    - take a "before" picture of the thing, the same shot every time;
    - make the change;
    - take the "after" picture from the same spot and put the two side by side;
-   - look at them yourself. If the after is a clear improvement, treat it as fixed and keep going. Don't wait for Shad's yes. He'll say later if it isn't really fixed, and his word goes to the top of the list;
+   - grade it by the grading rule below. 8 or more is a pass and you keep going; under 8 you keep working on it. Don't wait for Shad's yes. He'll say later if it isn't really fixed, and his word goes to the top of the list;
    - run the checks that cover it (the chapter names them);
    - commit, push the backup (`git push backup claude/focused-newton-16v91f`), and write the commit hash and one plain line in `RESUME_HERE.md`.
 4. When a chapter's "done when" is met: put its pictures on the before and after page (`reports/before_after/index.html`, newest on top), tick it here and in `RESUME_HERE.md`, commit, then **re-read this whole roadmap** before starting the next chapter, so the full story stays in view. Then start the next chapter on your own.
@@ -54,7 +54,7 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
    - anything that can't be undone;
    - choices only he can make (the game's name, real people's voices or names, the Top Gunn logo).
    Everything else, decide sensibly and keep going.
-7. Mind the laptop's heat (it hit about 90 C on 18 Dec). One picture or test run at a time, small windows (960 x 540 is plenty for a look), and never two game tests at once. For pictures, use the graphics card (`tests/still.py`, which uses `--use-angle=d3d11`) rather than the slow software drawing most checks use. Check free memory before long runs.
+7. Mind the laptop's heat and memory (it hit about 90 C on 18 Dec). One heavy job at a time across all terminals (this one, Dirt Yard, Home Network Security), through the shared lock: run every picture, clip, playtest, game check or build as `python -I C:/Users/SHADHUNTER/claude-heavy.py run --owner "Welder's Helper" --log RESUME_HERE.md --wait 8 -- <the command>`. It checks memory, CPU load and the laptop's temperature, pauses and writes it in `RESUME_HERE.md` when it's hot or memory is tight, and gives the lock back the moment the step ends. Exit 75 or 76: do light work (notes, planning, small edits) and try again. Small windows (960 x 540 is plenty for a look), and never two game tests at once. For pictures, use the graphics card (`tests/still.py`, which uses `--use-angle=d3d11`) rather than the slow software drawing most checks use.
 8. **Keep the bookmark current.** The BOOKMARK line right under the title of `RESUME_HERE.md` says the chapter, the step, and the exact next action. Update it after every step, so a crash or a reboot loses nothing.
 9. **Hand yourself off.** When the chat gets heavy (around 70% of the context used), or at the end of a chapter:
    - update the bookmark and `RESUME_HERE.md`;
@@ -62,6 +62,15 @@ The whole story in chapters. `RESUME_HERE.md` says which chapter is current and 
    - launch the desktop shortcut, which opens a fresh Claude Code window that carries on: `cmd /c start "" "%USERPROFILE%\Desktop\Welder's Helper - Pick Up Where I Left Off.bat"`;
    - stop working and say plainly in your own window that it's safe to close.
    Never launch it with work uncommitted, and never keep working after launching it: two sessions must not edit at once.
+
+10. **Grading, a rule every chapter follows (Shad, 18 Dec night).**
+   - Every job is graded 0 to 10. 8 or more is a pass: commit, push the backup, update the bookmark, move on. Under 8 (6, 7, 7.5) keeps being worked on.
+   - Every visual change gets a before and after from the same spot: pictures, or a short clip where motion matters.
+   - A judge grades it from the before and after only, never the code or Claude's own claims, and gives a number plus one line on why. The judge is a fresh subagent given only the picture's path (it needs no approval clicks); if one ever needs Shad to click accept, Claude does a separate judge pass from the pictures alone.
+   - Strict and hard, but not impossible.
+   - Stuck limit: a job still under 8 after 4 or 5 tries is parked. It goes in `RESUME_HERE.md` under "Waiting on Shad" with its grade and its before and after pictures, and work moves on to the next job.
+   - Shad's grade overrides the judge's any time.
+   - Each chapter's "done when" means every job in it passed at 8 or more, or was parked under the stuck limit.
 
 Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, never push this branch to `origin`, the free web game stays frozen, no real brand names or logos in the game, Griff and Dylan are real people (work gags only), leave the Dirt Sandbox alone.
 
