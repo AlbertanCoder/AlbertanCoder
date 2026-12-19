@@ -160,8 +160,24 @@ function create(o) {
   // the window's heat, J (relative to 0 K... per the e table's zero at 200 K)
   S.energy = () => { let s = 0; for (let id = 0; id < N; id++) { const c = (id / nz) | 0; if (zt[c] - zb[c] > 1e-6) s += e[id] * rho * S.vol(id) } return s };
   // one step: the arc's heat, conduction, the hottest each cell has been
+  // ---- iron boiling off the hottest steel (Langmuir, with iron's vapour pressure by Clausius-Clapeyron): it takes its heat of vaporisation
+  // with it, which is what holds a real pool's surface near 2,500 C however hard the arc pushes, and the iron it carries off is the welding fume.
+  // m'' = pv(T) sqrt(M / (2 pi R T)), pv = 101325 exp(-(Lv M / R)(1/T - 1/Tb)); Fe: Tb 3134 K, Lv 6.09e6 J/kg, M 0.05585 kg/mol
+  // At one atmosphere most of the vapour falls back (a Knudsen layer, and the gas over the pool slows it): the net flux is a small part of
+  // Langmuir's vacuum rate. A stated model: o.evapF (0.03 by default) is chosen so a 1/8 in stick root boils off a few mg of iron a second,
+  // the iron share of a stick rod's measured fume (research/weld_physics.md), and the pool's surface peaks near 2,400 to 2,600 K.
+  const FE = { Tb: 3134, Lv: 6.09e6, M: .05585 }, LVR = FE.Lv * FE.M / 8.314, EVF = o.evapF == null ? .03 : o.evapF;
+  S.fume = 0; S.evapE = 0;
+  S.evaporate = dt => {
+    const etop = mat.eOf(2200);
+    for (let c = 0; c < NC; c++) { const th = zt[c] - zb[c]; if (th <= 1e-6) continue; const id = c * nz + nz - 1, Tc = T[id]; if (Tc < 2200) continue;
+      const pv = 101325 * Math.exp(-LVR * (1 / Tc - 1 / FE.Tb)), m2 = EVF * pv * Math.sqrt(FE.M / (2 * Math.PI * 8.314 * Tc)) * 1e-6;  // kg/(mm2 s)
+      const Ar = wx[c % nx] * dy, V = Ar * th / nz; let E = m2 * FE.Lv * Ar * dt; const room = (e[id] - etop) * rho * V; if (E > room) E = Math.max(0, room);
+      e[id] -= E / (rho * V); T[id] = mat.TOf(e[id]); S.evapE += E; S.fume += E / FE.Lv }
+  };
   S.step = (dt, arc) => {
     if (arc) { S.follow(arc.y); S.heat(arc, dt) }
+    S.evaporate(dt);
     S.conduct(dt);
     for (let id = 0; id < N; id++) if (T[id] > Tmax[id]) Tmax[id] = T[id];
     S.time += dt;

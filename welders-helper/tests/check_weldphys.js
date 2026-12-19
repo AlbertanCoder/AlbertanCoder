@@ -6,6 +6,7 @@
 //              in half-width and trailing length within 15%, at two detail levels
 //   energy     a still arc on a bevelled joint, real steel with latent heat and losses: the heat in the window changes by exactly
 //              what the arc put in, minus what left by the edges, the air and radiation (within 0.5%)
+//   pool       a moving root: the hottest steel and the iron boiled off, against real stick pools and fume
 //   time       ms per step of the real joint at each detail level (PC first; noted, not failed)
 'use strict';
 const path = require('path');
@@ -47,11 +48,20 @@ if (run('rosenthal')) {
 
 if (run('energy')) {
   const S = W.create({ detail: arg('detail') || 'medium', joint: 'vee', T0: 393 });
-  const E0 = S.energy(); S.Q = 0; S.lost = 0; S.inEdge = 0; const dt = 1 / 60;
+  const E0 = S.energy(); S.Q = 0; S.lost = 0; S.inEdge = 0; S.evapE = 0; S.fume = 0; const dt = 1 / 60;
   for (let s = 0; s < 120; s++) S.step(dt, { x: 0, y: 0, Q: 1700, r: 1.2 });   // a still arc for 2 s (the window doesn't move)
-  const E1 = S.energy(), want = S.Q + S.inEdge - S.lost, err = Math.abs((E1 - E0) - want) / S.Q;
+  const E1 = S.energy(), want = S.Q + S.inEdge - S.lost - S.evapE, err = Math.abs((E1 - E0) - want) / S.Q;
   let Tm = 0; for (let i = 0; i < S.T.length; i++) Tm = Math.max(Tm, S.T[i]);
-  ok(err < .005, `energy: heat in the window changed ${(E1 - E0).toFixed(1)} J; arc ${S.Q.toFixed(1)} J + edges ${S.inEdge.toFixed(1)} J - air and radiation ${S.lost.toFixed(1)} J = ${want.toFixed(1)} J (off by ${(err * 100).toFixed(3)}%); hottest ${(Tm - 273).toFixed(0)} C`);
+  ok(err < .005, `energy: heat in the window changed ${(E1 - E0).toFixed(1)} J; arc ${S.Q.toFixed(1)} J + edges ${S.inEdge.toFixed(1)} J - air and radiation ${S.lost.toFixed(1)} J - iron boiled off ${S.evapE.toFixed(1)} J (${(S.fume * 1e6).toFixed(1)} mg of fume) = ${want.toFixed(1)} J (off by ${(err * 100).toFixed(3)}%); hottest ${(Tm - 273).toFixed(0)} C`);
+}
+
+if (run('pool')) {
+  // a root at 1500 W into the joint, 2.5 mm/s: the pool's surface must peak where real stick pools do (about 2,300 to 2,800 K, held there by
+  // iron boiling off), and the iron boiled off must be a few mg a second (the iron share of a stick rod's measured fume)
+  const S = W.create({ detail: arg('detail') || 'medium', joint: 'vee', T0: 393 }); let y = 0, f0 = 0; const dt = 1 / 60;
+  for (let s = 0; s < 240; s++) { y += 2.5 * dt; S.step(dt, { x: 0, y, Q: 1500, r: 1.6 }); if (s === 119) f0 = S.fume }
+  let Tm = 0; for (let i = 0; i < S.T.length; i++) Tm = Math.max(Tm, S.T[i]); const mg = (S.fume - f0) * 1e6 / 2;
+  ok(Tm > 2300 && Tm < 2800 && mg > 1 && mg < 10, `pool: a moving root's hottest steel ${Tm.toFixed(0)} K (real stick pools about 2,300 to 2,800), iron boiled off ${mg.toFixed(1)} mg a second (a few)`);
 }
 
 if (run('time')) {

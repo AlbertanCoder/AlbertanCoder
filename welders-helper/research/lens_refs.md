@@ -1,0 +1,43 @@
+# Real welding footage used as reference (ROADMAP Chapter 1 job 3)
+
+Found online by us (Shad, 19 Dec: never wait on footage from him). The stills and clips themselves are other people's footage, so they're saved only on this PC, in `research/ref/lens/<pass>/` (gitignored), and never published; the review page links the videos instead.
+
+How they're found and grabbed:
+- `research/yt_search.py` finds the videos.
+- `research/lens_find.py` scores every frame of a video's timeline preview for the look through a lens (mostly black, a small bright core) and lays out the hits with their times, in `research/ref/lens/find/<id>_cands.jpg`.
+- `research/yt_watch.py <id> --at=<seconds> --clip=<start>:<seconds> --out=research/ref/lens/<pass>` saves full-size stills (`<id>_<sec>.jpg`) and clips (`<id>_<start>_clip.mp4`, its frames in `<id>_<start>_clip/`).
+
+## The videos
+| id | channel | what | link |
+|---|---|---|---|
+| 4fuSXbIuuiU | weldingtipsandtricks | 6G weld test, 6010 root: the classic root through the lens, a bright crescent at the keyhole with the orange puddle behind it | https://www.youtube.com/watch?v=4fuSXbIuuiU |
+| SgLNm3KNdJI | WeldTube | Stick welding 6 in pipe: 6010 root and hot pass, 7018 fill and cap, filmed through a filter | https://www.youtube.com/watch?v=SgLNm3KNdJI |
+| -3vcGBhvxYQ | Taylor Welding | Secrets for perfect bottom welds: through the lens at the bottom of the pipe, the coating's flame curling off the arc | https://www.youtube.com/watch?v=-3vcGBhvxYQ |
+| -GsZD-qadjc | Weld.com | 10 in heavy wall pipe, 5/32 7018 cap: the rod, the puddle and the bead behind it through the lens | https://www.youtube.com/watch?v=-GsZD-qadjc |
+| ygLbldJF_dc | TimWelds (with a Kron Technologies high-speed camera) | Welding in super slow motion: the stick puddle up close, ripples freezing, slag islands floating on it | https://www.youtube.com/watch?v=ygLbldJF_dc |
+| qMQc4ZIM-oY | WeldTube | Downhill stick on a 24 in pipeline pipe: two welders on one joint, sparks and smoke | https://www.youtube.com/watch?v=qMQc4ZIM-oY |
+| r_XEsimCQ-o | weldingtipsandtricks | A 6010 downhill root (used for the bottom of the pipe) | https://www.youtube.com/watch?v=r_XEsimCQ-o |
+| ygKWbgWvzHo | TheWeldProfessor | Amps on the machine against the remote (used for the voice job) | https://www.youtube.com/watch?v=ygKWbgWvzHo |
+
+Also searched, with lens moments found (`find/`) but nothing grabbed yet:
+- pXDuDCLxkU4, 3sUltaivfiY, T8ZGl5iK-JA (weldingtipsandtricks, 6G tests);
+- qco6tvFScF4, MM3CBFVfRwQ, TuVB9RJGlL8, oASmYj2jxXw, TyweJfPrC6Y (Weld.com, open root, hot pass, weaving);
+- 7Q3MDgSZWyc (WeldTube 6G);
+- _zYZolccmn0 (Austin Ross, hot pass);
+- wUQmylYpzNI (TimWelds, reading the puddle);
+- T7K5nuiucBE (Cavitar, high-speed view of the stick coating melting);
+- 9MkmJKveghU (puddle with arc shots);
+- J-x4UckCneM and BSAu8uKIWUY (pipeline);
+- BA_I2H5zUHg and E5iupI9-Ucs (blowout and burn-through repairs: no lens shots in their previews).
+
+## Saved moments, by pass
+- **root:**
+  - 4fuSXbIuuiU at 115, 120, 155, 160 and 295 s, plus a clip from 115 s (3 s);
+  - SgLNm3KNdJI at 65, 70 and 75 s (keyhole), plus a clip from 68 s;
+  - -3vcGBhvxYQ at 1258 s, plus a clip from 1252 s (2 s, bottom of the pipe);
+  - ygLbldJF_dc at 70, 120 and 180 s (the arc through the lens, slow motion).
+- **hot:** SgLNm3KNdJI at 125, 130, 175 and 180 s.
+- **fill:** SgLNm3KNdJI at 245, 250 and 255 s (7018 fill, with smoke).
+- **cap:** -GsZD-qadjc at 200, 205, 215, 275, 290, 295 and 370 s, plus a clip from 290 s.
+- **puddle:** ygLbldJF_dc at 315, 320, 370, 380, 390, 445 and 455 s, plus a clip from 370 s (high-speed, the puddle and the slag).
+- **pipeline:** qMQc4ZIM-oY at 115, 120, 590 and 595 s.
