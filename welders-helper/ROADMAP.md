@@ -137,7 +137,7 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
   - Too cold leaves lack of fusion.
   - Undercut, porosity, cold lap, slag inclusions, a sag at the bottom, a run-ahead down the side.
   - Amps, arc length, rod angle, travel speed and gravity by clock position all matter as they do on real pipe.
-- How: our own engine, from the ground up, at real scale (mm, seconds, amps, volts, kelvin), plain JavaScript (`play/weldsim.js`), drawn by Three.js (`play/weldfx.js`). No ready-made engine does welding: game physics engines move solid bodies, fluid libraries don't melt or freeze, and engineering weld simulators take hours per second. Built and tested in this order:
+- How: our own engine, from the ground up, at real scale (mm, seconds, amps, volts, kelvin), plain JavaScript (`play/weldphys.js`), drawn by Three.js (`play/weldfx.js`). No ready-made engine does welding: game physics engines move solid bodies, fluid libraries don't melt or freeze, and engineering weld simulators take hours per second. Built and tested in this order:
   1. heat in the steel, melting and freezing (checked against Rosenthal's moving-source answer);
   2. the rod burning off by the amps, which you feed in to hold the arc; the arc's length, volts and aim; droplets, short circuits and sticking;
   3. the liquid metal: gravity by position, surface tension, arc pressure, wetting only where the steel melted;
@@ -149,7 +149,7 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 - **PC first, for Steam (Shad, 19 Dec).** One setting, Weld detail (Low, Medium, High, Ultra), scales the cell size (0.4 to 0.1 mm), the steps, the sparks and smoke, and the mesh. A gaming PC can crank it, and High and Ultra run the heat and liquid on the graphics card. A phone comes later at Low, as a scaled-down afterthought, only if it can work. The physics is the same at every level.
 - Stages:
   - A. Real footage (found online by us, saved with its source in `research/ref/lens/`, listed in `research/lens_refs.md`) and the physics write-up (`research/weld_physics.md`).
-  - B. The engine headless, with `tests/check_weldsim.js`, which checks physics, not looks.
+  - B. The engine headless, with `tests/check_weldphys.js`, which checks physics, not looks.
   - C. A sandbox page (`concepts/site/lab/weld.html`, local only), graded through the lens first.
   - D. Into the game for all four passes, keeping the names other files read (PUDDLE, RUNROD's fields, BEADLOG).
 - Levels: the physics is the same on every level. Apprentice gets helpers (Griff feeds and holds the angle, hints, a shorter rod), never different metal.

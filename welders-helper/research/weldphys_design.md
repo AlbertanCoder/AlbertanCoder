@@ -1,6 +1,6 @@
 # The welding engine: how it's built (ROADMAP Chapter 1, job 3, Stage B)
 
-The design decisions behind `concepts/site/play/weldsim.js`, so any session can carry on building it. The plan and the stages are in ROADMAP job 3 and the plan file; the numbers and their sources are in `research/weld_physics.md`.
+The design decisions behind `concepts/site/play/weldphys.js`, so any session can carry on building it. The plan and the stages are in ROADMAP job 3 and the plan file; the numbers and their sources are in `research/weld_physics.md`.
 
 ## Units and frame
 - Millimetres, seconds, joules, kelvin, kilograms. Power is in W (J/s); pressure in Pa, which is 1e-6 N/mm².
@@ -38,7 +38,7 @@ The design decisions behind `concepts/site/play/weldsim.js`, so any session can 
   - the far edges are held at the pipe record's temperature.
 - **The pipe record:** each frozen row leaving the back passes its mean temperature to a coarse 1D record of the whole joint, which keeps cooling. Rows entering ahead start from it. Preheat, interpass heat, coming back to a tie-in, and the hot pass landing on a warm root all come out of this.
 - **The arc's heat:** η·V·I in Gaussian form (radius from `weld_physics.md`), aimed along the rod's axis where it meets the surface. Droplets bring their own heat (superheated metal at about 2300 to 2500 K). Together they make up the arc's share of the heat.
-- **Check (`tests/check_weldsim.js`):** a flat plate, constant properties, no latent heat, a line source through the thickness, moving at v. Compared with Rosenthal's thin-plate solution (T − T0 = q/(2πkt)·e^(−vξ/2α)·K0(vr/2α)), the isotherm's width and length must agree within 15%.
+- **Check (`tests/check_weldphys.js`):** a flat plate, constant properties, no latent heat, a line source through the thickness, moving at v. Compared with Rosenthal's thin-plate solution (T − T0 = q/(2πkt)·e^(−vξ/2α)·K0(vr/2α)), the isotherm's width and length must agree within 15%.
 
 ## Liquid metal
 - The pool is small (about 30 × 40 cells), so **only liquid cells are flowed**, at the real speed:
