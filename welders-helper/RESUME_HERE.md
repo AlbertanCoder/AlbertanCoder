@@ -10,7 +10,7 @@
 After those: real grinders and discs (job 4), then the slag (job 5), then Shad's four picks.
 Also in the plan, waiting on Shad's own word in this chat: the Dirt Yard session relayed "all three desktop launchers open PowerShell 7 in Windows Terminal, no Command Prompt look". This means a .lnk shortcut and a .ps1 instead of the .bat, and `tools/one_window.py` handoff, tidy and reap changed to match. Helpers to copy: `C:\Users\SHADHUNTER\dirt-sandbox\web_walls\dev\launchers.ps1` and `check_launchers.ps1`.
 
-**WEEKLY USAGE WIND-DOWN (19 Dec, about 08:15):** the usage warning was showing, so work stopped here after try 2, with everything committed and backed up. Pick up at Next up 1 after the weekly reset.
+**Weekly usage:** a wind-down at about 08:15 on 19 Dec (on the warning) was too early, and Shad had work resume. Wind down only at about 90% real weekly usage, or when told to.
 
 **Pushed to GitHub at milestones (Shad, 19 Dec):** the private backup has every commit up to this wind-down. The public `origin` (AlbertanCoder/AlbertanCoder) is NOT pushed: Shad's answer on where to push is pending, asked twice on 19 Dec. The game site (the public repo AlbertanCoder/welders-helper) got only the review page: b248346 (try 1) and bc207e3 (try 2). Each milestone push goes here: what, and its commit hash.
 
