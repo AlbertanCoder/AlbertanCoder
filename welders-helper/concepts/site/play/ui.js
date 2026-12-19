@@ -80,6 +80,11 @@ const css=document.createElement('style');css.textContent=`
 #say{background:linear-gradient(180deg,rgba(19,28,56,.9),rgba(11,18,38,.9))!important;border:1px solid rgba(255,177,59,.25);border-radius:10px!important}
 #say .who{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:4px;background:var(--hot);color:#170800;font:900 13px/19px var(--ui-font);letter-spacing:.14em;vertical-align:1px;transform:skewX(-8deg)}
 body.injob #say{bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));max-width:44vw}
+/* look B, on the gear (Shad's answer 58): the crew's words are subtitles, no box. Phone: the top while you weld, clear of your thumb. PC: along the bottom */
+#say#say{background:none!important;border:0!important;box-shadow:none!important;color:#f2efe8!important;font:500 clamp(16px,calc(.9vw + 6px),24px)/1.35 system-ui,sans-serif!important;width:max-content;text-shadow:0 1px 2px #000,0 0 6px #000,0 0 14px rgba(0,0,0,.8)!important;padding:4px 10px!important;max-width:min(760px,84vw)!important}
+#say#say .who{display:inline!important;background:none!important;padding:0!important;margin-right:8px!important;color:#ffb347!important;font:700 .78em/1 var(--ui-font)!important;letter-spacing:.16em!important;transform:none!important;vertical-align:1px!important}
+body.injob #say#say{max-width:min(760px,84vw)!important}
+@media (pointer:fine){body.hooddown #say#say{top:auto!important;bottom:max(44px,calc(env(safe-area-inset-bottom) + 36px))!important}}
 #act{border-radius:14px!important;font:900 20px var(--ui-font)!important;letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(180deg,#ffb13b,#ff7a12)!important;color:#170800!important;box-shadow:0 4px 0 #8a3a06,0 8px 24px rgba(255,120,30,.45);animation:uiPulse 1.6s ease-in-out infinite}
 @keyframes uiPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.15)}}
 #tdone{border-radius:12px!important;font:900 18px var(--ui-font)!important;letter-spacing:.06em;text-transform:uppercase;right:auto!important;bottom:auto!important;left:max(12px,env(safe-area-inset-left))!important;top:calc(max(10px,env(safe-area-inset-top)) + 96px)!important}
@@ -304,7 +309,7 @@ addEventListener('DOMContentLoaded',()=>{
 const st0=PLAY.start;PLAY.start=function(){st0();apply();setTimeout(()=>STEPS.push(placeSay),0)};// placed last in each frame, after every job has shown or hidden its buttons
 // one message strip (audit findings 17-19): the caption always sits just above whatever's at the bottom of the screen (the orange button,
 // Griff's weld button, the signal pad, the amps panel), never over the middle of the work; a caption from before a job opened clears
-const LOW=['tstrip','act','wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','bcpanel','tpanel','tdone','hint'];
+const LOW=['tstrip','act','wbtn','sigpad','apanel','fchip','fpanel','ldpanel','hpanel','rglens','rgpanel','bcpanel','tpanel','tdone','hint','rdP','rdS','ndB','ctL']/* the angle pad, the hood button and Inside too: a subtitle sits clear of them */;
 const RIGHT=['fpanel','ldpanel','lpanel','hpanel','rgpanel','tpanel','bpanel','wtip'];
 function placeSay(){
  /* audit 2 (sideways, buff: a two-line card ran into Done): the Done button sits just under the card, whatever the card's height */
