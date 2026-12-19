@@ -12,7 +12,7 @@ The desktop launcher is now a shortcut like the other two projects (Windows Term
 
 **Weekly usage:** a wind-down at about 08:15 on 19 Dec (on the warning) was too early, and Shad had work resume. Wind down only at about 90% real weekly usage, or when told to.
 
-**Pushed to GitHub at milestones (Shad, 19 Dec):** the private backup has every commit up to this wind-down. The public `origin` (AlbertanCoder/AlbertanCoder) is NOT pushed: Shad's answer on where to push is pending, asked twice on 19 Dec. The game site (the public repo AlbertanCoder/welders-helper) got only the review page: b248346 (try 1) and bc207e3 (try 2). Each milestone push goes here: what, and its commit hash.
+**Pushed to GitHub at milestones (Shad, 19 Dec):** Milestone 19 Dec: calling your amps out loud passed 8; pushed to the private backup at 00924c6 (origin still waits on Shad's answer). the private backup has every commit up to this wind-down. The public `origin` (AlbertanCoder/AlbertanCoder) is NOT pushed: Shad's answer on where to push is pending, asked twice on 19 Dec. The game site (the public repo AlbertanCoder/welders-helper) got only the review page: b248346 (try 1) and bc207e3 (try 2). Each milestone push goes here: what, and its commit hash.
 
 **BOOKMARK (update after every step):** ROADMAP Chapter 1: job 2, calling your amps out loud, done (72c685d, then try 3's look fixes; judged 6, 7, then 8 on try 3: passed); job 3, the real welding physics engine, Stage A next (Next up 1). Review page: https://albertancoder.github.io/welders-helper/review/. Plan file: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
 
