@@ -700,9 +700,10 @@ const RVC=new THREE.PerspectiveCamera(58,1,.05,50);
 function rollAt(u){const r=G.roll;if(!r||r.fixed)return 0;/* the kneeling view at the bottom holds still */if(u<=r.s0)return 0;const q=u<r.end||r.end>=1?(u-r.s0)/Math.max(.01,r.end-r.s0):1+.06*(u-r.end)/(1-r.end),f=r.f;let w=q;
  if(q<1){let i=1;while(i<24&&f[i]<q)i++;w=(i-1+(q-f[i-1])/Math.max(1e-4,f[i]-f[i-1]))/24}return phAt(G.side,u-r.left*w)-phAt(G.side,r.s0)}
 const uAt=h=>(h*Math.PI/6+A0)/SPAN;/* how far along a side the clock hour h is */
+const KNEEL=[.24,.08,.24];/* the kneeling eye: out on his side of the pipe, below its bottom, and along it from the joint (m). Further along shows the joint more side on, so the rod's lean reads (it was .30,.12,.14: the rod came straight up at you) *//* how far along a side the clock hour h is */
 /* the kneeling view for the bottom, framed on the stretch ua..ub between T and E down the screen: head low beside the pipe on his own side, a little along
    it from the joint, looking up and in. In the joint's own space */
-function kneelFit(ua,ub,zs,fv,T,E){const ss=G.side===1?1:-1,p=V(ss*.30,PY-PR-.12,zs*.14),l=onPipe(phAt(G.side,ua),PR,V()).add(onPipe(phAt(G.side,ub),PR,V())).multiplyScalar(.5),up=V(0,1,0),C=FITC||(FITC=new THREE.PerspectiveCamera(58,1,.05,50));let fov=fv;
+function kneelFit(ua,ub,zs,fv,T,E){const ss=G.side===1?1:-1,p=V(ss*KNEEL[0],PY-PR-KNEEL[1],zs*KNEEL[2]),l=onPipe(phAt(G.side,ua),PR,V()).add(onPipe(phAt(G.side,ub),PR,V())).multiplyScalar(.5),up=V(0,1,0),C=FITC||(FITC=new THREE.PerspectiveCamera(58,1,.05,50));let fov=fv;
  const pts=[];for(let i=0;i<=10;i++)pts.push(toW(onPipe(phAt(G.side,ua+(ub-ua)*i/10),PR,V())));
  for(let k=0;k<6;k++){C.fov=fov;C.aspect=cam.aspect;C.position.copy(toW(p.clone()));C.up.copy(toWD(up.clone()));C.lookAt(toW(l.clone()));C.updateProjectionMatrix();C.updateMatrixWorld(true);C.matrixWorldInverse.copy(C.matrixWorld).invert();
    let lo=9,hi=-9,xl=9,xr=-9;for(const q of pts){const v=q.clone().project(C),x=(v.x+1)/2,y=(1-v.y)/2;lo=Math.min(lo,y);hi=Math.max(hi,y);xl=Math.min(xl,x);xr=Math.max(xr,x)}

@@ -1,6 +1,6 @@
 # Welder's Helper: pick up here
 
-**BOOKMARK (update after every step):** ROADMAP Chapter 0, step 2 (the bottom of the pipe), the kneeling view eased in from 4 o'clock: try 2 judged 6.5, under the 8 pass mark. Next action: try 3 on the judge's notes (groove ahead faint, bead behind lost in the glow, rod a thin stub from straight below, action crammed lower left). Stuck limit 4 or 5 tries, then park it as waiting on Shad. Last game-code commit: see `git log` ("kneeling view eases in").
+**BOOKMARK (update after every step):** ROADMAP Chapter 0, step 2 (the bottom of the pipe). The kneeling view is PARKED at 6.5 after 4 tries (waiting on Shad, see below). Next action: Griff's body from outside at the bottom, kneeling with his head ducked under the pipe (`python -I tests/check_pose.py --label=after_bottom --jobs=root --photos`, before pictures `before_bottom_*` already in `concepts/site/out/pose_check/`), then the angle pad at 6 o'clock, then step 3 (spoken heat calls). Last game-code commit: see `git log` ("kneeling view").
 
 ## START HERE: the 18 Dec night handoff (newest; read this before anything else)
 
@@ -29,6 +29,9 @@
 **Also done tonight:** controller support (`play/gamepad.js`, 5715bbd); this session's pictures on the before and after page (0290180); no key letters on the phone's angle pad, crew badge fits the phone title (0ce8343); career mode plan with truck upgrades and the pipeline welder's life, and how trucks get built (ec7621b, PLAN "Later phase A").
 
 **To play it on the PC or phone:** `python -I tests/serve_phone.py` (prints the home Wi-Fi addresses; /now/ is the newest game). Closing the terminal stops it.
+
+**Waiting on Shad: parked jobs (grading rule: under 8 after 4 or 5 tries).**
+- **The kneeling view at the bottom of the pipe, parked at 6.5 (18 Dec night).** Judge's grades by try: 5, 6.5, 6.5, 6. Kept: try 3 (6.5). Before and after: `reports/before_after/pairs/bottom_kneel_try3.jpg` (earlier tries: `bottom_kneel_blend.jpg` is try 2, `bottom_kneel_try4.jpg` is try 4, taken back out). What the judges liked: "you can now see the pipe's curve and the joint line ahead of the puddle", where before there was only a spark in the dark. What holds it under 8: the rod comes straight up from the bottom of the frame with no hand or stinger in view, so it can still feel like looking up from under the pipe; the bead behind doesn't stand apart from the groove ahead; the arc's glare drowns the joint at times. The bead and glare are the weld's own look (Chapter 3). For the rod, the next idea is to show your glove and stinger coming in from the lower corner in this view (today `bareView` hides your body and stinger in the close rod view). Your grade overrides the judge's.
 
 **Waiting on Shad (don't block on these):** his iPhone result from the phone test page (for tilt steering); his playtest of Chapter 0 once it's done.
 
