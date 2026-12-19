@@ -87,24 +87,25 @@ The design decisions behind `concepts/site/play/weldphys.js`, so any session can
   - Slag under freezing metal, or a previous pass's slag left on and not melted out by the next, is a **slag inclusion**.
   - Slag freezes at its own temperature into the crust (its look is job 5).
 
-### Step 5 as built (gas and pores; slag next), 19 Dec, work in progress
+### Step 5 as built (gas and pores done 19 Dec; slag next)
 - Each column's liquid carries its hydrogen and nitrogen as amounts (ppm by mass times mm3), moved with the liquid in `S.flow` like its heat. So gas is exact: `S.gasBalance()`, off by about 1e-14.
+- **Melting and freezing are booked against `Lg`**, the liquid volume each column's gas belongs to. Every move of liquid (`takeTop`, `putTop`, a drop landing) changes `Lg` with the gas; once before the flow and once after conduction, the liquid there now is compared with `Lg`, and the difference melted or froze, whichever step did it. (Two earlier ways were wrong: a snapshot after the flow missed the arc's own melting and hot liquid re-melting frozen metal, so weld metal was counted twice, 44 mm2 against a 26 mm2 melted zone; working weld metal out from the shape broke where a column's top sank below the old steel.) The weld metal tally now matches the melted zone (25.7 against 26.2 mm2; the rest is the mushy edge).
 - **Pick-up under the arc:** toward f·K(T)·√p at 50 /s (Sieverts: H log K = −1900/T + 2.423; N log %N = −188/T − 1.25).
   - Shield: cellulosic about 40% H2 (unverified). Air is 1% at a 3 mm arc, doubling every 1 mm longer (stated).
-  - fH = 3, set so the weld metal holds 30–45 ml H/100 g (S13). fN = 8 (stated).
+  - fH = 1.9, set so the weld metal holds 30–45 ml H/100 g (S13): 39 at a 3 mm arc.
+  - fN = 2.4 (stated): 95 ppm N at a 3 mm arc, 137 at 4, 167 at 5 and up (the cap). No maker publishes a 6010 nitrogen figure (searched 19 Dec).
   - Drops bring gas taken up at 2500 K.
 - **Losing gas:** hydrogen goes back to the air at 0.2 /s away from the arc. Nitrogen boils off where the pool passes 3 atm (pBulk, stated).
 - **Stirring:** the pool evens its gas out at 30 /s (km, stated: Marangoni flow turns a pool over in tens of ms).
-- **Freezing:** hydrogen is trapped, and diffuses out later. Nitrogen follows the lever rule (back-diffusion: the column's solid holds 0.3 of its liquid's level).
-  - Past the liquid's limit (δ-iron at 1.6 atm, 168 ppm in the solid), bubbles form at the front. The front catches 3% of them (trap, stated); the rest go out through the top.
-  - A column's last liquid pushes what its solid can't hold into the pool. With no pool left, that gas is crater bubbles.
-  - Bubbles too small for the 0.05 mm nucleus stay dissolved.
-- **Pores:** held per column (pG and pZ) and freed if the metal melts back down to them. `S.poreList()` lists them.
-- **State of the checks** (`node tests/check_weldphys.js --only=gas`):
-  - passing: the balance is exact; the 7 mm arc leaves pores; it holds more nitrogen (165 against 61 ppm);
-  - hydrogen is at 45 ml, the top edge (lower fH to about 2.7);
-  - 12 small pores past the strike at a 3 mm arc (to find: where and why);
-  - the 7 mm pore share reads 31.8%, implausible for 25 pores under 0.5 mm (check the weld-metal volume the test divides by).
+- **Freezing, while the arc stirs the pool** (within tStir, 0.1 s, of the arc being on): the solute layer at the front is far thinner than the freezing outruns (Burton, Prim and Slichter: v·δ/D about 12 with δ about 25 µm from the pool's flow), so the metal freezes at the pool's own level (k_eff about 1). The liquid right at the front sits at that level over ksN (0.3), so past the cap (δ-iron at the bubble pressure, 1.6 atm: 168 ppm) the rest comes out as bubbles at the front. The front catches 1% of them (trap, stated); the rest go out through the top. Hydrogen is trapped as it freezes (it diffuses out later).
+  - Replaced 19 Dec: the old rule had each column's whole frozen part share nitrogen with its liquid (the lever rule). That pinned the column's last liquid at the bubble limit, so even a 3 mm arc leaked pores, and the weld metal sat at 0.3 of the pool.
+- **Freezing with the arc off** (the crater): Scheil within each column (each bit takes ksN of the liquid it froze from); the last liquid's excess goes into the liquid still beside it, and with none left it comes out as crater bubbles. Not checked yet.
+- **Pores:** a growing bubble draws its gas from about 1 mm round it (rP, stated), so gas for a pore joins the nearest pore that close; otherwise it starts one if there's the gas for a 0.05 mm bubble. Held per column (pG and pZ, with how it formed in pS and when in pT) and freed if the metal melts back down to them. `S.poreList()` lists them.
+- **State of the checks** (`node tests/check_weldphys.js --only=gas,gaslevels`), all passing:
+  - 39 ml H/100 g at a 3 mm arc;
+  - no pores past the strike at 3 mm; 55 at 6 mm, 3.8% of the weld metal, the largest 0.93 mm (by arc length: 3 and 4 mm clean, 5 mm 2.7%, 6 mm about 4%; the arc goes out near 7.8 mm);
+  - the long arc's weld metal holds more nitrogen (167 against 95 ppm);
+  - the balance is exact; Low and Medium detail agree (N 167 and 167 ppm, pores 3.9% and 4.4%).
 
 ## Shrinking
 - Steel heated past about 600 °C shrinks as it cools: transverse shrinkage per unit length grows with the weld's area over the wall thickness (formula and constants in `weld_physics.md`).

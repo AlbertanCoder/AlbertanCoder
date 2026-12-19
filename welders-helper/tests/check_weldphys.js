@@ -9,12 +9,17 @@
 //   rod        burn-off against the makers' figures, volts against working volts, mass, spatter, the crackle at a tight arc, going out
 //              when pulled long, sticking when jammed in
 //   pool       a moving root: the hottest steel and the iron boiled off, against real stick pools and fume
+//   gas        a 6010's weld metal hydrogen and nitrogen against the books; no pores at a 3 mm arc, a few per cent at 6 mm; every bit of gas
+//              accounted for (add --pores to list each pore: where, size, when, and how it formed)
+//   gaslevels  the gas the same at Low and Medium detail
+//   liquid     a root's pool size, penetration, fusion; too hot drips through, too cold doesn't fuse, overhead sucks back
 //   time       ms per step of the real joint at each detail level (PC first; noted, not failed)
 'use strict';
 const path = require('path');
 const W = require(path.join(__dirname, '..', 'concepts', 'site', 'play', 'weldphys.js'));
 const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').split('=')[1];
-const ONLY = arg('only') ? arg('only').split(',') : null, run = n => !ONLY || ONLY.includes(n);
+// required from another script (experiments): no checks run, runRoot is handed over
+const LIB = require.main !== module, ONLY = arg('only') ? arg('only').split(',') : null, run = n => !LIB && (!ONLY || ONLY.includes(n));
 const fails = []; const ok = (c, t) => { console.log((c ? 'PASS ' : 'FAIL ') + t); if (!c) fails.push(t) };
 
 // K0, the modified Bessel function of the second kind (Abramowitz and Stegun 9.8.5 and 9.8.6)
@@ -133,17 +138,30 @@ if (run('gas')) {
   const yEnd = r => 2.5 * 10, inW = (r, y, y0) => y >= y0 && y <= yEnd(r) - 10;
   const wm = (r, y0) => { const S = r.S; let h = 0, n = 0, v = 0; for (let c = 0; c < S.nx * S.ny; c++) if (S.sV[c] > 1e-9 && S.aH[c] === 0 && inW(r, S.yOfRow((c / S.nx) | 0), y0)) { h += S.sHa[c]; n += S.sNa[c]; v += S.sV[c] } return { H: h / v, N: n / v, v } };
   const pores = (r, y0) => r.S.poreList().filter(p => inW(r, p.y, y0)), poreVol = l => l.reduce((a, p) => a + Math.PI / 6 * p.d ** 3, 0);
-  const good = runRoot({ arc: 3, secs: 10 }), long = runRoot({ arc: 7, secs: 10 }), g = wm(good, 4), l = wm(long, 6), pg = pores(good, 4), pl = pores(long, 6);
+  const good = runRoot({ arc: 3, secs: 10 }), long = runRoot({ arc: 6, secs: 10 }), g = wm(good, 4), l = wm(long, 6), pg = pores(good, 4), pl = pores(long, 6);
   const start = good.S.poreList().filter(p => p.y < 4).length, pct = (pl, w) => (100 * poreVol(pl) / w.v).toFixed(1);
   console.log(`  3 mm arc: weld metal ${g.H.toFixed(1)} ppm H (${(g.H / .899).toFixed(0)} ml/100 g), ${g.N.toFixed(0)} ppm N, ${pg.length} pores (and ${start} at the strike); ` +
-    `7 mm arc: ${l.H.toFixed(1)} ppm H, ${l.N.toFixed(0)} ppm N, ${pl.length} pores, ${pct(pl, l)}% of the weld metal, largest ${Math.max(0, ...pl.map(p => p.d)).toFixed(2)} mm`);
+    `6 mm arc: ${l.H.toFixed(1)} ppm H, ${l.N.toFixed(0)} ppm N, ${pl.length} pores, ${pct(pl, l)}% of the weld metal, largest ${Math.max(0, ...pl.map(p => p.d)).toFixed(2)} mm`);
+  for (const [nm, r] of [['3 mm', good], ['6 mm', long]]) { const G = r.S.gas, f = x => (100 * x / G.inN).toFixed(0) + '%';
+    console.log(`  ${nm} nitrogen in: ${G.inN.toFixed(0)} ppm mm3 (${f(G.dropN)} with the drops); boiled off ${f(G.boilN)}, bubbled at freezing fronts ${f(G.frontN)}, at last liquid ${f(G.lastN)}, into pores ${f(G.poreN)}, arc on ${(100 * r.arcOn).toFixed(0)}%`) }
+  console.log(`  weld metal counted: 3 mm arc ${g.v.toFixed(1)} mm3, 6 mm arc ${l.v.toFixed(1)} mm3; pores ${poreVol(pl).toFixed(3)} mm3`);
+  if (process.argv.includes('--pores')) for (const [nm, r] of [['3 mm', good], ['6 mm', long]]) for (const p of r.S.poreList())
+    console.log(`  ${nm} pore: y ${p.y.toFixed(1)} x ${p.x.toFixed(2)} z ${p.z.toFixed(2)} d ${p.d.toFixed(3)} mm, at ${p.t.toFixed(2)} s, from ${['', 'front', 'last', 'front+last', 'crater', 'front+crater', 'last+crater', 'all'][p.src]}`);
   ok(g.H / .899 >= 30 && g.H / .899 <= 45, `a 6010 at its working arc: ${(g.H / .899).toFixed(0)} ml of hydrogen per 100 g of weld metal (measured 30 to 45, S13)`);
   ok(pg.length === 0, `a 3 mm arc leaves no pores past the strike (${pg.length})`);
-  ok(pl.length > 0, `a 7 mm arc draws in air and leaves pores (${pl.length})`);
+  ok(pl.length > 0 && long.arcOn > .9, `a 6 mm arc (lit ${(100 * long.arcOn).toFixed(0)}% of the time) draws in air and leaves pores (${pl.length})`);
   ok(l.N > g.N + 25, `the long arc's weld metal holds more nitrogen (${l.N.toFixed(0)} against ${g.N.toFixed(0)} ppm; delta iron holds 168 at the bubble pressure)`);
   ok(+pct(pl, l) > .1 && +pct(pl, l) < 10, `the long arc's pores are ${pct(pl, l)}% of its weld metal (a few per cent)`);
-  for (const [nm, r] of [['3 mm', good], ['7 mm', long]]) { const b = r.S.gasBalance();
+  for (const [nm, r] of [['3 mm', good], ['6 mm', long]]) { const b = r.S.gasBalance();
     ok(Math.abs(b.H[0] - b.H[1]) <= 1e-9 * b.H[0] && Math.abs(b.N[0] - b.N[1]) <= 1e-9 * b.N[0], `${nm}: gas in = liquid + weld metal + pores + out (H off ${((b.H[1] - b.H[0]) / b.H[0]).toExponential(1)}, N off ${((b.N[1] - b.N[0]) / b.N[0]).toExponential(1)})`) }
+}
+// the gas is the same physics at every detail level: a 6 mm arc at Low and at Medium, 8 s, judged 5 to 10 mm in
+if (run('gaslevels')) {
+  const one = detail => { const r = runRoot({ arc: 6, secs: 8, detail }), S = r.S; let n = 0, h = 0, v = 0;
+    for (let c = 0; c < S.nx * S.ny; c++) { const y = S.yOfRow((c / S.nx) | 0); if (S.sV[c] > 1e-9 && y >= 5 && y <= 10) { n += S.sNa[c]; h += S.sHa[c]; v += S.sV[c] } }
+    const pv = S.poreList().filter(p => p.y >= 5 && p.y <= 10).reduce((a, p) => a + Math.PI / 6 * p.d ** 3, 0); return { N: n / v, H: h / v, por: 100 * pv / v } };
+  const lo = one('low'), md = one('medium'), near = (a, b, f) => Math.abs(a - b) <= f * Math.max(a, b);
+  ok(near(lo.N, md.N, .05) && near(lo.H, md.H, .1) && near(lo.por, md.por, .35), `a 6 mm arc at Low and Medium detail: N ${lo.N.toFixed(0)} and ${md.N.toFixed(0)} ppm, H ${lo.H.toFixed(1)} and ${md.H.toFixed(1)} ppm, pores ${lo.por.toFixed(2)}% and ${md.por.toFixed(2)}% of the weld metal`);
 }
 if (run('liquid')) {
   const good = runRoot({});
@@ -170,4 +188,4 @@ if (run('time')) {
     console.log(`time: ${det}, ${S.nx} x ${S.ny} columns x ${S.nz} layers (${S.nx * S.ny * S.nz} cells): ${ms.toFixed(2)} ms a step`);
   }
 }
-console.log(fails.length ? 'FAILED ' + JSON.stringify(fails) : 'ALL PASS []'); process.exit(fails.length ? 1 : 0);
+if (LIB) module.exports = { runRoot, W }; else { console.log(fails.length ? 'FAILED ' + JSON.stringify(fails) : 'ALL PASS []'); process.exit(fails.length ? 1 : 0) }

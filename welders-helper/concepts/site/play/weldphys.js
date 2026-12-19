@@ -59,13 +59,15 @@ function material(M) {
 // ---- step 5: gas (research/weldphys_design.md "Step 5 as built"). Sieverts' constants for liquid iron, ppm by mass per root atm:
 // hydrogen log K = -1900/T + 2.423 (S17), nitrogen log %N = -188/T - 1.25 (S19)
 const KH = T => Math.pow(10, -1900 / T + 2.423), KN = T => 1e4 * Math.pow(10, -188 / T - 1.25);
-// fH, fN: the arc's split gas dissolves past Sieverts (fH set so a 6010 at its working arc gives the measured 30-45 ml H/100 g, S13; fN stated);
-// km: how fast the stirred pool evens its gas out (1/s, stated); trap: the share of the bubbles formed at a freezing front that it catches (stated, set so a 7 mm arc's pores come to a few
-// per cent of the weld, unverified); kA, kS: how fast the liquid nears the arc's gas under it, and gives hydrogen back to the air elsewhere (1/s, stated); ksH, ksN: the share the
-// freezing solid keeps (hydrogen is trapped and diffuses out later; delta iron holds about 0.3 of the liquid's nitrogen, unverified);
+// fH, fN: the arc's split gas dissolves past Sieverts (fH set so a 6010 at its working arc gives the measured 30-45 ml H/100 g, S13; fN stated,
+// set so a 3 mm arc leaves about 95 ppm N in the weld metal and porosity starts between a 4 and a 5 mm arc, unverified: no maker gives a 6010 figure);
+// km: how fast the stirred pool evens its gas out (1/s, stated); trap: the share of the bubbles formed at a freezing front that it catches (stated, set so a 6 mm arc's pores come
+// to a few per cent of the weld, unverified); kA, kS: how fast the liquid nears the arc's gas under it, and gives hydrogen back to the air elsewhere (1/s, stated); ksH, ksN: the share
+// the freezing solid keeps (hydrogen is trapped and diffuses out later; delta iron holds about 0.3 of the liquid's nitrogen, unverified);
 // pBulk: the pressure a bubble needs to start in the pool away from a front (stated); pNuc: a bubble forms at the front past 1 atm plus a 0.05 mm bubble's surface tension, and only with the gas for at least that bubble; air0, airMm: air in the shield, 1% at a 3 mm arc,
-// doubling every 1 mm longer (stated)
-const GAS = { fH: 3, fN: 8, trap: .03, km: 30, pBulk: 3, kA: 50, kS: .2, ksH: 1, ksN: .3, pNuc: 1.6, air0: .01, airMm: 1 };
+// doubling every 1 mm longer (stated); tStir: how long the pool stays stirred once the arc goes out (s, stated); rP: a growing bubble draws its gas from about this far (mm,
+// stated: scattered porosity sits a mm or more apart), so pores closer than that are one pore
+const GAS = { fH: 1.9, fN: 2.4, trap: .01, km: 30, pBulk: 3, kA: 50, kS: .2, ksH: 1, ksN: .3, pNuc: 1.6, air0: .01, airMm: 1, tStir: .1, rP: 1 };
 function create(o) {
   o = Object.assign({ detail: 'medium', t: 6.35, behind: 25, ahead: 12, xf: 8, xmax: 40, T0: 293, joint: 'vee', bevel: 30, land: 1.6, gap: 2.0, losses: true }, o || {});
   const D = typeof o.detail === 'string' ? DETAIL[o.detail] : o.detail, dx = D.dx, nz = D.nz, mat = material(o.props || STEEL), rho = mat.M.rho;
@@ -80,10 +82,15 @@ function create(o) {
   // pV the nitrogen gathering into a pore while the column freezes. All amounts in ppm mm3 (ppm by mass times volume), so they add exactly
   const aH = new Float64Array(NC), aN = new Float64Array(NC), sHa = new Float64Array(NC), sNa = new Float64Array(NC), sV = new Float64Array(NC), pV = new Float64Array(NC), Lpre = new Float64Array(NC);
   // pG, pZ: a column's pore (its nitrogen, ppm mm3, and height); melting down to it frees its gas into the liquid
-  const pG = new Float64Array(NC), pZ = new Float64Array(NC), rej = new Float64Array(NC);
-  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ];
+  // pS, pVs: how a column's pore (and the gas gathering in pV) came about: 1 bubbles at a freezing front, 2 the column's last liquid past
+  // the bubble limit, 4 the crater's last liquid; pT: when the pore first formed (s)
+  const pG = new Float64Array(NC), pZ = new Float64Array(NC), rej = new Float64Array(NC), pS = new Uint8Array(NC), pVs = new Uint8Array(NC), pT = new Float64Array(NC);
+  // Lg: the liquid volume each column's gas belongs to. Every move of liquid (takeTop, putTop, a drop landing) changes it with the gas, so
+  // when the liquid there now differs from it, the difference melted or froze, whichever step did it
+  const Lg = new Float64Array(NC);
+  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg];
   const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, pores: [], hRecord: new Map(), shield: null, dropGas: null,
-    gas: { inH: 0, inN: 0, outH: 0, outN: 0, poreN: 0, dripH: 0, dripN: 0, lostH: 0, lostN: 0, leftH: 0, leftN: 0 }, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
+    gas: { inH: 0, inN: 0, outH: 0, outN: 0, poreN: 0, boilN: 0, frontN: 0, lastN: 0, dropN: 0, dripH: 0, dripN: 0, lostH: 0, lostN: 0, leftH: 0, leftN: 0 }, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
   // the joint's shape across, for a column at x: its slab
   S.shape = x => {
     if (o.joint === 'plate') return [0, o.t];
@@ -220,6 +227,7 @@ function create(o) {
       if (!list[q + 1]) continue;
       const c = list[q], Ar = wx[c % nx] * dy, dh = vol * list[q + 1] / ws / Ar, th0 = zt[c] - zb[c], th1 = th0 + dh, b = c * nz;
       if (th0 <= 1e-9) { zb[c] = 0; zt[c] = 0 }      // open gap or hole: fills from the inside surface up
+      Lg[c] += dh * Ar;
       // new layer k spans [k, k+1] * th1/nz: what lies under th0 comes from the old layers, the rest is new metal
       for (let k = 0; k < nz; k++) { let a0 = k * th1 / nz, a1 = (k + 1) * th1 / nz, s = 0;
         if (th0 > 1e-9) for (let m = Math.floor(a0 / th0 * nz); m < nz && m * th0 / nz < a1; m++) { const o0 = Math.max(a0, m * th0 / nz), o1 = Math.min(a1, (m + 1) * th0 / nz); if (o1 > o0) s += e[b + m] * (o1 - o0) }
@@ -227,7 +235,7 @@ function create(o) {
       zt[c] += dh; for (let k = 0; k < nz; k++) { e[b + k] = lay[k]; T[b + k] = mat.TOf(lay[k]); if (T[b + k] > Tmax[b + k]) Tmax[b + k] = T[b + k] }
     }
     // the drop brings the gas it took up crossing the arc (S.dropGas, ppm)
-    if (S.dropGas) for (let q = 0; q < list.length; q += 2) if (list[q + 1]) { const f = vol * list[q + 1] / ws; aH[list[q]] += f * S.dropGas[0]; aN[list[q]] += f * S.dropGas[1]; S.gas.inH += f * S.dropGas[0]; S.gas.inN += f * S.dropGas[1] }
+    if (S.dropGas) for (let q = 0; q < list.length; q += 2) if (list[q + 1]) { const f = vol * list[q + 1] / ws; aH[list[q]] += f * S.dropGas[0]; aN[list[q]] += f * S.dropGas[1]; S.gas.inH += f * S.dropGas[0]; S.gas.inN += f * S.dropGas[1]; S.gas.dropN += f * S.dropGas[1] }
     S.depM += vol * rho; S.depE += vol * rho * ev; return vol;
   };
   // where a ray from p along unit d first meets the metal's top (or a bevel face): its distance, or -1 within maxL. p, d: [x, yp, z]
@@ -262,6 +270,7 @@ function create(o) {
   }
   // take dv mm3 off the top of column c (layers re-spaced); returns the heat it carried (J)
   function takeTop(c, dv) {
+    Lg[c] = Math.max(0, Lg[c] - dv);
     const Ar = wx[c % nx] * dy, th0 = zt[c] - zb[c], th1 = Math.max(0, th0 - dv / Ar), b = c * nz; let Er = 0;
     for (let m = 0; m < nz; m++) { const o0 = Math.max(th1, m * th0 / nz), o1 = (m + 1) * th0 / nz; if (o1 > o0) Er += e[b + m] * rho * Ar * (o1 - o0) }
     if (th1 <= 1e-9) { zt[c] = zb[c]; return Er }
@@ -278,6 +287,7 @@ function create(o) {
   }
   // put dv mm3 carrying E joules on top of column c
   function putTop(c, dv, E, lev) {
+    Lg[c] += dv;
     const Ar = wx[c % nx] * dy, th0 = zt[c] - zb[c], dh = dv / Ar, th1 = th0 + dh, b = c * nz, ev = E / (rho * dv);
     if (th0 <= 1e-9) zb[c] = 0;     // an empty column (the open gap, a hole): metal fills it from the inside surface up; its underside then hangs (S.underside)
     for (let k = 0; k < nz; k++) { const a0 = k * th1 / nz, a1 = (k + 1) * th1 / nz; let s = 0;
@@ -389,46 +399,47 @@ function create(o) {
       for (let k = nz - 1; k > 0; k--) if (T[b + k - 1] < mat.M.Ts) { const f = (T[b + k] - mat.M.Ts) / Math.max(1e-9, T[b + k] - T[b + k - 1]); zm = zb[c] + (k + .5) * dz - f * dz; break }
       if (zm < mlow[c]) mlow[c] = zm }
   };
-  // ---- step 5: gas through a frame, after the heat has moved. Lpre: each column's liquid volume before
-  function gasStep(dt) {
-    const A0 = S.arcP, sh = S.shield, Tl = mat.M.Tl, cap = GAS.ksN * KN(Tl) * Math.sqrt(GAS.pNuc);
+  // ---- step 5: gas. Melting and freezing are booked against Lg (the liquid the gas belongs to): before the liquid flows (the arc's heat and
+  // the drops since the last frame) and after conduction. That catches it whichever step did it: the arc, conduction, or hot liquid running
+  // onto frozen metal and melting some of it.
+  // cap: the most nitrogen the freezing metal holds (delta iron at the bubble pressure); lim: the liquid's level at that
+  const Tl = mat.M.Tl, cap = GAS.ksN * KN(Tl) * Math.sqrt(GAS.pNuc), lim = cap / GAS.ksN;
+  const gasPhase = () => {
+    // stir: the arc has stirred the pool within the last GAS.tStir (its flow dies down in about that once the arc goes out; a short's few ms don't stop it)
+    if (S.arcP) S.stirT = S.time; const stir = S.stirT !== undefined && S.time - S.stirT < GAS.tStir;
     for (let c = 0; c < NC; c++) {
-      const Ar = wx[c % nx] * dy, L0 = Lpre[c], L1 = liqDepth(c) * Ar; Lpre[c] = L1;
-      if (L0 <= 1e-12 && L1 <= 1e-12) continue;
-      if (L1 > L0) {        // melted: the weld metal that melted gives its gas back
-        if (pG[c] > 0 && zt[c] - L1 / Ar <= pZ[c]) { aN[c] += pG[c]; S.gas.poreN -= pG[c]; pG[c] = 0 }
-        const dV = L1 - L0; if (sV[c] > 1e-12) { const f = Math.min(1, dV / sV[c]); aH[c] += sHa[c] * f; aN[c] += sNa[c] * f; sHa[c] -= sHa[c] * f; sNa[c] -= sNa[c] * f; sV[c] -= sV[c] * f } }
-      else if (L0 > L1) {   // froze
-        const Vf = L0 - L1;
-        if (L1 > 1e-12) {
-          // hydrogen is trapped as it freezes (it diffuses out later). Nitrogen moves fast in iron this hot (back-diffusion), so the column's weld
-          // metal and its liquid share it: delta iron at ksN of the liquid's level. Past the liquid's bubble limit (delta iron at the bubble
-          // pressure) the rest comes out as bubbles at the front; most are swept up and out through the top, and the front catches GAS.trap of them
-          const kH = Vf * aH[c] / L0 * GAS.ksH; aH[c] -= kH; sHa[c] += kH;
-          const G = sNa[c] + aN[c], Sv = sV[c] + Vf, den = GAS.ksN * Sv + L1, lim = cap / GAS.ksN; let cL = G / den, ex = 0;
-          if (cL > lim) { ex = G - lim * den; cL = lim }
-          const tr = ex * GAS.trap; S.gas.outN += ex - tr; pV[c] += tr; S.gas.poreN += tr;
-          sNa[c] = GAS.ksN * cL * Sv; aN[c] = cL * L1; sV[c] = Sv;
-        } else {
-          // the column's last liquid. Its weld metal holds delta iron's share of the liquid it froze from (all of it, by back-diffusion); the
-          // front pushes the rest into the liquid still beside it (the pool, after this loop). Past the bubble limit, bubbles as above
-          sHa[c] += aH[c]; aH[c] = 0; const G = sNa[c] + aN[c], Sv = sV[c] + Vf, cL = aN[c] / L0; let keep = Math.min(G, GAS.ksN * cL * Sv), ex = 0;
-          if (keep > cap * Sv) { ex = keep - cap * Sv; keep = cap * Sv }
-          const tr = ex * GAS.trap; S.gas.outN += ex - tr; pV[c] += tr; S.gas.poreN += tr;
-          rej[c] = G - keep - ex; sNa[c] = keep; aN[c] = 0; sV[c] = Sv;
-          if (pV[c] > 0) { const i = c % nx, j = (c / nx) | 0, mol = pV[c] * 1e-6 * rho / .028, Vp = mol * 8.314 * Tl / (GAS.pNuc * 101325) * 1e9;
-            // too little gas for a bubble the size the pressure was set by (0.05 mm): it stays in the metal, supersaturated
-            if (Math.cbrt(6 * Vp / Math.PI) < .05) { sNa[c] += pV[c]; S.gas.poreN -= pV[c] }
-            else { pZ[c] = pG[c] > 0 ? Math.min(pZ[c], zb[c] + (zt[c] - zb[c]) * .5) : zb[c] + (zt[c] - zb[c]) * .5; pG[c] += pV[c] }
-            pV[c] = 0 }
-          continue } }
+      const Ar = wx[c % nx] * dy, L1 = liqDepth(c) * Ar, L0 = Lg[c], dW = L0 - L1; Lpre[c] = L1; Lg[c] = L1;
+      if (L0 <= 1e-12 && L1 <= 1e-12) { if (aN[c] > 0 || aH[c] > 0) { sHa[c] += aH[c]; sNa[c] += aN[c]; aH[c] = 0; aN[c] = 0 } continue }   // gas left with no liquid: into the metal
+      if (dW < -1e-12) {        // melted: the weld metal that melted (it lies on top) gives its gas back
+        if (pG[c] > 0 && zt[c] - L1 / Ar <= pZ[c]) { aN[c] += pG[c]; S.gas.poreN -= pG[c]; pG[c] = 0; pS[c] = 0 }
+        if (sV[c] > 1e-12) { const f = Math.min(1, -dW / sV[c]); aH[c] += sHa[c] * f; aN[c] += sNa[c] * f; sHa[c] -= sHa[c] * f; sNa[c] -= sNa[c] * f; sV[c] -= sV[c] * f } }
+      else if (dW > 1e-12) {    // froze
+        // Hydrogen is trapped as it freezes (it diffuses out later). Nitrogen: while the arc stirs the pool, its solute layer at the front is
+        // far thinner than the freezing outruns (v delta / D about 12: Burton, Prim and Slichter), so the metal freezes at the pool's own level
+        // (k_eff about 1) while the liquid right at the front sits at that level over ksN. Past the bubble limit there (the solid's cap) the
+        // rest comes out as bubbles at the front; most are swept up and out through the top, and the front catches GAS.trap of them.
+        // With the arc off a while (no stirring) the liquid left freezes as Scheil has it (each bit takes ksN of the liquid it froze from)
+        // and the last of it, richest, goes into the liquid still beside it: the crater.
+        const Vf = dW, last = L1 <= 1e-12, kH = last ? aH[c] : Vf * aH[c] / L0 * GAS.ksH; aH[c] -= kH; sHa[c] += kH;
+        let take, left, ex = 0;
+        if (stir) { const cL = aN[c] / L0; take = Math.min(cL, cap) * Vf; ex = Math.max(0, cL - cap) * Vf; left = last ? 0 : aN[c] - cL * Vf }
+        else { left = last ? 0 : aN[c] * Math.pow(L1 / L0, GAS.ksN); take = aN[c] - left;
+          if (take > cap * Vf) { if (last) rej[c] = take - cap * Vf; else ex = take - cap * Vf; take = cap * Vf }
+          if (!last && left > lim * L1) { ex += left - lim * L1; left = lim * L1 } }
+        sNa[c] += take; aN[c] = left; sV[c] += Vf;
+        if (ex > 0) { const tr = ex * GAS.trap; S.gas.outN += ex - tr; pV[c] += tr; S.gas.poreN += tr; if (last) S.gas.lastN += ex; else S.gas.frontN += ex; pVs[c] |= last ? 2 : 1 }
+        if (last && pV[c] > 0) { if (!poreAdd(c, pV[c], pVs[c], false)) { sNa[c] += pV[c]; S.gas.poreN -= pV[c] } pV[c] = 0; pVs[c] = 0 } } } };
+  // the rest of a frame's gas, on the liquid as it is now (Lpre, from the last gasPhase)
+  function gasRest(dt) {
+    const A0 = S.arcP, sh = S.shield;
+    for (let c = 0; c < NC; c++) { const L1 = Lpre[c]; if (L1 <= 1e-12) continue;
       // the liquid takes up the arc's gas under it, and gives its hydrogen back to the air elsewhere
       const Tt = T[c * nz + nz - 1]; let w = 0;
       if (A0) { const ddx = xc[c % nx] - A0.x, ddy = S.yOfRow((c / nx) | 0) - A0.y; w = Math.exp(-(ddx * ddx + ddy * ddy) / (2 * A0.s * A0.s)) }
       if (w > 1e-4 && sh) { const r = 1 - Math.exp(-GAS.kA * w * dt), dH = (GAS.fH * KH(Tt) * Math.sqrt(sh.pH) - aH[c] / L1) * r * L1, dN = (GAS.fN * KN(Tt) * Math.sqrt(sh.pN) - aN[c] / L1) * r * L1;
         aH[c] += dH; aN[c] += dN; S.gas.inH += dH; S.gas.inN += dN }
       // away from a freezing front a bubble needs more pressure to start (GAS.pBulk); past it the pool boils the gas off through its top
-      { const cb = KN(Tt) * Math.sqrt(GAS.pBulk) * L1; if (aN[c] > cb) { S.gas.outN += aN[c] - cb; aN[c] = cb } }
+      { const cb = KN(Tt) * Math.sqrt(GAS.pBulk) * L1; if (aN[c] > cb) { S.gas.outN += aN[c] - cb; S.gas.boilN += aN[c] - cb; aN[c] = cb } }
       const rH = (1 - Math.exp(-GAS.kS * (1 - w) * dt)) * aH[c]; aH[c] -= rH; S.gas.outH += rH
     }
     // the pool is stirred hard by its own surface-tension flow (0.1 to 0.5 m/s turns a 5 mm pool over in tens of ms), so its gas evens out
@@ -436,14 +447,25 @@ function create(o) {
     let tl = 0, th = 0, tn = 0, rs = 0; for (let c = 0; c < NC; c++) { rs += rej[c]; if (Lpre[c] > 1e-12) { tl += Lpre[c]; th += aH[c]; tn += aN[c] } }
     // what the last of the columns pushed out goes into the pool; with no pool left (the crater at the end) it comes out as bubbles there
     if (rs > 0) { if (tl > 0) { for (let c = 0; c < NC; c++) if (Lpre[c] > 1e-12) aN[c] += rs * Lpre[c] / tl; tn += rs }
-      else for (let c = 0; c < NC; c++) if (rej[c] > 0) { const tr = rej[c] * GAS.trap; S.gas.outN += rej[c] - tr; S.gas.poreN += tr; if (!(pG[c] > 0)) pZ[c] = zb[c] + (zt[c] - zb[c]) * .5; pG[c] += tr }
+      else for (let c = 0; c < NC; c++) if (rej[c] > 0) { const tr = rej[c] * GAS.trap; S.gas.outN += rej[c] - tr; S.gas.poreN += tr; poreAdd(c, tr, 4, true) }
       rej.fill(0) }
     if (tl > 0) { const f = 1 - Math.exp(-GAS.km * dt), ch = th / tl, cn = tn / tl;
       for (let c = 0; c < NC; c++) if (Lpre[c] > 1e-12) { aH[c] += (ch * Lpre[c] - aH[c]) * f; aN[c] += (cn * Lpre[c] - aN[c]) * f } }
   }
+  // gas (ppm mm3) for a pore as column c freezes. A growing bubble draws its gas from about GAS.rP round it, so the gas joins the nearest pore
+  // already that close; failing that it starts one in this column, if there's the gas for a bubble the size the pressure was set by (0.05 mm:
+  // with less it stays in the metal, supersaturated, and this returns false) or force (the crater's last liquid)
+  const poreR = Math.ceil(GAS.rP / dx);
+  function poreAdd(c, gas, src, force) {
+    const i = c % nx, j = (c / nx) | 0; let best = -1, bd = GAS.rP * GAS.rP + 1e-9;
+    for (let jj = Math.max(0, j - poreR); jj <= Math.min(ny - 1, j + poreR); jj++) for (let ii = Math.max(0, i - poreR); ii <= Math.min(nx - 1, i + poreR); ii++) {
+      const k = jj * nx + ii; if (!(pG[k] > 0)) continue; const d2 = (xc[ii] - xc[i]) ** 2 + ((jj - j) * dy) ** 2; if (d2 <= bd) { bd = d2; best = k } }
+    if (best >= 0) { pG[best] += gas; pS[best] |= src; return true }
+    const Vp = gas * 1e-6 * rho / .028 * 8.314 * mat.M.Tl / (GAS.pNuc * 101325) * 1e9; if (!force && Math.cbrt(6 * Vp / Math.PI) < .05) return false;
+    pZ[c] = zb[c] + (zt[c] - zb[c]) * .5; pT[c] = S.time; pG[c] = gas; pS[c] = src; return true }
   // a column's pore as a record: place and size (its nitrogen as gas at the melt and the bubble pressure)
   function poreOf(c) { const mol = pG[c] * 1e-6 * rho / .028, Vp = mol * 8.314 * mat.M.Tl / (GAS.pNuc * 101325) * 1e9;
-    return { x: xc[c % nx], y: S.yOfRow((c / nx) | 0), z: pZ[c], d: Math.cbrt(6 * Vp / Math.PI), n: pG[c] } }
+    return { x: xc[c % nx], y: S.yOfRow((c / nx) | 0), z: pZ[c], d: Math.cbrt(6 * Vp / Math.PI), n: pG[c], src: pS[c], t: pT[c] } }
   // every pore so far: those gone out of the window, and those in it now
   S.poreList = () => { const l = S.pores.slice(); for (let c = 0; c < NC; c++) if (pG[c] > 0) l.push(poreOf(c)); return l };
   // where all the gas is (ppm mm3): what came in against what's in the liquid, the weld metal, pores, drips, out of the window, lost
@@ -451,12 +473,12 @@ function create(o) {
     const g = S.gas; return { H: [g.inH, lH + wH + g.outH + g.dripH + g.lostH + g.leftH], N: [g.inN, lN + wN + g.poreN + g.outN + g.dripN + g.lostN + g.leftN], pending: pN } };
   S.step = (dt, arc) => {
     if (arc) { S.follow(arc.y); S.heat(arc, dt) }
+    gasPhase();
     if (!S.o.noFlow) { S.flow(dt); if (S.o.joint !== 'plate') S.underside(dt) }
     S.evaporate(dt);
-    for (let c = 0; c < NC; c++) Lpre[c] = liqDepth(c) * wx[c % nx] * dy;
     S.conduct(dt);
     S.meltFront();
-    gasStep(dt);
+    gasPhase(); gasRest(dt);
     for (let id = 0; id < N; id++) if (T[id] > Tmax[id]) Tmax[id] = T[id];
     S.time += dt;
   };
