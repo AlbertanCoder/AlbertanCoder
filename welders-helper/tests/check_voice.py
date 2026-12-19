@@ -86,7 +86,9 @@ with sync_playwright() as p:
         st = run_until(g, "LISTEN.state==='listening'&&WELD.arcOn()", 240, real=False)
         ok(bool(st), "heard: the listener starts once the arc is on"); a0 = g.evaluate("AMPS.amps")
         if SHOT:
-            t0 = time.time(); run_until(g, "LISTEN.log.length>0", secs); time.sleep(.3); shot(g, SHOT); run_until(g, "false", max(0, secs + 4.5 - (time.time() - t0)))
+            # the picture is taken once your helper has turned the machine for your first call (his answer up, the meter moved)
+            t0 = time.time(); run_until(g, "LISTEN.log.length>0", secs); run_until(g, f"AMPS.amps!=={a0}&&__SAID.some(t=>/^Griff: (Up|Down) /.test(t))", 4); time.sleep(.3); shot(g, SHOT)
+            run_until(g, "false", max(0, secs + 4.5 - (time.time() - t0)))
         else: run_until(g, "false", secs + 4.5)
         r = g.evaluate("({fr:LISTEN.fr,log:LISTEN.log,heard:LISTEN.heard,amps:AMPS.amps,said:__SAID.filter(t=>/^(You|Griff):/.test(t)),state:LISTEN.state,arc:WELD.arcOn(),by:RUNROD.by})")
         (OUT / "heard.json").write_text(json.dumps(r, indent=1)); ds = []
@@ -100,7 +102,7 @@ with sync_playwright() as p:
         rr = g.evaluate("({rate:LISTEN.rate,badge:(document.querySelector('#rrA .vc')||{}).textContent||''})")
         print(f"   sound input at {rr['rate']} Hz; the remote's badge reads {rr['badge']!a}")
         if RATE: ok(rr["rate"] == RATE, f"heard: the sound input ran at {RATE} Hz (got {rr['rate']})")
-        ok(rr["badge"] in ("\u25cf Listening", "Mic\u2026", "") or rr["badge"].startswith("You:"), f"heard: the remote's mic badge reads right ({rr['badge']!a})")
+        ok(rr["badge"] in ("\u25cf Listening", "Mic\u2026", "") or rr["badge"].startswith("\u25cf You:"), f"heard: the remote's mic badge reads right ({rr['badge']!a})")
         ok(not errs, f"heard: no page errors {errs[:2]}"); b.close()
     if ONLY in (None, "card"):
         for pick in ("Skip", "Use my voice"):
@@ -134,5 +136,7 @@ with sync_playwright() as p:
         ok(bool(st) and r["err"] == "needs the https address", f"http: the listener says it needs the https address ({r['err']!r})")
         ok(len(r["said"]) == 1, f"http: Griff says once to use the https address ({r['said']})")
         ok(r["badge"] == "Mic: use https", f"http: the remote says why ({r['badge']!a})")
+        ln = g.evaluate("(e=>e&&{href:e.href,txt:e.textContent})(document.getElementById('lsSec'))")
+        ok(bool(ln) and ln["href"].startswith("https://") and "secure address" in ln["txt"], f"http: a tap takes you to the https address ({ln and ln['href']})")
         ok(not errs, f"http: no page errors {errs[:2]}"); b.close()
 print("FAILED" if fails else "ALL PASS", fails); sys.exit(bool(fails))

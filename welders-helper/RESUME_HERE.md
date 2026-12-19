@@ -1,10 +1,12 @@
 # Welder's Helper: pick up here
 
 **Next up (the top 3, in plan order; keep this true):**
-1. Calling your amps out loud (now): the iPhone sound unlock, the "use the https address" message, the mic badge, check_voice over https on a phone-size screen; then Shad's own iPhone try.
-2. A real welding arc and molten puddle on all four passes: study real footage and the physics, a sandbox page, then rebuild the engine if needed (ROADMAP Chapter 1, job 3). It also picks up what the bottom of the pipe left (the puddle a glare with a flat flame stuck on; speckle noise on the pipe up close).
+1. **The real welding physics engine** (ROADMAP Chapter 1, job 3, rebuilt 19 Dec; full plan: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`). Our own engine at real scale: heat, the rod you feed in, liquid metal, the root gap, the coating's chemistry, shrinking, sparks and smoke, then the look through the lens (the top visual target). Every defect comes out of the physics. PC first for Steam, with a Weld detail setting from Low to Ultra; the phone later at Low.
+   - Stage A now: fix `research/yt_watch.py`'s seeking; scour the internet for real through-the-lens stick-on-pipe footage (root, hot, fill, cap); save it with its source in `research/ref/lens/` and list it in `research/lens_refs.md`; write `research/weld_physics.md`.
+   - Then B (the engine headless, `tests/check_weldsim.js`), C (a sandbox page, `concepts/site/lab/weld.html`, graded through the lens), D (into the game).
+2. Calling your amps out loud: done and committed (72c685d and on); waiting on Shad's own iPhone try at the https address. Known: at 48 kHz "five" was missed once in three runs.
 3. Real grinders and discs (job 4).
-After those: the slag (job 5), then Shad's four picks. Parked: the bottom of the pipe (see "Waiting on Shad").
+After those: the slag (job 5, on the engine), then Shad's four picks. Parked: the bottom of the pipe (see "Waiting on Shad"; what's left of it is the engine's work).
    Known: check_ownrods fails on the committed code too (cold at 4 o'clock, or no finish): the scripted welder calls down 10 amps right at 4 o'clock, where the kneeling view starts. Look at it when next in that code.
 The desktop launcher is now a shortcut like the other two projects (Windows Terminal, PowerShell 7, `tools/pickup.ps1`, prompt in `tools/pickup_prompt.txt`), done by the Dirt Sandbox / Home Network session in 9dc77af on Shad's words to it ("Make them all the same shortcuts please and thank you"). `python -I tools/one_window.py handoff` opens the shortcut now; its first real use is still untested here.
 
@@ -12,7 +14,7 @@ The desktop launcher is now a shortcut like the other two projects (Windows Term
 
 **Pushed to GitHub at milestones (Shad, 19 Dec):** the private backup has every commit up to this wind-down. The public `origin` (AlbertanCoder/AlbertanCoder) is NOT pushed: Shad's answer on where to push is pending, asked twice on 19 Dec. The game site (the public repo AlbertanCoder/welders-helper) got only the review page: b248346 (try 1) and bc207e3 (try 2). Each milestone push goes here: what, and its commit hash.
 
-**BOOKMARK (update after every step):** ROADMAP Chapter 1: job 1, the bottom of the pipe, PARKED at 5 after 4 tries (8f64300; sent to Shad). Now job 2, calling your amps out loud (Next up 1). Review page: https://albertancoder.github.io/welders-helper/review/. Plan file: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
+**BOOKMARK (update after every step):** ROADMAP Chapter 1: job 2, calling your amps out loud, done (72c685d, then try 3's look fixes; judged 6, 7, then 8 on try 3: passed); job 3, the real welding physics engine, Stage A next (Next up 1). Review page: https://albertancoder.github.io/welders-helper/review/. Plan file: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
 
 ## START HERE: new rules, 19 Dec morning (Shad woke to about ten pictures popped open and about ten terminal windows, most idle)
 

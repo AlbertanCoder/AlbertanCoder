@@ -120,16 +120,40 @@ Standing rules (all in `PLAN.md` and `CLAUDE.md`): plain English with Shad, neve
 - His four picks from the 7: the phone screen is crowded at the bottom while welding; the green fan is too loud; striking and the rod change feel fiddly; there's no way to lean in on a phone.
 - PLAN Part C: steering the rod by tilting the phone (`play/rodtilt.js`), the one permission card for mic and tilt, settings for both, fallbacks. Tilt waits on Shad's result from the phone test page (albertancoder.github.io/welders-helper/phonetest/). If it hasn't come, skip tilt, do the rest, and remind him once.
 
-**Job 3: a real welding arc and molten puddle, root, hot pass, fill and cap (Shad, 19 Dec).** Placed after voice and before the slag: slag floats on the puddle and freezes behind it, so slag built on today's puddle would be thrown away. It pulls Chapter 2's live puddle and Chapter 3's look forward for all four passes; those chapters keep only what's left (defects from their causes, the sound).
-- Why it matters on the way to Steam: the weld is the heart of the game. A buyer judges it from the trailer and the first minute under the hood, and real welders, the people Shad most wants playing, spot a fake puddle at once. Every later chapter (defects, the film, the test, the store page) is built on top of it.
-- What's wrong now: the puddle looks like a copy-pasted picture that just follows the rod.
-- What it must do: melt and wet the metal round it; lag and bend behind the rod as it moves, like a flame on a moving stick; flow on its own; freeze behind into the bead. Also the smoke, fire and glow; how fast the rod burns off and how its tip looks; the arc's light; droplets and spatter.
-- How:
-  - Study real arc footage frame by frame (through the lens, every pass, every position) and the physics, chemistry and mechanics: heat flow, surface tension, gravity by position, arc force, slag. Write it up in `research/`.
-  - Build a small sandbox first, a page of its own with just a plate or pipe, the rod and the puddle, and tune it against the footage.
-  - Rebuild the arc and puddle engine if needed (`play/puddle.js`, feeding `hood.js` and `runrod.js`; keep the names other files read).
-- Levels: apprentice can be easier and quicker; journeyman is the real deal.
-- Grading as always: before, after and real footage side by side, judged strictly; 8 passes; park after 4 tries under 8, flag it and send it to Shad.
+**Job 3: a real welding physics engine: the arc, the rod and the molten puddle, root, hot pass, fill and cap (Shad, 19 Dec; rebuilt the same evening).** Placed after voice and before the slag: slag floats on the puddle and freezes behind it, so slag built on today's puddle would be thrown away. It pulls Chapter 2's live puddle and defects and Chapter 3's look forward for all four passes; those chapters keep only what's left (the sound, the X-ray and cut test reading the bead record). The full plan: `~/.claude/plans/wobbly-coalescing-rainbow-of-0b17333c-11c2-4192-a578-6d41e73f0ac6.md`.
+- Why it matters on the way to Steam:
+  - The weld is the heart of the game; everything else is the cherry on top.
+  - The holy grail is the weld through the lens: everything dark except the bright puddle and the arc, the rod burning off, the metal wetting in at the edges and freezing into a bead.
+  - A buyer judges it from the trailer and the first minute under the hood, and real welders, the people Shad most wants playing, spot a fake puddle at once. Every later chapter (defects, the film, the test, the store page) is built on top of it.
+  - Shad: "a one-to-one experience, as close as possible to the real deal. Actually welding, putting a real rod in."
+- What's wrong now: nothing in the weld is metal.
+  - The puddle (`hood.js` `M.pud`) is a flat rectangle with a painted pool.
+  - The flame is a card that turns to face you, and the arc a white blob sized by a noise curve.
+  - The rod shortens by the clock, not the amps.
+  - `puddle.js` only works out a few numbers.
+  It reads as a sticker or a GIF following the rod. The bottom of the pipe was parked at 5 after 4 tries (8f64300) because those tries changed the camera, never the metal.
+- What it must do: real outcomes come out of the simulation, never scripted.
+  - Too hot burns through, drips through the pipe and distorts it.
+  - Too cold leaves lack of fusion.
+  - Undercut, porosity, cold lap, slag inclusions, a sag at the bottom, a run-ahead down the side.
+  - Amps, arc length, rod angle, travel speed and gravity by clock position all matter as they do on real pipe.
+- How: our own engine, from the ground up, at real scale (mm, seconds, amps, volts, kelvin), plain JavaScript (`play/weldsim.js`), drawn by Three.js (`play/weldfx.js`). No ready-made engine does welding: game physics engines move solid bodies, fluid libraries don't melt or freeze, and engineering weld simulators take hours per second. Built and tested in this order:
+  1. heat in the steel, melting and freezing (checked against Rosenthal's moving-source answer);
+  2. the rod burning off by the amps, which you feed in to hold the arc; the arc's length, volts and aim; droplets, short circuits and sticking;
+  3. the liquid metal: gravity by position, surface tension, arc pressure, wetting only where the steel melted;
+  4. the root gap: keyhole, penetration, drip-through, icicles, holes;
+  5. chemistry from the coating: the gas shield, gas in the puddle and porosity; slag floating or trapped;
+  6. shrinking: the gap pulling closed ahead of you, distortion;
+  7. sparks, smoke and the coating's flame as physical particles;
+  8. the look through the lens from real brightness: every cell glowing by its temperature, the liquid mirroring the arc.
+- **PC first, for Steam (Shad, 19 Dec).** One setting, Weld detail (Low, Medium, High, Ultra), scales the cell size (0.4 to 0.1 mm), the steps, the sparks and smoke, and the mesh. A gaming PC can crank it, and High and Ultra run the heat and liquid on the graphics card. A phone comes later at Low, as a scaled-down afterthought, only if it can work. The physics is the same at every level.
+- Stages:
+  - A. Real footage (found online by us, saved with its source in `research/ref/lens/`, listed in `research/lens_refs.md`) and the physics write-up (`research/weld_physics.md`).
+  - B. The engine headless, with `tests/check_weldsim.js`, which checks physics, not looks.
+  - C. A sandbox page (`concepts/site/lab/weld.html`, local only), graded through the lens first.
+  - D. Into the game for all four passes, keeping the names other files read (PUDDLE, RUNROD's fields, BEADLOG).
+- Levels: the physics is the same on every level. Apprentice gets helpers (Griff feeds and holds the angle, hints, a shorter rod), never different metal.
+- Grading as always: before, after and real footage side by side, judged strictly; 8 passes; park after 4 tries under 8, flag it and send it to Shad. The view through the lens is graded first.
 
 **Job 4: real grinders and discs (Shad, 19 Dec).** Placed right after the arc and puddle, before the slag; the wire wheel's work on slag gets checked again once the slag job has made the slag itself real.
 - Why it matters on the way to Steam: grinding, cutting and wire-wheeling are half a helper's day and the whole of the helper's role, and they're in the store page's pictures and clips. A grinder that doesn't look or sound like it's biting the steel breaks the real-pipeline feel the game is sold on.
