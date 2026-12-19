@@ -15,7 +15,7 @@
 //    held to Okuno's measured blue-light radiance for stick welding on mild steel, 10.5 W/(cm2 sr) (Industrial Health 26, 1988), at
 //    Iref (stated 120 A) and rising with the current. That's about 1e8 cd/m2, some 2,600 times the pool's edge and 175 times its middle;
 //  - what reaches the eye: the lens lets through 10^(-3 (shade - 1) / 7) (shade 10 by default), and lw is the eye's white, the luminance
-//    through the lens that shows as white (stated 40 cd/m2). Brighter than that saturates and glares, as the arc does.
+//    through the lens that shows as white (stated 300 cd/m2, set as the real root footage's camera was: at 40 the pool's cooler parts read as bright as the arc; step 2 ties it to the shade). Brighter than that saturates and glares, as the arc does.
 const SPEC = (() => {
   const g = (l, m, s1, s2) => { const t = (l - m) / (l < m ? s1 : s2); return Math.exp(-.5 * t * t) };
   const cmf = l => [1.056 * g(l, 599.8, 37.9, 31) + .362 * g(l, 442, 16, 26.7) - .065 * g(l, 501.1, 20.4, 26.2), .821 * g(l, 568.8, 46.9, 40.5) + .286 * g(l, 530.9, 16.3, 31.1), 1.217 * g(l, 437, 11.8, 36) + .681 * g(l, 459, 26, 13.8)];
@@ -52,7 +52,7 @@ function spriteTex(soft) {
 // S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
 //    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, shade: 10, lw: 40, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .05, plasma: 0, liqF0: .35, liqR: .05, emB: -6 }, o || {});
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 300, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .05, plasma: 0, liqF0: .35, liqR: .05, emB: -6 }, o || {});
   const glowT = new THREE.DataTexture(SPEC.tab, SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
   const expo = () => SPEC.shadeT(o.shade) / o.lw;
   const fx = { S, R, o, yRef: 0 };
