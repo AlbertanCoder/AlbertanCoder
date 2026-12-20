@@ -483,16 +483,16 @@ function create(renderer, scene, S, R, o) {
   // and fades and the sharp ones are those near the arc
   const PKf = (typeof WELDPHYS !== 'undefined' && WELDPHYS.PK) || { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15 }, SBf = 5.67e-14, G0f = 9810, Ta = 293;
   const SMAX = 4000, SEG = 6, SV = (SEG + 1) * 2;
-  const spPos = new Float32Array(SMAX * SV * 3), spT = new Float32Array(SMAX * SV), spK = new Float32Array(SMAX * SV), spU = new Float32Array(SMAX * SV), spIdx = [];
+  const spPos = new Float32Array(SMAX * SV * 3), spT = new Float32Array(SMAX * SV), spK = new Float32Array(SMAX * SV), spM = new Float32Array(SMAX * SV), spU = new Float32Array(SMAX * SV), spIdx = [];
   for (let s = 0; s < SMAX; s++) for (let g = 0; g < SEG; g++) { const a = s * SV + g * 2; spIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
   for (let v = 0; v < SMAX * SV; v++) spU[v] = v & 1 ? 1 : -1;
   const spGeo = new THREE.BufferGeometry(); spGeo.setIndex(spIdx);
-  spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spGeo.setAttribute('aT', new THREE.BufferAttribute(spT, 1)); spGeo.setAttribute('aK', new THREE.BufferAttribute(spK, 1)); spGeo.setAttribute('aU', new THREE.BufferAttribute(spU, 1));
+  spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spGeo.setAttribute('aT', new THREE.BufferAttribute(spT, 1)); spGeo.setAttribute('aK', new THREE.BufferAttribute(spK, 1)); spGeo.setAttribute('aU', new THREE.BufferAttribute(spU, 1)); spGeo.setAttribute('aM', new THREE.BufferAttribute(spM, 1));
   // added light, depth-tested against the steel (drawn in the opaque list, after the steel and before the rod clears the depth), never hiding anything
-  const spMesh = new THREE.Mesh(spGeo, new THREE.ShaderMaterial({ uniforms: { uGlowT: U.uGlowT, uExpo: U.uExpo, uWB: U.uWB }, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
-    vertexShader: `attribute float aT; attribute float aK; attribute float aU; varying float vT; varying float vK; varying float vU; void main(){ vT = aT; vK = aK; vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  const spMesh = new THREE.Mesh(spGeo, new THREE.ShaderMaterial({ uniforms: { uGlowT: U.uGlowT, uExpo: U.uExpo, uWB: U.uWB, uArcL: U.uArcL }, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, side: THREE.DoubleSide,
+    vertexShader: `attribute float aT; attribute float aK; attribute float aU; attribute float aM; varying float vT; varying float vK; varying float vU; varying float vM; void main(){ vT = aT; vK = aK; vU = aU; vM = aM; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     // across the streak a rounded profile whose mean is 1 (1.5 (1 - u^2)), so the light across it is the drop's
-    fragmentShader: glsl.glow + `varying float vT; varying float vK; varying float vU; void main(){ gl_FragColor = vec4(vK * 1.5 * (1. - vU * vU) * glow(vT), 1.); }` }));
+    fragmentShader: glsl.glow + `uniform vec3 uArcL; varying float vT; varying float vK; varying float vU; varying float vM; void main(){ gl_FragColor = vec4(1.5 * (1. - vU * vU) * (vK * glow(vT) + vM * uArcL), 1.); }` }));
   spMesh.frustumCulled = false; spMesh.renderOrder = .5; scene.add(spMesh);
   // the stuck ones: small balls sitting on the steel (centre .4 r above it), glowing by their own temperature. Spatter freezes under a skin of
   // oxide grown in flight, dull grey-black, so a ball is lit by the arc as the heated oxide on the bevel round it (albedo .06, rough .6, F0 .06;
@@ -515,7 +515,7 @@ function create(renderer, scene, S, R, o) {
   const spatter = cam => {
     const L = o.spatter ? S.spk || [] : [], n = Math.min(L.length, SMAX), te = o.te, g = S.g || [0, 0, -1], yR = fx.yRef, eye = o.obs === 'eye';
     renderer.getDrawingBufferSize(v2); const mpp = 2 * Math.tan(cam.fov * Math.PI / 360) / v2.y;     // mm a pixel, a millimetre from the camera
-    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, fa = R.root || R.tip, Df = fa ? cam.position.distanceTo(W3(fa[0], fa[1], fa[2])) : 400;
+    const arcC = U.uArc.value, aR = U.uArcR.value, arcOn = U.uArcL.value.x > 0 && o.spMirror !== 0; const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, fa = R.root || R.tip, Df = fa ? cam.position.distanceTo(W3(fa[0], fa[1], fa[2])) : 400;
     for (let s = 0; s < n; s++) {
       const k = L[s], p = k.p, v = k.v, vr = Math.hypot(v[0], v[1], v[2]) || 1e-6, r = k.r;
       const fd = .5 * PKf.rhoA * PKf.Cd * Math.PI * r * r * vr / k.m, a0 = g[0] * G0f - fd * v[0], a1 = g[1] * G0f - fd * v[1], a2 = g[2] * G0f - fd * v[2];
@@ -528,10 +528,15 @@ function create(renderer, scene, S, R, o) {
         let sx = ty * oz - tz * oy, sy = tz * ox - tx * oz, sz = tx * oy - ty * ox; const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl;
         const w = Math.max(Math.hypot(2 * r, o.pupil * Math.abs(Df - D) / Df), 1.5 * D * mpp), hw = w / 2, kw = 2 * r / w, q = s * SV + gq * 2;
         spPos[q * 3] = X - sx * hw; spPos[q * 3 + 1] = Y - sy * hw; spPos[q * 3 + 2] = Z - sz * hw; spPos[q * 3 + 3] = X + sx * hw; spPos[q * 3 + 4] = Y + sy * hw; spPos[q * 3 + 5] = Z + sz * hw;
-        spT[q] = spT[q + 1] = Math.min(k.T + Tdot * sb, 3200); spK[q] = spK[q + 1] = PKf.eps * kt * kw * wt }
+        spT[q] = spT[q + 1] = Math.min(k.T + Tdot * sb, 3200); spK[q] = spK[q + 1] = PKf.eps * kt * kw * wt;
+        // and the arc mirrored in it: a shiny sphere of radius r sends a mirror's share rho of the irradiance E falling on it out evenly, so it
+        // looks like a disc of radiance rho E / (4 pi); E from the arc (radiance uArcL, the area of a sphere of radius aR) at distance d is
+        // uArcL pi aR^2 / d^2, so the disc's radiance is rho uArcL aR^2 / (4 d^2). rho: liquid, 1 - its emissivity; frozen under its oxide skin, .06
+        // (stated). So a drop just off the arc shines with the arc's own white, and warms to its own orange as it flies out (step 9a, 20 Dec)
+        { const dA = Math.hypot(X - arcC.x, Y - arcC.y, Z - arcC.z), rho = spT[q] > S.mat.M.Ts ? 1 - PKf.eps : .06; spM[q] = spM[q + 1] = arcOn ? rho * kt * kw * wt * aR * aR / (4 * (dA * dA + aR * aR)) : 0 } }
     }
     spGeo.setDrawRange(0, n * SEG * 6);
-    for (const nm of ['position', 'aT', 'aK']) spGeo.attributes[nm].needsUpdate = true;
+    for (const nm of ['position', 'aT', 'aK', 'aM']) spGeo.attributes[nm].needsUpdate = true;
     // the stuck balls on the drawn steel (not under new weld metal, not melted back into the pool)
     const B = o.spatter ? S.stuck || [] : [], nz = S.nz; let nb = 0;
     for (let s = B.length - 1; s >= 0 && nb < BMAX; s--) {
