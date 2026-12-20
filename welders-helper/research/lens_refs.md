@@ -65,6 +65,16 @@ Also searched, with lens moments found (`find/`) but nothing grabbed yet:
   - 225, 270 and 310 s: fill passes, the orange glow and the slag's glitter behind the arc.
 - Found with `research/lens_find.py` (runs listed in `research/ref/lens/find/i7lxXL1ydFA_cands.txt`). Also searched: wUQmylYpzNI (TimWelds, how to read the puddle, through the lens, mostly flat 7018 and 6013), TuVB9RJGlL8 and VUP08in2LAE (Weld.com, few lens moments).
 
+## The finished root, hood up (M8 job 3, 19 Dec, night; stills in research/ref/finished/, sheet finished_sheet.jpg)
+| file | link, time | channel | what it shows |
+|---|---|---|---|
+| SgLNm3KNdJI_0088.jpg, _0091.jpg | https://www.youtube.com/watch?v=SgLNm3KNdJI at 1:28 and 1:31 | WeldTube | 6 inch sch 40 pipe (3/32 land and gap), the 6010 root's underside seen from inside the pipe: a narrow, even, dark blue-grey ring, smooth, the pipe's inside rusty tan with scattered dark spatter. THE RULER for the root's inside. |
+| SgLNm3KNdJI_0084.jpg | same at 1:24 | WeldTube | the root being run, seen from inside (the arc's light through the gap) |
+| SgLNm3KNdJI_0094.jpg | same at 1:34 | WeldTube | grinding the root down after (hood up, shop light) |
+| 7Q3MDgSZWyc_0228.jpg | https://www.youtube.com/watch?v=7Q3MDgSZWyc at 3:48 | WeldTube | outside of a 6G coupon after the root and hot pass, cleaned: a bright ripply bead with a crater lump, ground faces |
+| 7Q3MDgSZWyc_0248.jpg | same at 4:08 | WeldTube | the bevelled groove with the root in its bottom, heat tint and rust beside it |
+| 7Q3MDgSZWyc_0257.jpg | same at 4:17 | WeldTube | the coupon at arm's length after the hot pass |
+
 ## Smoke (M7, 19 Dec, night)
 - The ruler is the haze round the arc in 4fuSXbIuuiU at 155 s (`research/ref/lens/root/4fuSXbIuuiU_0155.jpg`, weldingtipsandtricks, 6G 6010 root through the lens).
   - Measure: median brightness (0 to 255) in rings round the arc's white centre, at 0.1, 0.15, 0.2, 0.3, 0.4, 0.5 and 0.7 frame heights out: 109, 66, 44, 27, 20, 17, 16.
