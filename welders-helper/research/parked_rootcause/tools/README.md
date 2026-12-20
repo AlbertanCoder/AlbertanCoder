@@ -1,0 +1,5 @@
+Rough measuring probes the step 9 root-cause investigators wrote (19 Dec, night), kept so a fresh window can rerun or rebuild them. Not tidied: arguments and paths are as the investigators used them. What each does, from its own header:
+- Pictures (light_lens_pool.md, spatter_smoke.md): `probe.py` (the white crescent's shape and edge on a panel), `prof.py` (an RGB profile down one column), `px.py` (mean RGB in small boxes), `linestat.py` (faint lines in the dark: count, brightness, colour), `streaks.py` (thin faint line pixels per frame).
+- The engine (finished_root.md, spatter_smoke.md): `inside_probe.js` (the root's inside bead and its top's shape behind the arc, by travel speed), `spat_probe.js` (where stuck spatter rests).
+- The body (game_bottom.md): `clipfk.py` (reads a glTF clip and works out the chest and face angles).
+- Sound (sound.md): `floor.py` (hiss or fine crackle between pops; pop sizes), `more.py` (extra ear measures: pop spread, gaps, band spikiness, roar, pop width), `steady.py` (how steady each band is), `env.py` and `lvl.py` (levels over time in a wav).

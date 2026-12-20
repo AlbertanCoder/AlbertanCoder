@@ -1,0 +1,122 @@
+# Parked jobs from first principles: the spatter (M4) and the smoke (M7)
+
+19 Dec 2026. No code changed, nothing rendered. I read the pairs, opened the real frames at full size and measured them with small scripts. Levels are out of 255.
+
+## The spatter (M4), parked at 3 (tries 3, 2, 3, 3)
+
+### The 8 (traits)
+The ruler is the real clip 4fuSXbIuuiU from 115 s (24 frames a second, 1280 wide), plus its 120 s still.
+- Timing: it comes in bursts. 4 of the 7 frames I opened had streaks (f0005, f0020, f0039, f0062); f0024, f0028 and f0047 had none.
+- Shape: long thin lines, straight or gently curved, from a third of the frame to all of it. Some fork into a Y. Some cross in front of the rod.
+- Where: they come in bundles from the pool's edge and run along the rod, back toward the hand.
+- Brightness: faint, 7 to 36 levels over black, soft (about 0.2 mm wide).
+- Colour: grey with a touch of pink (red 10, green 6, blue 7 over black). Dim hot metal in the same frame is orange-red (127, 60, 43).
+- On the steel: tiny silver glints hug the pool's edge.
+
+### The gaps (biggest named)
+- Length, width and brightness: about the same as ours (ours is 16 to 22 levels over black).
+- Timing: ours shows 1 to 3 streaks in every frame. Theirs shows none, then a burst.
+- Where: ours are lone lines that start behind the rod and run across it.
+- Colour: ours is brown-orange (16, 11, 2). Its blue is 0.1 to 0.5 of its red; theirs is 0.8.
+- **Biggest: the judge never saw a real streak.** The real panel was four evenly spaced frames (f0000, f0012, f0024, f0036), shrunk to 480 wide. None of the four has a streak, and shrinking fades any faint line into the black. Every judge compared our lines with a picture with no spatter in it, so they called them scratches.
+
+### Why
+- Why "scratches"? Lines in ours, nothing like them in the real panel.
+- Why nothing there? Frames picked by spacing miss short bursts.
+- Why did four tries miss it? Each changed the streak (comet, depth of field, eye against camera). None checked the yardstick.
+- Why brown? Our drops glow by their own light at about 2,400 K. Theirs are paler near the arc (hotter, or mirroring the arc, or the video greying faint colour).
+- Why lone lines? The engine throws drops in a steady trickle. Real ones come in clumps, and some burst in flight (the forks).
+- Category: **wrong reference**, **judge measuring the wrong thing**, then **technique**. The physics is mostly sound.
+
+### The real thing
+- High-speed film of stick spatter: mean drop 0.3 mm, top speed about 1.3/d m/s (d in mm) (Energies 2020). The engine already uses this.
+- A point on a streak is lit only while the drop passes, a share d/(v × shutter time). A 0.5 mm drop at 2.6 m/s over 1/48 s gives a streak about 1% as bright as the drop and 54 mm long, which is longer than the frame. That's why both show long faint lines.
+- The shutter is unknown. Cameras shorten it in bright scenes (Sony). Taylor Welding's clip shows drops as dots, so it used a short shutter.
+- The eye sums light over about 20 to 100 ms (Bloch's law), about one frame. So the eye's streaks are about as long as a camera's.
+- Steel near 0.1% carbon sparks in forks as the carbon burns (spark testing).
+- The arc mirrored in a shiny drop, against the drop's own glow (my estimate): about 0.9 times at 5 mm from the arc and 2.4 times at 3 mm. Under an oxide skin it's 0.1 times.
+- Video stores colour at half size (chroma subsampling), so faint thin lines go grey.
+
+### Are these the right questions?
+- We asked "do ours look like theirs?" before asking "does theirs show any?".
+- Four stills catch a burst by luck. Stack 24 frames instead (keep each pixel's brightest value), for both.
+- Camera or eye is Shad's call. Streak length is about the same for both.
+- At the game's wider view, sparks are short orange dashes (qMQc4ZIM-oY at 595 s). That view needs its own check.
+
+### Smallest change and predicted score
+1. No render: re-grade try 4 against real frames that have streaks (f0005, f0020, f0039, f0062), full size or the same crop. Predicted 5.
+2. Mirror the arc in each flying drop, falling off with distance squared, so streaks start pale and warm up. Predicted 6.
+3. Add bursts and forks. Predicted 7.
+- 8 can't come from the spatter alone while the crescent and pool (M2 and M5, parked at 5) differ, because the judges grade the whole frame.
+
+### How to test it
+- Same view as the reference, the camera observer, 24 frames a second.
+- Fit the shutter time and drop size to the real streaks' length and brightness (7 to 36 levels). Don't assume 1/60 s.
+- Judge the two 24-frame stacks, same crop, full size.
+- Numbers first: streaks a second, their angle to the rod, blue over red (real 0.8 to 0.9).
+
+## The smoke (M7), parked at 4 (tries 3, 3, 3, 4)
+
+### The 8 (traits)
+The ruler is 4fuSXbIuuiU at 155 s. Smoke shows better in three wider frames: SgLNm3KNdJI at 250 s, qMQc4ZIM-oY at 595 s, and -3vcGBhvxYQ at 1258 s.
+- Presence: in the close root view, hardly any. A faint pale band runs along the rod's top edge, 14 levels over black, within one rod width.
+- Fade: the middle brightness in rings round the arc is within 4 levels of black from 0.4 frame heights out. The inner rings are mostly the camera's own glare.
+- Colour: neutral to cool (30, 28, 27). Blue-grey in the wide frames.
+- Shape: smooth here. In the wide frames it's thin threads and curls stretched along the rise. The coating's orange flame is a separate plume at the arc.
+- Motion: it rises and curls.
+- No straight rays.
+
+### The gaps (biggest named)
+- Spread: ours is a band over the top and the rod, 20 to 43 levels over black, over half the frame.
+- Colour: ours is warm (red over blue 1.2 to 1.35; real 1.0 to 1.1).
+- Texture: ours is blotchy low left.
+- Rays: there's a fan of warm rays right of the arc in the AFTER, missing from the BEFORE (14 levels over black, against 1). They're likely a different draw of sparks, which would make BEFORE and AFTER different moments.
+- View: the lab's default eye sits on the rod's own line, 400 mm back. So the rod is a big cone and the eye looks straight down the plume. The real camera sees the rod from the side.
+- **Biggest: the view.** Looking down the plume, the eye sees through the whole column, so the smoke veils the frame. The column above the arc sits in the rod's shadow, lit only by the orange pool, so it's warm. The judge is also grading a different scene.
+
+### Why
+- Why a veil? The eye looks down the plume. That's the lab default, kept for all four tries.
+- Why warm? The rod and its cup block the arc's light, so the smoke above sees the pool and the flame's soot glow. Side-on, real smoke is lit by the arc.
+- Why did the ring numbers match but fail? Middle values hide colour, spread and texture. And from 0.2 out the real rings are glare and black. So two fitted settings (phase 0.3, patchiness 0.5) were tuned to glare.
+- Category: **wrong reference (wrong view)**, **measuring the wrong thing**, then **technique**. The fume rate, rise and arc lighting are sound.
+
+### The real thing
+- E6010 gives 25.6 g of fume per kg of rod (AP-42), already in.
+- Fresh fume particles are 10 to 23 nm. They clump to 80 to 150 nm as they age (CDC chamber study).
+- Why it's dim: particles that small mostly absorb, and scatter only by their volume. By the time they clump, they're farther from the arc, whose light falls with distance squared. My rough sum puts the haze 30 mm out near the eye's floor through shade 10.
+- Small particles scatter blue, and the arc is blue-white, so the haze reads cool.
+- Welders keep their head out of the plume (WorkSafeBC, OSHA), so a real eye rarely looks down it.
+
+### Are these the right questions?
+- Fading like theirs was judged on a frame where smoke is nearly black, which can't tell smoke from glare. Better: a frame where smoke is the subject, or smoke-on minus smoke-off.
+- Welders notice smoke when it drifts in front of the arc and washes out the puddle. That's motion, so use a clip.
+- Ask Shad: under the hood on a 6010 root, is it no smoke, a glow round the arc, wisps, or smoke over the puddle?
+
+### Smallest change and predicted score
+1. Settings only: the reference's side view (lab `el=`, `az=`) and `spat=0`. Predicted 5.
+2. Print each parcel's light three ways (flame, arc, pool) and remove the warm part. Stretch the noise along each parcel's motion. Predicted 6.
+- 8 needs the crescent and pool fixed, or grading in a wide view, which needs the coating's orange flame (not built yet).
+
+### How to test it
+- Same view as the ruler, the camera observer, spatter off.
+- Numbers first, from smoke on minus smoke off: the pixels 5 or more levels over black, their middle level, and blue over red. The real is one rod width, about 14 levels, about 0.9.
+- Same seed and moment for BEFORE and AFTER. Then a 1 s clip against the wide frames.
+
+## Shared causes
+1. The yardstick: the real panels barely show the thing graded. The spatter frames were picked by spacing and shrunk. The smoke frame is a view where smoke sits near black.
+2. The view: both use the lab's eye on the rod's line, a 2 degree camera close-up.
+3. Whole-frame grading: while the crescent and pool differ, jobs around them cap near 5 or 6. Isolate with the same view, same crop and the other effects off.
+4. Uncontrolled pairs: the smoke AFTER has sparks the BEFORE doesn't.
+5. Stills for motion: use stacks or short clips.
+6. Numbers fitted to weak targets: smoke tuned to glare, and the spatter's shutter assumed.
+7. Camera or eye: one question to Shad covers both.
+
+## Sources
+- Stick spatter speed and size: https://www.mdpi.com/1996-1073/13/24/6502
+- Bloch's law: https://en.wikipedia.org/wiki/Bloch%27s_law ; https://www.yorku.ca/eye/blochlaw.htm ; https://webvision.med.utah.edu/?p=159
+- Spark testing: https://en.wikipedia.org/wiki/Spark_testing ; https://ispatguru.com/?p=10374
+- Chroma subsampling: https://en.wikipedia.org/wiki/Chroma_subsampling ; https://www.red.com/red-101/video-chroma-subsampling
+- Bright-scene shutter (Sony): https://www.sony.ca/en/electronics/support/memory-camcorders-hdr-gw-series/articles/00030763
+- Fume sizes: https://stacks.cdc.gov/view/cdc/41975/cdc_41975_DS1.pdf
+- Head out of the plume: https://www.worksafebc.com/en/health-safety/hazards-exposures/welding-gases-fumes ; https://obis.osha.gov/Publications/OSHA_FS-3647_Welding.html
+- Real frames (local only): research/ref/lens/root/4fuSXbIuuiU_0115_clip/ (f0005, f0020, f0039, f0062), 4fuSXbIuuiU_0120.jpg, _0155.jpg; fill/SgLNm3KNdJI_0250.jpg; pipeline/qMQc4ZIM-oY_0595.jpg; root/-3vcGBhvxYQ_1258.jpg

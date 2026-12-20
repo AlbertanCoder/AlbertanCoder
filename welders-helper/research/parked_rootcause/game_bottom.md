@@ -1,0 +1,185 @@
+# Parked jobs, root causes: the game's view and bodies at the bottom of the pipe, and the wire wheel
+
+Step 9 (Shad, 19 Dec, night): each parked job worked out from the real thing first, before any retry. No code changed, nothing rendered for this.
+Pictures looked at: `reports/before_after/pairs/` (bottom_of_pipe_try1-4, bottom_view_thumb_path, bottom_kneel_blend/try3/try4, griff_kneel_try1-4, wire_wheel_slag).
+Real footage looked at: the Taylor Welding bottom clip (`research/ref/lens/root/-3vcGBhvxYQ_1252_clip/`, 61 frames), the PWA trench tie-in storyboards (`research/yt/sb_07flDYQs1uU_*.jpg`) and transcript (`research/yt/tx_07flDYQs1uU.txt`), WeldTube's pipeline frames (`research/ref/lens/pipeline/qMQc4ZIM-oY_*.jpg`).
+
+---
+
+## 1. The bottom of the pipe through the hood (parked at 5: tries 6, 4, 5, 5)
+
+### The 8 (traits)
+From the Taylor clip (12:52 to 12:54, camera in the hood at 6 o'clock) and WeldTube qMQc4ZIM-oY at 1:55 and 2:00 (rod from the side into an upright joint, like our upright phone):
+- Exposure: black everywhere the arc doesn't light. The pipe is a dark shape. The joint barely shows.
+- Arc: a small blue-white point at the rod tip, with a faint violet haze round it. About a rod's width, not a quarter of the screen.
+- Flame (the coating burning): a torn, see-through orange plume, 3 to 6 rod widths long. At the bottom it spreads both ways along the joint and curls. Its shape changes every frame.
+- Rod: dark, lit along one edge.
+- Glove and stinger: in view at the frame's edge (Taylor: the glove's dark bulk lower left).
+- Sparks: many small dots falling toward you (Taylor), or short streaks (WeldTube).
+- Smoke: a little blue-violet near the arc only.
+
+### The gaps (biggest named)
+- Exposure: ours lights the pipe grey-blue and lays a teal veil over the frame. Moderate.
+- Arc: ours is a white glare disc about 5 to 10 times the real core's width, washing over the joint. Big.
+- Flame: ours is one flat orange fan off one side, the same shape frame to frame. Big.
+- Glove and stinger: missing on the upright phone. Moderate.
+- Sparks: a few long straight lines. Small to moderate.
+- Speckle up close (hood up between rods): blocky dark specks on the pipe. Small.
+- **Biggest: the arc and flame read as a white blob with a flat flame card stuck on.**
+
+### Why
+- Why did the grade not move (5, 5) over tries 3 and 4? The tries changed the remote's place, the view between rods, and the sideways phone's zoom. The welding panels the judge looked at were almost the same picture each time.
+- Why did the judge grade the flame and glare? Because the real frames beside it show the arc and flame, so that's what it compared. Before real frames were added, the same view (f6570c5) was judged 7 for its framing.
+- Why is the flame flat? In `play/hood.js` it is a camera-facing card (`bb(FLM)`) stretched along an "up" direction. At the bottom, up points into the pipe, so the code pushes it out of the pipe and back along the bead. From the low eye that direction points nearly at you, so the card's long side shrinks and a wide flat fan is left.
+- Why a card at all? The game's hood view is still the hand-drawn `hood.js` look. The physics look (the twin's `weldfx.js`) lives only in the lab, and its own arc, lens and smoke are parked (M2/M5 at 5, M3 at 3, M7 at 4; the flame isn't drawn there yet either).
+- Cause categories: **the judge measuring another job's work** (the scope was framing and controls; the score was the arc's look), and **a rendering approach limit** (a 2D card for a 3D flame). Technique too: four tries polished what the judge wasn't grading.
+
+### The real thing
+- Taylor Welding, "Master Pipe Welding: Secrets for Perfect Bottom Welds", https://www.youtube.com/watch?v=-3vcGBhvxYQ at 12:52 (6010 root, bottom, through the lens).
+- WeldTube, 24 in downhill pipeline, https://www.youtube.com/watch?v=qMQc4ZIM-oY at 1:55, 2:00, 9:50, 9:55.
+- PWA trench tie-in, https://www.youtube.com/watch?v=07flDYQs1uU, storyboard sheet 10 top row: a hood camera, the welder's own glove and stinger lower left, a spray of sparks.
+- At 6 o'clock the pool is overhead: gravity pulls it out of the joint, and the rod is held about 5 to 10 degrees off straight up (Machinery's Handbook, as summarised by a web search; not read in full).
+- Sparks rain down on the welder at the bottom: "my legs on fire ... like I'm in a bunch of bumblebees ... never sit crisscross applesauce on the bottom of a pipe" (07flDYQs1uU, 5:19 to 5:33).
+
+### Are these the right questions?
+Partly not. "Does the bottom look real?" mixes three jobs: the framing and thumb path (done, judged 7), the weld's look (the twin's), and whether brightness follows a camera or Shad's eye (his call, already asked under M2/M5). Every real reference is camera footage, which crushes everything but the arc to black. A judge grading against it will always ask for a smaller arc and a darker frame, whatever the eye really sees.
+
+### Smallest change and predicted score
+At the bottom, draw the flame as two torn lobes lying along the joint (in the pipe's own surface, not facing the camera), changing shape every frame. Shrink the arc's glare core to about a rod's width. Show the glove and stinger (see job 2). Predicted 6.5 to 7. **It can't reach 8 on its own:** that needs the twin's arc, pool and lens look running in the game, and those are parked.
+
+### How to test it
+Same still: `tests/still.py` at 5:15, upright phone, quick bot. Beside it put only the Taylor frames (`-3vcGBhvxYQ_1252_clip/f0000.jpg`, `f0024`, `f0048`) and `qMQc4ZIM-oY_0115.jpg`. Drop the "PART 1" thumbnail and the shop shot from outside: neither is a through-the-hood view. Put one line on the picture: "graded: the arc, the flame, the glove".
+
+---
+
+## 2. The kneeling view at the bottom (parked at 6.5: tries 5, 6.5, 6.5, 6)
+
+### The 8 (traits)
+The same scene as job 1, so the same traits. Three matter most here:
+- Where the rod comes from. In the Taylor clip the rod comes **straight up from the bottom of the frame**, with the joint running away up the screen.
+- The welder's own glove and stinger at the lower edge: Taylor's glove lower left; 07flDYQs1uU's hood camera shows a yellow and black glove lower left.
+- The pipe and joint nearly black, only lit close to the arc.
+
+### The gaps (biggest named)
+- The rod straight up from the bottom: **that is real** (Taylor). The judge marked it down with no real frame to look at.
+- Glove and stinger: missing. This is what makes it feel like "looking up from under the pipe". Big.
+- "The bead behind doesn't stand apart from the groove": in the real camera frame neither shows. Not a real gap for a camera. Maybe one for the eye (Shad's call).
+- Glare drowning the joint: the same as job 1.
+- **Biggest: no hand or stinger in view.**
+
+### Why
+- Why no glove or stinger? In `play/hood.js` the lens's glove and stinger model (`ST`) shows only when less than 20 cm of rod is left (`ST.visible=lead&&len>.004&&len<.2`). From 4:20 to 5:10 the rod is still long, so they are hidden. Griff's own body and stinger are hidden too in the close rod view (`bareView`).
+- Why did the judge want the bead and groove? It had no real frame beside the pictures, so it graded how readable the game was, not how real.
+- Why did the tries stall? Each one moved the eye (`KNEEL`: further along, lower) inside the same rule: the view must keep your thumb's path down the screen at a steady pace. At the bottom a real welder's view has the rod coming from below and the puddle moving **away** (up the screen). Keeping the thumb's path down the screen fights the real framing.
+- This job has since been overtaken. f6570c5 swapped this view for one that keeps the rolling view's layout (rod from the right, joint down the screen). It is job 1's view now.
+- Cause categories: **missing reference** (the judge graded readability), **the judge measuring the wrong thing** (it marked down a real trait), and **approach**: the camera was trimmed inside a fixed control layout.
+
+### The real thing
+Taylor -3vcGBhvxYQ at 12:52 (rod from below, glove lower left, flame both ways); 07flDYQs1uU storyboard sheet 10 (hood camera, own glove and stinger, sparks); WeldTube qMQc4ZIM-oY at 1:55 (rod from the side, the layout our game uses now).
+
+### Are these the right questions?
+The real question is Shad's: at the bottom, should the view (and your thumb) turn the way a real welder's head does, with the rod from below and the puddle moving away up the screen? Or does the game keep "thumb down the screen" everywhere and only borrow the real look? Two jobs (this and job 1) have been fixing one view. Merge them.
+
+### Smallest change and predicted score
+Show the glove and stinger at the rod's butt at any rod length, with the hand creeping toward the arc as the rod burns. With a long rod they will sit as a dark out-of-focus mass in the lower corner, as in Taylor's frame. Predicted 7 to 7.5. Add job 1's flame for about 7.5. To reach 8: Shad's answer on the framing, plus the twin's look in the game.
+
+### How to test it
+Merge it into job 1. Same still, same moments (4:20, 4:45, 5:10). Real panel: Taylor `f0000`, `f0024`, and a full-size still from 07flDYQs1uU's hood camera (grab with `research/yt_watch.py`; the storyboard is too small).
+
+---
+
+## 3. Griff's body at the bottom, head ducked under the pipe (parked at 6.5: tries 4, 6, 6.5, then try 4 worse)
+
+### The 8 (traits)
+From the 07flDYQs1uU trench tie-in (storyboard sheets 5, 7 and 10; transcript 5:19 to 6:25) and the helper video 9D1UpvFnp2w:
+- At the bottom with low clearance, the welder **lies on his back** with his head under the joint, hood facing up, the stinger arm raised (sheet 5, sheet 10 bottom row). "I need to stay on my back until he stands up" (6:16).
+- The partner on the far side sits on the ground leaning back, head tipped back under the pipe (sheet 7).
+- Helpers say the same: "I know helpers ... five, ten years and I still lie down ... to get that bottom" (9D1UpvFnp2w, 5:36 to 5:45).
+- Chest facing up or to the side, never down. Face 45 to 90 degrees up at the joint, hood 20 to 30 cm off.
+- He never sits cross-legged under it: sparks and spatter rain down (5:26).
+
+### The gaps (biggest named)
+Measured on the animation library's own file (forward kinematics on `_assets_src/ual/.../UAL1_Standard.glb`; a rough measure, not checked by eye):
+- The clip under him, `Crouch_Idle_Loop`: torso 53 degrees off upright, chest facing 80 degrees **down**, face 39 to 43 degrees down, head 0.84 m up. The real welder's chest faces up. **About 140 degrees off. The biggest gap.**
+- Head height: the hood must be 20 to 30 cm from the joint, looking 60 to 90 degrees up, so his eye sits 0.2 to 0.3 m below the joint. With the pipe's bottom about 0.5 m off the snow, that's an eye 0.25 to 0.35 m off the snow. Ours: 0.65 m in the old pose, 0.42 to 0.59 m in the tries.
+- The rod hard to see: small.
+
+### Why
+- Why does he read as bowed? His kneel is the crouch clip with one knee pushed down (`P.A.kneel=P.A.crouch` in `parts/crew.js`). That's a sneaking crouch, chest to the ground.
+- Why didn't arching and tipping the head fix it? The look-at code (`gaze()`) turns the head left or right, then tips it up or down, measured from the chest. With the chest facing the snow, "up at the joint" is behind his back. No turn and tip from there reaches it. Turning the face up from a chest-down body takes rolling the whole trunk onto its side (dropping the shoulder) or lying down. No setting can do that.
+- Why the crouch clip? `parts/crew_clips.json` was cut down to 4 clips on 9 Dec (Idle, Crouch_Idle, Walk, Idle_Talking). The full library in `_assets_src` has 43, including `Death01`, whose last frame is a man **on his back**: hips 0.06 m, head 0.17 m, chest 64 degrees up, face 64 degrees up. Also `Pistol_Aim_Up`: chest 26 degrees up, face 60 degrees up. `Fixing_Kneeling` is bowed as well (chest 83 degrees down), so it's no help.
+- Why kneeling at all? PLAN answer 9 (Shad): "Kneeling on the knee pads with his head ducked under. Lying down waits for lower pipe." At our pipe height (bottom about 0.5 m), kneeling can't put an eye 0.3 m off the snow looking up, short of lying nearly flat. Either the real firing-line pipe sits higher than ours, or at this height the real answer is lying down.
+- Why did the judges' advice wander? There was no real picture beside his. They graded against their own idea of the pose.
+- Cause categories: **wrong model or approach** (a crouch clip trimmed instead of a new body shape) and **missing reference**. Possibly also **a misunderstanding of the real process**: the pipe height against Shad's kneeling answer.
+
+### The real thing
+- https://www.youtube.com/watch?v=07flDYQs1uU (PWA trench tie-in): lying on the back at the bottom, spark rain, the partner tie-in rules.
+- https://www.youtube.com/watch?v=9D1UpvFnp2w (helper grinding the bead): "I still lie down".
+- Clearance: one utility's welding spec asks for at least 16 in (0.4 m) clear all round the weld (KUB Section 15230, https://www.kub.org/uploads/15230_Gas_Steel_Pipeline_Welding_Procedures.PDF). That is a minimum, not the usual firing-line height. No source found for a typical skid height.
+
+### Are these the right questions?
+"How far can his neck tip back?" was the wrong question. The right ones: "What does a real welder's whole body do to see 6 o'clock at this pipe height?", and before that, "Is our pipe at the height Shad works at?" That is Shad's to answer, one question: "How high off the ground is the bottom of the pipe when you weld the bottom on the firing line: about knee high (0.5 m), mid-thigh (0.7 m), or waist high (0.9 m)? And at knee high, do you kneel or lie down?" His answer also sets the player's own view at the bottom (jobs 1 and 2).
+
+### Smallest change and predicted score
+Not more trims. A new body shape for 5:15 to 6:45, taken from the library:
+- If Shad says lie down: bake `Death01`'s last frame into `crew_clips.json` as "on his back". Knees up, arm reach to the stinger, head under the joint. Predicted 8 (7.5 to 8.5).
+- If he says kneel, and the pipe stays at 0.5 m: hand-pose "looking under a car". Both knees down, the near forearm on the snow, the trunk rolled 60 to 70 degrees onto its near shoulder, the face turned up. Predicted 7 to 7.5; it risks looking contorted.
+- If the pipe goes up to about 0.75 m, the kneeling legs plus `Pistol_Aim_Up`'s upper body may do it. I measured that mix at head 1.03 to 1.10 m, face 36 to 44 degrees up, so it needs a deeper bow. Predicted 7.5.
+
+### How to test it
+`tests/pose_still.py` from the same three spots, at 5:30 and 6:00. Real panel: full-size stills from 07flDYQs1uU at its lying-down moments (grab with `research/yt_watch.py`; storyboard sheets 5, 7 and 10 show where). Add a firing-line bottom shot on skids if one turns up. Keep `check_pose`'s face and hood rules; the arm reach is the risk.
+
+---
+
+## 4. The wire wheel on the hot pass slag (parked at 7.5: tries 6, 7, 7, 7, 7.5)
+
+### The 8 (traits)
+- The wheel at speed: a see-through grey disc, denser at the hub, a frayed soft rim, no single knots. (Ours has this now.)
+- What flies off: slag bits 0.2 to 2 mm leave along the wheel's rim at a good share of its speed. A 4 in wheel at 8,500 to 11,000 rpm has a rim speed of 45 to 59 m/s (pi x 0.102 m x rpm / 60). In one frame (1/30 to 1/60 s) a bit at 10 to 40 m/s moves 15 cm to over a metre. So in flight they are **streaks or nothing**, never crisp dots. Only bits lying on the pipe or snow are crisp.
+- Dust: a soft grey-brown haze puffing off the contact and drifting, gone in a fraction of a second.
+- Sparks: few, short, orange (the wire's tips), along the rim's line.
+- The brushed hot pass: dull satin grey. Its ripples still show, shadowed in low sun. Dark slag left in the toes, a straw-to-blue heat tint at the edges. Bright only on the ripple crests.
+- Slag ahead of the wheel: dark glassy grey-black, cracked. (Ours is fine.)
+
+### The gaps (biggest named)
+- Flakes: ours fly at 0.6 to 1.8 m/s (`chip()` in `play/rootgrind.js` and `play/capjobs.js`), as 4.2 mm sprites cut sharp (`alphaTest`). That's 25 to 50 times too slow and has no streak. **The biggest gap.**
+- Dust: ours is opaque round specks, 1.9 mm, cut sharp (`dust()` in `play/weld.js`, `alphaTest .4`), at 0.3 to 1.6 m/s. Not a haze. Big.
+- Bead: ours is a bright stripe texture (165 to 210 of 255) with no bumps (`hotMat` in `play/hotpass.js`), lit by the bright snow all round, so it reads as a glowing tube. Moderate.
+- Sparks: fine.
+
+### Why
+- Why crisp dots? The bits are drawn as sharp-edged points moving at walking pace, so they hang in the air in every frame.
+- Why walking pace? The speeds were picked by eye, with no real footage to check against.
+- Why no footage? On 19 Dec early morning YouTube wouldn't play in the test browser ("Something went wrong": `research/yt/KYhGC7WauVs_*.png`). The judge only ever saw before and after. `research/yt_watch.py` has since been switched to the installed Chrome and does grab frames, so this blocker is gone.
+- Why the neon bead? It's coloured stripes, not ripples: no surface relief for the low sun to shade.
+- Cause categories: **missing reference** (judged without one), **misunderstanding of the real process** (flake and dust speeds), **approach** (sharp sprites in place of motion streaks).
+
+### The real thing
+- Stringer-bead (knotted) wheels are the usual hot-pass cleaner, narrow enough for the groove, and fast: notch with the pipeline wheel, brush, move on (Weiler: https://www.weilerabrasives.com/en/na-articles/pipeline-welding-jobsite-insight and https://weilerabrasives.com/Gaining-the-Best-Performance-When-Cleaning-Pipeline-Welds; MSC: https://www.mscdirect.com/knowledge-center/articles/tips-preparing-and-cleaning-pipeline-welds).
+- Rated speeds: 6 in stringer-bead wheels to 12,500 rpm (Weiler Roughneck listing, https://www.walmart.com/ip/Weiler-Roughneck-Stringer-Bead-Wheel-6-in-D-x-5-16-W-023-in-Steel-Wire-12-500-rpm-1-EA-804-09386/19331571; Milwaukee, https://www.milwaukeetool.com/products/details/6-stringer-bead-wheel-carbon-steel/48-52-1715). A 7 in grinder runs about 8,500 rpm (estimate).
+- "That hot pass slag's always a little bit tougher to get out of there" (Weld.com, https://www.youtube.com/watch?v=TwvLku46I7k, 8:34). "I should be able to take the wire wheel and just buff it" (Weld.com hot pass, https://www.youtube.com/watch?v=MM3CBFVfRwQ).
+- Candidates to grab for the real panel (unchecked: confirm each shows a wheel on slag close up): TwvLku46I7k around 8:30 to 9:00; 07flDYQs1uU around 6:33 ("we need wire wheels now"); MM3CBFVfRwQ; 9D1UpvFnp2w.
+
+### Are these the right questions?
+"Does it look like a wire wheel?", asked with no real frame, leads to taste. The right ones: "At 1/30 s, what does a 30 m/s flake look like?" (a streak), and "What does a brushed hot pass look like in low sun?" (ripples with shadows, dark toes). Also check that the judge sees the motion. Three stills 1/30 s apart show streaks well, but a short clip may show the dust puff better.
+
+### Smallest change and predicted score
+1. Flakes in flight drawn as short streaks along their path (the sparks' streak code, `WELD.emit`'s length setting), at 8 to 30 m/s, dark grey with about one in five glinting. Only landed bits drawn as crisp specks.
+2. Dust as soft, see-through, growing puffs (no `alphaTest`) at the contact.
+3. The bead's ripples given bumps, and its brightness cut to about 0.4.
+
+Predicted 8 to 8.5 with a real frame beside it. This is the one job in the group that can pass with a small change.
+
+### How to test it
+`tests/brush_shots.py` from the same four cameras, three frames 1/30 s apart, before against 342070a. Real panel: stills or a 1 to 2 s clip grabbed with `research/yt_watch.py` from one of the candidates above, saved in `research/ref/` and listed in `research/lens_refs.md`.
+
+---
+
+## Shared causes
+
+1. **No real frame beside the after**, in three of four jobs (kneeling view, Griff, wire wheel). The judges graded readability and their own idea, and the tries chased that. The one job that had real frames (the bottom) was compared on something its tries never touched.
+2. **The job's scope and the judge's measure didn't match.** The bottom job changed framing and controls; the judge graded the arc's look, which belongs to the twin (parked). Grades stuck at 5.
+3. **Parts trimmed away early limit what any try can reach.** The animation library was cut to 4 clips, so every pose is a crouch or idle variant; a back-lying base (`Death01`) sat unused. The game's hood view is still hand-drawn cards (`hood.js`); the physics look exists only in the lab.
+4. **One decision drives jobs 1, 2 and 3: how a welder gets under this pipe.** Griff's body, and the player's view at the bottom (rod from below, puddle moving away), both follow from it. So does whether the thumb's path can turn at the bottom. Ask Shad once (pipe height; kneel or lie down; the view's direction at the bottom).
+5. **Technique: the tries nudged settings in a space that can't reach the target** (hood trim, lean, drop, the eye's position). After two tries under 8 with grades within 1 point, stop and ask what would have to be true for an 8.
+6. **Camera footage against Shad's eye.** All the real through-the-lens frames are camera footage, which blacks out everything but the arc. Until Shad says whether the game shows what his eye sees or what a camera sees, judges will ask for a darker frame and a smaller arc. That question is already asked under M2/M5.

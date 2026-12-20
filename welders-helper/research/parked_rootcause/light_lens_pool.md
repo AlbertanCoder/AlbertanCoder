@@ -1,0 +1,315 @@
+# Parked jobs, root cause: the arc and the puddle's light through the lens (step 9, 19 Dec, night)
+
+Five parked jobs: light from heat (6, Shad 6 to 7.5), a real lens and eye (3), the arc and the pool as a mirror (M2 and M5, 5), the engine's root through the lens (C1, 6), and the bead cooling behind the arc (M8 job 1, 3). No code was changed and nothing was rendered for these notes. I looked at the pairs and the real frames and read `play/weldfx.js` and `lab/weld.html`. I also measured the existing stills with a small image probe (`probe.py` in this session's scratchpad; how it measures is under "How the numbers were taken" at the end).
+
+Words used below:
+- **Lune**: the crescent shape you get when one disc is partly covered by another disc set a little off it.
+- **Clip**: a camera pixel can't go brighter than full white. Everything over that reads as the same flat white.
+- **HDR**: the picture before the final pass, in real brightness, with no top limit.
+- **Soft edge**: the width of the grey band between the clipped white and the dark, as a share of the crescent's thickness.
+
+The real frames, measured (4fuSXbIuuiU at 115, 120, 155 and 160 s; i7lxXL1ydFA at 95 s; SgLNm3KNdJI at 70 s):
+- The clipped white is one lune. Its thickness over its length is 0.21 to 0.52 (typically about 0.35).
+- Its soft edge is 0.09 to 0.27 of its thickness. That's crisp.
+- The glow round it covers 1.3 to 6 times the white's area. It's orange to pink, red over green 0.9 to 1.4.
+- 72 to 84% of the frame is near black.
+- By eye, the lune is about 1 to 1.2 rod widths long. Its tips taper to points, and it wraps about 120 to 150 degrees of the rod's end.
+
+## 1. Light from heat (Shad's step 1; parked at 6, Shad 6 to 7.5)
+
+### The 8 (traits)
+Against 4fuSXbIuuiU at 115 s:
+- one clipped lune at the rod's far edge, about 0.3 rod widths thick and about 1 rod width long, with tapered tips;
+- a crisp edge (soft edge 0.2 or less);
+- a faint blue-white fringe on the lune;
+- orange glow along the joint line only, smooth, no rim, a few tiny glints;
+- the frame near black;
+- in motion, the white flickers and the glints slide. That motion is Shad's "liquidness".
+
+### The gaps (biggest named)
+Try 4 (`light1_after4.jpg`):
+- The lune is the right thickness, but it is long. Thickness over length is 0.19. It runs on as tails along the rod's underside, about 1.6 rod widths in all.
+- **Biggest gap: the white's shape and edge.** The soft edge is 0.49, about 3 times the real one. The inside of the white is streaky.
+- The glow is about right in amount and colour (5.3 times the white's area; red over green 1.35). But it's a round fan round the tip, with a lumpy rim.
+- There's grey haze on the groove walls beside the rod.
+- There are no glints.
+
+### Why
+- Why is the white long and streaky? It is three things added together:
+  - the arc's column, drawn as a Gaussian that flares at the work to a radius of 2.3 to 2.6 mm at 90 A (1.4 times the heat's spread). That's at or past the rod's own 2.25 mm radius, so it wraps round the rod;
+  - the arc mirrored in the pool, whose surface normals come from the engine's 0.25 mm grid;
+  - glare.
+- Why is the edge soft?
+  - A Gaussian has a long tail, so its clipped size grows with exposure, as sigma times the square root of (2 ln k), where k is how far the core is over white.
+  - The final pass is a film curve (ACES) that reaches full white only at about 12 times the white. A camera clips at about 1 to 1.5 times.
+- Why didn't four tries fix it? Each try tuned the last stage: the white (300, 180), roughness (0.15), glare, and the column's width (times 0.7, "tuned against the frames").
+- Category: wrong physics model (the column's light profile), plus a rendering model that isn't a camera, plus technique (the same knobs polished each try).
+
+### The real thing
+- A plasma's light collapses steeply below about 5,000 K. Iron vapour's emission rises sharply with temperature ([radiative properties of iron-bearing arcs](https://pmc.ncbi.nlm.nih.gov/articles/PMC9504148)).
+- So a real column has a hard luminous edge. Its clipped size hardly depends on the exposure.
+- The lune is parallax: a compact bright disc (the column, and the crater it digs) under the rod's end, seen past the rod at an angle.
+  - Its thickness is about the depth of the light below the rod's end times the sine of the view angle. For 2 mm at 40 degrees that's 1.3 mm, which is 0.28 of a 4.5 mm rod. That matches what was measured.
+  - Its tips taper only if the disc is no wider than the rod.
+  - Fill passes show the same lune (i7lxXL1ydFA at 270 and 310 s), so it doesn't need a keyhole.
+- A camera holds about 1,000 to 1 ([Xiris](https://blog.xiris.com/blog/bid/258666/why-weld-cameras-need-high-dynamic-range-imaging); [The Fabricator](https://www.thefabricator.com/thefabricator/article/arcwelding/weld-monitoring-with-cameras-then-and-now)). The arc sits 25 to 100 times over any exposure that shows the pool, so it clips flat with a hard boundary.
+- Liquid steel is a true mirror. Weld-pool shape sensors depend on it ([Kovacevic and Zhang](https://scholars.uky.edu/en/publications/sensing-free-surface-of-arc-weld-pool-using-specular-reflection-p/)).
+  - A smooth pool sends the arc to the eye only where it faces it.
+  - Small convex bumps (slag islands, freezing ripples) each show a tiny point image of the arc. That's the glitter at the pool's tail in 4fuSXbIuuiU at 155 s.
+
+### Are these the right questions?
+Partly.
+- "Is it thin?" was asked. "Is its edge hard, and does its size stay put when the exposure changes?" wasn't.
+- Liquidness is motion, so a still can't grade it. Grade a 2 to 3 s clip beside the real 4fuSXbIuuiU 115 s clip, which we already have (73 frames).
+- 4fuSXbIuuiU is a 6G test at 85 A on a 1/8 rod. That's most likely an uphill root with the rod pushed in. The game is a downhill drag root.
+- So also grade against a downhill reference. i7lxXL1ydFA at 80 and 95 s is a 5/32 rod, downhill at 45 degrees.
+
+### Smallest change and predicted score
+Two physics changes, shared with jobs 2 to 4:
+- An honest camera: a hard clip with a short knee, done per colour channel, metered on its own clipped picture (see "Shared causes", S1).
+- The column's light from a temperature profile with a steep edge in place of a tuned Gaussian (S2).
+
+Predicted: judge 7, Shad about 8. Liquidness to 8 needs S3's glints, graded as a clip.
+
+### How to test it
+- Use `obs=camera` with the camera about 350 to 400 mm from the arc and a narrow lens framing about 18 mm (not the lab's 35 mm, 30 degree view).
+- Match the rod's angle on screen to the frame.
+- Check the numbers first:
+  - thickness over length 0.25 or more;
+  - soft edge 0.2 or less;
+  - the lune's thickness changes less than 20% when the white is doubled.
+- Then the judge.
+
+## 2. A real lens and eye (Shad's step 2, twin M3; parked at 3)
+
+### The 8 (traits)
+The same moment at shades 9, 10, 11 and 13:
+- every brightness drops 2.68 times per shade before the eye adjusts;
+- the arc stays white at every shade (still about 720 cd/m2 at 13);
+- the arc-lit bevels and the joint ahead show at 9, are faint at 10, and are gone by 11 to 12;
+- the pool is readable to about 12; at 13 only its core shows (Shad's doc, 1.6, table);
+- glare is only a tight halo.
+
+### The gaps (biggest named)
+- Try 4: no pixel clips white at any shade (probe). The eye's white was raised to the arc, so shades 9 to 13 look alike.
+- Tries 1 and 2 (the eye metering the puddle) had a white arc. The arc-lit bevels were gone by 11. At 13 a dim but whole pool was left, a little more than the table's "core only".
+- **Biggest gap: the test itself.** The REAL panel is four frames of one video through one unknown lens, set beside shades 9, 10, 11 and 13 as if they were a shade sweep.
+  - By chance they darken from 115 s (orange pool) to 160 s (a bare lune), because the camera's exposure changed between those moments.
+  - So the judge read 160 s as "shade 13" and wanted our shade 13 to be a bare lune.
+
+### Why
+- Why 3, 3, 3, 3 whatever changed? The judge had no shade sweep to compare with. So it graded each panel's crescent and pool, which this job didn't touch. That's M2 and M5's work. Category: **the judge measuring the wrong thing** (wrong reference).
+- Why did try 4 flatten the shades? It made the eye adapt fully to its view round the arc, read from the unclipped HDR picture.
+  - The arc's huge value sets the white. Dimming everything by 2.68 and adapting again cancels out.
+  - The doc's line "the pupil and retina settle to the bright arc" is a misunderstanding of the real process.
+  - Pupil size follows luminance times the field's area ([Watson and Yellott 2012](https://humansystems.arc.nasa.gov/publications/watson_formula_pupilsize.pdf)). The arc is about 0.4 by 0.15 degrees.
+  - The retina adapts spot by spot. So the arc saturates its own spot and stays white; it doesn't turn the rest down in proportion.
+- A camera with auto exposure undoes the shade almost completely. Footage can't show this job's behaviour at all.
+
+### The real thing
+- Shade transmittance is 10^(-3(S-1)/7) (the standard).
+- [AWS](https://www.aws.org/magazines-and-media/welding-digest/wd-nov-2025--complete-welding-lens-shade-chart--safety-guide-for-eye-protection/) gives shade 10 to 12 for stick welding at 60 to 160 A.
+- I found no footage of one weld through several shades (searched 19 Dec).
+- At these levels the eye is part way through its adjustment and adapts spot by spot (Ferwerda's cone curve, already in the code).
+
+### Are these the right questions?
+No. "Does it look like this camera frame?" can't test a lens. The right question is "does each shade show what the table says, with the arc white at every shade?", and in the end "is this what Shad sees at shade 10 and at 12?"
+
+### Smallest change and predicted score
+- Change the test first (no code): the judge gets the four shades and the doc's table of what each should show, not camera frames.
+- Code: the eye's adjustment from its view after each spot saturates. The arc counts as at most "white" toward the adjustment, as a camera's clipped pixel does (S1).
+  - That brings back tries 1 to 3's behaviour: a white arc, and the pool dimming with each shade.
+  - The floor then needs checking against the table: at 13, only the core.
+- Predicted: 7 from a judge with the table. 8 only from Shad's own memory of the hood; footage can't give it.
+
+### How to test it
+- Same run, same moment, shades 9, 10, 11, 12, 13.
+- Numbers first (`node tests/check_lens.js` already covers 2.68 a shade and the table).
+- Then the judge with the table, then Shad: "shade 10 and 12: which matches your hood?"
+
+## 3. The arc and the pool as a mirror (twin M2 and M5; parked at 5)
+
+### The 8 (traits)
+4fuSXbIuuiU at 115 to 160 s:
+- one crisp blue-white lune hugging the rod's far edge (thickness over length about 0.35, soft edge 0.2 or less, tips tapered);
+- the pool beyond mostly dim: a pink to orange patch and tiny moving glints;
+- no flat orange fan, no dotted rim;
+- a faint halo allowed (camera footage has one).
+
+### The gaps (biggest named)
+Try 4 (`m25_after4.jpg`):
+- thickness over length 0.19 to 0.23: a long C with tails, about 200 degrees round the rod;
+- soft edge 0.28 to 0.29 (real 0.09 to 0.18);
+- warm white, no blue fringe;
+- a flat orange fan with a dotted rim;
+- the glow's area is fine (2.0 to 2.4 times the white).
+
+**Biggest gap: the C with tails** (the shape, not the thickness).
+
+### Why
+- Why a C and not a lune? The bright source is wider than the rod:
+  - the column flares to 2 times the heat's spread times 0.7 (a radius of 2.3 to 2.6 mm at 90 A, against the rod's 2.25);
+  - the column is a Gaussian, so its clipped size grows with exposure;
+  - the arc mirrored in the pool's grid-scale facets adds streaks beside the rod.
+- Why warm? The arc is drawn as a 6,500 K white body, under a film curve. A hard clip done per colour channel on a bluish arc leaves a cyan rim for free: red falls under the clip first.
+- Why the dotted rim? Single 0.25 mm slag cells and stepped groove edges are drawn one vertex per column and catch the arc.
+- Why the judges argued about the glow: the reference is a camera, and lens flare is the camera's own.
+- Categories:
+  - wrong physics model (the column's profile and width);
+  - rendering limit (grid-scale normals and slag);
+  - wrong observer (the eye at 40 cm graded against a camera).
+
+### The real thing
+- As in job 1: steep plasma edge, the lune as parallax, the pool as a true mirror.
+- The arc's light is lines of iron (blue-green), hydrogen (486 and 434 nm blue, 656 nm red) and sodium (589 nm).
+- Real lunes read white with a cyan rim.
+
+### Are these the right questions?
+Mostly. But "mirror" was taken as the pool sending the arc all over. Real pools show the arc mainly in the crater by the rod and as point glints elsewhere. The question should be "where does the pool face the arc and the camera at once?", which a render with the reflection alone answers.
+
+### Smallest change and predicted score
+- First, find which term draws the tails. Three renders with switches the lab already has: the column only (`mirror=0`, `lf0=0`), the reflection only (`bell=0`), and the arc's light on the steel only (`dbg=3`).
+- Then S2: the column's light from a temperature profile, its radius from the current, no flare past the rod. Plus S1.
+- Predicted: 6.5 to 7. With S3 (glints in place of the flat fan, slag drawn as a film): 8 possible.
+
+### How to test it
+- As in job 1: camera at 350 to 400 mm, `obs=camera`, the same four moments.
+- Numbers: lune thickness over length, soft edge, how far round the rod it wraps (target 150 degrees or less), red over green at the rim.
+- Then the judge.
+
+## 4. The engine's root through the lens (Stage C1; parked at 6)
+
+### The 8 (traits)
+4fuSXbIuuiU at 155 s: a thin crisp lune; a bright red-orange pool with the keyhole showing inside the lune; a tight glow.
+
+### The gaps (biggest named)
+Try 4 (`c1_after4.jpg`):
+- the white is small and very soft (soft edge 0.89 of its thickness);
+- a pink-brown haze covers 10 times the white's area;
+- no keyhole.
+
+**Biggest gap: the softness.**
+
+### Why
+- Its four tries set knobs by eye: a plasma layer's share, the camera's near-infrared share, glare 0.06, roughness 0.35.
+- Step 1 replaced every one of those knobs with physics. Shad himself said it would be graded again at step 2.
+- So C1 is the same picture as jobs 1 and 3 (same code path, same reference frame).
+- Its one extra trait, the keyhole inside the lune, needs the engine's keyhole, which is parked.
+- Category: technique (hand-set knobs, since superseded), plus engine limit (no keyhole).
+
+### The real thing
+- On a pushed 6010 root the arc burns down in the keyhole: "a tiny keyhole behind the rod", and the arc and sparks "disappear into the pipe" ([weldingtipsandtricks, pipe rooting in 6010](https://www.weldingtipsandtricks.com/pipe-rooting-in-6010.html)).
+- The engine's root opens no keyhole (`research/weldphys_design.md`, "M5's keyhole").
+
+### Are these the right questions?
+Not as its own job any more. Grading C1 separately double-counts jobs 1 and 3.
+
+### Smallest change and predicted score
+- Close C1 into job 3: one render graded against 4fuSXbIuuiU at 155 s counts for both.
+- Predicted: whatever job 3 scores (6.5 to 7) without a keyhole. 8 needs the keyhole notch, the engine's work.
+
+### How to test it
+As job 3, with 4fuSXbIuuiU at 155 s as the real frame. The keyhole is checked only once the engine opens one.
+
+## 5. The bead cooling behind the arc (twin M8 job 1; parked at 3)
+
+### The 8 (traits)
+i7lxXL1ydFA at 95 s:
+- a small clipped white pool, about one rod across, with a yellow-orange middle;
+- the rod's end just ahead of it, hiding little;
+- behind it, a narrow dull cherry-red stripe in the groove, smooth with no visible ripples, fading out in 2 to 3 rod widths;
+- the bevel faces dim grey and the plate's top black;
+- a few white glints at the pool's tail.
+
+### The gaps (biggest named)
+Try 4 (`m8_bead_after4.jpg`):
+- the rod's dark body sits on the pool. The white is about 0.4 of the real white's area at the same frame size, and very soft (soft edge 0.98).
+- a bright grey strip of steel with hard straight edges (the lab draws only plus or minus `xhalf` of steel);
+- grey ladder ripples (the bead's crests poking through the slag, lit by the arc);
+- an orange to red spot by the rod.
+
+**Biggest gap: the missing white puddle.**
+
+### Why
+- Why is the white missing?
+  - The view: the camera is nearly overhead (el 80) and the rod has the lab's default 15 degree drag, so it points almost at the camera and covers the pool. In the reference the camera sits above the rod's line, so the tip shows just ahead of the pool and the bead runs away beyond it.
+  - The exposure was metered on the unclipped HDR view round the arc, so what's left of the arc pulls the white up and nothing clips.
+- Why the ladder? The slag film is drawn cell by cell. Where it's thin, metal crests show and catch the arc at grazing angles. Real molten slag is one glassy film over the hot bead.
+- Why orange, not dull red? It depends on the exposure. At the fixed white of 25 cd/m2 (try 3), slag at 1,700 K reads orange. A camera exposing for a clipped pool would show it dull red.
+- Categories: wrong view (main); camera model (S1); rendering limits (window edges, cell-by-cell slag).
+
+### The real thing
+- Steel at 1,200 K is about 1,000 times dimmer than the pool's 1,780 K edge. So through shade 10 the bead goes dark within a second or two (Shad's doc, 1.9).
+- weldingtipsandtricks' page for this clip: a 5/32 rod at 125 to 130 A, downhill at 45 degrees, 1/16 gap and land.
+
+### Are these the right questions?
+- This job's subject, the trailing glow, can't be graded while the pool is hidden. The judges grade the missing puddle first, every time.
+- Fix the view and the exposure, then ask about the trail.
+
+### Smallest change and predicted score
+- Match the view. Measure the rod's direction and foreshortening in the frame, then set the drag angle and `el`, `az` so the tip sits just ahead of the pool on screen.
+- Widen `xhalf` past the frame, or let the steel fall dark by the arc's 1/d^2 before the window ends.
+- Add S1's camera.
+- Predicted: 5 to 6.
+- Draw the hot slag as one smooth film over the bead (no crests through it while it's liquid): 7.
+- 8 needs the pool's look (jobs 1 and 3).
+
+### How to test it
+- The same joint and settings as try 4, with the reference's view and `obs=camera` metered on the clipped picture.
+- Numbers: white area within 30% of the real one at the same frame size; trail red over green over 1.5 and fading within 3 rod widths; soft edge 0.3 or less.
+- Then the judge.
+
+## Shared causes (fix once, regrade all five)
+
+- **S1. The renders aren't a camera, and the references are.** Category: wrong reference (camera against eye) and rendering model. Fix first: it's cheap and touches all five.
+  - (a) The meter reads the unclipped HDR picture, so the arc's 10,000 times drags the exposure down. A camera meters its own clipped sensor: the arc counts as at most white, so the exposure opens until the pool fills the middle greys. The retina does much the same, spot by spot.
+  - (b) The final curve is a film curve reaching white only at about 12 times the white. A sensor clips hard, per colour channel, with a short knee.
+  - (c) The lab's camera sits 35 mm from the arc with a 30 degree lens. A helmet camera is about 300 to 400 mm away with a narrow lens. The rod looks like a log, and the near groove walls loom large.
+  - (d) Several tries graded the eye (40 cm glare, adjustment) against camera footage.
+- **S2. The arc's column is a tuned Gaussian that flares past the rod.** Category: wrong physics model.
+  - A real plasma has a steep luminous edge, so its clipped size barely moves with exposure.
+  - With a Gaussian, every exposure change re-tunes the crescent.
+  - That's why the "times 0.7" width kept needing retuning.
+- **S3. The pool's fine surface.** Category: rendering and engine grid limit.
+  - Grid-scale normals smear the arc into streaks; smoothing them makes the pool matte.
+  - Single slag cells show as dots; crests through thin slag show as ladders.
+  - Real liquidness is a smooth mirror plus tiny moving glints from small convex features (slag islands, freezing ripples). Each is a point image of the arc, and the engine already knows where they are (`S.sl`, the freezing front).
+- **S4. No keyhole** (parked M5). Category: engine limit.
+  - It matters for C1's keyhole notch and the buried look of a pushed root.
+  - It's not needed for the lune itself, which fill passes show too.
+- **S5. Grading.** Category: the judge measuring the wrong thing and wrong references.
+  - No shade sweep for the lens job.
+  - Liquidness judged from stills.
+  - The main reference is most likely an uphill pushed 6G root at 85 A (weldingtipsandtricks' usual 1/8 uphill root setting), while the game is a downhill drag root.
+  - M8's view doesn't match its reference.
+- **S6. Technique.** Every try tuned the last stage (the white, roughness, glare, width) to one frame. Each later change undid the tuning.
+
+Order:
+1. S1 and S5's view and observer, then regrade all five.
+2. The attribution renders (job 3), then S2.
+3. S3 (glints and slag film), graded as a short clip.
+4. S4 with the keyhole work, for C1's last point.
+
+Honest limits:
+- The lens job can only reach 8 by Shad's memory.
+- C1 needs the engine's keyhole for 8.
+- Liquidness needs a clip, not a still.
+
+## How the numbers were taken
+- The largest blob where every colour channel is 235 or more.
+- Its thickness is twice its deepest point from its edge (a distance transform). Its length is the furthest two points apart.
+- The soft edge is the count of pixels within 40 px outside it with brightness 128 to 234, over its perimeter, then over its thickness.
+- The glow is non-white pixels with red over 70, within three thicknesses of the white.
+- The real frames were measured at 1920 x 1080; ours at their saved size.
+
+## Sources (searched 19 Dec, night)
+- weldingtipsandtricks, pipe rooting in 6010 (the arc buried in a pushed root; a tiny keyhole behind the rod): https://www.weldingtipsandtricks.com/pipe-rooting-in-6010.html
+- weldingtipsandtricks, a 6G 6010 1/8 uphill root at 85 A (from a search summary; the page wasn't opened): https://www.weldingtipsandtricks.com/stick-welding-carbon-steel-pipe-6g-6010-uphill-root-settings.html
+- Xiris, why weld cameras need high dynamic range: https://blog.xiris.com/blog/bid/258666/why-weld-cameras-need-high-dynamic-range-imaging
+- The Fabricator, weld monitoring with cameras: https://www.thefabricator.com/thefabricator/article/arcwelding/weld-monitoring-with-cameras-then-and-now
+- Kovacevic and Zhang, sensing the weld pool's surface by its mirror reflection: https://scholars.uky.edu/en/publications/sensing-free-surface-of-arc-weld-pool-using-specular-reflection-p/
+- Watson and Yellott 2012, pupil size from luminance and field area: https://humansystems.arc.nasa.gov/publications/watson_formula_pupilsize.pdf
+- Radiative properties of iron-bearing arc plasmas (emission rising steeply with temperature): https://pmc.ncbi.nlm.nih.gov/articles/PMC9504148
+- AWS lens shade chart: https://www.aws.org/magazines-and-media/welding-digest/wd-nov-2025--complete-welding-lens-shade-chart--safety-guide-for-eye-protection/
+- The Fabricator, stick electrode basics (the coating's crater concentrates the arc's force): https://www.thefabricator.com/article/arcwelding/stick-electrode-and-welding-basics
+- Not found: any footage of one weld through several shades, or high-speed footage of a 6010 arc's column.
