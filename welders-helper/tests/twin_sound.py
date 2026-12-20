@@ -8,7 +8,7 @@
 # --keyhole: the pipe's notes driven by the arc's share through the root (a steady stand-in share: none, a core-sized keyhole's, twice that),
 #   then by the engine's own opening (the tight root, and the root closed under it as on a hot pass)
 # --stick: about to stick. A tight root, then from 3 s the hand pushes the rod in at 1 mm/s and never backs off (freezing once it sticks):
-#   the hits come faster as the arc closes, then a last loud hit (the dead short) and near silence while it's stuck; and a short arc held
+#   the loud hits (over the steady root's 99th percentile) come faster as the arc closes, then a last loud hit (the dead short) and near silence while it's stuck; and a short arc held
 #   (0.8 mm, the hand backing off each short) crackles faster than the tight root
 # --fit: set the fixed filter (the pipe, hood and air: twelve half-octave gains) so the bands match the real root, and print it for ROOT.eq
 import sys, json, subprocess, pathlib, numpy as np
@@ -21,7 +21,12 @@ REAL = dict(hits=62, hi=4.2, kurt=16, lo=0.59, var=0.60, wid=0.66, bands=[-1.6, 
 RANGE = dict(hits=(45, 95), hi=(3.6, 4.8), kurt=(11, 25), lo=(.49, .69), var=(.5, .7), wid=(.5, .9))
 EAR = {"pop share": (.15, .40, "crackle: the share of the sound in pops"), "pop tilt": (-5, 5, "crackle: the pops' top over their middle, dB"),
        "centroid": (4000, 7000, "pitch: the tone's centre, Hz"), "echo": (.30, .55, "the tube: the repeat near 2.4 ms"),
-       "swell dB": (1.4, 3.0, "rhythm: the 50 ms level's spread"), "slow 2-8": (10, 35, "rhythm: its wobble at 2 to 8 Hz, %")}
+       "swell dB": (1.4, 3.0, "rhythm: the 50 ms level's spread"), "slow 2-8": (10, 35, "rhythm: its wobble at 2 to 8 Hz, %"),
+       # the texture (9e, 20 Dec): three real roots' 5 s windows (the close 8 inch, two 6G; medians 58, 88, 75 / 0.2, 7.6, 4.1 / 1.17, 2.74, 2.11 /
+       # -0.32, -0.10, -0.22 / 1.28, 1.20, 1.88 / 1.12, 0.94, 1.04), the ranges their medians and a little either side
+       "pops 10/s": (45, 110, "texture: pops 10 dB over their 10 ms, a second"), "pops 20/s": (0, 10, "texture: pops 20 dB over, a second (few big)"),
+       "sizzle": (1.0, 3.0, "texture: the fine crackle between pops (0 is hiss)"), "roar": (-.5, .1, "texture: the roar under them, 600 Hz to 2 kHz (0 is smooth)"),
+       "ring ms": (1.1, 2.0, "texture: how long a pop rings, 300 Hz to 3 kHz"), "gap cv": (.8, 1.3, "texture: the gaps between pops' spread (1 is random)")}
 import sound_ear as E
 ED = [250, 355, 500, 710, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 11000, 16000]; SR = 44100; NF = 8192; FR = np.fft.rfftfreq(NF, 1 / SR)
 def bands(X):
@@ -67,10 +72,19 @@ if "--stick" in sys.argv:
     i0 = int((sa - .6) * er); last = (i0 + int(np.argmax(e[i0:int(sa * er)]))) / er; pk = e[int(last * er)]
     quiet = 20 * np.log10(np.sqrt((y[int((sa + .05) * SR):] ** 2).mean()) / np.sqrt((y[int(.25 * SR):int(2 * SR)] ** 2).mean()) + 1e-12)
     peak0 = np.percentile(st, 99.5); bad = 0
-    p1, p0 = [len(pops(rd(OUT / f"{k}.wav"))) / (len(rd(OUT / f"{k}.wav")) / SR) for k in ("twin_arc08", "twin_root")]
+    # loud hits: peaks of the 1 ms level over the steady root's 99th percentile (9e, 20 Dec: with the micro-bursts the fine crackle alone gives
+    # 150 to 210 of the 8 dB pops a second, as dense as a real root, so faster shorts can't raise that count; what speeds up is the loud hits)
+    from scipy.ndimage import maximum_filter1d
+    def envf(X):
+        F = np.fft.rfft(X); f = np.fft.rfftfreq(len(X), 1 / SR); z = np.fft.irfft(np.where(f >= 400, F, 0), len(X)); return np.sqrt(np.convolve(z * z, np.ones(44) / 44, "same"))[::22]
+    e0 = envf(rd(OUT / "twin_root.wav")); thr = np.percentile(e0[int(.25 * er):int(2 * er)], 99)
+    loud = lambda ee: np.flatnonzero((ee == maximum_filter1d(ee, 5)) & (ee > thr)) / er
+    p0, p1 = len(loud(e0)) / (len(e0) / er), len(loud(envf(rd(OUT / "twin_arc08.wav")))) / (len(envf(rd(OUT / "twin_arc08.wav"))) / er)
+    lt = loud(e); lr = lambda a, b: ((lt >= a) & (lt < b)).sum() / (b - a); lwin = [(a, lr(a, a + .25)) for a in np.arange(1.75, sa + .25, .25)]; l0 = lr(.25, 2.0)
+    print("loud hits a second each quarter: " + " ".join(f"{a:.2f}:{r:.0f}" for a, r in lwin))
     lq = lambda a: 20 * np.log10(np.sqrt((y[int(a * SR):int((a + .25) * SR)] ** 2).mean()) / np.sqrt((y[int(.25 * SR):int(2 * SR)] ** 2).mean()) + 1e-12)
-    for ok, msg in ((p1 >= 1.2 * p0, f"a short arc held (0.8 mm) crackles faster: {p1:.0f} pops a second against {p0:.0f} at 1.6 mm"),
-                    (max(r for a, r in win if a >= 2) >= 1.2 * r0, f"the pops come faster as the arc closes (up to {max(r for a, r in win if a >= 2):.0f} a second against the root's {r0:.0f})"),
+    for ok, msg in ((p1 >= 1.2 * p0, f"a short arc held (0.8 mm) crackles faster: {p1:.0f} loud hits a second against {p0:.0f} at 1.6 mm"),
+                    (max(r for a, r in lwin if a >= 2) >= 1.2 * max(l0, 1), f"the loud hits come faster as the arc closes (up to {max(r for a, r in lwin if a >= 2):.0f} a second against the root's {l0:.0f})"),
                     (max(lq(a) for a, r in win if 2 <= a < sa - .5) >= 3, f"and it gets louder (up to {max(lq(a) for a, r in win if 2 <= a < sa - .5):+.1f} dB a quarter second, before the dead short)"),
                     (pk >= peak0 and e[int((last + .06) * er):].max() < peak0, f"a last loud hit at {last:.2f} s, the dead short ({20 * np.log10(pk / peak0):+.1f} dB over the root's loudest), then nothing as loud"),
                     (quiet <= -20, f"then near silence while it's stuck ({quiet:.0f} dB against the root)")):

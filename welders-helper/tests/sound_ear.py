@@ -54,10 +54,31 @@ def measure(x):
     e10 = env(x, 320)[::160]; ee = e10 - e10.mean(); E = np.abs(np.fft.rfft(ee * np.hanning(len(ee)))) ** 2; fm = np.fft.rfftfreq(len(ee), 160 / SR); tot = E[(fm >= .5) & (fm < 50)].sum()
     m["slow 2-8"] = 100 * E[(fm >= 2) & (fm < 8)].sum() / tot; m["fast 8-30"] = 100 * E[(fm >= 8) & (fm < 30)].sum() / tot
     l20 = 10 * np.log10(np.array([np.mean(x[i:i + 640] ** 2) for i in range(0, len(x) - 640, 640)]) + 1e-20); m["dips"] = float(np.mean(l20 < np.median(l20) - 10))
+    m.update(texture(x))
     # tone
     sp = Pw; t = (fN >= 100) & (fN < 14000); m["centroid"] = float((fN[t] * sp[t]).sum() / sp[t].sum())
     m["body dB"] = 10 * np.log10(sp[(fN >= 100) & (fN < 300)].sum() / sp[(fN >= 1000) & (fN < 4000)].sum())
     oc = [125 * 2 ** k for k in range(8)]; b = np.array([10 * np.log10(sp[(fN >= f / 1.414) & (fN < f * 1.414)].sum() + 1e-20) for f in oc]); m["bands"] = np.round(b - b.mean(), 1).tolist()
+    return m
+def texture(x):
+    """The crackle's texture (9e, 20 Dec; research/parked_rootcause/sound.md): what lies between the pops, and the pops by size. A filter can't
+    move a click in time, so these hold across cameras and distances where the tone (the colour) swings.
+      pops 10/s, pops 20/s  peaks of the 0.25 ms level above 2 kHz (none bigger within 0.5 ms) standing 10 dB, or 20 dB, over the median of the
+                            10 ms around them: the crackle's density by size
+      sizzle    the spikiness (excess kurtosis: 0 is smooth hiss, a few is tiny separate clicks) of the 6 to 14 kHz sound in the quiet 10 ms
+                moments (the sound above 400 Hz under its median level): the fine crackle between the big pops
+      roar      the same for 600 Hz to 2 kHz in the quiet moments: a smooth rush under the pops reads near 0
+      gap cv    the spread of the times between 10 dB pops over their mean (1 is random, under 1 more even, over 1 clumped)"""
+    from scipy.ndimage import median_filter, maximum_filter1d
+    from scipy.stats import kurtosis
+    m = {}; T = len(x) / SR
+    e = env(band(x, 2000, 15000), 8)[::4]; bg = median_filter(e, 81, mode="nearest") + 1e-12; L = 20 * np.log10(e / bg + 1e-12)   # 8 kHz, 10 ms around
+    pk = (e == maximum_filter1d(e, 9)) & (L >= 10); t = np.flatnonzero(pk) / (SR / 4)
+    m["pops 10/s"] = len(t) / T; m["pops 20/s"] = int(((e == maximum_filter1d(e, 9)) & (L >= 20)).sum()) / T
+    d = np.diff(t); m["gap cv"] = float(d.std() / d.mean()) if len(d) > 2 else 0
+    n = 320; y = band(x, 400, 15000); lv = np.array([np.mean(y[i:i + n] ** 2) for i in range(0, len(x) - n, n)]); q = np.flatnonzero(lv < np.median(lv))
+    for k, (lo, hi) in (("sizzle", (6000, 14000)), ("roar", (600, 2000))):
+        z = band(x, lo, hi); m[k] = float(np.median([kurtosis(z[i * n:(i + 1) * n]) for i in q]))
     return m
 def draw(rows, out):
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt

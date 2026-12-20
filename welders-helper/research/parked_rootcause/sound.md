@@ -55,3 +55,29 @@ Tune to sizzle 1.1 to 2.3, medium pops 190 to 295 a second and a body of 1.1 to 
 - Add the four texture measures (sizzle, pops a second by size, body, roar's spikiness) to `tests/sound_ear.py`.
 - Unlabelled 5 s clips in random order, at matched loudness (the same LUFS, not peak-normalized), on earbuds.
 - Hide two real roots among them (TwvLku46I7k 7:15 to 8:30, and a 6G root), and have Shad grade every clip. If a real root scores under 8, the camera isn't the target. Then let him pick from that real root played through two or three hood-like filters: that sets the tone without his welder.
+
+## Step 9e: the micro-bursts (20 Dec)
+
+New measures in `tests/sound_ear.py` (`texture()`), now in `tests/twin_sound.py --check`'s ranges. The scratchpad scripts of 19 Dec were lost, so the measures were rebuilt and the real roots measured again with them (5 s windows: the close 8 inch root TwvLku46I7k 7:15 to 8:30, the 6G roots yEjN7IxZQXM and z3fP8XEFHgk; medians):
+
+| measure | 8 inch | 6G yEj | 6G z3f | try 1 (before) | 9e try 1 |
+|---|---|---|---|---|---|
+| pops 10 dB over their 10 ms, a second | 58 | 88 | 75 | 61 | 91 |
+| pops 20 dB over, a second | 0.2 | 7.6 | 4.1 | 2 | 7.1 |
+| sizzle (6 to 14 kHz in quiet moments; 0 is hiss) | 1.17 | 2.74 | 2.11 | 0.37 | 2.06 |
+| roar (600 Hz to 2 kHz in quiet moments; 0 is smooth) | -0.32 | -0.10 | -0.22 | 4.47 | -0.06 |
+| ring, ms (300 Hz to 3 kHz) | 1.28 | 1.20 | 1.88 | 0.75 | 1.69 |
+| gaps' spread (1 is random) | 1.12 | 0.94 | 1.04 | 0.97 | 0.85 |
+
+(These pop counts run lower than the 19 Dec note's 190 to 295: a different peak rule; the real roots were measured with the same one.) YouTube's AAC can't explain the gaps: our before through the same 128 kbps AAC measures the same.
+
+Root causes found, in order:
+1. **The engine stepped its hand once a frame.** Over half its big power changes (333 of 592) fell exactly on the 60 Hz frame edges: a tick 60 times a second, in the version Shad graded. Two causes: the holder held still for a frame then jumped (fixed in `play/weldphys.js`: the pose goes smoothly from last frame's to this one across the sub-steps, not across a jump over 5 mm; `o.handLerp: false` the old way), and, the bigger one, a landed drop's metal stands under the arc until the liquid's once-a-frame step spreads it, so the arc's length jumped back 0.1 to 0.4 mm on each frame's first sub-step. The engine now logs those (`R.pf`), and `play/arcvoice.js` follows a change there over the pool's capillary time (`settle`, 3 ms) rather than the arc's 20 microseconds.
+2. **The smooth flicker (fry) was the hiss.** Replaced on the tight root by micro-bursts (`mb` 30,000 a second, the smallest 0.09% of the arc's power, Pareto 2.7, riding the drop, the gas surge and the arc's length); kept only for an arc longer than the tight root's (`fry` 7e-4 per la0 past it), where a long arc thins to hiss.
+3. **A pop had no body.** A plain relaxation rings 0.3 to 0.7 ms. Each burst (and each of the engine's drop changes) now also sets the pool's surface ringing under the arc: ripples 0.6 to 2 mm long at their capillary frequency (0.4 to 2.5 kHz on liquid steel), over the time they take to cross the arc's root (`body` 1.3 ms). Ring 1.69 ms.
+4. **The engine's drop changes stood 20 dB over the crackle 50 times a second** (real roots 0.2 to 10). A drop's neck pinches off over its capillary time (`erise` 0.3 ms); shorts and relights (over a quarter of the arc's power) stay electrical, 20 microseconds.
+5. **A big pop was a lone tick above 2.5 kHz** (0.34 ms wide, real 0.66): the root dances for 0.5 ms after each drop change (`kick` .15, `dec` 0.5 ms): 0.50 to 0.53.
+The filter (the hood and air) refitted (`ROOT.eq`). Checks: `--check` (all, with the six texture measures), `--behave` (a longer arc louder +6.7 dB at 3 mm, hissier +4.0, more uneven 0.66, 0.90, 0.94), `--keyhole`, `--stick` (now counting loud hits, over the steady root's 99th percentile: the fine crackle alone gives 150 to 210 of the old 8 dB pops a second, so the shorts couldn't raise that count; loud hits 13 a second at the root, 139 at 0.8 mm, up to 248 pushed in) all pass; `node tests/check_weldphys.js` ALL PASS.
+
+**Try 1: predicted 6 to 7, judged 5** (a fresh judge on the three-way picture of spectrogram, 1 ms level and close look; `reports/before_after/pairs/sound_9e_try1.jpg`): "the AFTER's level swings slowly with deep dips (to -15 to -20 dB), the REAL holds a steady dense crackle; its pops thin single spikes, the real short ringing bursts in clusters". Shad's blind clip: `concepts/site/out/sound/sound_9e_blind.mp4` (A to D at -20 LUFS; KEY, don't tell him first: A the real 6G root yEjN7IxZQXM 3:35, B ours after 9e, C ours before try 1, D the real 8 inch root TwvLku46I7k 7:25).
+Why the dips: the bursts ride the gas surge squared (`gx` 2, raised from 1 to lift the gaps' spread and the swell): a log-normal surge spread 0.5 squared runs the rate from about a tenth to several times its mean, so lulls go nearly silent. Next (try 2): the rate steady (the surge's square was the wrong way to get randomness), and the clusters: a big burst throws fine spray that bursts in turn over the next half millisecond (9a(2)'s finding: a drop's carbon bursts it into 8 to 24 pieces).

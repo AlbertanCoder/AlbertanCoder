@@ -1008,11 +1008,19 @@ function rod(S, type, machine, o) {
   }
   // one frame. pose: {h: [x, yp, z] the holder's jaws, d: unit vector along the rod toward its tip, g: unit gravity (window frame), strike: true while scratching}
   st.step = (dt, pose) => {
-    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0; st.pw = []; st.pd = []; st.pa = []; st.pg = []; st.subH = 0;
+    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0; st.pw = []; st.pd = []; st.pa = []; st.pg = []; st.pf = []; st.subH = 0;
     const tip0 = [pose.h[0] + d[0] * st.L, pose.h[1] + d[1] * st.L, pose.h[2] + d[2] * st.L]; S.follow(tip0[1]);
     const n = Math.max(1, Math.ceil(dt / o.sub)), h = dt / n;
+    // a hand moves smoothly: the holder goes from last frame's pose to this one across the sub-steps (9e, 20 Dec: held still for the frame,
+    // the tip jumped once a frame, so the arc's length and power stepped 60 times a second, a tick heard in the sound). Not across a jump of
+    // over 5 mm (a strike, a new rod, a test moving the rod).
+    const hp = st.pPrev, tp = hp && [hp.h[0] + hp.d[0] * st.L, hp.h[1] + hp.d[1] * st.L, hp.h[2] + hp.d[2] * st.L],
+      lerp = o.handLerp !== false && hp && Math.hypot(tip0[0] - tp[0], tip0[1] - tp[1], tip0[2] - tp[2]) < 5;
+    st.pPrev = { h: pose.h.slice(), d: pose.d.slice() };
     for (let q = 0; q < n; q++) {
-      st.t += h; const tip = [pose.h[0] + d[0] * st.L, pose.h[1] + d[1] * st.L, pose.h[2] + d[2] * st.L]; st.tip = tip;
+      st.t += h; const f = (q + 1) / n, ph = lerp ? [0, 1, 2].map(i => hp.h[i] + (pose.h[i] - hp.h[i]) * f) : pose.h;
+      let pd = d; if (lerp) { pd = [0, 1, 2].map(i => hp.d[i] + (d[i] - hp.d[i]) * f); const m = Math.hypot(pd[0], pd[1], pd[2]) || 1; pd = pd.map(v => v / m) }
+      const tip = [ph[0] + pd[0] * st.L, ph[1] + pd[1] * st.L, ph[2] + pd[2] * st.L]; st.tip = tip;
       const sa = S.ray(tip, d, 25), touch = sa >= 0 && sa < .05, rt = findRoot(tip, d, 20), rd = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
       st.drop = rd;
       // the machine: constant current, dig below 18 V, the droop above the knee; a short's current ramps with the dig (2 ms, the circuit's inductance; stated)
@@ -1073,7 +1081,7 @@ function rod(S, type, machine, o) {
         const C = Mc() * mat.cOf(Math.min(st.Trod, 1700)) + Mcoat() * 1000; st.Trod += (P - loss) * h / Math.max(1e-4, C) }
       if (st.L < 5) { st.state = 'out'; st.I = 0 }
       // the arc's power each sub-step (M1, 2,000 times a second): the sound (M6) is its rate of change (Cayo and Alfaro: sound goes as d(V I)/dt)
-      st.pw.push(st.state === 'arc' || st.state === 'short' || st.state === 'stuck' ? st.V * st.I : 0); st.pd.push(st.state === 'arc' ? st.drop || 0 : 0); st.pa.push(st.state === 'arc' ? st.La : 0); st.pg.push(sSd > 0 ? Math.exp(sLg - sSd * sSd / 2) : 1); st.subH = h   // and the drop hanging off the tip (its radius, mm): the arc rides on it; and the arc's length (mm)
+      st.pw.push(st.state === 'arc' || st.state === 'short' || st.state === 'stuck' ? st.V * st.I : 0); st.pd.push(st.state === 'arc' ? st.drop || 0 : 0); st.pa.push(st.state === 'arc' ? st.La : 0); st.pg.push(sSd > 0 ? Math.exp(sLg - sSd * sSd / 2) : 1); st.pf.push(q === 0 ? 1 : 0); st.subH = h   // and the drop hanging off the tip (its radius, mm): the arc rides on it; and the arc's length (mm)
     }
     // the keyhole: the arc's share through the root this frame (the steel as it stood during it), held while the arc is off; logged each sub-step
     if (Eh > 0) { const I = st.I || M.amps, La = Math.max(.3, st.La || 1.6) * 1e-3; st.pk0 = S.through(hx / Eh, hy / Eh, 1e3 * (7.03e-2 * Math.pow(La, .823) + 2.04e-4 * Math.pow(I, .376))) }

@@ -51,14 +51,14 @@ with sync_playwright() as p:
         for f in list(fr.glob("*.jpg")): f.unlink()
         n = int(CLIP * 30); SND = "--nosound" not in A
         # the sound track (M6): the engine's power, sub-step lengths, drop radius and arc length logged at every sub-step of the clip's own run
-        pg.evaluate("window.SND={pw:[],hs:[],pd:[],pa:[],pg:[]};LAB.stepSnd=()=>{LAB.stepSim();const R=LAB.R;for(let q=0;q<R.pw.length;q++){SND.pw.push(R.pw[q]);SND.hs.push(R.subH);SND.pd.push(R.pd[q]);SND.pa.push(R.pa[q]);SND.pg.push(R.pg[q])}}")
+        pg.evaluate("window.SND={pw:[],hs:[],pd:[],pa:[],pg:[],pf:[]};LAB.stepSnd=()=>{LAB.stepSim();const R=LAB.R;for(let q=0;q<R.pw.length;q++){SND.pw.push(R.pw[q]);SND.hs.push(R.subH);SND.pd.push(R.pd[q]);SND.pa.push(R.pa[q]);SND.pg.push(R.pg[q]);SND.pf.push(R.pf[q])}}")
         for k in range(n):
             pg.evaluate("LAB.stepSnd();LAB.stepSnd();LAB.frame()")      # 2 sim steps of 1/60 s a picture: 30 fps of real time
             Image.open(io.BytesIO(pg.screenshot(type="jpeg", quality=90))).save(fr / f"f{k:04d}.jpg")
         ff = r"C:\Users\SHADHUNTER\AppData\Local\Microsoft\WinGet\Links\ffmpeg"; au = []
         if SND:      # the keyhole taken as open (null), as the sound's ruler does until the engine makes one (M5's keyhole, parked)
             import base64, wave
-            b64 = pg.evaluate("(()=>{const x=ARCVOICE.render(SND.pw,SND.hs,{},SND.pd,SND.pa,null,SND.pg),b=new Int16Array(x.length);for(let i=0;i<x.length;i++)b[i]=Math.max(-32767,Math.min(32767,Math.round(x[i]*32000)));let s='';const u=new Uint8Array(b.buffer);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)})()")
+            b64 = pg.evaluate("(()=>{const x=ARCVOICE.render(SND.pw,SND.hs,{},SND.pd,SND.pa,null,SND.pg,SND.pf),b=new Int16Array(x.length);for(let i=0;i<x.length;i++)b[i]=Math.max(-32767,Math.min(32767,Math.round(x[i]*32000)));let s='';const u=new Uint8Array(b.buffer);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)})()")
             with wave.open(str(OUT / f"{NAME}.wav"), "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100); w.writeframes(base64.b64decode(b64))
             au = ["-i", str(OUT / f"{NAME}.wav"), "-c:a", "aac", "-b:a", "160k", "-shortest"]
         subprocess.run([ff, "-y", "-loglevel", "error", "-framerate", "30", "-i", str(fr / "f%04d.jpg")] + au + ["-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", str(OUT / f"{NAME}.mp4")])
