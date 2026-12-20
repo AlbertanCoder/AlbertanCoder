@@ -105,6 +105,10 @@ const SHR = { sA: .2, sD: .05, Tl: 873, Lr: 50, Lt: 160 };
 // 293 K going as T^0.7), so each parcel, a 5 ms share of the flow, takes in 8 pi mu u te a second (te its share of time). The two agree: the
 // middle of a Gaussian puff falls to the stoichiometric mixture (Burke and Schumann's flame tip) after about 45 mm, as Roper's length says.
 // Once burnt out, the hot products rise as a plume and take in air by entrainment (alpha) as before.
+// vw (try 3): the gas doesn't leave the arc straight up. The arc's own plasma jet (its force about 1e-4 I^2 newtons, ten times the coating
+// gas's momentum) drives it into the pool, and it leaves the arc's foot along the steel as a wall jet, every way round, before it can rise:
+// each parcel goes off along the surface at vw (stated 1.5 m/s, a random bearing) besides v0 up, so with the air it takes in it spreads
+// about 10 mm each way first, the real plume's 16 to 20 mm width.
 // M7, the smoke: each parcel also carries the welding fume made that frame (the rod's fume, measured: EPA AP-42 Table 12.19-1, total fume per
 // kg of electrode consumed, E6010 25.6 g, E7018 18.4 g; mostly boiled off the tip and the drops, the pool's own iron, S.fume, a small part of
 // it), and the soot its flame makes, soot (a share of the fuel burnt, stated 0.1%: the coating's gas is mostly hydrogen and carbon monoxide,
@@ -127,7 +131,7 @@ const SHR = { sA: .2, sD: .05, Tl: 873, Lr: 50, Lt: 160 };
 // grown to a thin shell) over its volume, shared as their kinetic energy. The carbon leaves as the gas, so the pieces don't burst again.
 // Dust: a piece under 0.1 mm across (its oxide in) that has cooled under 1,000 K no longer glows and is too small to stick as a ball; it is let go as dust.
 const PK = { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15, Tstick: 1700, rest: .3, fric: .7, Tg0: 1900, v0: 500, alpha: .1, turb: .3, R: 109.5,
-  heat: 12e6, air: 3.1, cp: 1200, Tad: 2400, soot: .001, rhoF: .745, lnS: .402, Ro: 1330,
+  heat: 12e6, air: 3.1, cp: 1200, Tad: 2400, soot: .001, rhoF: .745, lnS: .402, Ro: 1330, vw: 1500,
   Yo2: .233, QO: 17.0e6, FeFeO: 3.49, eta: .78, Tox: 1650, C0: .001, xP: 1, xF: .5, xN0: 8, xN1: 24, xB: .8, gam: 1.5, rDust: .05, Tdust: 1000 };
 // M8, the oxide film each steel surface grows in air while it's hot and solid (the heat tint): parabolic, x^2 grows by kp dt, Paidassi's rate for
 // iron in air, kp = 6.1 exp(-40500 cal/mol / RT) g^2 cm^-4 s^-1 (Paidassi 1958, as reviewed by Chen and Yuen 2003; measured 700 to 1250 C, used
@@ -521,7 +525,7 @@ function create(o) {
   // the coating's flame: parcels of the coating's burning gas that rise by buoyancy, take in air as they go (cooling and growing), and curl
   // with a stated turbulence; hot, they are the flame (their soot glows by its temperature), cooler, smoke.
   S.g = [0, 0, -1]; S.spk = []; S.stuck = []; S.smk = []; S.spkAcc = { launched: 0, stuck: 0, pool: 0, gone: 0, ox: 0, dust: 0, bursts: 0, pieces: 0 };
-  const xrnd = rng(((o.seed | 0) || 1) + 104729);           // the bursts' own random stream, so nothing else's draws move
+  const xrnd = rng(((o.seed | 0) || 1) + 104729), krnd = rng(((o.seed | 0) || 1) + 15485863);           // the bursts' own random stream (xrnd) and the smoke's (krnd, step 9a(3)), so nothing else's draws move
   const capSpk = D.spk || 400, capSmk = D.smk || 800, Ta = o.T0, SB = 5.67e-14, G0 = 9810;
   // the shop's air: never quite still (o.draft, mm/s in the engine's x, y, z; stated 0.1 m/s across the joint, the drift of a closed shop's
   // air, ASHRAE's "still air" being under 0.2 m/s; outside on a pipeline it's the wind). The air a smoke parcel takes in brings the draft's
@@ -597,9 +601,13 @@ function create(o) {
   S.addSmoke = (at, mg, fume, na, dt) => { if (!(mg > 0)) return; dt = dt || 1 / 60;
     const Lf = 1e3 * PK.Ro * (mg / dt / PK.rhoF) / PK.lnS;     // the flame's length at this frame's gas flow (Roper), mm
     const n = Math.max(1, Math.ceil(dt / 5e-3)), m1 = mg / n, T = PK.Tg0, V = m1 / (PK.rhoA * Ta / T), up = [-S.g[0], -S.g[1], -S.g[2]];
+    // two directions along the steel (across the up direction)
+    const a0 = Math.abs(up[0]) < .9 ? [1, 0, 0] : [0, 1, 0], t1 = [up[1] * a0[2] - up[2] * a0[1], up[2] * a0[0] - up[0] * a0[2], up[0] * a0[1] - up[1] * a0[0]], l1 = Math.hypot(...t1);
+    for (let c = 0; c < 3; c++) t1[c] /= l1; const t2 = [up[1] * t1[2] - up[2] * t1[1], up[2] * t1[0] - up[0] * t1[2], up[0] * t1[1] - up[1] * t1[0]];
     const fm = Math.max(0, fume || 0) / n, n1 = Math.max(0, na || 0) / n;
     for (let i = 0; i < n; i++) { if (S.smk.length >= capSmk) S.smk.shift();
-      S.smk.push({ p: at.slice(), v: up.map(u => u * PK.v0), m: m1, f: m1, T, b: Math.cbrt(3 * V / (4 * Math.PI)), t: 0, z0: at[2], fm, so: 0, na: n1, f0: m1, Lf, hold: i * dt / n, te: dt / n }) } };   // f: its fuel not yet burnt (kg of the coating's gas); fm its fume, so its soot, na its sodium (kg)
+      const ph = 2 * Math.PI * krnd(), cw = Math.cos(ph) * PK.vw, sw = Math.sin(ph) * PK.vw;
+      S.smk.push({ p: at.slice(), v: up.map((u, c) => u * PK.v0 + t1[c] * cw + t2[c] * sw), m: m1, f: m1, T, b: Math.cbrt(3 * V / (4 * Math.PI)), t: 0, z0: at[2], fm, so: 0, na: n1, f0: m1, Lf, hold: i * dt / n, te: dt / n }) } };   // f: its fuel not yet burnt (kg of the coating's gas); fm its fume, so its soot, na its sodium (kg)
   // a divergence-free curl (each part depends on a different axis), at the parcel's own size, drifting in time
   const curl = (p, b, t, out) => { const k = 1 / Math.max(.5, b), w = 3;
     out[0] = Math.cos(p[2] * k + t * w + 1.3) + .5 * Math.cos(p[2] * 2.1 * k - t * w * 1.7 + .4);
