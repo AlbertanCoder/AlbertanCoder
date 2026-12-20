@@ -166,10 +166,13 @@ function create(o) {
   const sl = new Float64Array(NC), sb = new Float64Array(NC), sbz = new Float64Array(NC);
   // Tsl: the slag's own top surface (K), cooler than the metal under it (M8); 0 where there's none
   const Tsl = new Float32Array(NC);
+  // pre, preK (step 8 job 4, the ring): a row brought back from the joint's record keeps the surface this pass found there (its top, mm), so a
+  // tie-in that lays new metal on the first side's bead without melting into it shows (preK 1 where a row came from the record)
+  const pre = new Float32Array(NC), preK = new Uint8Array(NC);
   // oxT, oxB: the oxide film on each column's top (outside) and its underside (the root's inside), its thickness squared (um^2) (M8, OX)
   const oxT = new Float32Array(NC), oxB = new Float32Array(NC);
-  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg, sl, sb, sbz, Tsl, oxT, oxB];
-  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, Lg, sl, sb, sbz, Tsl, oxT, oxB, inclusions: [], slagAcc: { made: 0, through: 0, out: 0, inclOut: 0 }, pores: [], hRecord: new Map(), shield: null, dropGas: null,
+  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg, sl, sb, sbz, Tsl, oxT, oxB, pre, preK];
+  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, Lg, sl, sb, sbz, Tsl, oxT, oxB, pre, preK, inclusions: [], slagAcc: { made: 0, through: 0, out: 0, inclOut: 0 }, pores: [], hRecord: new Map(), shield: null, dropGas: null,
     gas: { inH: 0, inN: 0, outH: 0, outN: 0, poreN: 0, boilN: 0, frontN: 0, lastN: 0, dropN: 0, dripH: 0, dripN: 0, lostH: 0, lostN: 0, leftH: 0, leftN: 0 }, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
   // the joint's shape across, for a column at x: its slab
   S.shape = (x, yp) => {
@@ -190,6 +193,30 @@ function create(o) {
   const rhoC = () => rho * mat.cOf(600), diffA = () => mat.kOf(600) / rhoC();   // J/(mm3 K) and mm2/s at 600 K, the middle of the cooling that counts
   // a row's centreline temperature tau seconds after the arc passed (thin plate, 2D Rosenthal: T - T0 = (H/t) / (rho c sqrt(4 pi a tau)))
   S.coolT = (H, tau) => o.T0 + (H / o.t) / (rhoC() * Math.sqrt(4 * Math.PI * diffA() * Math.max(1e-3, tau)));
+  // ---- step 8 job 4, the ring (OFF unless o.ring; research/weldphys_design.md "Step 8"). The joint is a closed ring L mm round (the root's
+  // circumference); this window's y runs round it from u0 in the direction dir (+1 or -1): ring position u = u0 + dir y, wrapped. The record is
+  // kept by ring position and can be shared (o.ring.rec: another window's S.rec), so the second side meets the first side's weld at both
+  // tie-ins. A row leaving the window leaves its shape there too (each column's bottom, top and first surface, its slag, each cell's peak
+  // temperature) and when it left, on a clock all windows share (o.ring.t0: when this window started on it). Read by a window running the
+  // other way round, a row is mirrored across the joint (x turns round with y). A row coming in takes that shape, and the temperature its
+  // mean has cooled to by then: the hot band spreading sideways into the cold pipe by conduction, a band the window's width (2w) whose mean
+  // over that width after dt is erf(b) - (1 - exp(-b^2)) / (b sqrt(pi)), b = 2w / sqrt(4 a dt) (a, steel's diffusivity at 600 K; the losses
+  // from the surfaces left out: over a minute or two the conduction is most of it). S.flush() sends every row in the window to the record.
+  const RG = o.ring ? Object.assign({ L: 2 * Math.PI * 104.8, dir: 1, u0: 0, t0: 0 }, o.ring) : null, NK = RG ? Math.round(RG.L / dy) : 0;
+  S.rec = RG && RG.rec ? RG.rec : { T: S.record, geo: new Map(), t: new Map() }; S.record = S.rec.T;
+  S.keyOf = yp => { if (!RG) return Math.round(yp / dy); const k = Math.round((RG.u0 + RG.dir * yp) / dy) % NK; return k < 0 ? k + NK : k };
+  S.clock = () => (RG ? RG.t0 : 0) + S.time;
+  const erf = x => { const t = 1 / (1 + .3275911 * Math.abs(x)), y = 1 - t * (.254829592 + t * (-.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x); return x < 0 ? -y : y };  // A and S 7.1.26
+  S.coolF = dt => { if (dt <= 1e-6) return 1; const b = 2 * xc[nx - 1] / Math.sqrt(4 * diffA() * dt); return erf(b) - (1 - Math.exp(-b * b)) / (b * Math.sqrt(Math.PI)) };
+  S.saveRow = (j, k) => { if (!RG) return; const g = { dir: RG.dir, zb: new Float32Array(nx), zt: new Float32Array(nx), base: new Float32Array(nx), sl: new Float32Array(nx), Tmax: new Float32Array(nx * nz) };
+    for (let i = 0; i < nx; i++) { const c = j * nx + i; g.zb[i] = zb[c]; g.zt[i] = zt[c]; g.base[i] = base[c]; g.sl[i] = sl[c]; for (let q = 0; q < nz; q++) g.Tmax[i * nz + q] = Tmax[c * nz + q] }
+    S.rec.geo.set(k, g); S.rec.t.set(k, S.clock()) };
+  S.fromRecord = j => { if (!RG) return; const g = S.rec.geo.get(S.keyOf(S.yOfRow(j))); if (!g) return; const flip = g.dir !== RG.dir;
+    for (let i = 0; i < nx; i++) { const c = j * nx + i, m = flip ? nx - 1 - i : i; zb[c] = g.zb[m]; zt[c] = g.zt[m]; base[c] = g.base[m]; sl[c] = g.sl[m]; pre[c] = g.zt[m]; preK[c] = 1;
+      for (let q = 0; q < nz; q++) Tmax[c * nz + q] = Math.max(Tmax[c * nz + q], g.Tmax[m * nz + q]) } };
+  if (RG) { S.farT = yp => { const k = S.keyOf(yp), r = S.record.get(k); if (r == null) return o.T0; const t = S.rec.t.get(k); return o.T0 + (r - o.T0) * (t == null ? 1 : S.coolF(S.clock() - t)) };
+    for (let j = 0; j < ny; j++) { const Tp = S.farT(S.yOfRow(j)); if (Tp !== o.T0) S.initRow(j, Tp); S.fromRecord(j) } }
+  S.flush = () => S.follow(S.Y0 + (ny + S.rowBehind + 1) * dy);
   // a row's shrinkage now (mm): its final s, on as it cools from SHR.Tl to T0
   S.shrinkOf = (w, now) => { const T = S.coolT(w.H, now - w.t), f = Math.min(1, Math.max(0, (SHR.Tl - T) / (SHR.Tl - o.T0))); return w.sF * f };
   // how far the gap has closed a mm ahead of the arc (mm), from the last SHR.Lr of weld behind it, at time now (default the engine's)
@@ -202,7 +229,7 @@ function create(o) {
   // rows ahead still cold and never melted take the gap as it is now: the pipes moved in (steel volume in counted as inV)
   S.reshapeAhead = () => { if (S.ya == null || o.joint === 'plate') return;
     for (let j = 0; j < ny; j++) { const yp = S.yOfRow(j); if (yp < S.ya + 1) continue; let cold = true;
-      for (let i = 0; i < nx && cold; i++) { const c = j * nx + i; if (mlow[c] < 1e8 || Lg[c] > 0 || sl[c] > 0 || T[c * nz + nz - 1] > 600) cold = false } if (!cold) continue;
+      for (let i = 0; i < nx && cold; i++) { const c = j * nx + i; if (mlow[c] < 1e8 || preK[c] || Lg[c] > 0 || sl[c] > 0 || T[c * nz + nz - 1] > 600) cold = false } if (!cold) continue;
       for (let i = 0; i < nx; i++) { const c = j * nx + i, sh = S.shape(xc[i], yp), th0 = zt[c] - zb[c], th1 = sh[1] - sh[0]; if (Math.abs(th1 - th0) < 1e-9) continue;
         const Ar = wx[i] * dy; S.inV += (th1 - th0) * Ar;
         if (th0 <= 1e-9) { const nb = c + (xc[i] < 0 ? -1 : 1); for (let k = 0; k < nz; k++) { e[c * nz + k] = e[nb * nz + k]; T[c * nz + k] = T[nb * nz + k]; Tmax[c * nz + k] = T[c * nz + k] } }
@@ -213,7 +240,7 @@ function create(o) {
     let sh = Math.floor((ya - S.Y0) / dy) - S.rowBehind; if (sh <= 0) return;
     sh = Math.min(sh, ny);
     for (let j = 0; j < sh; j++) { let s = 0, m = 0; for (let i = 0; i < nx; i++) { const c = j * nx + i, th = zt[c] - zb[c]; if (th <= 0) continue; for (let k = 0; k < nz; k++) { s += T[c * nz + k] * wx[i] * th; m += wx[i] * th } }
-      S.record.set(Math.round(S.yOfRow(j) / dy), m ? s / m : o.T0); S.defRows.set(Math.round(S.yOfRow(j) / dy), S.rowDefects(j)); if (S.onFreeze) S.onFreeze(S, j) }
+      { const kk = S.keyOf(S.yOfRow(j)); S.record.set(kk, m ? s / m : o.T0); S.saveRow(j, kk) } S.defRows.set(Math.round(S.yOfRow(j) / dy), S.rowDefects(j)); if (S.onFreeze) S.onFreeze(S, j) }
     for (let c = 0; c < sh * nx; c++) S.outV += (zt[c] - zb[c]) * wx[c % nx] * dy;
     // the weld metal's hydrogen goes on the record by row (ppm); the gas leaving the window is counted out
     for (let j = 0; j < sh; j++) { let a = 0, v = 0; for (let i = 0; i < nx; i++) { const c = j * nx + i; a += sHa[c]; v += sV[c]; if (pG[c] > 0) S.pores.push(poreOf(c)); S.gas.leftH += aH[c] + sHa[c]; S.gas.leftN += aN[c] + sNa[c] }
@@ -223,7 +250,7 @@ function create(o) {
       for (let i = 0; i < nx; i++) { const c = j * nx + i; S.slagAcc.out += sl[c]; if (sb[c] > 0) { S.inclusions.push({ x: xc[i], y: S.yOfRow(j), z: sbz[c], v: sb[c] }); S.slagAcc.inclOut += sb[c] } } }
     for (const a of GASA) { a.copyWithin(0, sh * nx); a.fill(0, (ny - sh) * nx) }
     const cs = sh * nx; zb.copyWithin(0, cs); zt.copyWithin(0, cs); base.copyWithin(0, cs); mlow.copyWithin(0, cs); uf.copyWithin(0, cs); vf.copyWithin(0, cs); e.copyWithin(0, cs * nz); T.copyWithin(0, cs * nz); Tmax.copyWithin(0, cs * nz);
-    S.Y0 += sh * dy; for (let j = ny - sh; j < ny; j++) { S.initRow(j, S.farT(S.yOfRow(j))); for (let i = 0; i < nx; i++) S.inV += (zt[j * nx + i] - zb[j * nx + i]) * wx[i] * dy }
+    S.Y0 += sh * dy; for (let j = ny - sh; j < ny; j++) { S.initRow(j, S.farT(S.yOfRow(j))); S.fromRecord(j); for (let i = 0; i < nx; i++) S.inV += (zt[j * nx + i] - zb[j * nx + i]) * wx[i] * dy }
   };
   // ---- M8: the weld as an inspector finds it, from the engine's own state (no dice). Each row of the joint as it leaves the window (and,
   // for S.inspect, each frozen row still in it): whether metal bridges the root (a hole where the steel melted is a burn-through), how far the root sags below
