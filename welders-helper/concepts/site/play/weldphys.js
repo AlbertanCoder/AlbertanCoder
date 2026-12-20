@@ -171,7 +171,7 @@ function create(o) {
     let sh = Math.floor((ya - S.Y0) / dy) - S.rowBehind; if (sh <= 0) return;
     sh = Math.min(sh, ny);
     for (let j = 0; j < sh; j++) { let s = 0, m = 0; for (let i = 0; i < nx; i++) { const c = j * nx + i, th = zt[c] - zb[c]; if (th <= 0) continue; for (let k = 0; k < nz; k++) { s += T[c * nz + k] * wx[i] * th; m += wx[i] * th } }
-      S.record.set(Math.round(S.yOfRow(j) / dy), m ? s / m : o.T0); if (S.onFreeze) S.onFreeze(S, j) }
+      S.record.set(Math.round(S.yOfRow(j) / dy), m ? s / m : o.T0); S.defRows.set(Math.round(S.yOfRow(j) / dy), S.rowDefects(j)); if (S.onFreeze) S.onFreeze(S, j) }
     for (let c = 0; c < sh * nx; c++) S.outV += (zt[c] - zb[c]) * wx[c % nx] * dy;
     // the weld metal's hydrogen goes on the record by row (ppm); the gas leaving the window is counted out
     for (let j = 0; j < sh; j++) { let a = 0, v = 0; for (let i = 0; i < nx; i++) { const c = j * nx + i; a += sHa[c]; v += sV[c]; if (pG[c] > 0) S.pores.push(poreOf(c)); S.gas.leftH += aH[c] + sHa[c]; S.gas.leftN += aN[c] + sNa[c] }
@@ -183,6 +183,41 @@ function create(o) {
     const cs = sh * nx; zb.copyWithin(0, cs); zt.copyWithin(0, cs); base.copyWithin(0, cs); mlow.copyWithin(0, cs); uf.copyWithin(0, cs); vf.copyWithin(0, cs); e.copyWithin(0, cs * nz); T.copyWithin(0, cs * nz); Tmax.copyWithin(0, cs * nz);
     S.Y0 += sh * dy; for (let j = ny - sh; j < ny; j++) { S.initRow(j, S.farT(S.yOfRow(j))); for (let i = 0; i < nx; i++) S.inV += (zt[j * nx + i] - zb[j * nx + i]) * wx[i] * dy }
   };
+  // ---- M8: the weld as an inspector finds it, from the engine's own state (no dice). Each row of the joint as it leaves the window (and,
+  // for S.inspect, each frozen row still in it): whether metal bridges the root (a hole where the steel melted is a burn-through), how far the root sags below
+  // the pipe's inside (more than 1/8 inch is a burn-through too, API 1104 9.3.7), whether each land's root face melted down to within
+  // half a millimetre of the inside (lack of root fusion where it didn't, 9.3.4), weld metal lying on steel that never melted (a cold lap,
+  // lack of sidewall fusion, 9.3.5; a quarter of a millimetre or more of it, on steel whose peak stayed 50 K or more under its solidus: hotter than that, the liquid on it fuses (stated), so the feather edge at a toe doesn't count), and undercut: steel the arc melted and drained, left below its first surface where no weld metal
+  // covers it, on the bevel above the bead or on the inside at the land's corner (9.3.11; on a root the grooves at the bead's toes, where
+  // slag lodges and wagon tracks start unless the hot pass burns them out). Pores and slag come from their own records. Wagon tracks
+  // themselves need the hot pass over this root: not yet.
+  S.defRows = new Map();
+  S.rowDefects = j => {
+    const yp = S.yOfRow(j), r = { y: yp, hole: false, sag: 0, rootL: true, rootR: true, cold: 0, uc: 0, ucIn: 0 }; let ic = 0, b = 1e9;
+    for (let i = 0; i < nx; i++) if (Math.abs(xc[i]) < b) { b = Math.abs(xc[i]); ic = i }
+    let melted = false; for (let i = 0; i < nx; i++) if (mlow[j * nx + i] < 1e8) melted = true;
+    const cc = j * nx + ic; r.hole = melted && zt[cc] - zb[cc] < .05; r.sag = Math.max(0, -zb[cc]);
+    for (const sd of [-1, 1]) { let i = ic; while (i >= 0 && i < nx && base[j * nx + i] <= 1e-6) i += sd; if (i < 0 || i >= nx) continue;
+      const c = j * nx + i, fused = zt[c] - zb[c] < .05 || mlow[c] <= zb[c] + .5 || mlow[c] <= .5; if (sd < 0) r.rootL = fused; else r.rootR = fused;
+      for (let k = i; k >= 0 && k < nx && Math.abs(xc[k]) < o.t * 1.5; k += sd) { const q = j * nx + k; if (base[q] <= 1e-6) continue;
+        if (zt[q] > base[q] + .25 && mlow[q] >= base[q] - .05) { const kb = Math.min(nz - 1, Math.max(0, Math.floor((base[q] - zb[q]) / ((zt[q] - zb[q]) / nz)))); if (Tmax[q * nz + kb] < mat.M.Ts - 50) r.cold += wx[k] }
+        if (mlow[q] < 1e8 && zt[q] < base[q] - .05) r.uc = Math.max(r.uc, base[q] - zt[q]);
+        if (k === i || k === i + sd) r.ucIn = Math.max(r.ucIn, zb[q]) } }
+    if (r.hole) { r.rootL = r.rootR = true }
+    return r };
+  // what an inspector finds between ya and yb (mm along the joint): lengths (mm) of each, the worst depth or sag, the pores and slag
+  S.inspect = (ya, yb) => {
+    const out = { len: 0, burn: 0, holes: 0, sagMax: 0, rootL: 0, rootR: 0, cold: 0, uc: 0, ucMax: 0, ucIn: 0, ucInMax: 0, pores: 0, poreMax: 0, slag: 0, slagV: 0 };
+    const add = r => { if (r.y < ya || r.y > yb) return; out.len += dy; if (r.hole) out.holes += dy; if (r.hole || r.sag > 3.2) out.burn += dy; out.sagMax = Math.max(out.sagMax, r.sag);
+      if (!r.rootL) out.rootL += dy; if (!r.rootR) out.rootR += dy; if (r.cold > .25) out.cold += dy;
+      if (r.uc > .4) out.uc += dy; out.ucMax = Math.max(out.ucMax, r.uc); if (r.ucIn > .4) out.ucIn += dy; out.ucInMax = Math.max(out.ucInMax, r.ucIn) };
+    for (const r of S.defRows.values()) add(r);
+    for (let j = 0; j < ny; j++) { let frozen = true, any = false; for (let i = 0; i < nx && frozen; i++) { const c = j * nx + i; if (zt[c] - zb[c] > 1e-6) any = true; if (Lg[c] > 1e-9 || T[c * nz + nz - 1] >= mat.M.Ts) frozen = false }
+      if (frozen && any && !S.defRows.has(Math.round(S.yOfRow(j) / dy))) add(S.rowDefects(j)) }
+    for (const pq of S.poreList()) if (pq.y >= ya && pq.y <= yb) { out.pores++; out.poreMax = Math.max(out.poreMax, pq.d) }
+    const inc = S.inclusions.slice(); for (let c = 0; c < NC; c++) if (sb[c] > 0) inc.push({ y: S.yOfRow((c / nx) | 0), v: sb[c] });
+    for (const q of inc) if (q.y >= ya && q.y <= yb && q.v >= .001) { out.slag++; out.slagV += q.v }
+    return out };
   // ---- heat sources: power (W) into cells by weight, exact power whatever the grid
   // src: {x, y (pipe position), Q (W), r (mm, Gaussian sigma), line: true to spread through the thickness (for checks)}
   S.heat = (src, dt) => {

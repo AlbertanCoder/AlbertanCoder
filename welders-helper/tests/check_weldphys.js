@@ -195,6 +195,16 @@ if (run('gaslevels')) {
   const lo = one('low'), md = one('medium'), near = (a, b, f) => Math.abs(a - b) <= f * Math.max(a, b);
   ok(near(lo.N, md.N, .05) && near(lo.H, md.H, .1) && near(lo.por, md.por, .35), `a 6 mm arc at Low and Medium detail: N ${lo.N.toFixed(0)} and ${md.N.toFixed(0)} ppm, H ${lo.H.toFixed(1)} and ${md.H.toFixed(1)} ppm, pores ${lo.por.toFixed(2)}% and ${md.por.toFixed(2)}% of the weld metal`);
 }
+// ---- M8: the inspector (S.inspect) reads the defects off the engine's own state. Judged from 4 mm (past the strike) to 10 mm behind the arc
+if (run('defects')) {
+  const look = r => r.S.inspect(4, r.R.tip[1] - 10), say = (nm, f) => `${nm}: ${f.len.toFixed(1)} mm judged; burn-through ${f.burn.toFixed(1)} (sag ${f.sagMax.toFixed(2)}), root not fused ${f.rootL.toFixed(1)} and ${f.rootR.toFixed(1)}, cold lap ${f.cold.toFixed(1)}, toe grooves ${f.uc.toFixed(1)} (${f.ucMax.toFixed(2)} deep), pores ${f.pores}`;
+  const good = look(runRoot({ secs: 12 })), cold = look(runRoot({ amps: 70, v: 5, secs: 8 })), hot = look(runRoot({ amps: 125, v: 1.5, secs: 20 })), long = look(runRoot({ arc: 6, secs: 12 }));
+  for (const [nm, f] of [['good', good], ['cold, fast', cold], ['hot, slow', hot], ['long arc', long]]) console.log('  ' + say(nm, f));
+  ok(good.len > 10 && good.burn + good.rootL + good.rootR + good.cold + good.uc === 0 && good.pores === 0, `a good root (90 A, 2.5 mm/s, 1.6 mm arc) has nothing an inspector would mark over ${good.len.toFixed(1)} mm`);
+  ok(cold.rootL + cold.rootR > 1, `a cold fast one (70 A, 5 mm/s) leaves a land's root face unfused (${(cold.rootL + cold.rootR).toFixed(1)} mm)`);
+  ok(hot.burn > 0 && hot.sagMax > 3.2 && hot.cold > 1, `a hot slow one (125 A, 1.5 mm/s) sags past 1/8 inch inside (${hot.sagMax.toFixed(2)} mm, a burn-through) and rolls over cold bevel (${hot.cold.toFixed(1)} mm of cold lap)`);
+  ok(long.pores > 0 && long.uc > 1, `a 6 mm arc leaves pores (${long.pores}) and grooves its toes (${long.uc.toFixed(1)} mm, up to ${long.ucMax.toFixed(2)} deep)`);
+}
 // ---- step 5, slag: the coating's slag on the pool, blown back by the arc, laid on the bead as a crust, and buried where liquid runs over
 // slag that has frozen. Judged past the strike (a cold start does trap some, as on a real 6010 start)
 if (run('slag')) {
