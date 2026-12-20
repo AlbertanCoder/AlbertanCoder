@@ -107,8 +107,8 @@ function frame() {
     else if (camModel() && q2('cammeter', 'cw') === 'cw') { const g = C.fin.uniforms.uWBc.value, e = C.fin.uniforms.uExp.value; FX.meterWhite(FX.lw() / C.meterCam([g.x * e, g.y * e, g.z * e], FX.obs().key, n2('cwsig', .15))) }
     // the eye (9c, the lens): by default each spot saturates at white (eyemeter=sat): the arc adds no more to its adjustment than a white spot,
     // over the fovea's adapting field, fovea= degrees across (a Gaussian of that FWHM; Ward Larson et al. 1997's 1 degree); eyemeter=view is the
-    // old way (the picture unclipped, fovea= as the Gaussian's sigma), kept for before pictures
-    else if (q2('eyemeter', 'sat') === 'sat') { const g = C.fin.uniforms.uWBc.value, e = C.fin.uniforms.uExp.value;
+    // old way (the picture unclipped, fovea= as the Gaussian's sigma), kept for before pictures; the old camera (cammodel=0) keeps the old way too
+    else if (q2('obs', 'eye') === 'eye' && q2('eyemeter', 'sat') === 'sat') { const g = C.fin.uniforms.uWBc.value, e = C.fin.uniforms.uExp.value;
       const m = C.meterEye((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) / 2.355 * h / gfov, [g.x * e, g.y * e, g.z * e], FX.lw(), FX.obs(), n2('eyecap', 1)); FX.LaView = m.La; FX.meterWhite(m.w) }
     else FX.meterView(C.meter((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) * h / gfov) * FX.lw());
     FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false;
