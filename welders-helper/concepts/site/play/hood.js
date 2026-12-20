@@ -327,8 +327,8 @@ function draw(t){const w=W(),G=w.G,arc=w.arcOn(),P=innerWidth/innerHeight<1;fram
  lens(nx,ny,I)}
 // ---------- the lens: the weld is drawn at its real brightness into RT, its glare spread in two small blurs, then seen through the dark glass
 let RT=null,B=null,LQ=null,LC=null,LM=null,BM=null,RW=0,RH=0;const _sz=new T.Vector2();
-/* lens shade, 9 to 12 (PLAN answer 32): lighter shows more pipe and more glare, darker shows the puddle and the droplet better. Settings, or ?shade= */
-const shade=()=>{const q=+(new URLSearchParams(location.search).get('shade')||0),v=q||(window.PLAY&&PLAY.shade?PLAY.shade():10);return v>=9&&v<=12?v:10};
+/* lens shade, 9 to 13 (PLAN answer 32; 13 added 20 Dec, Shad): lighter shows more pipe and more glare, darker shows the puddle and the droplet better. Settings, or ?shade= */
+const shade=()=>{const q=+(new URLSearchParams(location.search).get('shade')||0),v=q||(window.PLAY&&PLAY.shade?PLAY.shade():10);return v>=9&&v<=13?v:10};
 function lensBuild(){const vs='varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}';LC=new T.Camera();LQ=new T.Mesh(new T.PlaneGeometry(2,2));LQ.frustumCulled=false;
  BM=new T.ShaderMaterial({uniforms:{t:{value:null},d:{value:new T.Vector2()}},vertexShader:vs,fragmentShader:`precision highp float;varying vec2 vU;uniform sampler2D t;uniform vec2 d;vec3 g(float i){return min(texture2D(t,vU+d*i).rgb,vec3(22.));}
   void main(){gl_FragColor=vec4(g(0.)*.2270+(g(1.385)+g(-1.385))*.3162+(g(3.231)+g(-3.231))*.0703,1.);}`,depthTest:false,depthWrite:false});
@@ -343,7 +343,7 @@ function lens(nx,ny){R.getDrawingBufferSize(_sz);const pr=R.getPixelRatio(),q=Ma
  const ac=R.autoClear,tm=R.toneMapping,ca=R.getClearAlpha(),oe=R.outputEncoding;R.getClearColor(_bg);R.autoClear=true;R.toneMapping=T.NoToneMapping;R.outputEncoding=T.LinearEncoding;R.setClearColor(0x000000,1);
  R.setRenderTarget(RT);R.render(HS,HC);const u=BM.uniforms,bl=(src,x,y,to)=>{u.t.value=src.texture;u.d.value.set(x,y);pass(BM,to)};
  bl(RT,1.6/w,0,B[0]);bl(B[0],0,1.6/h,B[1]);bl(B[1],4/w,0,B[0]);bl(B[0],0,4/h,B[1]);bl(B[1],16/w,0,B[2]);bl(B[2],0,16/h,B[3]);bl(B[3],26/w,0,B[2]);bl(B[2],0,26/h,B[3]);
- const v=LM.uniforms;v.t.value=RT.texture;v.b1.value=B[1].texture;v.b2.value=B[3].texture;v.uTip.value.set(nx*.5+.5,ny*.5+.5);v.uExp.value=Math.pow(2.68,10-shade());v.uAs.value=w/h;pass(LM,null);
+ const v=LM.uniforms;v.t.value=RT.texture;v.b1.value=B[1].texture;v.b2.value=B[3].texture;v.uTip.value.set(nx*.5+.5,ny*.5+.5);v.uExp.value=Math.pow(2.68,.5*(10-shade()));/* the eye adapts only partly to the shade (Shad, 20 Dec: 9 like really dark sunglasses, the arc clearly bright; 13 still seen but hard to see): half the lens's own steps, as the lab's adapt=.5 */v.uAs.value=w/h;pass(LM,null);
  R.autoClear=ac;R.toneMapping=tm;R.outputEncoding=oe;R.setClearColor(_bg,ca)}
 const _p1=V(0,0,0),_p2=V(0,0,0),_cv=V(0,0,0);// how far round the picture the rod sits from the way you're travelling (degrees), leaned L degrees: seen from cv, the way to your eye
 function clearOf(L,tD,sd,cv){_p1.copy(_n).addScaledVector(_tv,tD).addScaledVector(_wx,sd*Math.tan(L*Math.PI/180));_p1.addScaledVector(cv,-_p1.dot(cv));_p2.copy(_tv).addScaledVector(cv,-_tv.dot(cv));return Math.acos(clamp(_p1.dot(_p2)/Math.max(1e-6,_p1.length()*_p2.length()),-1,1))*180/Math.PI}
