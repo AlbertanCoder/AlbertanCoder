@@ -231,6 +231,17 @@ Eight modules, each one a part of Part 1. Every module reads inputs and other mo
 - The engine already flies the coating's burning gas as parcels (`S.smk`: p, v, m, f unburnt fuel, T, b radius, from `S.addSmoke` at the arc's root each frame, `play/weldphys.js` step 7). Add to each parcel the iron fume boiled off that frame (`S.fume`, Langmuir, a few mg a second; as oxide about 1.38 times the iron) and the coating's soot (a stated yield of the fuel burnt, about 1%).
 - Draw each parcel in `play/weldfx.js` as a camera-facing Gaussian sprite (sigma about b / 2), added light, depth-tested like the spatter: emission (1 - exp(-tau_a)) times the glow table at its T (the flame; soot's specific extinction about 8.7 m2/g, Mulholland and Croarkin 2000); scattering omega (1 - exp(-tau_e)) E p(theta) with E the arc's light (Larc times pi r^2 / d^2, as `arcLit` does) and the pool's, a Henyey-Greenstein phase (g about 0.5, stated) and fume extinction about 4 m2/g, albedo about 0.5 (stated). The total light of a thin parcel is omega kappa m E p whatever its shape. Then retire the stated fume fill (`o.fume`, `uFillE`) or work it out from the drawn smoke.
 - Grade against both frames; the flame's brightness by Shad's memory of the hood.
+
+**M7 as built (19 Dec, night):**
+- Fume per parcel from the measured rate, not the pool's iron: EPA AP-42 Table 12.19-1 gives total fume per kg of electrode consumed, E6010 25.6 g, E7018 18.4 g (`fume` in each rod). At 90 A that's about 6.6 mg a second (published SMAW rates are 0.2 to 0.5 g a minute). The pool's own Langmuir iron (`S.fume`) is only about 0.04 mg a second of it; most fume boils off the tip and the drops.
+- Soot is stated at 0.1% of the fuel burnt. At 1% its glow washed the frame orange. Hydrogen and CO burn almost clean, and a 6010's orange flame (the Taylor Welding frame) is most likely sodium's line from the binder. That flame is a later item.
+- The shop's air is never still: `S.draft`, stated at 0.1 m/s across the joint. Entrained air brings its momentum, so the plume leans away. Without it, the eye 400 mm above the arc looks straight down the column, and the whole frame fills with forward-scattered haze.
+- Drawing: each parcel is a camera-facing Gaussian ball.
+  - The light falling on it is worked out at each point of its middle plane: four points down the arc's column, each judged past the rod and its cup (`rodClear`) at three depths, plus the pool's disc. The haze hugs the arc and fades as 1/d².
+  - Fresh fume scatters 10% of aged fume, growing over 0.1 s.
+  - The patchiness is ridged noise with its mean kept.
+- Tries: 1 judged 3 (a broad tan wash, no draft, no cup shadow); 2 judged 3 (too faint, hard rod shadow in the haze).
+- The fill light from the fume (`o.fume`, `uFillE`) still lights the steel. It isn't retired yet, because the pool's look was graded with it.
 ### M8 Slag, cooling and defects
 <bold>Computes:</bold> cooling of the bead and pipe (the existing heat model), the glow fading through the lens, heat colours from each spot’s peak temperature, and a slag crust from coating used.
 <bold>Defects come from engine state, not dice:</bold> undercut where the toe melted and drained; lack of fusion where a bevel face never reached melting; wagon tracks where slag stayed at the toes and the hot pass didn’t remelt it; burn-through where the keyhole grew past a limit; porosity from trapped gas (existing).

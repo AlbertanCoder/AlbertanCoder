@@ -55,3 +55,9 @@ Also searched, with lens moments found (`find/`) but nothing grabbed yet:
 | yEjN7IxZQXM.m4a | https://www.youtube.com/watch?v=yEjN7IxZQXM | 3:25 to 4:10, 5:45 to 6:05, 6:30 to 7:10 | حديد iron | 6G 6010 root, no talking: the spread |
 | z3fP8XEFHgk.m4a | https://www.youtube.com/watch?v=z3fP8XEFHgk | 0:40 to 1:00, 1:25 to 1:55, 3:05 to 3:35 | حديد iron | 6G 6010 root test, no talking: the spread |
 | FyM4wm0cdQM.m4a | https://www.youtube.com/watch?v=FyM4wm0cdQM | 4:15 to 4:35 | Austin Ross | 8 inch 6010 root from metres back: the old ruler (dull, far) |
+
+## Smoke (M7, 19 Dec, night)
+- The ruler is the haze round the arc in 4fuSXbIuuiU at 155 s (`research/ref/lens/root/4fuSXbIuuiU_0155.jpg`, weldingtipsandtricks, 6G 6010 root through the lens).
+  - Measure: median brightness (0 to 255) in rings round the arc's white centre, at 0.1, 0.15, 0.2, 0.3, 0.4, 0.5 and 0.7 frame heights out: 109, 66, 44, 27, 20, 17, 16.
+  - The inner two are mostly the camera's own glare. From 0.2 out, ours (try 4) reads 42, 29, 20, 18, 15.
+- The flame's look (later): -3vcGBhvxYQ at 1258 s (Taylor Welding), a torn orange plume, most likely sodium's glow.

@@ -354,6 +354,71 @@ function create(renderer, scene, S, R, o) {
       pB.set(p[0], zt + .4 * r, -(p[1] - yR)); sB.setScalar(r); mB.compose(pB, qB, sB); ball.setMatrixAt(nb, mB); aTb.array[nb] = k.Td; nb++ }
     ball.count = nb; ball.instanceMatrix.needsUpdate = true; aTb.needsUpdate = true;
   };
+  // ---- M7, the smoke (Shad's doc: no glow of its own but the flame's, lit only by the arc and the shop; through the lens a faint orange-white
+  // haze close to the arc, gone further out). The engine flies the coating's burning gas as parcels (S.smk: buoyant, taking in air, burning),
+  // each carrying the fume made that frame (fm) and the soot its flame has made (so), kg. Each is drawn as a soft ball of light facing the eye,
+  // a Gaussian sigma b / 2 across (b its radius, mm), added light, depth-tested against the steel like the spatter:
+  //  - the flame: its soot glowing by its temperature, (1 - exp(-tau_a)) times a blackbody's light, tau_a = kS so / (2 pi sigma^2) through its
+  //    middle (soot's specific extinction 8.7 m2/g, Mulholland and Croarkin 2000, nearly all of it absorption);
+  //  - the haze: its fume scattering the arc's and the pool's light toward the eye, omega (1 - exp(-tau_e)) E p(theta), tau_e = kF fm / (2 pi
+  //    sigma^2) (iron oxide fume's extinction o.smkK, about 4 m2/g, and its single-scattering albedo o.smkW, 0.5, stated), E the light falling
+  //    on it from the arc (its radiance times pi r^2 / d^2, as arcLit takes it) and the pool, p a Henyey-Greenstein phase (o.smkG 0.3:
+  //    fume chains of a tenth to a few tenths of a micron throw light somewhat forward; 0.3 with the patchiness 0.5 below fits the real root's
+  //    haze, its median brightness against distance from the arc, 0.2 to 0.7 frame heights out, within 2 levels of 255: research/lens_refs.md). Both are taken at each point of the ball's middle plane (the
+  //    one facing the eye), so a parcel bigger than its distance to the arc glows on its side toward the arc and fades away from it as 1 / d^2. Fresh fume scatters little: it's born as particles of a few hundredths of a micron, which mostly
+  //    absorb (Rayleigh: their scattering per gram goes as their volume) and stick together into chains a few tenths across as it rises, so its
+  //    scattering grows from 10% of the aged fume's as 1 - 0.9 exp(-t / o.smkAg), the parcel's age over 0.1 s (stated: so close to the arc,
+  //    a few grams of fume a cubic metre, its primary particles collide within milliseconds, but their chains take tenths of a second to grow). And the rod shadows it: light from the arc
+  //    going up along the rod is blocked by the rod and its coating (diameter D), so a point within D / 2 of the rod's line, above its tip,
+  //    is dark: the arc's light is taken from four points down its column, each judged past the rod and its cup as the steel's is (rodClear),
+  //    so the arc burning inside the cup lights the smoke only through the cup's open end. The plume is patchy, not smooth: the concentration
+  //    along a line of sight through a turbulent plume wanders by about half its mean or more (Papanicolaou and List 1988 measured about 0.4 on
+  //    a plume's axis, more at its edges), drawn as thin sheets and threads (ridged noise, a few across each parcel), o.smkC 0.5 (fitted with the phase above).
+  //    Soot's own scattering is small and left out, and so is the
+  //    light the smoke takes out of what's behind it (thin: a few per cent).
+  // So the haze is brightest right by the arc and fades as 1 / d^2 and as each parcel spreads.
+  const KMAX = 8000, kGeo = new THREE.PlaneGeometry(2, 2), mk = (nm, w) => { const at = new THREE.InstancedBufferAttribute(new Float32Array(KMAX * w), w); at.setUsage(THREE.DynamicDrawUsage); kGeo.setAttribute(nm, at); return at };
+  const kP = mk('iP', 3), kS = mk('iS', 1), kT = mk('iT', 1), kA = mk('iA', 1), kE = mk('iE', 1), kR = mk('iR', 2); let kSeed = 0;
+  const KU = { uSmkW: { value: .5 }, uSmkG: { value: .5 }, uSmkOn: { value: 0 }, uSmkC: { value: 2.5 } };
+  const smk = new THREE.InstancedMesh(kGeo, new THREE.ShaderMaterial({ uniforms: Object.assign({}, U, KU), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, transparent: true, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 iP; attribute float iS; attribute float iT; attribute float iA; attribute float iE; attribute vec2 iR; varying vec2 vU; varying float vT; varying float vA; varying float vE; varying vec3 vW; varying vec3 vQ; varying float vS;
+      void main(){ vec3 Rt = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vU = position.xy * 3.; vT = iT; vA = iA; vE = iE; vS = iS; vW = iP + (Rt * position.x + Up * position.y) * 3. * iS;
+        vQ = vec3(position.xy * 3. * 2.5, iR.y * 4.) + iR.x; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
+    fragmentShader: glsl.glow + arcLight + `uniform float uSmkW; uniform float uSmkG; uniform float uSmkOn; uniform float uSmkC; varying vec2 vU; varying float vT; varying float vA; varying float vE; varying vec3 vW; varying vec3 vQ; varying float vS;
+      float hg(float c){ float g2 = uSmkG * uSmkG; return (1. - g2) / (12.566 * pow(1. + g2 - 2. * uSmkG * c, 1.5)); }
+      float hs(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(hs(i), hs(i + vec3(1., 0., 0.)), f.x), mix(hs(i + vec3(0., 1., 0.)), hs(i + vec3(1., 1., 0.)), f.x), f.y),
+                   mix(mix(hs(i + vec3(0., 0., 1.)), hs(i + vec3(1., 0., 1.)), f.x), mix(hs(i + vec3(0., 1., 1.)), hs(i + vec3(1., 1., 1.)), f.x), f.y), f.z); }
+      void main(){ float g = exp(-.5 * dot(vU, vU));
+        // the plume's patchiness: its fume gathers in thin sheets and threads that the eddies stretch (three octaves of ridged noise, a few
+        // across the parcel, evolving with its age), its mean kept
+        float fb = 0., a = .5; vec3 q = vQ; for (int i = 0; i < 3; i++) { float r = 1. - abs(2. * vn(q) - 1.); fb += a * r * r * r; a *= .5; q = q * 2.03 + 5.1; }
+        float m = clamp(1. + uSmkC * (fb / .22 - 1.), 0., 6.);
+        vec3 V = normalize(uCam - vW), c = vec3(0.);
+        // the arc's light reaching this point past the rod and its cup (four points down the column, each a quarter of it)
+        // (each judged at three depths through the ball along the line of sight, so a shadow's edge in the haze is soft, as in a real volume)
+        if (uSmkOn > 0.) for (int i = 0; i < 4; i++) { vec3 C = mix(uArcA, uArcB, (float(i) + .5) / 4.), l = vW - C; float d2 = dot(l, l);
+          float vis = (rodClear(vW - V * vS, C) + rodClear(vW, C) + rodClear(vW + V * vS, C)) / 3.;
+          c += .25 * vis * uArcL * 3.1416 * uArcR * uArcR / (d2 + uArcR * uArcR) * hg(dot(l, V) / sqrt(d2 + 1e-6)); }
+        // and the pool's, a glowing disc facing up
+        vec3 l = vW - uPool; float d2 = dot(l, l), dl = sqrt(d2 + 1e-6);
+        c += uPoolL * 3.1416 * uPoolR * uPoolR / (d2 + uPoolR * uPoolR) * max(l.y / dl, 0.) * hg(dot(l, V) / dl);
+        gl_FragColor = vec4((1. - exp(-vA * g * m)) * glow(vT) + uSmkW * (1. - exp(-vE * g * m)) * c, 1.); }` }), KMAX);
+  smk.frustumCulled = false; smk.renderOrder = .6; smk.count = 0; scene.add(smk);
+  const smoke = (cam, on) => {
+    const L = o.smoke === false ? [] : S.smk || [], yR = fx.yRef, KS = 8.7e9, KF = (o.smkK || 4) * 1e9, ag = o.smkAg || .1;
+    KU.uSmkW.value = o.smkW == null ? .5 : o.smkW; KU.uSmkG.value = o.smkG == null ? .3 : o.smkG; KU.uSmkOn.value = on ? 1 : 0; KU.uSmkC.value = o.smkC == null ? .5 : o.smkC;
+    let n = 0;
+    for (let q = 0; q < L.length && n < KMAX; q++) { const k = L[q], sg = Math.max(.3, k.b / 2), ar = 2 * Math.PI * sg * sg;
+      const tA = KS * (k.so || 0) / ar, tE = KF * (k.fm || 0) / ar * (1 - (1 - (o.smkY == null ? .1 : o.smkY)) * Math.exp(-k.t / ag)); if (tA < 1e-5 && tE < 1e-5) continue;
+      if (k.sd == null) k.sd = (kSeed++ * 37.17) % 97;
+      kP.array[n * 3] = k.p[0]; kP.array[n * 3 + 1] = k.p[2]; kP.array[n * 3 + 2] = -(k.p[1] - yR); kS.array[n] = sg; kT.array[n] = k.T; kA.array[n] = tA; kE.array[n] = tE;
+      kR.array[n * 2] = k.sd; kR.array[n * 2 + 1] = k.t; n++ }
+    smk.count = n; for (const at of [kP, kS, kT, kA, kE, kR]) at.needsUpdate = true;
+  };
+  fx.smokeOn = () => smk.count;
   // the arc's radiance at this exposure (linear sRGB, display units: 1 is the eye's white), at Iref amps; scaled by the current in update
   const arcL = () => { const e = expo(); return SPEC.arcT(o.Tcol, o.LB, tau).map((v, k) => v * e * wbNow[k]) };
   const Larc = arcL();
@@ -436,7 +501,7 @@ function create(renderer, scene, S, R, o) {
           bellPos[q] = tw.x + ax.x * f * Lb + e1.x * cx + e2.x * cy; bellPos[q + 1] = tw.y + ax.y * f * Lb + e1.y * cx + e2.y * cy; bellPos[q + 2] = tw.z + ax.z * f * Lb + e1.z * cx + e2.z * cy } }
       bellGeo.attributes.position.needsUpdate = true; bellGeo.computeVertexNormals(); bell.visible = true; bellU.uL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
     } else { bell.visible = false; U.uArcL.value.set(0, 0, 0); U.uFillE.value.set(0, 0, 0); U.uArcS.value = 0 }
-    spatter(cam);
+    spatter(cam); smoke(cam, on);
   };
   return fx;
 }
