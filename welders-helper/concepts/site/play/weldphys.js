@@ -757,6 +757,12 @@ function rod(S, type, machine, o) {
   // o.spread: spread landed metal this wide (mm) instead of where it lands, for checks that run before the liquid flows (step 3)
   o = Object.assign({ seed: 1, dropT: 2500, eta: .8, gamma: 1.5, rc: .004, tStick: .25, sub: 5e-4 }, o || {});
   const rnd = rng(o.seed), re = R.d / 2, A = Math.PI * re * re, eDrop = mat.eOf(o.dropT), ocv = M.ocv || R.ocv, knee = .52 * ocv;
+  // the coating's gas comes in surges (stated, M6 of Shad's twin): a cellulosic coating doesn't burn evenly (moisture and cellulose in pockets, the
+  // cup breaking off in bits), so the bursts' rate rides on a slow random factor (log-normal, correlation time surgeT, spread surge times the
+  // rod's gas over a 6010's), fitted to how a real close-heard 8 inch root's crackle clumps: pops in 100 to 200 ms counts vary 1.5 to 2.7 times
+  // as much as even ones would (research/sound_ear.md). Its own random stream, so nothing else's draws move.
+  const srnd = rng((o.seed | 0) + 7919), sSd = (o.surge == null ? .5 : o.surge) * (R.gas || 0) / .3, sT = o.surgeT || .08; let sLg = 0;
+  const sGauss = () => Math.sqrt(-2 * Math.log(srnd() + 1e-12)) * Math.cos(2 * Math.PI * srnd());
   const st = {
     spec: R, machine: M, L: R.len - R.grip, Trod: 293, state: 'out', V: 0, I: 0, La: 0, root: null, tip: null, dropV: 0, drop: 0,
     shorts: 0, bursts: 0, falls: 0, melted: 0, deposited: 0, spatM: 0, gasM: 0, slagM: 0, coatM: 0, spat: [], arcE: 0, arcOn: 0, t: 0, stickT: 0, Ish: 0, bridge: 0,
@@ -789,7 +795,7 @@ function rod(S, type, machine, o) {
   }
   // one frame. pose: {h: [x, yp, z] the holder's jaws, d: unit vector along the rod toward its tip, g: unit gravity (window frame), strike: true while scratching}
   st.step = (dt, pose) => {
-    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0; st.pw = []; st.pd = []; st.pa = []; st.subH = 0;
+    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0; st.pw = []; st.pd = []; st.pa = []; st.pg = []; st.subH = 0;
     const tip0 = [pose.h[0] + d[0] * st.L, pose.h[1] + d[1] * st.L, pose.h[2] + d[2] * st.L]; S.follow(tip0[1]);
     const n = Math.max(1, Math.ceil(dt / o.sub)), h = dt / n;
     for (let q = 0; q < n; q++) {
@@ -839,7 +845,8 @@ function rod(S, type, machine, o) {
             const rd2 = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
             if (sa >= 0 && sa < 1.8 * rd2 && rd2 > .25) { st.state = 'short'; st.Ish = I; st.bridge = .003 * Math.pow(rd2, 1.5) * (100 / I) }
             else {
-              const hot = 1 + Math.max(0, st.Trod - 300) / 300, lam = R.burst * st.dropV * hot * (I / 100);
+              if (sSd > 0) sLg += -sLg * h / sT + sSd * Math.sqrt(2 * h / sT) * sGauss();
+              const hot = 1 + Math.max(0, st.Trod - 300) / 300, lam = R.burst * st.dropV * hot * (I / 100) * (sSd > 0 ? Math.exp(sLg - sSd * sSd / 2) : 1);
               if (rnd() < lam * h) { const f = .12 * (I / 100); land(st.dropV * (1 - f), st.root, rd2); sparks(st.dropV * f * rho, st.root, d, 3 + (20 * f) | 0); st.dropV = 0; st.bursts++ }
               else { const mD = st.dropV * rho, Fg = mD * 9.81 * Math.max(0, d[0] * g[0] + d[1] * g[1] + d[2] * g[2]), Fem = 1e-7 * I * I * Math.max(0, Math.log(Math.max(rd2, re) / re) + .5),
                   Fj = (R.coatG * 1e-3 * R.gas * dL / h) * 30, Fs = 2 * Math.PI * re * 1e-3 * o.gamma;
@@ -853,7 +860,7 @@ function rod(S, type, machine, o) {
         const C = Mc() * mat.cOf(Math.min(st.Trod, 1700)) + Mcoat() * 1000; st.Trod += (P - loss) * h / Math.max(1e-4, C) }
       if (st.L < 5) { st.state = 'out'; st.I = 0 }
       // the arc's power each sub-step (M1, 2,000 times a second): the sound (M6) is its rate of change (Cayo and Alfaro: sound goes as d(V I)/dt)
-      st.pw.push(st.state === 'arc' || st.state === 'short' || st.state === 'stuck' ? st.V * st.I : 0); st.pd.push(st.state === 'arc' ? st.drop || 0 : 0); st.pa.push(st.state === 'arc' ? st.La : 0); st.subH = h   // and the drop hanging off the tip (its radius, mm): the arc rides on it; and the arc's length (mm)
+      st.pw.push(st.state === 'arc' || st.state === 'short' || st.state === 'stuck' ? st.V * st.I : 0); st.pd.push(st.state === 'arc' ? st.drop || 0 : 0); st.pa.push(st.state === 'arc' ? st.La : 0); st.pg.push(sSd > 0 ? Math.exp(sLg - sSd * sSd / 2) : 1); st.subH = h   // and the drop hanging off the tip (its radius, mm): the arc rides on it; and the arc's length (mm)
     }
     // the keyhole: the arc's share through the root this frame (the steel as it stood during it), held while the arc is off; logged each sub-step
     if (Eh > 0) { const I = st.I || M.amps, La = Math.max(.3, st.La || 1.6) * 1e-3; st.pk0 = S.through(hx / Eh, hy / Eh, 1e3 * (7.03e-2 * Math.pow(La, .823) + 2.04e-4 * Math.pow(I, .376))) }

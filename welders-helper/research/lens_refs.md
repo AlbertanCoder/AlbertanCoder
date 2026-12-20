@@ -47,3 +47,11 @@ Also searched, with lens moments found (`find/`) but nothing grabbed yet:
 - **pipeline:** qMQc4ZIM-oY at 115, 120, 590 and 595 s.
 - **hood** (Shad, 19 Dec: "what the puddle looks like under a welding hood"): fyMmDWJekBs at 30, 40 and 50 s; 7mFr-OKZcYs at 275, 285 and 310 s; j3J2zZUZ180 at 125, 135 and 285 s. In `research/ref/lens/hood/`.
 - Light from heat (Shad's step 1, 19 Dec) is graded against 4fuSXbIuuiU at 115 s (the rod, the crescent and the orange pool behind).
+
+## Sound: real 6010 roots heard close (19 Dec, night; audio in `research/ref/sound/<id>.m4a`, measured in `research/sound_ear.md`)
+| file | link | time | channel | what it gives |
+|---|---|---|---|---|
+| TwvLku46I7k.m4a | https://www.youtube.com/watch?v=TwvLku46I7k | 7:15 to 8:30 (root), 11:30 to 13:15 (hot), 15:00 to 16:00 (fill), 20:00 to 20:45 (cap) | Weld.com | 6010 downhill root on 8 inch standard wall, nobody talking: the sound ruler |
+| yEjN7IxZQXM.m4a | https://www.youtube.com/watch?v=yEjN7IxZQXM | 3:25 to 4:10, 5:45 to 6:05, 6:30 to 7:10 | حديد iron | 6G 6010 root, no talking: the spread |
+| z3fP8XEFHgk.m4a | https://www.youtube.com/watch?v=z3fP8XEFHgk | 0:40 to 1:00, 1:25 to 1:55, 3:05 to 3:35 | حديد iron | 6G 6010 root test, no talking: the spread |
+| FyM4wm0cdQM.m4a | https://www.youtube.com/watch?v=FyM4wm0cdQM | 4:15 to 4:35 | Austin Ross | 8 inch 6010 root from metres back: the old ruler (dull, far) |
