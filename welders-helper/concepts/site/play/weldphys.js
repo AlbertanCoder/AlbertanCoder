@@ -174,7 +174,7 @@ function create(o) {
   // the joint's shape across, for a column at x: its slab
   S.shape = (x, yp) => {
     if (o.joint === 'plate') return [0, o.t];
-    const a = Math.abs(x) - (yp == null ? o.gap : S.gapAt(yp)) / 2; if (a <= 0) return [0, 0];
+    const a = Math.abs(x) - (yp == null ? o.gap : S.gapAt(yp)) / 2; if (a <= 0) return o.tack && yp != null && yp >= -o.tack && yp < 0 ? [0, o.land] : [0, 0];   // o.tack: a tack weld's length (mm) ending at 0, the gap filled to the land
     return [0, Math.min(o.t, o.land + a / Math.tan(o.bevel * Math.PI / 180))];
   };
   const e0 = mat.eOf(o.T0);
@@ -371,7 +371,8 @@ function create(o) {
       const c = j * nx + i; let w = Math.exp(-(xx * xx + yy * yy) / (2 * r * r)) * wx[i] * dy;
       // metal lands where it hits: a column whose top stands well above the landing point (the drop hit its side) or a hole far below takes little
       if (lev != null) { const dz = (zt[c] - zb[c] > 1e-9 ? zt[c] : (lev - .5)) - lev; w *= Math.exp(-dz * dz / (2 * r * r)) }
-      if (o.noFloor && zt[c] - zb[c] <= 1e-9 && !meltedWalls(c)) w = 0;   // M5's keyhole, OFF unless o.noFloor: a drop over the open gap bridges it only between melted walls
+      if (o.noFloor && zt[c] - zb[c] <= 1e-9 && !meltedWalls(c)) w = 0;
+      if (o.jet && S.arcP && S.arcP.jet && zt[c] - zb[c] <= 1e-9) { const ax = xc[i] - S.arcP.x, ay = S.yOfRow(j) - S.arcP.y, rr = Math.max(3 * S.arcP.s, S.arcP.rc || 0); if (ax * ax + ay * ay < rr * rr) w = 0 }   // 9f: not into the jet's open slot   // M5's keyhole, OFF unless o.noFloor: a drop over the open gap bridges it only between melted walls
       if (w > 1e-9) { list.push(c, w); ws += w } } }
     if (!ws) return 0;
     for (let q = 0; q < list.length; q += 2) { const c = list[q]; if (zt[c] - zb[c] <= 1e-9 && vol * list[q + 1] / ws / (wx[c % nx] * dy) < .005) { ws -= list[q + 1]; list[q + 1] = 0 } }
@@ -666,8 +667,35 @@ function create(o) {
       if (a1 > th0) s += ev * (a1 - Math.max(a0, th0)); lay[k] = s / (a1 - a0) }
     zt[c] = zb[c] + th1; for (let k = 0; k < nz; k++) { e[b + k] = lay[k]; T[b + k] = mat.TOf(lay[k]); if (T[b + k] > Tmax[b + k]) Tmax[b + k] = T[b + k] }
   }
-  const BR = new Uint8Array(NC), WR = new Float64Array(NC), XA = new Float64Array(nx), XB = new Float64Array(nx), HXF = new Float64Array(nx), PT = new Float64Array(NC), PX = new Float64Array(NC), tc = new Float64Array(Math.max(nx, ny)), td = new Float64Array(Math.max(nx, ny));
+  // 9f: Marangoni flow (OFF unless o.mar, the steel's sulphur in wt%; research/weldphys_design.md, "9f"). Surface tension falls with
+  // temperature in clean iron and rises with it where sulphur sits on the surface (Sahoo, DebRoy and McNallan 1988; research/weld_physics.md S16):
+  //   dgamma/dT = -A - R Gs ln(1 + K a) - (K a / (1 + K a)) Gs dH / T,  K = k1 exp(-dH / (R T)),  A 4.3e-4 N/(m K), Gs 1.3e-8 kmol/m2,
+  //   k1 3.18e-3, dH -1.66e8 J/kmol
+  // At 50 ppm it is negative above about 1,900 K and positive below, so the surface pulls away from the arc's hot spot and in from the rim,
+  // meeting between: the hot liquid under the arc is swept off it. The pull (tau = dgamma/dT times the slope of the surface's temperature) acts
+  // on the top and, where a column is liquid through, its underside, on the liquid's depth; the laminar drag above would let it run at metres
+  // a second, where real pools run at under about 1 m/s (the boundary layer's limit, (tau^2 L / rho mu)^(1/3), 0.9 m/s for 100 Pa over 3 mm),
+  // so the flow is capped there (UMX, stated).
+  const MAR = +o.mar || 0, UMX = o.umax || 1000, DGT = new Float64Array(201);
+  for (let k = 0; k <= 200; k++) { const Tk = 1500 + 10 * k, R8 = 8314, Gs = 1.3e-8, dH = -1.66e8, K = 3.18e-3 * Math.exp(-dH / (R8 * Tk)), Ka = K * MAR;
+    DGT[k] = -4.3e-4 - R8 * Gs * Math.log(1 + Ka) - Ka / (1 + Ka) * Gs * dH / Tk }      // N/(m K) = kg/(s2 K): with K/mm it gives the engine's pressure unit
+  const dgT = Tk => DGT[Math.max(0, Math.min(200, Math.round((Tk - 1500) / 10)))];
+  S.dgT = dgT;
+  const BR = new Uint8Array(NC), WR = new Float64Array(NC), PP = new Float64Array(NC), XA = new Float64Array(nx), XB = new Float64Array(nx), HXF = new Float64Array(nx), PT = new Float64Array(NC), PX = new Float64Array(NC), tc = new Float64Array(Math.max(nx, ny)), td = new Float64Array(Math.max(nx, ny));
+  // 9f (o.jet): the jet's push that goes down the open keyhole lands on its walls. Over an open column the arc's push meets no metal; that
+  // part of its force (the momentum going down the hole) turns on the hole's walls, mostly the back wall the rod's drag aims it at, and
+  // presses them away from the axis and down: the pool's front is pushed back and metal through (the inside bead). Spread over the metal
+  // within 0.75 mm of the column's edge (the back wall's slope into the hole, stated), weighted 1 + 3 cos(angle from the jet's tilt).
+  const RIM = new Float64Array(NC); let rimOn = false;
+  S.jetRim = () => { if (rimOn) { RIM.fill(0); rimOn = false } S.rimK = 0; const A = S.arcP; if (!o.jet || !A || !A.jet || !A.rc) return;
+    const s2 = 2 * A.s * A.s, P0 = A.F / (Math.PI * s2), R1 = A.rc + (o.rimW || .75), R3 = Math.max(3 * A.s, R1), j0 = Math.max(0, Math.floor((A.y - R3 - S.Y0) / dy)), j1 = Math.min(ny - 1, Math.floor((A.y + R3 - S.Y0) / dy));
+    const tl = Math.hypot(A.d[0], A.d[1]), tx = tl > 1e-3 ? A.d[0] / tl : 0, ty = tl > 1e-3 ? A.d[1] / tl : 0; let Fo = 0, ws = 0; const rim = [];
+    for (let j = j0; j <= j1; j++) { const ry = S.yOfRow(j) - A.y; for (let i = 0; i < nx; i++) { const rx = xc[i] - A.x, r2 = rx * rx + ry * ry; if (r2 > R3 * R3) continue; const c = j * nx + i, ar = wx[i] * dy;
+      if (zt[c] - zb[c] <= 1e-9) { Fo += P0 * Math.exp(-r2 / s2) * ar; continue }
+      const r = Math.sqrt(r2); if (r > R1 || r < A.rc - .25) continue; const w = ar * (1 + 3 * Math.max(0, (rx * tx + ry * ty) / Math.max(r, 1e-6))); rim.push(c, w); ws += w } }
+    if (!(Fo > 0) || !ws) return; for (let q = 0; q < rim.length; q += 2) { const c = rim[q]; RIM[c] = Fo * rim[q + 1] / ws / (wx[c % nx] * dy) } rimOn = true; S.rimF = Fo; S.rimK = Fo / ws; S.rimT = [tx, ty] };
   S.flow = dt => {
+    S.jetRim();
     let i0 = nx, i1 = -1, j0 = ny, j1 = -1;
     for (let c = 0; c < NC; c++) { hl[c] = liqDepth(c); eta[c] = zt[c]; if (hl[c] > 0) { const i = c % nx, j = (c / nx) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j } else { uf[c] = 0; vf[c] = 0 } }
     if (i1 < 0) return;
@@ -684,10 +712,10 @@ function create(o) {
     const BS = o.noDisp ? 0 : (o.rippleB == null ? .5 : o.rippleB), sx = 4 / (hmin * hmin), sy = 4 / (dy * dy); let w2 = 0;
     for (const [lx, ly] of [[sx, 0], [0, sy], [sx, sy]]) { const L = lx + ly;
       w2 = Math.max(w2, HC * L * (Math.abs(gn) + GAM / RHOL * L) / ((1 + BS * hmin * hmin * lx) * (1 + BS * dy * dy * ly))) }
-    const wmax = Math.sqrt(w2), n = Math.min(o.maxSub || 600, Math.ceil(dt * wmax / 1.6)), h = dt / n;
+    const wmax = Math.sqrt(w2), n = Math.min(o.maxSub || 600, Math.max(Math.ceil(dt * wmax / 1.6), MAR ? Math.ceil(dt * UMX / hmin) : 1)), h = dt / n;
     // the arc's pressure is the same through the frame
     const pa = (x, y) => { if (!A) return 0; const r2 = (x - A.x) * (x - A.x) + (y - A.y) * (y - A.y); return A.F / (2 * Math.PI * A.s * A.s) * Math.exp(-r2 / (2 * A.s * A.s)) };
-    const PA = new Float64Array((i1 - i0 + 1) * (j1 - j0 + 1)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) PA[(j - j0) * (i1 - i0 + 1) + i - i0] = pa(xc[i], S.yOfRow(j));
+    const PA = new Float64Array((i1 - i0 + 1) * (j1 - j0 + 1)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) PA[(j - j0) * (i1 - i0 + 1) + i - i0] = pa(xc[i], S.yOfRow(j)) + RIM[j * nx + i];
     // per-column constants of the frame (the same sums as before, worked out once): x spacing to each side, face widths
     const BW = i1 - i0 + 1, DY2 = dy * dy;
     for (let i = i0; i <= i1; i++) { XA[i] = xc[i] - xc[i - 1]; XB[i] = xc[i + 1] - xc[i]; HXF[i] = .5 * (wx[i] + wx[i + 1]) }
@@ -698,24 +726,46 @@ function create(o) {
     // arc filling the gap as if it had a floor (putTop fills an empty column from z = 0); with it the front stops at the melt line, about
     // 1.2 mm ahead of the rod's tip, still ahead of the arc, so still no keyhole. Engine checks all pass with it; the sound's --stick and one
     // --behave margin change, so it waits for the rest of the keyhole (research/weldphys_design.md, "M5's keyhole").
-    const BRon = !!o.bridge, SHon = !!o.sheet, SHK = o.sheet === true ? 1 : +o.sheet || 0;
+    const BRon = !!o.bridge, SHon = !!o.sheet, SHK = o.sheet === true ? 1 : +o.sheet || 0, JT = !!o.jet;
+    // 9f, the 6010's jet holds its keyhole (OFF unless o.jet; research/weldphys_design.md, "9f"). The sheet rule above, with the arc's push in
+    // it: a sheet of thickness th across an open slot of width w is drawn forward by wetting the slot's walls (capillary suction 2 gamma / w)
+    // and pulled back by its own rim (Taylor and Culick, 2 gamma / th); the pool behind pushes it with its own pressure at the front's
+    // mid-height (its weight, the arc on its top, its top's curvature), and the arc pushes back on it (the jet's pressure in the open column,
+    // S.arcP centred on the rod's axis). The front advances where P_pool - P_jet + 2 gamma (1/w - 1/th) > 0, and a front where it isn't
+    // pulls back. With a flat, unpushed pool it is the plain sheet rule (th > w). The sheet is the liquid's depth: a land whose top only has
+    // melted wets the slot's walls only that high, so its film can't bridge the slot (the keyhole's front stays open). And where the arc's
+    // own column goes down through the open slot, within the plasma channel's radius of the rod's axis (Elenbaas and Heller: I = pi Rc^2
+    // sigma E, 1.8 mm at 90 A, growing as the root of the current), no liquid enters: the slot there is the plasma's, 10,000 K and more.
+    // So the hole runs from the pool's front behind the column to the unmelted lands ahead; with too much drag the axis lands on the pool
+    // already bridged (an existing bridge isn't cleared) and it closes. The push is the engine's own (the arc's force, the coating's gas, the drops), narrowed by the
+    // coating's cup to about the core (o.jetS, stated 0.7 mm), so it is strongest where the rod points: more drag moves it back onto the
+    // pool and closes the hole, pushing the rod forward opens it, more amps (I^2) open it, more metal (slower travel) thickens the sheet.
+    const inCol = c => { if (!A || !A.rc) return false; const ax = xc[c % nx] - A.x, ay = S.yOfRow((c / nx) | 0) - A.y; return ax * ax + ay * ay < A.rc * A.rc },
+      paAt = c => { const i = c % nx, j = (c / nx) | 0; return i < i0 || i > i1 || j < j0 || j > j1 ? 0 : PA[(j - j0) * BW + i - i0] }, jetHold = (up, dn, w) => { const th = Math.max(hl[up], 1e-6), bk = 2 * up - dn, Pp = bk >= 0 && bk < NC && hl[bk] > 0 ? PT[bk] : PT[up];
+      return Pp - RHOL * gn * (zb[up] + th / 2) - paAt(dn) + 2 * GAM * (1 / w - 1 / th) > 0 };   // the pool's pressure from the column behind the front (smoothed as the flow's; the front's own bulge over the slot's edge is the pinned rim, not a push)
     // M5's keyhole, round 3, OFF unless o.sheet (true, or the factor on the opening's width): a liquid sheet across the open gap is held only
     // where it is thicker than the opening beside it. Taylor and Michael (1973, "On making holes in a sheet of fluid", J. Fluid Mech. 58):
     // a hole in a liquid sheet larger than about the sheet's thickness grows, a smaller one closes. For the open gap (a slot of width w),
     // moving the front on by dy makes 2 w dy of new top and bottom and wets 2 th dy of wall, so it bridges only where th > w and pulls back
     // where th < w. WR: each empty column's run width across its row (w).
-    if (BRon || SHon) for (let j = j0; j <= j1; j++) { let i = 0; while (i < nx) { const c0 = j * nx + i; if (zt[c0] - zb[c0] > 1e-9) { BR[c0] = 1; WR[c0] = 0; i++; continue }
+    if (BRon || SHon || JT) for (let j = j0; j <= j1; j++) { let i = 0; while (i < nx) { const c0 = j * nx + i; if (zt[c0] - zb[c0] > 1e-9) { BR[c0] = 1; WR[c0] = 0; i++; continue }
       let e2 = i, wr = 0; while (e2 + 1 < nx && zt[j * nx + e2 + 1] - zb[j * nx + e2 + 1] <= 1e-9) e2++; for (let k = i; k <= e2; k++) wr += wx[k];
       const L = i > 0 ? j * nx + i - 1 : -1, Rr = e2 + 1 < nx ? j * nx + e2 + 1 : -1, ok = L >= 0 && Rr >= 0 && T[L * nz + nz - 1] >= Tmid && T[Rr * nz + nz - 1] >= Tmid ? 1 : 0;
       for (let k = i; k <= e2; k++) { BR[j * nx + k] = BRon ? ok : 1; WR[j * nx + k] = wr } i = e2 + 1 } }
+    // 9f: the Marangoni pull across the face from c to c2 (spacing L), as an acceleration on the liquid there: both tops liquid (over the
+    // melting range's middle); the underside too where both are liquid through
+    const mara = (c, c2, L) => { const a = c * nz + nz - 1, b = c2 * nz + nz - 1; if (T[a] < Tmid || T[b] < Tmid) return 0;
+      let tau = dgT(.5 * (T[a] + T[b])) * (T[b] - T[a]) / L; const a0 = c * nz, b0 = c2 * nz;
+      if (T[a0] >= Tmid && T[b0] >= Tmid && zt[c] - zb[c] > 1e-9 && zt[c2] - zb[c2] > 1e-9) tau += dgT(.5 * (T[a0] + T[b0])) * (T[b0] - T[a0]) / L;
+      return tau / (RHOL * Math.max(.05, Math.min(HC, Math.max(hl[c], hl[c2], 0)))) };
     for (let q = 0; q < n; q++) {
       // pressure: hydrostatic + arc - gamma * curvature (in x the neighbours over, nonuniform)
-      for (let j = j0; j <= j1; j++) { const pb = (j - j0) * BW - i0; for (let i = i0; i <= i1; i++) { const c = j * nx + i; out[c] = 0; if (hl[c] <= 0) { Pr[c] = RHOL * gn * eta[c] + PA[pb + i]; continue }
+      for (let j = j0; j <= j1; j++) { const pb = (j - j0) * BW - i0; for (let i = i0; i <= i1; i++) { const c = j * nx + i; out[c] = 0; if (hl[c] <= 0) { Pr[c] = RHOL * gn * eta[c] + PA[pb + i]; PP[c] = Pr[c]; continue }
         const ec = eta[c], xa = XA[i], xb = XB[i];
         let k = c + 1; const er = hl[k] > 0 ? eta[k] : Math.min(ec + SLP * xb, Math.max(ec - SLP * xb, eta[k])); k = c - 1; const el = hl[k] > 0 ? eta[k] : Math.min(ec + SLP * xa, Math.max(ec - SLP * xa, eta[k]));
         k = c + nx; const eu = hl[k] > 0 ? eta[k] : Math.min(ec + SLP * dy, Math.max(ec - SLP * dy, eta[k])); k = c - nx; const ed = hl[k] > 0 ? eta[k] : Math.min(ec + SLP * dy, Math.max(ec - SLP * dy, eta[k]));
         const lapx = 2 * ((er - ec) / xb - (ec - el) / xa) / (xa + xb), lapy = (eu - 2 * ec + ed) / DY2;
-        Pr[c] = RHOL * gn * ec + PA[pb + i] - GAM * (lapx + lapy) } }
+        Pr[c] = RHOL * gn * ec + PA[pb + i] - GAM * (lapx + lapy); PP[c] = Pr[c] } }
       // the smoothing: along each row's runs of liquid, then each column's (walls at the dry ends); dry columns keep theirs
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i; PT[c] = Pr[c]; PX[c] = Pr[c] }
       if (BS > 0) {
@@ -730,21 +780,25 @@ function create(o) {
       // velocities on the faces (each face on its own), then the volume each moves (limited to the liquid there)
       { const U = uf; for (let j = j0; j <= j1; j++) for (let i = i0; i < i1; i++) { const c = j * nx + i, c2 = c + 1;
         if (hl[c] <= 0 && hl[c2] <= 0) { U[c] = 0; continue }
-        const acc = -(PT[c2] - PT[c]) / (RHOL * HXF[i]) + gx;
-        let u = U[c] + h * acc; const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
+        let acc = -(PT[c2] - PT[c]) / (RHOL * HXF[i]) + gx;
+        if (MAR) acc += mara(c, c2, HXF[i]);
+        let u = U[c] + h * acc; if (MAR) u = Math.max(-UMX, Math.min(UMX, u)); const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
         if (hf <= 0) { U[c] = 0; continue }
         if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
         if (BRon && !BR[dn]) { U[c] = 0; continue }   // the open gap fills only between melted walls
         if (SHon && zt[dn] - zb[dn] <= 1e-9 && eta[up] - zb[up] < SHK * WR[dn]) { U[c] = 0; continue }   // and only from a sheet thicker than its width
+        if (JT && zt[dn] - zb[dn] <= 1e-9 && (inCol(dn) || !jetHold(up, dn, WR[dn]))) { U[c] = 0; continue }   // 9f: and only where it beats the jet, and never into the arc's column
         u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u } }
       { const U = vf; for (let j = j0; j < j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i, c2 = c + nx;
         if (hl[c] <= 0 && hl[c2] <= 0) { U[c] = 0; continue }
-        const acc = -(PT[c2] - PT[c]) / (RHOL * dy) + gy;
-        let u = U[c] + h * acc; const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
+        let acc = -(PT[c2] - PT[c]) / (RHOL * dy) + gy;
+        if (MAR) acc += mara(c, c2, dy);
+        let u = U[c] + h * acc; if (MAR) u = Math.max(-UMX, Math.min(UMX, u)); const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
         if (hf <= 0) { U[c] = 0; continue }
         if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
         if (BRon && !BR[dn]) { U[c] = 0; continue }   // the open gap fills only between melted walls
         if (SHon && zt[dn] - zb[dn] <= 1e-9 && eta[up] - zb[up] < SHK * WR[dn]) { U[c] = 0; continue }   // and only from a sheet thicker than its width
+        if (JT && zt[dn] - zb[dn] <= 1e-9 && (inCol(dn) || !jetHold(up, dn, WR[dn]))) { U[c] = 0; continue }   // 9f: and only where it beats the jet, and never into the arc's column
         u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u } }
       { const kv = h * 2 * NU; for (let ax = 0; ax < 2; ax++) { const U = ax ? vf : uf; for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const c = j * nx + i; if (!U[c]) continue;
         Pr[c] = U[c] + kv * ((U[c + 1] - 2 * U[c] + U[c - 1]) / (wx[i] * wx[i]) + (U[c + nx] - 2 * U[c] + U[c - nx]) / DY2) }
@@ -787,10 +841,10 @@ function create(o) {
     const edgeSolid = (j, side) => { const g = S.gapAt(S.yOfRow(j)) / 2; let k = -1;
       if (side < 0) { for (let i = nx - 1; i >= 0; i--) if (xc[i] <= -g) { k = i; break } } else { for (let i = 0; i < nx; i++) if (xc[i] >= g) { k = i; break } }
       if (k < 0) return false; const c = j * nx + k; return zt[c] - zb[c] > 1e-9 && T[c * nz] < Tmid };
-    if (SHon) for (let jj = j0; jj <= j1; jj++) { if (edgeSolid(jj, -1) && edgeSolid(jj, 1)) continue; for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii, th = zt[c] - zb[c]; if (th <= 1e-9 || T[c * nz] < Tmid) continue;
-      let w = Infinity; for (const k of [c - 1, c + 1, c - nx, c + nx]) if (zt[k] - zb[k] <= 1e-9) { const j = (k / nx) | 0; let l = k % nx, r = l, wr = 0;
-        while (l - 1 >= 0 && zt[j * nx + l - 1] - zb[j * nx + l - 1] <= 1e-9) l--; while (r + 1 < nx && zt[j * nx + r + 1] - zb[j * nx + r + 1] <= 1e-9) r++; for (let q = l; q <= r; q++) wr += wx[q]; if (wr < w) w = wr }
-      if (!(th < SHK * w)) continue; let ws = 0; const nb = [c - 1, c + 1, c - nx, c + nx];
+    if (SHon || JT) for (let jj = j0; jj <= j1; jj++) { if (edgeSolid(jj, -1) && edgeSolid(jj, 1)) continue; for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii, th = zt[c] - zb[c]; if (th <= 1e-9 || T[c * nz] < Tmid) continue;
+      let w = Infinity, kw = -1; for (const k of [c - 1, c + 1, c - nx, c + nx]) if (zt[k] - zb[k] <= 1e-9) { const j = (k / nx) | 0; let l = k % nx, r = l, wr = 0;
+        while (l - 1 >= 0 && zt[j * nx + l - 1] - zb[j * nx + l - 1] <= 1e-9) l--; while (r + 1 < nx && zt[j * nx + r + 1] - zb[j * nx + r + 1] <= 1e-9) r++; for (let q = l; q <= r; q++) wr += wx[q]; if (wr < w) { w = wr; kw = k } }
+      if (!(SHon && th < SHK * w) && !(JT && kw >= 0 && !jetHold(c, kw, w))) continue; let ws = 0; const nb = [c - 1, c + 1, c - nx, c + nx];
       for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > (o.sheetTo === 'thick' ? th : HRUP) && T[k * nz + nz - 1] >= Tmid) ws += t2 }
       if (!ws) continue; const V = th * wx[ii] * dy, E = takeTop(c, V), gh = aH[c], gn = aN[c]; aH[c] = 0; aN[c] = 0; S.sheetOpen = (S.sheetOpen || 0) + 1;
       for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > (o.sheetTo === 'thick' ? th : HRUP) && T[k * nz + nz - 1] >= Tmid) { putTop(k, V * t2 / ws, E * t2 / ws); aH[k] += gh * t2 / ws; aN[k] += gn * t2 / ws } } } }
@@ -820,7 +874,7 @@ function create(o) {
         let i2 = i; while (i2 + 1 < nx && op(j * nx + i2 + 1)) i2++;
         let liq = false; for (let k = i; k <= i2; k++) if (T[(j * nx + k) * nz] >= Tmid) { liq = true; break } if (!liq) { i = i2 + 1; continue }
         const xl = xc[i] - wx[i] / 2, xr = xc[i2] + wx[i2] / 2, a = (xr - xl) / 2, xm = (xl + xr) / 2; let P = 0, Vr = 0, ww = 0;
-        for (let k = i; k <= i2; k++) { const c = j * nx + k, th = zt[c] - zb[c]; P += (RHOL * gn * th + pa(xc[k], S.yOfRow(j))) * wx[k]; ww += wx[k]; Vr += th * wx[k] * dy }
+        for (let k = i; k <= i2; k++) { const c = j * nx + k, th = zt[c] - zb[c]; P += (RHOL * gn * th + pa(xc[k], S.yOfRow(j)) + RIM[c]) * wx[k]; ww += wx[k]; Vr += th * wx[k] * dy }
         P /= ww;                                                         // kg/(mm s^2): 1 = 1000 Pa
         const R = Math.abs(P) > 1e-12 ? GAM / Math.abs(P) : 1e9;
         if (R <= a * 1.0001) {                                           // can't be held: a drip falls through from the middle
@@ -1061,7 +1115,10 @@ function rod(S, type, machine, o) {
             st.coatM += dL * coat; st.gasM += dL * coat * R.gas; st.slagM += dL * coat * R.slag; st.fumeM = (st.fumeM || 0) + (R.fume || .02) * (dm + dL * coat);
             // the work gets eta V I less what went into the tip (that heat arrives in the droplets); spread by the arc's heat-flux width (S12)
             const Pw = Math.max(0, o.eta * V * I - Pt), sq = 1e3 * (.161 * Math.pow(La * 1e-3, .976) + 2.23e-4 * Math.pow(I, .395));
-            Eh += Pw * h; hx += Pw * h * rt[1]; hy += Pw * h * rt[2]; hr += Pw * h * sq; st.arcE += o.eta * V * I * h;
+            // 9f (o.jet): the arc's heat lands round where the rod points (the axis met at the root's height), as its push does: the root
+            // itself wanders over both lands on a real open root, where the nearest-metal rule pins it to one
+            let ax = rt[1], ay = rt[2]; if (S.o.jet) { const tq = Math.max(0, (tip[2] - rt[3]) / Math.max(.2, -pd[2])); ax = tip[0] + pd[0] * tq; ay = tip[1] + pd[1] * tq }
+            Eh += Pw * h; hx += Pw * h * ax; hy += Pw * h * ay; hr += Pw * h * sq; st.arcE += o.eta * V * I * h;
             // the droplet: bridging, bursting or falling
             const rd2 = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
             if (sa >= 0 && sa < 1.8 * rd2 && rd2 > .25) { st.state = 'short'; st.Ish = I; st.bridge = .003 * Math.pow(rd2, 1.5) * (100 / I) }
@@ -1099,7 +1156,9 @@ function rod(S, type, machine, o) {
     // landing (stated 1.5 m/s), over the arc's pressure width sigma_p (TIG formula, stated for stick). Units kg mm/s^2 (1 = 1 mN).
     S.g = g;
     if (st.state === 'arc' && st.root) { const I = st.I, La = Math.max(.3, st.La) * 1e-3, sp = 1e3 * (7.03e-2 * Math.pow(La, .823) + 2.04e-4 * Math.pow(I, .376)), mdot = st.I * R.Ve / Math.max(1e5, eDrop - mat.eOf(st.Trod));
-      S.arcP = { x: st.root[0], y: st.root[1], F: 1e-4 * I * I + R.coatG * 1e-3 * R.gas * (mdot / (A * rho)) * 3e4 + mdot * 1500, s: sp, d: pose.d } } else S.arcP = null;
+      S.arcP = { x: st.root[0], y: st.root[1], F: 1e-4 * I * I + R.coatG * 1e-3 * R.gas * (mdot / (A * rho)) * 3e4 + mdot * 1500, s: sp, d: pose.d };
+      // 9f (o.jet): the push goes where the rod points, the axis met at the arc's root's height, over the cup's width (stated 0.7 mm)
+      if (S.o.jet && st.tip) { const d = pose.d, t = Math.max(0, (st.tip[2] - st.root[2]) / Math.max(.2, -d[2])); S.arcP.x = st.tip[0] + d[0] * t; S.arcP.y = st.tip[1] + d[1] * t; S.arcP.s = S.o.jetS || .7; S.arcP.F *= S.o.jetK || 1; S.arcP.jet = 1; S.arcP.rc = S.o.jetR || Math.sqrt(I / (Math.PI * 2500 * R.Ea * 1e3)) * 1e3 } } else S.arcP = null;   // rc: the plasma channel's radius (Elenbaas and Heller, as the column's light in weldfx.js: I = pi Rc^2 sigma E, sigma 2,500 S/m)
     // the shield: the coating's gas (cellulosic about 40% hydrogen, unverified) with air drawn in as the arc lengthens; drops take up gas
     // crossing the arc at about 2500 K
     if (st.state === 'arc') { const air = Math.min(.5, GAS.air0 * Math.pow(2, (st.La - 3) / GAS.airMm)), pH = (R.h2 || 0) * (1 - air), pN = .79 * air;
