@@ -265,12 +265,16 @@ function create(o) {
   S.colAt = (x, yp) => { const j = Math.floor((yp - S.Y0) / dy); if (j < 0 || j >= ny || x < xc[0] - wx[0] / 2 || x > xc[nx - 1] + wx[nx - 1] / 2) return -1;
     let lo = 0, hi = nx - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (xc[m] + wx[m] / 2 < x) lo = m + 1; else hi = m } return j * nx + lo };
   const lay = new Float64Array(nz);
+  // an empty column's walls: the nearest metal either side in its row, both at or over the middle of the melting range (the gap there can bridge)
+  const meltedWalls = c => { const j = (c / nx) | 0, i = c % nx; let l = i - 1, r = i + 1; while (l >= 0 && zt[j * nx + l] - zb[j * nx + l] <= 1e-9) l--; while (r < nx && zt[j * nx + r] - zb[j * nx + r] <= 1e-9) r++;
+    const Tm = (mat.M.Ts + mat.M.Tl) / 2; return l >= 0 && r < nx && T[(j * nx + l) * nz + nz - 1] >= Tm && T[(j * nx + r) * nz + nz - 1] >= Tm };
   S.deposit = (x, yp, vol, ev, r, lev) => {
     const yl = yp - S.Y0, R = 2.5 * r, j0 = Math.max(0, Math.floor((yl - R) / dy)), j1 = Math.min(ny - 1, Math.floor((yl + R) / dy)), list = []; let ws = 0;
     for (let j = j0; j <= j1; j++) { const yy = (j + .5) * dy - yl; for (let i = 0; i < nx; i++) { const xx = xc[i] - x; if (Math.abs(xx) > R + wx[i]) continue;
       const c = j * nx + i; let w = Math.exp(-(xx * xx + yy * yy) / (2 * r * r)) * wx[i] * dy;
       // metal lands where it hits: a column whose top stands well above the landing point (the drop hit its side) or a hole far below takes little
       if (lev != null) { const dz = (zt[c] - zb[c] > 1e-9 ? zt[c] : (lev - .5)) - lev; w *= Math.exp(-dz * dz / (2 * r * r)) }
+      if (o.noFloor && zt[c] - zb[c] <= 1e-9 && !meltedWalls(c)) w = 0;   // M5's keyhole, OFF unless o.noFloor: a drop over the open gap bridges it only between melted walls
       if (w > 1e-9) { list.push(c, w); ws += w } } }
     if (!ws) return 0;
     for (let q = 0; q < list.length; q += 2) { const c = list[q]; if (zt[c] - zb[c] <= 1e-9 && vol * list[q + 1] / ws / (wx[c % nx] * dy) < .005) { ws -= list[q + 1]; list[q + 1] = 0 } }
@@ -738,6 +742,9 @@ function rod(S, type, machine, o) {
   const Mc = () => st.L * A * rho, Mcoat = () => Math.max(0, st.L - 0) * R.coatG * 1e-3;  // kg of core and coating left beyond the holder
   // the arc's root: the nearest metal round the axis (rings at 0, 15, 35 and 55 degrees), the hottest spots a little favoured. Returns [s, x, y, z, cos]
   const rays = [[0, 0]]; for (const a of [15, 35, 55]) for (let k = 0; k < 8; k++) rays.push([a * Math.PI / 180, k * Math.PI / 4]);
+  // o.rootJump (M5's keyhole, OFF unless set, e.g. 0.3): the arc's root picked at random among the spots within that fraction of the best
+  // cost each sub-step (a DCEP 6010's cathode spot is mobile), so over a symmetric open gap both lands heat, not always the same one
+  const cand = [];
   function findRoot(p, d, maxL) {
     // two directions square to d, for the rings
     const u = Math.abs(d[2]) < .9 ? [0, 0, 1] : [1, 0, 0]; let a = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
@@ -745,8 +752,9 @@ function rod(S, type, machine, o) {
     let best = null, bc = Infinity;
     for (const [th, ph] of rays) { const s1 = Math.sin(th), c1 = Math.cos(th), r = [0, 1, 2].map(i => d[i] * c1 + (a[i] * Math.cos(ph) + b[i] * Math.sin(ph)) * s1);
       const s = S.ray(p, r, maxL); if (s < 0) continue; const x = p[0] + r[0] * s, y = p[1] + r[1] * s, z = p[2] + r[2] * s;
-      const cost = s * (1 + 1.5 * (1 - c1)) * (S.liquidAt(x, y) ? .9 : 1); if (cost < bc) { bc = cost; best = [s, x, y, z, c1] } }
-    return best;
+      const cost = s * (1 + 1.5 * (1 - c1)) * (S.liquidAt(x, y) ? .9 : 1); if (cost < bc) { bc = cost; best = [s, x, y, z, c1] } if (o.rootJump) cand.push([cost, s, x, y, z, c1]) }
+    if (o.rootJump && best) { const near = cand.filter(q => q[0] <= bc * (1 + o.rootJump)); const q = near[Math.floor(rnd() * near.length)]; cand.length = 0; return q.slice(1) }
+    cand.length = 0; return best;
   }
   const resist = () => lerpTab(RES.T, RES.r, st.Trod) * (st.L * 1e-3) / (A * 1e-6);
   const sparks = (m, at, d, n) => {           // spatter: m kg thrown as n particles (mean 0.3 mm, speeds 1.3/d m/s, S7)

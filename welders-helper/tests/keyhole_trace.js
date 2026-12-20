@@ -2,12 +2,12 @@
 // from 3 mm behind the rod's tip to 3 mm ahead (the metal's thickness there, ~ where its top is liquid), where the arc's root sits, and the
 // arc's share over an opening (S.through; a keyhole the core's size gives about 0.45).
 //   node tests/keyhole_trace.js [--amps=90] [--v=4] [--arc=1.6] [--secs=3] [--lean=15] [--tipz=2.6] (hold the tip at that height, the
-//   coating riding the bevels, instead of holding the arc's length) [--o={"bridge":true}] (engine options, JSON)
+//   coating riding the bevels, instead of holding the arc's length) [--o={"bridge":true}] (engine options, JSON) [--ro={"rootJump":.2}] (rod options, JSON)
 const path = require('path'), W = require(path.join(__dirname, '..', 'concepts', 'site', 'play', 'weldphys.js'));
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d };
 const amps = +arg('amps', 90), v = +arg('v', 4), arcL = +arg('arc', 1.6), secs = +arg('secs', 3), tipz = arg('tipz', null);
 const S = W.create(Object.assign({ detail: 'medium', joint: 'vee', T0: 293, gap: 2, land: 1.6 }, JSON.parse(arg('o', '{}'))));
-const R = W.rod(S, '6010-1/8', { amps, dig: .3 }, { seed: 5 });
+const R = W.rod(S, '6010-1/8', { amps, dig: .3 }, Object.assign({ seed: 5 }, JSON.parse(arg('ro', '{}'))));
 const th = +arg('lean', 15) * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, tz = arcL;
 let i0 = 0, b = 1e9; for (let i = 0; i < S.nx; i++) if (Math.abs(S.xc[i]) < b) { b = Math.abs(S.xc[i]); i0 = i }
 while (t < secs) { y += v * dt; t += dt;
