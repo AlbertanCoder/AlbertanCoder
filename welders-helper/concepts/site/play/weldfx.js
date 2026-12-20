@@ -94,6 +94,19 @@ const OBS = { camera: { L0: .5, Ld: .02, key: .18, scatter: .08, age: 30, pig: .
 const tviCone = La => { const l = Math.log10(Math.max(La, 1e-9)); return Math.pow(10, l <= -2.6 ? -.72 : l >= 1.9 ? l - 1.255 : Math.pow(.249 * l + .65, 2.7) - .72) };
 // the white (cd/m2 through the lens shown as white) for an observer watching a puddle of La cd/m2
 const whiteFor = (ob, La) => ob.tvi ? tviCone(La) * Math.pow(10, 1.255) / ob.key : (La + ob.L0) / ob.key;
+// the eye's white when each spot saturates (step 9c, the lens, 20 Dec): the retina adapts spot by spot, so a spot brighter than white (the arc)
+// saturates its own spot and adds no more to the eye's adjustment than a white one would (as a camera's clipped pixel does, S1). The old view
+// meter read the arc's unclipped ten thousand times, so the white rose and fell with the arc and every shade looked alike. Here the white w
+// is the one that is self-consistent: w = whiteFor(La(w)), La(w) the weighted mean luminance of what the eye sees, each colour of each spot
+// held at cap times w. whiteFor(La(w)) / w only falls as w grows (La(w) / w falls, and so does whiteFor(La) / La), so it crosses once:
+// halving in log w finds it. rgb: cd/m2 through the lens, 3 a spot; wt: each spot's weight (the fovea's Gaussian). Returns { w, La }
+const eyeWhite = (ob, rgb, wt, cap) => {
+  let ws = 0; for (let q = 0; q < wt.length; q++) ws += wt[q]; if (!(ws > 0)) return { w: whiteFor(ob, 0), La: 0 };
+  const La = w => { const c = cap * w; let t = 0; for (let q = 0; q < wt.length; q++) { if (!(wt[q] > 0)) continue; const b = q * 3;
+    t += wt[q] * (.2126 * Math.min(rgb[b], c) + .7152 * Math.min(rgb[b + 1], c) + .0722 * Math.min(rgb[b + 2], c)) } return t / ws };
+  let lo = Math.log(1e-6), hi = Math.log(1e10);
+  for (let k = 0; k < 64; k++) { const m = (lo + hi) / 2; if (whiteFor(ob, La(Math.exp(m))) > Math.exp(m)) lo = m; else hi = m }
+  const w = Math.exp((lo + hi) / 2); return { w, La: La(w) } };
 const gsf = (th, A, p) => 10 / th ** 3 + (5 / th ** 2 + .1 * p / th) * (1 + (A / 62.5) ** 4) + .0025 * p;     // sr^-1, theta 0.1 to 100 degrees
 // the glare as five Gaussians of widths sig (pixels): fitted to the glare function's energy in rings from 0.1 degrees to rmax pixels
 // (relative least squares, weights kept positive: every subset of the five tried); returns the weights and the energy the function puts there
@@ -1060,9 +1073,17 @@ function composer(renderer, scene, camera, w, h, o) {
       if (M(Math.exp(hi)) < key) return Math.exp(hi);        // too little light anywhere to reach the key: the camera's at its limit
       for (let it = 0; it < 60; it++) { const mid = (lo + hi) / 2; if (M(Math.exp(mid)) < key) lo = mid; else hi = mid }
       C.camRead = M(1); return Math.exp((lo + hi) / 2) };
+    // the eye's meter with each spot saturating (step 9c, the lens): the same one-pixel-a-cell picture, as cd/m2 through the lens (times gain,
+    // the final pass's, and lw, the white it was drawn with), weighted by the fovea's Gaussian of sig pixels round x, y (0..1 across and up);
+    // the white is the self-consistent one with each colour of each spot held at cap times it (lens.eyeWhite). Returns { w, La }
+    C.meterEye = (x, y, sig, gain, lw, ob, cap) => {
+      const rgb = new Float64Array(CW * CH * 3), wt = new Float64Array(CW * CH);
+      for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const q = j * CW + i, dx = ((i + .5) / CW - x) * w, dy = ((j + .5) / CH - y) * h;
+        wt[q] = Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig)); for (let c = 0; c < 3; c++) rgb[q * 3 + c] = cb[q * 4 + c] * gain[c] * lw }
+      return eyeWhite(ob, rgb, wt, cap) };
     C.camBuf = () => ({ cb, CW, CH }) }     // for probes: the last metered picture, before the clip (1 = white at the white it was drawn with)
   const fin = new THREE.ShaderPass(FinalShader); fin.uniforms.uExp.value = o.exposure; fin.uniforms.uPx.value.set(1 / w, 1 / h); fin.uniforms.uSoft.value = o.soft; fin.uniforms.uGrain.value = o.grain; C.addPass(fin); C.bloom = bl; C.fin = fin;
   if (o.fov) C.glareFor(o.fov, o.obs); return C;
 }
-window.WELDFX = { create, composer, lens: { SPEC, OBS, gsf, glareFit, tviCone, whiteFor }, SPAT };
+window.WELDFX = { create, composer, lens: { SPEC, OBS, gsf, glareFit, tviCone, whiteFor, eyeWhite }, SPAT };
 })();

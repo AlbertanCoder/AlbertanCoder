@@ -48,6 +48,35 @@ ok(jv(13) < .25 * fl(13), 'joint: black at shade 13 (under a quarter of the floo
   ok(sv(Le, 11) > 1 && sv(Le, 12) < 1.2, 'puddle: its edge seen through shade 11, going at 12');
   ok(sv(Lc, 13) > 3, 'puddle: its core still seen at shade 13') }
 
+// view: the eye adapting to what it sees round the arc (step 9c, 20 Dec), each spot saturating at white (eyeWhite). A view from 40 cm, the
+// fovea's adapting field 1 degree across (Ward Larson, Rushmeier and Piatko 1997: foveal adaptation over 1 degree; a Gaussian of that FWHM,
+// 7 mm across at 40 cm) round the arc: the arc a 0.6 mm disc; the pool 6 by 9 mm, 2,500 K at its middle to 1,780 K at its edge
+// (emissivity .35, the doc's); the steel round it lit only by the arc (as the joint above). The old meter (unclipped) let the arc set the white,
+// so every shade looked alike; saturated, the arc stays white and the rest follows the doc's table
+{ const d = .2, n = 251, rgb = new Float64Array(n * n * 3), wt = new Float64Array(n * n), sg = Math.tan(Math.PI / 180) * 400 / 2.355, A = SPEC.arc(6500, 1.05e5),
+    Lst = (dd, al) => al * Y(A) * Math.PI * .6 * .6 / (dd * dd) * .5 / Math.PI;
+  const at = (x, y) => { const r = Math.hypot(x, y); if (r <= .6) return A;
+    const u = Math.hypot(x / 3, (y + 1) / 4.5); if (u <= 1) return SPEC.glow(2500 - 720 * u).map(v => .35 * v);
+    const L = Lst(Math.max(r, 1), .1); return [L, L, L] };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i - 125) * d, y = (j - 125) * d, q = j * n + i, c = at(x, y);
+    rgb.set(c, q * 3); wt[q] = Math.exp(-(x * x + y * y) / (2 * sg * sg)) }
+  const shown = { }, rows = [];
+  for (const S of [9, 10, 11, 12, 13]) { const T = SPEC.shadeT(S), r = rgb.map(v => v * T), e = window.WELDFX.lens.eyeWhite(eye, r, wt, 1);
+    let ws = 0, m = 0; for (let q = 0; q < wt.length; q++) { ws += wt[q]; m += wt[q] * Y([r[q * 3], r[q * 3 + 1], r[q * 3 + 2]]) } const wOld = whiteFor(eye, m / ws);
+    let pm = 0, pw = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i - 125) * d, y = (j - 125) * d; if (Math.hypot(x, y) > .6 && Math.hypot(x / 3, (y + 1) / 4.5) <= 1) { const q = j * n + i; pm += Y([r[q * 3], r[q * 3 + 1], r[q * 3 + 2]]); pw++ } }
+    const s = { pool: pm / pw / e.w, coreB: .35 * SPEC.glow(2500)[2] * T / e.w, arc: Y(A) * T / e.w, core: .35 * Y(SPEC.glow(2500)) * T / e.w, edge: .35 * Y(SPEC.glow(1780)) * T / e.w, joint: Lst(25, .1) * T / e.w, floor: eye.Ld / e.w, coreOld: .35 * Y(SPEC.glow(2500)) * T / wOld };
+    shown[S] = s; rows.push(`      shade ${S}: white ${e.w.toFixed(1)} cd/m2 (adapted to ${e.La.toFixed(1)}); arc ${s.arc.toFixed(0)}, the pool ${s.pool.toFixed(3)} (its core ${s.core.toFixed(3)}, the core's blue ${s.coreB.toFixed(3)}), edge ${(s.edge / s.floor).toFixed(1)} times the floor, the joint 25 mm ahead ${(s.joint / s.floor).toFixed(2)}; the old meter's core ${s.coreOld.toFixed(4)}`) }
+  rows.forEach(l => console.log(l));
+  ok([9, 10, 11, 12, 13].every(S => shown[S].arc > 5), 'view: the arc stays white at every shade (over 5 times white)');
+  ok([9, 10, 11, 12].every(S => shown[S + 1].core < shown[S].core), 'view: every shade darker shows the pool dimmer');
+  ok(shown[13].core / shown[9].core > .08 && shown[13].core / shown[9].core < .35, `view: shade 13's pool core a sixth or so of shade 9's (${(shown[13].core / shown[9].core).toFixed(2)})`);
+  ok(shown[10].pool > .1 && shown[10].pool < .6, `view: shade 10's pool in the middle of the range (the doc's "the puddle lives in the middle of the range": ${shown[10].pool.toFixed(2)})`);
+  ok(shown[10].coreB < 1, `view: shade 10's pool core keeps its colour (its blue ${shown[10].coreB.toFixed(2)}, under white)`);
+  ok(shown[9].joint > shown[9].floor && shown[11].joint < .5 * shown[11].floor && shown[13].joint < .25 * shown[13].floor, 'view: the joint ahead seen at 9, faded at 11, black at 13');
+  ok(shown[11].edge > shown[11].floor && shown[12].edge < 1.2 * shown[12].floor, 'view: the pool\'s edge seen through 11, going at 12');
+  ok(shown[13].core > 3 * shown[13].floor, 'view: the pool\'s core still seen at 13');
+  ok(Math.abs(shown[11].coreOld / shown[9].coreOld - 1) < .05, `view: the old meter (the arc unclipped) flattened the shades: its core the same at 9, 10 and 11 (${shown[9].coreOld.toFixed(3)}, ${shown[10].coreOld.toFixed(3)}, ${shown[11].coreOld.toFixed(3)})`) }
+
 // glare: the energy in the CIE function from 0.1 to 100 degrees, and the fit at 960 x 540, 30 degrees high
 const ring = (ob, a, b) => { let e = 0; const N = 4000; for (let k = 0; k < N; k++) { const th = a * Math.pow(b / a, (k + .5) / N), dth = th * Math.log(b / a) / N; e += ob.scatter * gsf(th, ob.age, ob.pig) * 2 * Math.PI * Math.sin(th * Math.PI / 180) * dth * Math.PI / 180 } return e };
 const eTot = ring(eye, .1, 100), eFar = ring(eye, .33, 100);
