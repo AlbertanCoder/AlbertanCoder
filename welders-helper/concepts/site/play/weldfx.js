@@ -297,23 +297,44 @@ function create(renderer, scene, S, R, o) {
         //    cools (stated: about a third of it, in flakes a mm or two across), showing the bright weld metal under it, where no oxide grew;
         //    at its thin edges it's a translucent red-brown
         if (uDbg < .5 && uShopE.g > 0.) {
-          float x = max(vX, 0.), melted = smoothstep(uTs - 30., uTs, vPk), bev = vB * (1. - melted);
+          float melted = smoothstep(uTs - 30., uTs, vPk), bev = vB * (1. - melted);
+          // the oxide's thickness wanders a little with the scale and the air (stated, a factor of 1.5 either way), so its bands' edges aren't ruled lines
+          float x = max(vX, 0.) * exp(.8 * (vn(vP * vec3(.35, .35, .12)) - .5));
           vec3 Ff = vec3(film(x, .61, vec2(2.35, .45), vec2(2.95, 3.)), film(x, .55, vec2(2.4, .5), vec2(2.87, 2.95)), film(x, .465, vec2(2.45, .6), vec2(2.6, 2.8)));
-          float pat = .85 + .2 * vn(vP * .4) + .15 * (vn(vP * 3.) - .5) + .12 * (vn(vP * 20.) - .5);
-          vec3 msc = vec3(.06, .063, .07) * pat, hem = vec3(.13, .09, .06) * pat, blk = vec3(.02, .022, .028);
-          float th = 1. - exp(-x / .15), tk = 1. - exp(-x / 2.5);
-          vec3 albS = mix(mix(msc, hem, th), blk, tk); vec3 F0S = vec3(.04); float rS = .7;            // the scaled plate
-          vec3 albM = vec3(.03) * (1. - tk) + blk * tk; vec3 F0M = Ff; float rM = mix(.35, .55, tk);        // bare steel: the bevels and the weld metal
+          // mill scale: blue-grey, matte, mottled where it has flaked and weathered, streaked along the rolling direction (along the weld), stated
+          float mot = vn(vP * .12), str = vn(vec3(vP.x * 1.8, vP.y, vP.z * .04)), fin = vn(vP * 9.);
+          vec3 msc = vec3(.055, .058, .066) * (.75 + .45 * mot + .25 * (str - .5) + .15 * (fin - .5)) + vec3(.03, .03, .028) * smoothstep(.68, .8, vn(vP * .07 + 7.));
+          // its heat bands by the oxide grown on it (um, log steps, stated as the reference's): straw at a few tenths, brown about one, dark brown
+          // to black past a few
+          float lx = log(x + 1e-3) / 2.3026;
+          vec3 albS = mix(msc, vec3(.11, .09, .068), .6 * smoothstep(-.9, -.7, lx));
+          albS = mix(albS, vec3(.09, .062, .045), smoothstep(-.45, -.3, lx));
+          albS = mix(albS, vec3(.045, .033, .028), smoothstep(0., .25, lx));
+          albS = mix(albS, vec3(.018, .02, .026), smoothstep(.45, .7, lx));
+          // fine spatter and grit stuck on the plate (dark specks, more near the joint; stated)
+          { vec3 g = vP * vec3(1.3, 1.3, 1.3); vec3 ci = floor(g), cf = fract(g) - .5; float r = .04 + .16 * pow(hs(ci + 3.), 3.), keep = step(hs(ci), .3 * exp(-abs(vP.x) / 9.));
+            albS = mix(albS, vec3(.012), keep * (1. - smoothstep(r * .7, r, length((cf.xz - (vec2(hs(ci + 1.), hs(ci + 2.)) - .5) * .5) * vec2(1., .6 + .8 * hs(ci + 4.)))))); }
+          vec3 F0S = vec3(.04); float rS = .75;
+          vec3 albM = vec3(.03) * (1. - smoothstep(.2, .5, lx)) + vec3(.018, .02, .026) * smoothstep(.2, .5, lx); vec3 F0M = Ff; float rM = .35;
           float bare = max(bev, melted);
           vec3 al = mix(albS, albM, bare), F0o = mix(F0S, F0M, bare); float ro = mix(rS, rM, bare);
-          // the slag: its cover, less what popped off (flakes, stated a third); thin edges red-brown glass over the metal
-          float flk = smoothstep(.74, .80, vn(vP * 1.1 + 3.) + .35 * vn(vP * 4.)), cov = (1. - exp(-vS / .02)) * (1. - flk);
-          float thin = exp(-vS / .08);
-          vec3 albG = mix(vec3(.05, .05, .055), vec3(.16, .06, .04), thin) * (.8 + .4 * vn(vP * 6.)); vec3 F0G = vec3(.045); float rG = .25 + .3 * vn(vP * 3.);
-          al = mix(al, albG, cov); F0o = mix(F0o, F0G, cov); ro = mix(ro, rG, cov);
-          // the weld metal's ripples and lumps where it froze (stated, under the engine's grid, as the inside's)
-          vec3 nn = n; if (melted > .01) { float e = .06; vec3 q = vP * .45; float l0 = vn(q) + .5 * vn(q * 2.), lx = vn(q + vec3(e * .45, 0., 0.)) + .5 * vn((q + vec3(e * .45, 0., 0.)) * 2.), lz = vn(q + vec3(0., 0., e * .45)) + .5 * vn((q + vec3(0., 0., e * .45)) * 2.);
-            vec2 sl = .09 * vec2(lx - l0, lz - l0) / e * melted; nn = normalize(n + vec3(-sl.x, 0., -sl.y)); }
+          // the weld metal's ripples: each freezes where the pool's tail stood, a curved front bowed back from the bead's middle (stated: pitch about
+          // 1.6 mm on a 6010 root, height about 0.15 mm, the steep side forward), irregular with the hand
+          vec3 nn = n;
+          if (melted > .01) { float s0 = vP.z + .28 * vP.x * vP.x + 1.2 * vn(vec3(vP.z * .5, 0., 1.)), pch = 1.6, f = fract(s0 / pch);
+            float dh = (f < .8 ? .15 / (.8 * pch) : -.15 / (.2 * pch)) * (.6 + .8 * vn(vec3(floor(s0 / pch), 2., 0.))) * smoothstep(3.2, 2.2, abs(vP.x));
+            float e = .06; vec3 q = vP * .5; float l0 = vn(q), lx2 = vn(q + vec3(e * .5, 0., 0.)), lz = vn(q + vec3(0., 0., e * .5));
+            vec2 sl = .08 * vec2(lx2 - l0, lz - l0) / e; nn = normalize(n + melted * vec3(-sl.x - dh * .56 * vP.x, 0., -sl.y - dh)); }
+          // the slag over it: dark glass, cracked into plates a couple of mm across as it cooled (stated), about a third popped off showing
+          // the bright metal; lumpy, conforming to the ripples; red-brown only in its thinnest slivers at the bead's edges
+          float cr = vn(vP * vec3(.9, .9, .7) + 5.), crack = 1. - smoothstep(.0, .025, abs(cr - .5));
+          float flk = smoothstep(.8, .86, vn(vP * 1.4 + 3.) + .35 * vn(vP * 4.)), cov = (1. - exp(-vS / .02)) * (1. - flk);
+          float thin = exp(-vS / .03) * smoothstep(.55, .7, vn(vP * 1.7 + 9.));
+          vec3 albG = mix(vec3(.035, .037, .042), vec3(.2, .05, .035), thin) * (.7 + .6 * vn(vP * 4.)) * (1. - .7 * crack);
+          float rG = .15 + .25 * vn(vP * 2.5);
+          { float e = .05; vec3 q = vP * 1.1 + 11.; float g0 = vn(q) + .5 * vn(q * 2.6), gx = vn(q + vec3(e * 1.1, 0., 0.)) + .5 * vn((q + vec3(e * 1.1, 0., 0.)) * 2.6), gz = vn(q + vec3(0., 0., e * 1.1)) + .5 * vn((q + vec3(0., 0., e * 1.1)) * 2.6);
+            nn = normalize(mix(nn, normalize(nn + .35 * vec3(-(gx - g0) / e, 0., -(gz - g0) / e)), cov)); }
+          al = mix(al, albG, cov); F0o = mix(F0o, vec3(.045), cov); ro = mix(ro, rG, cov);
           col += shopLit(vP, nn, al, ro, F0o);
         }
         if (uDbg > .5 && uDbg < 2.5) { vec3 l = mix(uArcA, uArcB, .5) - vP; float d = length(l); col = uDbg < 1.5 ? n * .5 + .5 : vec3(max(dot(n, l / d), 0.), d / 20., 0.); }   // checks: 1 normals, 2 light angle and distance, 3 the arc's light only, 4 the metal's own glow only
@@ -464,7 +485,7 @@ function create(renderer, scene, S, R, o) {
     vertexShader: `attribute float aT; varying float vT; varying vec3 vP; varying vec3 vN; void main(){ vT = aT; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: glsl.glow + arcLight + shopLight + `uniform vec3 uEm; varying float vT; varying vec3 vP; varying vec3 vN;
       void main(){ float em = mix(uEm.y, uEm.x, smoothstep(${S.mat.M.Ts.toFixed(1)}, ${S.mat.M.Tl.toFixed(1)}, vT));
-        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .6, .06) + em * glow(vT) + (uShopE.g > 0. ? shopLit(vP, normalize(vN), vec3(.06), .5, vec3(.06)) : vec3(0.)), 1.); }` }), BMAX);
+        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .6, .06) + em * glow(vT) + (uShopE.g > 0. ? shopLit(vP, normalize(vN), vec3(.025), .8, vec3(.04)) : vec3(0.)), 1.); }` }), BMAX);
   ball.frustumCulled = false; ball.renderOrder = .5; ball.count = 0; scene.add(ball);
   const v2 = new THREE.Vector2(), mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), sB = new THREE.Vector3(), pB = new THREE.Vector3();
   const spatter = cam => {
@@ -495,7 +516,7 @@ function create(renderer, scene, S, R, o) {
       const zt = S.zt[c], Tb = S.T[c * nz + nz - 1]; if (zt > p[2] + .5 * r || zt < p[2] - r || Tb >= S.mat.M.Ts) continue;
       if (k.e == null) { k.e = S.mat.eOf(k.T); k.Td = k.T; k.tu = k.t }       // (k.Td the drawn temperature: the engine's k.T stays as it landed)
       if (S.time > k.tu) { const c2 = SPAT.cool(S.mat, r, k.e, Tb, S.time - k.tu, o.kSt); k.e = c2[0]; k.Td = c2[1]; k.tu = S.time }
-      pB.set(p[0], zt + .4 * r, -(p[1] - yR)); sB.setScalar(r); mB.compose(pB, qB, sB); ball.setMatrixAt(nb, mB); aTb.array[nb] = k.Td; nb++ }
+      pB.set(p[0], zt - .1 * r, -(p[1] - yR)); sB.setScalar(r); mB.compose(pB, qB, sB); ball.setMatrixAt(nb, mB); aTb.array[nb] = k.Td; nb++ }
     ball.count = nb; ball.instanceMatrix.needsUpdate = true; aTb.needsUpdate = true;
   };
   // ---- M7, the smoke (Shad's doc: no glow of its own but the flame's, lit only by the arc and the shop; through the lens a faint orange-white
