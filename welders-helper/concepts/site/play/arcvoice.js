@@ -55,7 +55,7 @@ const ED = [250, 355, 500, 710, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 11000,
 //    mb, mbp, mba, gx, body, mbw and evw were set against three real roots' texture (tests/sound_ear.py: pops 10 and 20 dB over their 10 ms a
 //    second, the sizzle between them, the roar under them, the ring, the gaps' spread, the pops' share; research/parked_rootcause/sound.md,
 //    "Step 9e"): 30,000 bursts a second, the smallest 0.09% of the arc's power, Pareto 2.7 (one in 6 is twice the smallest, one in 500 ten
-//    times), riding the gas surge squared (its mean held). After each of the engine's big changes the arc's root dances for dec (0.5 ms, was
+//    times), riding the gas surge to the power 1.5 (its mean held; squared, try 1, the lulls went near silent: the real close root has none). After each of the engine's big changes the arc's root dances for dec (0.5 ms, was
 //    1 ms): that short burst is a big pop's crackle above 2.5 kHz (0.53 ms wide, real 0.66; without it a lone tick, 0.34). They replace the
 //    smooth flicker (fry) on the tight root: that was smooth random noise, which is hiss through any filter (Shad: "hiss not crackle"). The fry is kept only for a column longer than
 //    the tight root's (la0): a long arc's column is unsteady, and it thins to hiss and flutter (Shad's doc); fry (7e-4 a la0 past it, was
@@ -65,7 +65,7 @@ const ED = [250, 355, 500, 710, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 11000,
 // over its capillary time, sqrt(rho r^3 / gamma), about 3 ms for 1.2 mm of liquid steel (7,000 kg/m3, 1.5 N/m): so a change on a frame's
 // first sub-step is followed over settle seconds, not the arc's 20 microseconds.
 function render(pw, hs, o, pd, pa, pk, pg, pf) {
-  o = Object.assign({ sr: 44100, rise: 2e-5, kick: .15, dec: 5e-4, fry: 7e-4, frytight: 0, rd0: .6, fl: 0, thr: 10, ref: 1.275e5, la0: 1.6, wander: .5, wf: 25, seed: 7, gx: 2, eq: ROOT.eq, ring: ROOT.ring, tube: ROOT.tube, pipe: 202.7, keyhole: 1, k0: .45,
+  o = Object.assign({ sr: 44100, rise: 2e-5, kick: .15, dec: 5e-4, fry: 7e-4, frytight: 0, rd0: .6, fl: 0, thr: 10, ref: 1.275e5, la0: 1.6, wander: .5, wf: 25, seed: 7, gx: 1.5, eq: ROOT.eq, ring: ROOT.ring, tube: ROOT.tube, pipe: 202.7, keyhole: 1, k0: .45,
     mb: 3e4, mbp: 9e-4, mba: 2.7, mbc: 60, body: 1.3e-3, settle: 3e-3, mbw: .7, lam: [.6, 2], gamma: 1.5, rho: 7000, evw: .4, erise: 3e-4, elec: .25 }, o || {});
   const sr = o.sr, r = rng(o.seed), T = hs.reduce((a, b) => a + b, 0), n = Math.ceil(T * sr) + 2;
   const gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
