@@ -343,14 +343,16 @@ function create(renderer, scene, S, R, o) {
           // the slag over it: dark glass, cracked into plates a couple of mm across as it cooled (stated); a few small flakes popped off showing
           // the bright metal (the reference: black glassy lumps with a few silver spots); lumpy, conforming to the ripples; red-brown only in its
           // thinnest slivers at the bead's edges. Glass: blue-black body (stated albedo .025), smooth (roughness .1 to .22), Fresnel F0 .04 (n 1.5),
-          // so it's dark but for sharp glints wherever a lump faces the light (19 Dec: drawn rough and grey, it read as gravel)
+          // in lumps a mm or two across over the ripples, so it's dark but for glints wherever a lump faces the light. Judged best of four looks
+          // (step 9a, 20 Dec: rough grey 3, this 4, satin 2 to 5 mm lumps hiding the ripples 3 (read as liquid)); real slag needs drawing from the
+          // engine's own slag layer, its cracks and lumps, not noise (research/parked_rootcause/finished_root.md)
           float cr = vn(vP * vec3(.9, .9, .7) + 5.), crack = 1. - smoothstep(.0, .025, abs(cr - .5));
           float flk = smoothstep(.93, .96, vn(vP * 2.6 + 3.) + .35 * vn(vP * 7.)), cov = (1. - exp(-vS / .02)) * (1. - flk);
           float thin = exp(-vS / .03) * smoothstep(.55, .7, vn(vP * 1.7 + 9.));
           vec3 albG = mix(vec3(.022, .024, .03), vec3(.2, .05, .035), thin) * (.7 + .4 * vn(vP * 4.) + .2 * (vn(vP * 14.) - .5)) * (1. - .6 * crack);
           float rG = .1 + .12 * vn(vP * 2.5) + .5 * crack;
           { float e = .05; vec3 q = vP * .9 + 11.; float g0 = vn(q) + .3 * vn(q * 2.6), gx = vn(q + vec3(e * .9, 0., 0.)) + .3 * vn((q + vec3(e * .9, 0., 0.)) * 2.6), gz = vn(q + vec3(0., 0., e * .9)) + .3 * vn((q + vec3(0., 0., e * .9)) * 2.6);
-            nn = normalize(mix(nn, normalize(nn + .3 * vec3(-(gx - g0) / e, 0., -(gz - g0) / e)), cov)); }   // lumps a mm or two across (the reference), smooth: glass
+            nn = normalize(mix(nn, normalize(nn + .3 * vec3(-(gx - g0) / e, 0., -(gz - g0) / e)), cov)); }   // lumps a mm or two across, smooth: glass
           al = mix(al, albG, cov); F0o = mix(F0o, vec3(.04), cov); ro = mix(ro, rG, cov);
           col += shopLit(vP, nn, al, ro, F0o);
         }

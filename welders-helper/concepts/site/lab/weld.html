@@ -6,7 +6,7 @@
      (play/weldphys.js) and it's drawn through the lens (play/weldfx.js). Settings in the address:
        detail=low|medium|high  amps=90  v=2.5 (mm/s)  arc=1.6 (mm, the length the hand keeps)  secs=6 (run this long first)  play=1 (then keep going live)
        rod=6010-1/8  g=0,0,-1 (gravity in the joint's frame; top of the pipe)  drag=15 (degrees)
-       wall=6.35 gap=2.0 land=1.6 (the joint, mm: wall thickness, root gap, root face; a 60 degree vee)  behind=25 (mm of the joint the engine keeps behind the arc)
+       wall=6.35 gap=2.0 land=1.6 (the joint, mm: wall thickness, root gap, root face; a 60 degree vee)  bridge=1 (M5's bridge rule on)  twet=1500 (K: the liquid wets steel only this hot; 1753 the solidus)  behind=25 (mm of the joint the engine keeps behind the arc)
        cam: dist=35 (mm back along the rod)  up=6  side=4 (mm off the rod's line)  fov=30 (degrees, up and down)  exp=1 (exposure)
        view=lens|side|cut (from beside the joint; from ahead, along it)   or el=50&az=0 (degrees above the steel, bearing round the arc)  roll=0 (the helmet's tilt, degrees)  px=0 py=0 (pan, mm)
        light (real units, play/weldfx.js): shade=10 (the lens's shade number)  tint=true|green|bluegreen  mirror=1 (the arc's column mirrored whole in the liquid; 0 = sixteen glints, the old way)  liqsm=.3 (the liquid's normals smoothed, sigma mm; 0 = the raw grid)  liqf0= (the liquid's reflectance head on; default 1 - its emissivity)  eyed=400 (mm, the welder's eye from the arc: the eye's glare and metering go by its angles; 0 = the camera's)  meter=view|puddle (what the eye adapts to: what it sees round the arc, or the puddle's own glow)  fovea=1 (degrees)  obs=eye|camera (what's behind the lens: it meters the puddle, has a limit, a noise floor and its own glare)
@@ -33,7 +33,8 @@
 'use strict';
 const Q = new URLSearchParams(location.search), q = (k, d) => Q.has(k) ? Q.get(k) : d, n = (k, d) => +q(k, d);
 const cfg = { detail: q('detail', 'medium'), amps: n('amps', 90), v: n('v', 2.5), arc: n('arc', 1.6), secs: n('secs', 6), rod: q('rod', '6010-1/8'), g: q('g', '0,0,-1').split(',').map(Number), drag: n('drag', 15), seed: n('seed', 5) };
-const S = WELDPHYS.create({ detail: cfg.detail, joint: 'vee', T0: 293, gap: n('gap', 2.0), land: n('land', 1.6), t: n('wall', 6.35), behind: n('behind', 25) });
+const S = WELDPHYS.create(Object.assign({ detail: cfg.detail, joint: 'vee', T0: 293, gap: n('gap', 2.0), land: n('land', 1.6), t: n('wall', 6.35), behind: n('behind', 25) },
+  Q.has('bridge') ? { bridge: true } : {}, Q.has('twet') ? { Twet: n('twet', 1500) } : {}));     // the engine's switches: bridge=1 (M5's bridge rule), twet=1753 (liquid wets only steel this hot, K)
 const R = WELDPHYS.rod(S, cfg.rod, { amps: cfg.amps, dig: .3 }, { seed: cfg.seed });
 const th = cfg.drag * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60;
 let y = 0, t = 0, tz = cfg.arc, pose = null;
