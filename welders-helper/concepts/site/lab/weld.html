@@ -118,7 +118,12 @@ function frame() {
     // over the fovea's adapting field, fovea= degrees across (a Gaussian of that FWHM; Ward Larson et al. 1997's 1 degree); eyemeter=view is the
     // old way (the picture unclipped, fovea= as the Gaussian's sigma), kept for before pictures; the old camera (cammodel=0) keeps the old way too
     else if (q2('obs', 'eye') === 'eye' && q2('eyemeter', 'sat') === 'sat') { const g = C.fin.uniforms.uWBc.value, e = C.fin.uniforms.uExp.value;
-      const m = C.meterEye((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) / 2.355 * h / gfov, [g.x * e, g.y * e, g.z * e], FX.lw(), FX.obs(), n2('eyecap', 1)); FX.LaView = m.La; FX.meterWhite(m.w) }
+      const m = C.meterEye((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) / 2.355 * h / gfov, [g.x * e, g.y * e, g.z * e], FX.lw(), FX.obs(), n2('eyecap', 1)); FX.LaView = m.La;
+      // the eye adapts only partly to the shade (Shad, 20 Dec, grading the lens job: shade 9 is like really dark sunglasses, the arc clearly bright;
+      // at 13 you can still see it but it's hard to see): the white follows the lens's transmission tau to the power adapt (0.5, stated;
+      // 1 = fully, the old way, where every shade looked alike), taken from shade 10, so the arc seen goes as tau^(1 - adapt): 9 is 1.6 times
+      // brighter than 10, 13 is 4.4 times dimmer
+      const SP = WELDFX.lens.SPEC; FX.meterWhite(m.w * Math.pow(SP.shadeT(10) / SP.shadeT(FX.o.shade), 1 - n2('adapt', .5))) }
     else FX.meterView(C.meter((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) * h / gfov) * FX.lw());
     FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false;
     { const vw = FX.view(ppd); if (!Q.has('black')) C.fin.uniforms.uBlack.value = vw.black }
