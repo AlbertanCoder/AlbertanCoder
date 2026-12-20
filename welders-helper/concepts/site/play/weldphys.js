@@ -455,7 +455,7 @@ function create(o) {
       if (a1 > th0) s += ev * (a1 - Math.max(a0, th0)); lay[k] = s / (a1 - a0) }
     zt[c] = zb[c] + th1; for (let k = 0; k < nz; k++) { e[b + k] = lay[k]; T[b + k] = mat.TOf(lay[k]); if (T[b + k] > Tmax[b + k]) Tmax[b + k] = T[b + k] }
   }
-  const XA = new Float64Array(nx), XB = new Float64Array(nx), HXF = new Float64Array(nx), PT = new Float64Array(NC), PX = new Float64Array(NC), tc = new Float64Array(Math.max(nx, ny)), td = new Float64Array(Math.max(nx, ny));
+  const BR = new Uint8Array(NC), XA = new Float64Array(nx), XB = new Float64Array(nx), HXF = new Float64Array(nx), PT = new Float64Array(NC), PX = new Float64Array(NC), tc = new Float64Array(Math.max(nx, ny)), td = new Float64Array(Math.max(nx, ny));
   S.flow = dt => {
     let i0 = nx, i1 = -1, j0 = ny, j1 = -1;
     for (let c = 0; c < NC; c++) { hl[c] = liqDepth(c); eta[c] = zt[c]; if (hl[c] > 0) { const i = c % nx, j = (c / nx) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j } else { uf[c] = 0; vf[c] = 0 } }
@@ -480,6 +480,18 @@ function create(o) {
     // per-column constants of the frame (the same sums as before, worked out once): x spacing to each side, face widths
     const BW = i1 - i0 + 1, DY2 = dy * dy;
     for (let i = i0; i <= i1; i++) { XA[i] = xc[i] - xc[i - 1]; XB[i] = xc[i + 1] - xc[i]; HXF[i] = .5 * (wx[i] + wx[i + 1]) }
+    // The open gap (step 4), M5's keyhole, OFF unless o.bridge (19 Dec, night: a building block, not yet the keyhole): liquid can bridge into
+    // an empty column only between two melted walls (the nearest metal either side in its row at or over the middle of the melting range).
+    // Steel's own melt wets it only once it melts; against solid walls a front in a 2 mm gap is held by surface tension (about gamma / a,
+    // 1,500 Pa, against the pool's few hundred), so the pool can't run ahead along the gap. Without it the pool runs 2.5 to 3 mm ahead of the
+    // arc filling the gap as if it had a floor (putTop fills an empty column from z = 0); with it the front stops at the melt line, about
+    // 1.2 mm ahead of the rod's tip, still ahead of the arc, so still no keyhole. Engine checks all pass with it; the sound's --stick and one
+    // --behave margin change, so it waits for the rest of the keyhole (research/weldphys_design.md, "M5's keyhole").
+    const BRon = !!o.bridge;
+    if (BRon) for (let j = j0; j <= j1; j++) { let i = 0; while (i < nx) { const c0 = j * nx + i; if (zt[c0] - zb[c0] > 1e-9) { BR[c0] = 1; i++; continue }
+      let e2 = i; while (e2 + 1 < nx && zt[j * nx + e2 + 1] - zb[j * nx + e2 + 1] <= 1e-9) e2++;
+      const L = i > 0 ? j * nx + i - 1 : -1, Rr = e2 + 1 < nx ? j * nx + e2 + 1 : -1, ok = L >= 0 && Rr >= 0 && T[L * nz + nz - 1] >= Tmid && T[Rr * nz + nz - 1] >= Tmid ? 1 : 0;
+      for (let k = i; k <= e2; k++) BR[j * nx + k] = ok; i = e2 + 1 } }
     for (let q = 0; q < n; q++) {
       // pressure: hydrostatic + arc - gamma * curvature (in x the neighbours over, nonuniform)
       for (let j = j0; j <= j1; j++) { const pb = (j - j0) * BW - i0; for (let i = i0; i <= i1; i++) { const c = j * nx + i; out[c] = 0; if (hl[c] <= 0) { Pr[c] = RHOL * gn * eta[c] + PA[pb + i]; continue }
@@ -506,6 +518,7 @@ function create(o) {
         let u = U[c] + h * acc; const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
         if (hf <= 0) { U[c] = 0; continue }
         if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
+        if (BRon && !BR[dn]) { U[c] = 0; continue }   // the open gap fills only between melted walls
         u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u } }
       { const U = vf; for (let j = j0; j < j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i, c2 = c + nx;
         if (hl[c] <= 0 && hl[c2] <= 0) { U[c] = 0; continue }
@@ -513,6 +526,7 @@ function create(o) {
         let u = U[c] + h * acc; const up = u > 0 ? c : c2, dn = u > 0 ? c2 : c, hf = hl[up];
         if (hf <= 0) { U[c] = 0; continue }
         if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
+        if (BRon && !BR[dn]) { U[c] = 0; continue }   // the open gap fills only between melted walls
         u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u } }
       { const kv = h * 2 * NU; for (let ax = 0; ax < 2; ax++) { const U = ax ? vf : uf; for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const c = j * nx + i; if (!U[c]) continue;
         Pr[c] = U[c] + kv * ((U[c + 1] - 2 * U[c] + U[c - 1]) / (wx[i] * wx[i]) + (U[c + nx] - 2 * U[c] + U[c - nx]) / DY2) }

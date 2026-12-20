@@ -29,6 +29,7 @@ o = json.loads(opt("o", "{}"))
 if "--stick" in sys.argv:
     g1, g0 = run(o, "twin_arc08", "0.8"), run(o, "twin_root")   # a short arc held (the hand backing off each short), and the tight root
     g = run(o, "twin_stick", None, None, ["--push=1", "--pushAt=3", "--secs=7"]); J = json.loads((OUT / "twin_stick.json").read_text())
+    if J["stuckAt"] is None: print(f"FAIL  pushed in at 1 mm/s the rod never stuck (it ended {J['state']}); shorts each quarter second {J['shorts']}\nNOT YET"); sys.exit(1 if "--check" in sys.argv else 0)
     import wave; w = wave.open(str(OUT / "twin_stick.wav")); X = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float64) / 32000
     F = np.fft.rfft(X); fr = np.fft.rfftfreq(len(X), 1 / SR); y = np.fft.irfft(np.where(fr >= 400, F, 0), len(X))
     e = np.sqrt(np.convolve(y * y, np.ones(44) / 44, "same"))[::22]; er = len(e) / (len(X) / SR)   # the 1 ms envelope, 2,000 a second (arc_texture's)
