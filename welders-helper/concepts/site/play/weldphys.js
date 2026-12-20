@@ -298,6 +298,13 @@ function create(o) {
     return -1;
   };
   S.liquidAt = (x, yp) => { const c = S.colAt(x, yp); return c >= 0 && zt[c] - zb[c] > 1e-6 && T[c * nz + nz - 1] >= mat.M.Tl };
+  // the arc's share through the root (M6, the keyhole's roar): the arc's column spreads round its root by its pressure width s (mm), and the
+  // part of it over an opening (the gap, the keyhole, a hole) plays through into the pipe. Returns that part, 0 to 1, of a Gaussian of width s
+  // round (x, yp) as it falls on the window's columns.
+  S.through = (x, yp, s) => { let f = 0, w = 0; const j0 = Math.max(0, Math.floor((yp - 3 * s - S.Y0) / dy)), j1 = Math.min(ny - 1, Math.floor((yp + 3 * s - S.Y0) / dy));
+    for (let j = j0; j <= j1; j++) { const ey = (S.yOfRow(j) - yp) ** 2; for (let i = 0; i < nx; i++) { const ex = xc[i] - x; if (ex * ex > 9 * s * s) continue;
+      const g = Math.exp(-(ex * ex + ey) / (2 * s * s)) * wx[i] * dy, c = j * nx + i; w += g; if (zt[c] - zb[c] <= 1e-6) f += g } }
+    return w > 0 ? f / w : 0 };
   // ---- step 3: the liquid metal --------------------------------------------------------------------------------------------------------
   // The melted top of each column flows as a thin layer on its solid (shallow-water equations, depth-averaged), driven by:
   //   gravity through the surface (S.g's part along -z presses it into the joint on top; overhead it pulls it out) and along it (runs downhill);
@@ -804,6 +811,9 @@ function rod(S, type, machine, o) {
       // the arc's power each sub-step (M1, 2,000 times a second): the sound (M6) is its rate of change (Cayo and Alfaro: sound goes as d(V I)/dt)
       st.pw.push(st.state === 'arc' || st.state === 'short' || st.state === 'stuck' ? st.V * st.I : 0); st.pd.push(st.state === 'arc' ? st.drop || 0 : 0); st.pa.push(st.state === 'arc' ? st.La : 0); st.subH = h   // and the drop hanging off the tip (its radius, mm): the arc rides on it; and the arc's length (mm)
     }
+    // the keyhole: the arc's share through the root this frame (the steel as it stood during it), held while the arc is off; logged each sub-step
+    if (Eh > 0) { const I = st.I || M.amps, La = Math.max(.3, st.La || 1.6) * 1e-3; st.pk0 = S.through(hx / Eh, hy / Eh, 1e3 * (7.03e-2 * Math.pow(La, .823) + 2.04e-4 * Math.pow(I, .376))) }
+    st.pk = st.pw.map(() => st.pk0 || 0);
     if (Eh > 0) S.heat({ x: hx / Eh, y: hy / Eh, Q: Eh / dt, r: hr / Eh }, dt);
     // the arc's push on the pool (research/weld_physics.md): its own force mu0 I^2 / 4 pi, the coating's gas jet (stated 30 m/s) and the droplets
     // landing (stated 1.5 m/s), over the arc's pressure width sigma_p (TIG formula, stated for stick). Units kg mm/s^2 (1 = 1 mN).

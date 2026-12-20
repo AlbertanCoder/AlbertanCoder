@@ -1,7 +1,9 @@
 # M6 of Shad's digital twin: the engine's arc sound (play/arcvoice.js, made by tests/twin_sound.js) measured beside a real 8 inch root (the
 # numbers and the ruler are tests/sound_passes.py's: FyM4wm0cdQM, 1/8 6010 downhill). I can't hear, so this is the ruler; Shad's ear is the last word.
-#   python -I tests/twin_sound.py [--arc=1.6] [--amps=90] [--o={json}] [--name=twin_root] [--fit] [--check] [--behave]
+#   python -I tests/twin_sound.py [--arc=1.6] [--amps=90] [--o={json}] [--name=twin_root] [--fit] [--check] [--behave] [--keyhole]
 # --behave: the sound as feedback (Shad's doc, M6): a longer arc louder, hissier and more uneven (it thins to hiss and flutter); more amps louder
+# --keyhole: the pipe's notes driven by the arc's share through the root (a steady stand-in share: none, a core-sized keyhole's, twice that),
+#   then by the engine's own opening (the tight root, and the root closed under it as on a hot pass)
 # --fit: set the fixed filter (the pipe, hood and air: twelve half-octave gains) so the bands match the real root, and print it for ROOT.eq
 import sys, json, subprocess, pathlib, numpy as np
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import arc_texture as A
@@ -14,13 +16,22 @@ def bands(X):
     b = np.array([10 * np.log10(max(Pw[(FR >= ED[j]) & (FR < ED[j + 1])].sum(), 1e-12)) for j in range(12)]); nb = lambda f, w: 10 * np.log10(Pw[(FR >= f - w) & (FR < f + w)].mean())
     return (b - b.mean()).tolist(), [nb(635, 15) - (nb(575, 20) + nb(690, 15)) / 2, nb(1291, 25) - (nb(1150, 60) + nb(1430, 60)) / 2]
 opt = lambda k, d: next((a[len(k) + 3:] for a in sys.argv if a.startswith(f"--{k}=")), d)
-def run(o, name, arc=None, amps=None):
-    f = OUT / f"{name}.wav"; r = subprocess.run(["node", str(P / "tests/twin_sound.js"), str(f), f"--arc={arc or opt('arc', '1.6')}", f"--amps={amps or opt('amps', '90')}", f"--o={json.dumps(o)}"], capture_output=True, text=True)
+def run(o, name, arc=None, amps=None, extra=()):
+    f = OUT / f"{name}.wav"; r = subprocess.run(["node", str(P / "tests/twin_sound.js"), str(f), f"--arc={arc or opt('arc', '1.6')}", f"--amps={amps or opt('amps', '90')}", f"--o={json.dumps(o)}", *extra], capture_output=True, text=True)
     print(r.stdout.strip(), r.stderr.strip()[:300])
     x = A.load(str(f)); Q = [A.feat(x[i:i + A.W] - x[i:i + A.W].mean()) for i in range(0, len(x) - A.W + 1, A.SR // 2)]
     g = {m: float(np.median([q[m] for q in Q])) for m in ("hits", "hi", "kurt", "lo", "var", "wid")}
     import wave; w = wave.open(str(f)); X = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32000; g["bands"], g["notes"] = bands(X); g["rms"] = 20 * np.log10(np.sqrt((X ** 2).mean()) + 1e-9); return g
 o = json.loads(opt("o", "{}"))
+if "--keyhole" in sys.argv:
+    G = {k: run(o, f"twin_kh_{k}", None, None, a) for k, a in (("none", ["--pk=0"]), ("core", ["--pk=0.45"]), ("twice", ["--pk=0.9"]), ("engine", ["--keyhole"]), ("closed", ["--keyhole", "--gap=0", "--land=3.2"]))}
+    for k, g in G.items(): print(f"{k:7} the pipe's notes {g['notes'][0]:5.1f} and {g['notes'][1]:5.1f} dB proud")
+    pr = lambda g: min(g["notes"]); bad = 0
+    for ok, msg in ((pr(G["none"]) < 1.5, f"no opening, no notes ({pr(G['none']):.1f} dB)"), (pr(G["core"]) > 1.5, f"a keyhole the core's size sings as the real root ({pr(G['core']):.1f} dB)"),
+                    (pr(G["twice"]) > pr(G["core"]) + 1, f"a bigger one louder ({pr(G['twice']) - pr(G['core']):+.1f} dB)"), (pr(G["closed"]) < 1.5, f"the root closed under the arc (a hot pass): no notes ({pr(G['closed']):.1f} dB)")):
+        print(("ok    " if ok else "FAIL  ") + msg); bad += not ok
+    print(("known " if pr(G["engine"]) < 1.5 else "ok    ") + f"the engine's own root: notes {pr(G['engine']):.1f} dB proud (under 1.5: its pool runs ahead and fills the gap, no keyhole yet)")
+    print("PASS" if not bad else "NOT YET"); sys.exit(1 if bad and "--check" in sys.argv else 0)
 if "--behave" in sys.argv:
     G = {k: run(o, f"twin_{k}", *a) for k, a in (("arc1.6", ("1.6", "90")), ("arc3", ("3", "90")), ("arc4.5", ("4.5", "90")), ("amps70", ("1.6", "70")), ("amps110", ("1.6", "110")))}
     hiss = lambda g: sum(g["bands"][8:]) / 4 - sum(g["bands"][:4]) / 4
