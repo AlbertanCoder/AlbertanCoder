@@ -23,6 +23,9 @@ with sync_playwright() as p:
     cdn_cache.use(ctx); pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: errs.append(m.text[:300]) if m.type in ("error", "warning") else None)
     pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/site/lab/weld.html?{QS}", wait_until="commit"); pg.wait_for_function("window.LAB_READY===1", timeout=600000)
     if arg("eval", ""): print("eval:", pg.evaluate(arg("eval", "")))      # --eval=<a JS expression>: printed after the run (a probe)
+    if arg("evalfile", ""):            # --evalfile=<a .js file holding one expression> [--camq=<view settings set first, as window.CAMQ>]: a longer probe
+        if arg("camq", ""): pg.evaluate(f"window.CAMQ={arg('camq', '')!r}")
+        print("eval:", pg.evaluate(pathlib.Path(arg("evalfile", "")).read_text(encoding="utf-8")))
     info = pg.evaluate("({V:LAB.R.V,I:LAB.R.I,La:LAB.R.La,state:LAB.R.state,sim:LAB.simMs,puddleCd:LAB.FX.La,white:LAB.FX.lw(),black:LAB.C.fin.uniforms.uBlack.value,glare:LAB.C.glare&&{w:LAB.C.glare.w,sig:LAB.C.glare.sig,total:LAB.C.glare.total,err:LAB.C.glare.err}})")
     VIEWS = arg("views", None)          # several cameras from one run: --views="el=40&az=20|el=60&az=-30" (address settings each), tiled 2 across
     if VIEWS and not CLIP:

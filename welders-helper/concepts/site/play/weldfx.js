@@ -790,6 +790,10 @@ function create(renderer, scene, S, R, o) {
   // C.meter, times the white it was drawn with). The white follows it, over tau seconds with dt, at once without
   fx.meterView = (LaView, dt) => { fx.LaView = LaView; if (typeof o.lw === 'number') return; const want = whiteFor(fx.obs(), LaView);
     setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) };
+  // a camera's white from its own meter (composer's C.meterCam, step 9c): at once, or over tau seconds with dt; never under the camera's limit
+  // (L0 / key: past it the camera can open no further)
+  fx.meterWhite = (want, dt) => { if (typeof o.lw === 'number') return; const ob = fx.obs(); want = Math.max(want, (ob.L0 || 0) / ob.key);
+    setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) };
   fx.setTint = name => { o.tint = name || 'true'; retint(); setLw(lw) };
   const hs = new Float32Array(W * H), ht = new Float32Array(W * H);
   const smoothLiquid = sg => {
@@ -874,17 +878,22 @@ function create(renderer, scene, S, R, o) {
   };
   return fx;
 }
-// the final pass: exposure, a camera's white balance (uWBc, SPEC.camWB; 1 for the eye), the sensor's toe (its faintest light fades smoothly to black), a film curve (ACES), sRGB, and the black level
-// (compressed video sits a little above black)
-const FinalShader = { uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uLift: { value: .055 }, uBlack: { value: .01 }, uBeta: { value: 0 }, uPx: { value: new THREE.Vector2() }, uSoft: { value: 1.5 }, uGrain: { value: .025 }, uSeed: { value: 0 }, uWBc: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uExp; uniform float uLift; uniform float uBlack; uniform float uBeta; uniform vec2 uPx; uniform float uSoft; uniform float uGrain; uniform float uSeed; uniform vec3 uWBc; varying vec2 vUv;
+// the final pass: exposure, a camera's white balance (uWBc, SPEC.camWB; 1 for the eye), the sensor's toe (its faintest light fades smoothly to black), the tone curve, sRGB,
+// and the black level (compressed video sits a little above black). The tone curve: for the eye (uKnee 0) a film curve (ACES); for a camera (uKnee > 0,
+// step 9c, S1(b)) its sensor: straight up to the knee, a short shoulder, then a hard clip at white, each colour on its own. A sensor's well fills
+// and stops (a camera holds about 1,000 to 1; Xiris), so an arc 25 to 100 times over white clips flat with a hard edge, where the film curve only
+// reached white at about 12 times it and drew the arc's tail as a wide soft band. The shoulder (video's knee, from 0.85 of white) bends in
+// smoothly and meets white flat at 2 - k (1.15)
+const FinalShader = { uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uLift: { value: .055 }, uBlack: { value: .01 }, uBeta: { value: 0 }, uPx: { value: new THREE.Vector2() }, uSoft: { value: 1.5 }, uGrain: { value: .025 }, uSeed: { value: 0 }, uWBc: { value: new THREE.Vector3(1, 1, 1) }, uKnee: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uExp; uniform float uLift; uniform float uBlack; uniform float uBeta; uniform vec2 uPx; uniform float uSoft; uniform float uGrain; uniform float uSeed; uniform vec3 uWBc; uniform float uKnee; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
     vec3 aces(vec3 x){ x *= .6; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
+    vec3 sensor(vec3 x, float k){ vec3 u = clamp(x - k, 0., 2. * (1. - k)); return mix(x, k + u - u * u / (4. * (1. - k)), step(k, x)); }   // k + u - u^2 / 4 (1 - k): 1, and flat, at u = 2 (1 - k); held there past it
     void main(){
       // the lens's softness at this range: a small Gaussian (uSoft pixels)
       vec3 c = vec3(0.); float ws = 0.;
       for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 o = vec2(float(i), float(j)); float w = exp(-dot(o, o) / 2.); c += texture2D(tDiffuse, vUv + o * uPx * uSoft * .5).rgb * w; ws += w; }
-      c = c / ws * uExp * uWBc; if (uBeta > 0.) { float y = dot(c, vec3(.2126, .7152, .0722)); c *= 1. - exp(-pow(max(y, 0.) / uBlack, uBeta)); } else c = c * c / (c + uBlack); c = aces(c); c = pow(c, vec3(1./2.2)); c += (hash(vUv * 977.) - .5) * uGrain; gl_FragColor = vec4(uLift + (1. - uLift) * c, 1.); }   // and the sensor's grain` };
+      c = c / ws * uExp * uWBc; if (uBeta > 0.) { float y = dot(c, vec3(.2126, .7152, .0722)); c *= 1. - exp(-pow(max(y, 0.) / uBlack, uBeta)); } else c = c * c / (c + uBlack); c = uKnee > 0. ? sensor(c, uKnee) : aces(c); c = pow(c, vec3(1./2.2)); c += (hash(vUv * 977.) - .5) * uGrain; gl_FragColor = vec4(uLift + (1. - uLift) * c, 1.); }   // and the sensor's grain` };
 // a composer: the scene in HDR, the lens's glare (bloom), then the film curve
 function composer(renderer, scene, camera, w, h, o) {
   o = Object.assign({ bloom: .04, radius: .4, threshold: 1, exposure: 1, cap: 200, soft: 1.5, grain: .025 }, o || {});
@@ -936,6 +945,34 @@ function composer(renderer, scene, camera, w, h, o) {
       for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) { const dx = (i + .5) / MW - x, dy = (j + .5) / MH - y, wt = Math.exp(-((dx * MW) ** 2 + (dy * MH * (h / MH) / (w / MW)) ** 2) / (2 * sc * sc)), q = (j * MW + i) * 4;
         s += wt * (.2126 * buf[q] + .7152 * buf[q + 1] + .0722 * buf[q + 2]); ws += wt }
       return ws > 0 ? s / ws : 0 } }
+  // a camera's meter (step 9c, S1(a)): a camera meters its own sensor, where nothing reads brighter than full; the eye's meter above reads the
+  // picture before it clips, so the arc's ten thousand times dragged the exposure down and left the pool dim. Here the picture is sampled
+  // once per cell (no averaging before the clip: a cell half on the arc would read as half white) into a float picture and read back;
+  // C.meterCam(gain, key, sigH) finds the scale s on the picture (its white over the new white) at which the centre-weighted mean of
+  // the clipped picture, each colour times gain (the final pass's exposure and white balance) clipped at 1, is key: centre-weighted as
+  // a camera's is, a Gaussian of sigma sigH picture heights round the picture's centre (0.15: three quarters of the weight in the middle
+  // half of the picture's height). The picture scales exactly with the white (every light in it goes by the exposure), so one look does.
+  // Checked on the real frames (4fuSXbIuuiU at 120, 155, 160 s, i7lxXL1ydFA at 95 s, SgLNm3KNdJI at 70 s): this meter reads 0.12 to 0.18
+  // on each, about the key; the frame's plain mean reads 0.02 to 0.03, so they weren't metered on the whole frame. Read only when
+  // C.metering is set (it stalls the GPU)
+  { const CW = 160, CH = Math.max(8, Math.round(160 * h / w)), crt = new THREE.WebGLRenderTarget(CW, CH, { type: THREE.FloatType }), cb = new Float32Array(CW * CH * 4);
+    // each cell reads the one pixel at its middle (snapped to that pixel's centre, where the linear filter returns it unmixed)
+    const cq = new THREE.FullScreenQuad(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, uSrc: { value: new THREE.Vector2(w, h) } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uSrc; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(tDiffuse, (floor(vUv * uSrc) + .5) / uSrc).rgb, 1.); }` }));
+    const cp = new THREE.Pass(); cp.needsSwap = false;
+    cp.render = (r, wb, rb) => { if (!C.metering) return; cq.material.uniforms.tDiffuse.value = rb.texture; r.setRenderTarget(crt); cq.render(r); r.readRenderTargetPixels(crt, 0, 0, CW, CH, cb) };
+    C.addPass(cp);
+    C.meterCam = (gain, key, sigH) => {
+      const wt = new Float32Array(CW * CH); let ws = 0; const sc = sigH * CH;
+      for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) { const dx = (i + .5 - CW / 2) * (w / CW) / (h / CH), dy = j + .5 - CH / 2, v = Math.exp(-(dx * dx + dy * dy) / (2 * sc * sc)); wt[j * CW + i] = v; ws += v }
+      const M = sv => { let t = 0; for (let q = 0; q < CW * CH; q++) { if (wt[q] < 1e-6) continue; const b = q * 4;
+        t += wt[q] * (.2126 * Math.min(1, cb[b] * gain[0] * sv) + .7152 * Math.min(1, cb[b + 1] * gain[1] * sv) + .0722 * Math.min(1, cb[b + 2] * gain[2] * sv)) } return t / ws };
+      let lo = Math.log(1e-6), hi = Math.log(1e6);
+      if (M(Math.exp(hi)) < key) return Math.exp(hi);        // too little light anywhere to reach the key: the camera's at its limit
+      for (let it = 0; it < 60; it++) { const mid = (lo + hi) / 2; if (M(Math.exp(mid)) < key) lo = mid; else hi = mid }
+      C.camRead = M(1); return Math.exp((lo + hi) / 2) };
+    C.camBuf = () => ({ cb, CW, CH }) }     // for probes: the last metered picture, before the clip (1 = white at the white it was drawn with)
   const fin = new THREE.ShaderPass(FinalShader); fin.uniforms.uExp.value = o.exposure; fin.uniforms.uPx.value.set(1 / w, 1 / h); fin.uniforms.uSoft.value = o.soft; fin.uniforms.uGrain.value = o.grain; C.addPass(fin); C.bloom = bl; C.fin = fin;
   if (o.fov) C.glareFor(o.fov, o.obs); return C;
 }
