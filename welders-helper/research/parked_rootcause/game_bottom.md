@@ -224,3 +224,39 @@ Predicted 8 to 8.5 with a real frame beside it. This is the one job in the group
 2. The near pipe's cutback is a 0.7 mm-a-texel canvas seen from 4 cm (14 times magnified): smooth blurred blocks, no grinding scratches. Close-ups need a fine scratch detail in the shader (a hash along the circumference, about 0.05 mm), not a bigger canvas.
 3. The wheel seen from its face (the "wheel" camera): the light grey hub and the guard with dark slashes read as a plastic cap with tick marks; the real one is a dense dark fuzz of wire with a grey hub. The wheel's face needs the same dark wires and a fuzzy edge, and the slashes on the guard checked (what draws them).
 4. The judges keep reading the bright far bevel wall as the bead: the groove's walls need to sit darker than the bead (a real groove's walls are in their own shade), which is LOOK.steel's "never in shadow" floor (0.9 of its colour) at work.
+
+---
+
+## Step 9g, 20 Dec: the bottom of the pipe (jobs 1 and 2 merged), the glove first
+
+### The glove and stinger: the question was wrong
+- The plan said the glove and stinger were hidden because `play/hood.js` draws them only under 20 cm of rod. Measured (`tests/still.py --clocks=4.33,4.75,5.17`, which now shoots as the arc passes set clock positions and prints the rod left; `HOOD.ST` exposed for probes): from 4:20 to 5:10 the quick bot's rod has only 12 to 7 cm left, so the stinger IS drawn (`ST.visible` true). It just isn't in the picture.
+- Upright phone (390 x 844): the lens view is about 7 cm across (14 degrees wide, 30 tall) and the rod runs off the right edge; with 9 cm left the stinger lands at x 641 of 390. Even the 5.5 cm stub puts it at about x 460. **On an upright phone the glove can never show at the bottom**, whatever the 20 cm rule says. Leaning back (`LEAN.MIN` .72) widens it only 1.4 times; 2.3 times would be needed.
+- PC (960 x 540, about 60 degrees wide): the glove and stinger already show from about 10 cm of rod left (4:45 and 5:10), lower right, partly behind the amps remote.
+- The real (Taylor 12:52): the camera sees about 24 cm across (the rod about 2% of the frame's width; ours 9% upright), and the rod comes up from below, so the glove sits in the corner, nearer the eye than the arc and out of focus.
+- Root cause: framing, not a hiding rule. The upright view's narrow side lies across the rod. Fixing it means either zooming out at the bottom (the weld about half the size; a speck was the old complaint) or turning the view so the rod comes from below (the thumb's path goes up the screen at the bottom). That is Shad's call; asked 20 Dec with `Desktop\Before-After\Welders-Helper\2026-12-20_QUESTION_bottom_framing.jpg`. PC comes first for Steam, and there the glove shows, so job 1 is graded on PC from here.
+
+### Try 1: the flame as two lobes along the groove
+- The 8 (Taylor, 8 frames over 2 s): the coating's flame lies in two big torn orange lobes either side of the rod, along the joint, each 4 to 8 rod widths long and 2 to 3 thick, wispy and curling, changing shape every frame; one often trails blue smoke. The arc a small white point at the tip with a blue glow.
+- Ours before: one small orange blob, or nothing. Why: the root's fire is set to a wisp outside (`K.fatR` 0, Shad picked B beside a real root on 18 Dec: the fire goes inside through the keyhole), and at the bottom the card's "up" points into the pipe, so it was pushed out and back along the bead and seen end-on.
+- Physics: at 6 o'clock the cup's gas comes out straight up into the pipe's underside. It is more than the keyhole takes, so it spreads along the steel as a ceiling jet; on a horizontal pipe the underside curves up both ways along the joint, so buoyancy carries it round the pipe both ways, hugging the steel, and away from 6 the lobe climbing round the pipe grows.
+- Change (`play/hood.js`, `M.lobe`): from about 4 o'clock (whole by 5) the one flame card fades and two lobes take over, each along the groove (plus a little out off the steel), its width turned to face you, its own flicker and size (the same frame-to-frame swing as the fire), 4 to 8 rod widths long, sized by how much each lobe climbs (`1 + 1.4 s (up . travel)`, .45 to 1.7).
+- Judged 3 (predicted 6.5 to 7 with the glare and glove; the flame alone 5): "a small, clean, upright cartoon flame; the real one a big turbulent plume streaming sideways". The lobes reused the old fire's shape, a candle tongue made for fire rising off the rod on the side of the pipe.
+
+### Try 2: a shape of its own (judged 3, predicted 4 to 5)
+- New shader `FLB` (the lobes only): a fan from a narrow root at the arc to a ragged end, its stuff streaming out and curling (domain-warped noise), and the flame front drawn as a thin folded sheet: it glows brightest where a fold lies edge-on to you, so bright threads over a dim, see-through body. Each lobe about 7 rod-widths at 4:45.
+- Judge: "a tall vertical orange plume pointing up the frame; the real is a wide two-tone orange and blue tongue lying sideways off the arc; our arc point smaller and dimmer than the real glare".
+- **Found:** the game's bottom view is the real hood view turned 90 degrees. To keep your thumb's path down the screen all the way round (f6570c5), the joint runs down our screen at the bottom; in a real hood at the bottom it runs across (Taylor: rod up from below, the flame lying left and right along the joint). Turn our frame a quarter turn clockwise and it is Taylor's layout: rod from below, joint across. So lobes that rightly lie along the joint stand up on our screen and read as candles. Every judge from here named "vertical, not sideways".
+
+### Try 3: the blue (judged 3, predicted 4)
+- The fume carried out with the gas, lit by the arc: fine particles scatter the arc's blue far more than its red, so close to the arc the smoke glows deep blue in threads, falling off with the square of the distance (Taylor's blue lobe of swirls beside the orange). The lobes shorter on the climbing side (1.35 times at most, was 1.7) and wider; nothing reaches the card's edge.
+- Judge: "a tall wispy plume rising straight up; the real a thick, opaque, swept-back tongue; our arc a small speck, the scene hazy".
+
+### Try 4: the arc and the scene, not the flame's shape (judged 4, predicted 4; kept)
+- At the bottom the arc's white never shrinks to a speck (all eight Taylor frames show it at the tip, 1.5 to 2.5 rod-widths): the size swing's floor .3 to .75. The teal smoke veil two thirds less (at 6 the smoke rides off with the gas along the pipe's underside, away from your eye; the real frame is black but for blue swirls near the arc, which the lobes carry). The lobes' body denser (.30 to .65 against .10 to .35).
+- Judge: "the right kind of thing, but a small upright tidy plume; the real a big ragged sheet blowing sideways; our arc a soft glow, the real a hard white point; no strong dark rod silhouette or clear glove".
+
+### Parked at 4 (tries 3, 3, 3, 4), 20 Dec
+- Kept: try 4 (`play/hood.js`: `M.lobe`, `FLB`, `spB`). `check_controls` ALL PASS.
+- What blocks it: the frame's turn. With the joint down the screen the lobes will always stand up and read as a candle; the 8 needs the joint across the screen at the bottom (the rod up from below, your glove in the corner), which changes your thumb's or mouse's path there. Shad's call, asked 20 Dec (`2026-12-20_QUESTION_bottom_framing.jpg`; I recommended keeping today's layout before this finding; the flame finding now argues for turning it, at least on PC). Then: the arc's big frames still bloom into a soft white ball (the size swing's top, 1.9, measured on other footage; Taylor's never does); the rod reads grey, not a dark silhouette against the light; the glove sits behind the amps remote on PC.
+- Prediction if the view turns at the bottom: 6 to 7 (the flame's direction right; the arc's top and the rod's silhouette left).

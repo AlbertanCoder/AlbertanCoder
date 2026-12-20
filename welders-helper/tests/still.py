@@ -42,9 +42,15 @@ with sync_playwright() as p:
             if ev(f"tick(1/60,3,true)&&0||!!({UNTIL})"): break
         print("until reached:", ev(f"!!({UNTIL})"))
     POST = arg("post", None)
+    CLOCKS = [float(c) for c in arg("clocks", "").split(",") if c]  # e.g. --clocks=4.33,4.75,5.17: one frame as the arc passes each clock (hours, 6 the bottom), welding, past the rod's first second
+    if CLOCKS: N = len(CLOCKS)
     for i in range(N):
         if POST: ev(POST + ";0")
-        ev(f"tick(1/60,{max(1, round(GAP * 60))},true)&&0")
+        if CLOCKS:
+            for _ in range(20000):
+                if ev(f"tick(1/60,3,true)&&0||(WELD.arcOn()&&!(WELD.G.top>0)&&WELD.G.rodT>1.2&&Math.abs(WELD.phAt(WELD.G.side||1,WELD.G.u))*6/Math.PI>={CLOCKS[i]})"): break
+            print(f"frame {i}: clock", round(ev("Math.abs(WELD.phAt(WELD.G.side||1,WELD.G.u))*6/Math.PI"), 2), "rod left", ev("+(WELD.G.rodLen||0).toFixed(3)"))
+        else: ev(f"tick(1/60,{max(1, round(GAP * 60))},true)&&0")
         x, y = ev("(()=>{const v=HOOD.M.pud.position.clone().project(cam);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]})()")
         im = Image.open(io.BytesIO(pg.screenshot(type="png")))
         if "--full" in A: tiles.append(im.resize((600, int(600 * im.size[1] / im.size[0])), Image.LANCZOS)); continue
