@@ -454,8 +454,11 @@ function create(renderer, scene, S, R, o) {
   fx.update = (cam, pose, dt) => {
     const nz = S.nz; fx.yRef = R.tip ? R.tip[1] : fx.yRef;
     for (let j = 0; j < H; j++) { const y = S.yOfRow(j); for (let k = 0; k < W; k++) { const i = ii[k], c = j * S.nx + i, q = j * W + k, th = S.zt[c] - S.zb[c];
-      const z = th > .005 ? S.zt[c] : 0; pos[q * 3] = S.xc[i]; pos[q * 3 + 1] = z; pos[q * 3 + 2] = -(y - fx.yRef);
-      const Tt = th > .005 ? S.T[c * nz + nz - 1] : 293; aT[q] = Tt; aS[q] = th > .005 && S.sl ? S.sl[c] / (S.wx[i] * S.dy) : 0; aL[q] = (Tt - S.mat.M.Ts) / (S.mat.M.Tl - S.mat.M.Ts); aM[q] = th > .005 ? Math.min(1, Math.max(0, (S.Tmax[c * nz + nz - 1] - 900) / 900)) : 0 } }
+      // M8: what's seen on top is the slag where there is some: its film's top (the metal's top plus its thickness), glowing at its own
+      // surface's temperature (the engine's Tsl, cooler than the metal under it), over its cover (1 - exp(-h / 20 um), as the shader's)
+      const hsl = th > .005 && S.sl ? S.sl[c] / (S.wx[i] * S.dy) : 0, z = th > .005 ? S.zt[c] + hsl : 0; pos[q * 3] = S.xc[i]; pos[q * 3 + 1] = z; pos[q * 3 + 2] = -(y - fx.yRef);
+      const Tm = th > .005 ? S.T[c * nz + nz - 1] : 293, Tsl = S.Tsl && S.Tsl[c] > 0 ? S.Tsl[c] : Tm, Tt = Tm + (Tsl - Tm) * (1 - Math.exp(-hsl / .02));
+      aT[q] = Tt; aS[q] = hsl; aL[q] = (Tm - S.mat.M.Ts) / (S.mat.M.Tl - S.mat.M.Ts); aM[q] = th > .005 ? Math.min(1, Math.max(0, (S.Tmax[c * nz + nz - 1] - 900) / 900)) : 0 } }
     { let A = 0, sx = 0, sy = 0, sz = 0, g = [0, 0, 0];
       for (let q = 0; q < W * H; q++) if (aL[q] > .5) { const pl = glowNow(aT[q]), cell = S.wx[ii[q % W]] * S.dy; A += cell; sx += pos[q * 3] * cell; sy += pos[q * 3 + 1] * cell; sz += pos[q * 3 + 2] * cell; for (let c = 0; c < 3; c++) g[c] += o.emL * pl[c] * cell }
       // the observer meters the puddle: its mean luminance through the lens (La, cd/m2) at middle grey, no brighter than its limit lets it

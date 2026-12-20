@@ -18,6 +18,7 @@ How they're found and grabbed:
 | qMQc4ZIM-oY | WeldTube | Downhill stick on a 24 in pipeline pipe: two welders on one joint, sparks and smoke | https://www.youtube.com/watch?v=qMQc4ZIM-oY |
 | r_XEsimCQ-o | weldingtipsandtricks | A 6010 downhill root (used for the bottom of the pipe) | https://www.youtube.com/watch?v=r_XEsimCQ-o |
 | fyMmDWJekBs | Waldo's World | What does a welder see through a welding helmet? (for Shad's "under a welding hood") | https://www.youtube.com/watch?v=fyMmDWJekBs |
+| i7lxXL1ydFA | weldingtipsandtricks | 6010 5/32 open root practice on plate, then a 7010 3/16 hot pass and fill (145 to 150 A), all through the lens: the bead behind the arc glowing red under its slag | https://www.youtube.com/watch?v=i7lxXL1ydFA |
 | 7mFr-OKZcYs | SewingWithFireWelding | How to run an E6010 open root, flat, step by step: through the lens | https://www.youtube.com/watch?v=7mFr-OKZcYs |
 | j3J2zZUZ180 | WeldTube | 3G open root pass with 6010: through the lens | https://www.youtube.com/watch?v=j3J2zZUZ180 |
 | wUQmylYpzNI | TimWelds | Stick welding: how to read the puddle (weld camera; lens moments found, not grabbed yet) | https://www.youtube.com/watch?v=wUQmylYpzNI |
@@ -55,6 +56,14 @@ Also searched, with lens moments found (`find/`) but nothing grabbed yet:
 | yEjN7IxZQXM.m4a | https://www.youtube.com/watch?v=yEjN7IxZQXM | 3:25 to 4:10, 5:45 to 6:05, 6:30 to 7:10 | حديد iron | 6G 6010 root, no talking: the spread |
 | z3fP8XEFHgk.m4a | https://www.youtube.com/watch?v=z3fP8XEFHgk | 0:40 to 1:00, 1:25 to 1:55, 3:05 to 3:35 | حديد iron | 6G 6010 root test, no talking: the spread |
 | FyM4wm0cdQM.m4a | https://www.youtube.com/watch?v=FyM4wm0cdQM | 4:15 to 4:35 | Austin Ross | 8 inch 6010 root from metres back: the old ruler (dull, far) |
+
+## The bead behind the arc, cooling under its slag (M8, 19 Dec, night; stills in `research/ref/lens/cool/`, sheet `cool_sheet.jpg`)
+- i7lxXL1ydFA (weldingtipsandtricks, 6010 5/32 root on plate, through the lens):
+  - 95 s: the root. The bead behind the arc is a narrow red stripe in the groove, trailing two to three rod widths before it fades; white glints at the pool's tail; the bevel walls grey, lit by the arc. The M8 ruler.
+  - 80 s: the root at the start, the crescent and the red tail.
+  - 165 and 170 s: the 7010 hot pass. The bead behind glows orange under glittering slag; the root bead ahead is dark grey, lit by the arc.
+  - 225, 270 and 310 s: fill passes, the orange glow and the slag's glitter behind the arc.
+- Found with `research/lens_find.py` (runs listed in `research/ref/lens/find/i7lxXL1ydFA_cands.txt`). Also searched: wUQmylYpzNI (TimWelds, how to read the puddle, through the lens, mostly flat 7018 and 6013), TuVB9RJGlL8 and VUP08in2LAE (Weld.com, few lens moments).
 
 ## Smoke (M7, 19 Dec, night)
 - The ruler is the haze round the arc in 4fuSXbIuuiU at 155 s (`research/ref/lens/root/4fuSXbIuuiU_0155.jpg`, weldingtipsandtricks, 6G 6010 root through the lens).

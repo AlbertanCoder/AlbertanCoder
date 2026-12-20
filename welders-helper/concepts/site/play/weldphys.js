@@ -72,7 +72,15 @@ const KH = T => Math.pow(10, -1900 / T + 2.423), KN = T => 1e4 * Math.pow(10, -1
 // arc's push and gas blow it out over the pool (mm/s at the arc's pressure width, falling off as a wall jet does, stated); kd: how much the
 // jet leans with the rod (times the rod's lean along the surface: a drag angle blows more slag back than forward, stated, set so a 15
 // degree drag at 12 o'clock keeps the pool's front and the spot under the arc clear and lays the slag on the bead behind)
-const SLAG = { rho: 3000, Tf: 1473, vB: 150, kd: 2 };
+// M8 (19 Dec, night): molten slag is a liquid in its own right, so it spreads over any metal still above Tf, not only over the pool. It flows
+// as a thin film (lubrication flow, flux per width rho g h^3 / (3 mu) down its free surface's slope and along gravity), with mu its
+// viscosity: about 0.2 Pa s at 1500 C, rising as it cools with an activation energy of about 200 kJ/mol (Q/R = 24,000 K), so about 3 Pa s
+// near Tf (stated: typical silicate welding slags run 0.1 to 0.5 Pa s molten; cellulosic slag unverified). And it's a poor conductor
+// (k about 1 W/(m K), stated: silicate slags and glasses 0.5 to 1.5) on top of the bead, so its own surface, which radiates (eps 0.85, an
+// oxide glass, stated) and meets the air, runs cooler than the metal under it: about 100 K at 1,500 K under half a millimetre
+// hw: it wets the hot oxidised bead, so the levelling never drains a column below this film (mm, stated), and the crests stay coated
+// sig: its surface tension, 0.4 N/m (stated: molten oxide slags run 0.3 to 0.5)
+const SLAG = { rho: 3000, Tf: 1473, vB: 150, kd: 2, k: 1e-3, eps: .85, mu: .2, Tmu: 1773, Qmu: 24000, hw: .05, sig: .4 };
 // shrinking (research/weld_physics.md): sA, sD: a weld's transverse shrinkage s = sA Aw/t + sD d (Aw its area, t the wall, d the root opening; the
 // Blodgett attribution is unverified; TWI gives 1.5 to 3 mm for a whole 60 degree V butt weld, S22); Tl: the steel takes up load and pulls
 // below this as it cools (K, about 600 C, stated); Lr: the weld behind that sets the gap just ahead (mm, stated); Lt: to the next tack, which
@@ -116,8 +124,10 @@ function create(o) {
   const Lg = new Float64Array(NC);
   // slag: sl on top of each column (mm3), sb buried in it (an inclusion while it stays there) at height sbz
   const sl = new Float64Array(NC), sb = new Float64Array(NC), sbz = new Float64Array(NC);
-  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg, sl, sb, sbz];
-  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, Lg, sl, sb, sbz, inclusions: [], slagAcc: { made: 0, through: 0, out: 0, inclOut: 0 }, pores: [], hRecord: new Map(), shield: null, dropGas: null,
+  // Tsl: the slag's own top surface (K), cooler than the metal under it (M8); 0 where there's none
+  const Tsl = new Float32Array(NC);
+  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg, sl, sb, sbz, Tsl];
+  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, Lg, sl, sb, sbz, Tsl, inclusions: [], slagAcc: { made: 0, through: 0, out: 0, inclOut: 0 }, pores: [], hRecord: new Map(), shield: null, dropGas: null,
     gas: { inH: 0, inN: 0, outH: 0, outN: 0, poreN: 0, boilN: 0, frontN: 0, lastN: 0, dropN: 0, dripH: 0, dripN: 0, lostH: 0, lostN: 0, leftH: 0, leftN: 0 }, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
   // the joint's shape across, for a column at x: its slab
   S.shape = (x, yp) => {
@@ -237,7 +247,13 @@ function create(o) {
     for (let c = 0; c < NC; c++) { if (!okc[c]) continue; const i = c % nx, Ar = wx[i] * dy, dz = dzc[c];
       for (let k = 0; k < nz; k++) load(k, c * nz + k);
       for (let k = 0; k < nz - 1; k++) { const a = c * nz + k, ka = kc[a], kb = kc[a + 1]; link(k, dt * 2 * ka * kb / (ka + kb) * Ar / dz) }
-      if (o.losses) for (const m of [0, nz - 1]) { const Tc = T[c * nz + m]; hold(m, dt * (h0 + mat.epsOf(Tc) * SIG * (Tc * Tc + Tair * Tair) * (Tc + Tair)) * Ar, Tair) }
+      if (o.losses) for (const m of [0, nz - 1]) { const Tc = T[c * nz + m]; let U = h0 + mat.epsOf(Tc) * SIG * (Tc * Tc + Tair * Tair) * (Tc + Tair);
+        // M8: slag on top (a film over its cover, as drawn: 1 - exp(-h / 20 um)) is in series with its own surface's loss, so the top loses
+        // less and the slag's surface sits between the metal and the air (three passes settle its temperature)
+        if (m === nz - 1) { Tsl[c] = 0; const hs = sl[c] / Ar; if (hs > 1e-6) { let Ts = Tc, Us = U;
+          for (let it = 0; it < 3; it++) { const hR = h0 + SLAG.eps * SIG * (Ts * Ts + Tair * Tair) * (Ts + Tair); Us = 1 / (1 / hR + hs / SLAG.k); Ts = Tair + (Tc - Tair) * Us / hR }
+          const sc = 1 - Math.exp(-hs / .02); U = U * (1 - sc) + Us * sc; Tsl[c] = Ts } }
+        hold(m, dt * U * Ar, Tair) }
       dE += solve(nz) }
     return dE;
   }
@@ -363,7 +379,7 @@ function create(o) {
       if (zt[c] - zb[c] <= 1e-9) { if (sl[c] > 0 || sb[c] > 0) { S.slagAcc.through += sl[c] + sb[c]; sl[c] = 0; sb[c] = 0 } continue }
       if (sb[c] > 0 && (zt[c] <= sbz[c] + 1e-6 || (Lg[c] > 1e-9 && zt[c] - Lg[c] / (wx[c % nx] * dy) <= sbz[c]))) { sl[c] += sb[c]; sb[c] = 0 }
       if (Lg[c] > 1e-9) { const i = c % nx, j = (c / nx) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j } }
-    if (i1 < 0) return; i0 = Math.max(0, i0 - 1); i1 = Math.min(nx - 2, i1); j0 = Math.max(0, j0 - 1); j1 = Math.min(ny - 2, j1);
+    if (i1 >= 0) { i0 = Math.max(0, i0 - 1); i1 = Math.min(nx - 2, i1); j0 = Math.max(0, j0 - 1); j1 = Math.min(ny - 2, j1);
     const A = S.arcP, liq = c => Lg[c] > 1e-9; let vmax = 0, hmin = dy; for (let i = i0; i <= i1; i++) hmin = Math.min(hmin, wx[i]);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i; sfx[c] = 0; sfy[c] = 0;
       if (liq(c) && liq(c + 1)) { let u = uf[c]; if (A) { const xx = (xc[i] + xc[i + 1]) / 2 - A.x, yy = S.yOfRow(j) - A.y; u += xx * blow(xx * xx + yy * yy, A.s) + lean(xx * xx + yy * yy, A, 0) } sfx[c] = u }
@@ -372,8 +388,57 @@ function create(o) {
     const n = Math.min(60, Math.max(1, Math.ceil(vmax * dt / (.5 * hmin)))), h = dt / n;
     for (let s2 = 0; s2 < n; s2++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i;
       if (sfx[c]) { const up = sfx[c] > 0 ? c : c + 1, dn = up === c ? c + 1 : c, q = Math.min(.5 * sl[up], Math.abs(sfx[c]) * h * sl[up] / wx[up % nx]); sl[up] -= q; sl[dn] += q }
-      if (sfy[c]) { const up = sfy[c] > 0 ? c : c + nx, dn = up === c ? c + nx : c, q = Math.min(.5 * sl[up], Math.abs(sfy[c]) * h * sl[up] / dy); sl[up] -= q; sl[dn] += q } }
+      if (sfy[c]) { const up = sfy[c] > 0 ? c : c + nx, dn = up === c ? c + nx : c, q = Math.min(.5 * sl[up], Math.abs(sfy[c]) * h * sl[up] / dy); sl[up] -= q; sl[dn] += q } } }
+    slagSpread(dt);
   };
+  // M8: molten slag spreads over hot metal as a thin film (see SLAG). Between two columns that both have metal above Tf under them, the film
+  // moves down the slope of its free surface's potential (gravity: -g . r at the film's top, so on the top of the pipe it levels out, on
+  // a side it drains downhill), at the flux per width rho h^3 / (3 mu(T)) times that slope, h and mu taken from the side it leaves (upwind, so it never
+  // goes negative). Explicit sub-steps, each move held to a quarter of the slag that's there and half of what would level the two
+  const Fsl = new Float64Array(NC), Psl = new Float64Array(NC), Csl = new Float64Array(NC), P0sl = new Float64Array(NC), Hsl = new Uint8Array(NC);
+  function slagSpread(dt) {
+    const Tf = SLAG.Tf, g = S.g, G = 9810, gz = G * g[2], rhoS = SLAG.rho * 1e-9;
+    let i0 = nx, i1 = -1, j0 = ny, j1 = -1;
+    for (let c = 0; c < NC; c++) { const h = zt[c] - zb[c] > 1e-9 && T[c * nz + nz - 1] >= Tf; Hsl[c] = h ? 1 : 0;
+      if (h && sl[c] > 0) { const i = c % nx, j = (c / nx) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j } }
+    if (i1 < 0) return; i0 = Math.max(0, i0 - 1); i1 = Math.min(nx - 1, i1 + 1); j0 = Math.max(0, j0 - 1); j1 = Math.min(ny - 1, j1 + 1);
+    // per hot column, for this frame (its temperatures hold through the slag step): rho / (3 mu) at the film's mean temperature, and the
+    // potential of its metal's top; the film's coefficient rho h^3 / (3 mu) (mm s; times the potential's slope, mm2/s2 a mm, it gives the flux
+    // per width) and its surface's potential (mm2/s2) follow its thickness h each sub-step. The step from the thickest, hottest film (its
+    // spreading rate rho g h^3 / (3 mu), mm2/s)
+    let kmax = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i; if (!Hsl[c]) continue; const Tt = T[c * nz + nz - 1], Tm = Tsl[c] > 0 ? (Tt + Tsl[c]) / 2 : Tt;
+      Csl[c] = rhoS / (3 * SLAG.mu * 1e-3 * Math.exp(SLAG.Qmu * (1 / Tm - 1 / SLAG.Tmu))); P0sl[c] = -(G * g[0] * xc[i] + G * g[1] * S.yOfRow(j) + gz * zt[c]);
+      const h = sl[c] / (wx[i] * dy); kmax = Math.max(kmax, Csl[c] * h * h * h * G) }
+    const hmin = Math.min(dy, wx[nx >> 1]), n = Math.min(40, Math.max(1, Math.ceil(dt * kmax / (.25 * hmin * hmin)))), hs = dt / n, lev = Math.abs(g[2]) > .05;
+    const move = (a, b, dist, wface) => {
+      if (!Hsl[b] || !(sl[a] > 0 || sl[b] > 0)) return; const dP = Psl[a] - Psl[b]; if (dP === 0) return; const up = dP > 0 ? a : b, dn = up === a ? b : a;
+      if (!(sl[up] > 0)) return; const Au = wx[up % nx] * dy, Ad = wx[dn % nx] * dy;
+      let q = Fsl[up] * Math.abs(dP) / dist * wface * hs; q = Math.min(q, .25 * sl[up], sl[up] - SLAG.hw * Au); if (!(q > 0)) return;
+      if (lev) q = Math.min(q, .5 * Math.abs(dP) / (Math.abs(gz) * (1 / Au + 1 / Ad)));
+      sl[up] -= q; sl[dn] += q };
+    for (let s = 0; s < n; s++) {
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i; if (!Hsl[c]) continue; const h = sl[c] / (wx[i] * dy);
+        Fsl[c] = Csl[c] * h * h * h; Psl[c] = P0sl[c] - gz * h }
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i; if (!Hsl[c]) continue;
+        if (i < i1) move(c, c + 1, (wx[i] + wx[i + 1]) / 2, dy);
+        if (j < j1) move(c, c + nx, dy, wx[i]) } }
+    // capillarity: surface tension flattens the liquid slag's top on short scales far faster than a frame. A ripple of wavelength lam
+    // decays in tau = (lam / 2 pi)^4 3 mu / (sig h^3): 6 us at half a millimetre under 0.5 mm of slag at 1,500 K, 6 ms under 50 um. So
+    // each frame the hot columns' tops are relaxed toward each other's (volume kept), each pair by what its shortest ripple (twice their
+    // spacing) decays in the time, in a few passes; gravity's long levelling is the sub-steps above. Without it the film's edge kept
+    // the pool's every splash as sub-millimetre scallops along the toes
+    const np = 4, dtp = dt / np;
+    const cap = (a, b, dist) => {
+      if (!Hsl[b]) return; const Aa = wx[a % nx] * dy, Ab = wx[b % nx] * dy, Ha = zt[a] + sl[a] / Aa, Hb = zt[b] + sl[b] / Ab; if (Ha === Hb) return;
+      const up = Ha > Hb ? a : b, Au = up === a ? Aa : Ab, h = sl[up] / Au; if (!(h > SLAG.hw)) return;
+      const L = dist / Math.PI, K = SLAG.sig * h * h * h * Csl[up] / rhoS, f = .5 * (1 - Math.exp(-dtp * K / (L * L * L * L)));
+      const q = Math.min(f * Math.abs(Ha - Hb) / (1 / Aa + 1 / Ab), sl[up] - SLAG.hw * Au); if (!(q > 0)) return;
+      sl[up] -= q; sl[up === a ? b : a] += q };
+    for (let p = 0; p < np; p++) for (let jj = j0; jj <= j1; jj++) { const j = p & 1 ? j1 + j0 - jj : jj;
+      for (let ii = i0; ii <= i1; ii++) { const i = p & 1 ? i1 + i0 - ii : ii, c = j * nx + i; if (!Hsl[c]) continue;
+        if (i < i1) cap(c, c + 1, (wx[i] + wx[i + 1]) / 2); if (j < j1) cap(c, c + nx, dy) } }
+  }
   // where all the slag is (mm3): made against on top, buried, through the gap, and out of the window (on top, and buried: inclusions)
   S.slagBalance = () => { let t = 0, b = 0; for (let c = 0; c < NC; c++) { t += sl[c]; b += sb[c] } const a = S.slagAcc; return { made: a.made, top: t, buried: b, sum: t + b + a.through + a.out + a.inclOut } };
   S.inclusionList = () => { const l = S.inclusions.slice(); for (let c = 0; c < NC; c++) if (sb[c] > 0) l.push({ x: xc[c % nx], y: S.yOfRow((c / nx) | 0), z: sbz[c], v: sb[c] }); return l };
