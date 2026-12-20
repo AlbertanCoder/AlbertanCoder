@@ -182,7 +182,7 @@ function create(renderer, scene, S, R, o) {
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); geo.setAttribute('aM', new THREE.BufferAttribute(aM, 1)); geo.setAttribute('aS', new THREE.BufferAttribute(aS, 1)); geo.setAttribute('aX', new THREE.BufferAttribute(aX, 1)); geo.setAttribute('aP', new THREE.BufferAttribute(aP, 1)); geo.setAttribute('aB', new THREE.BufferAttribute(aB, 1));
   const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGlowT: { value: glowT }, uExpo: { value: expo() }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uEm: { value: new THREE.Vector3(o.emL, o.emO, o.emS) },
-    uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uJet: { value: new THREE.Vector4() }, uJetE: { value: new Array(32).fill(-12) }, uJetH: { value: 0 }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB }, uMir: { value: o.mirror == null ? 1 : o.mirror } };
+    uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uJet: { value: new THREE.Vector4() }, uJetE: { value: new Array(32).fill(-12) }, uJetH: { value: 0 }, uBare: { value: 0 }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB }, uMir: { value: o.mirror == null ? 1 : o.mirror } };
   // the arc's light at a point. The column from the tip (uArcA) to where it roots (uArcB) glows evenly; it's lit from sixteen points along and across
   // it, each a small sphere of radiance uArcL (together the area of one of radius uArcR): irradiance L pi r^2 / d^2, the mirror image widened by its size
   // (Karis). The rod and its coating's cup (a cylinder from uRodA, its rim, up along uRodD, radius uRodR) block what's behind them: the part of
@@ -289,7 +289,7 @@ function create(renderer, scene, S, R, o) {
       void main() { vT = aT; vL = aL; vM = aM; vS = aS; vX = aX; vPk = aP; vB = aB; vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: glsl.glow + arcLight + surfFns + shopLight + `
       uniform float uTs; varying float vX; varying float vPk; varying float vB;
-      uniform vec4 uJet; uniform float uJetE[32]; uniform float uJetH;
+      uniform vec4 uJet; uniform float uJetE[32]; uniform float uJetH; uniform float uBare;
       uniform float uDbg; uniform vec3 uArc; uniform float uArcS; uniform float uPlasma; uniform float uLiqF0; uniform float uLiqR; uniform float uEmB; uniform float uMir; uniform vec3 uEm; varying float vT; varying float vL; varying float vM; varying float vS; varying vec3 vP; varying vec3 vN;
       void main() {
         vec3 n = normalize(vN); float liq = clamp(vL, 0., 1.);
@@ -302,6 +302,14 @@ function create(renderer, scene, S, R, o) {
         // little rough from its ripples, and its thin slag film scatters a little): so the groove's walls go white round the arc while the pool
         // in the middle shows its own glow, as on real footage
         float alb = mix(mix(mix(.1, .06, vM), .03 * (1. - uMir), liq), .05, sc), rough = mix(mix(mix(.7, .75, vM), uLiqR, liq), .3, sc), F0 = mix(mix(mix(.08, .06, vM), uLiqF0, liq), .04, sc);
+        // step 9c try 4: the bevel faces (ground) and the frozen weld metal are bare steel, drawn as the hood-up view draws them below: a rough
+        // metal mirror (iron's reflectance through the engine's oxide film vX, Airy's sum, at 550 nm; roughness .42) with next to no diffuse
+        // light (.03, less once the oxide is thick). The plate's top keeps its scale (matte). So a groove's wall sends the arc's light on along
+        // its mirror direction instead of glowing evenly grey wherever the arc reaches it. OFF by default (uBare 0, the matte bevel): judged worse,
+        // a soft glow both sides of the rod and a drawn-looking ring where the bevel meets the weld metal (try 4, 3 against try 3's 4)
+        { float meltA = smoothstep(uTs - 30., uTs, vPk), bareA = uBare * max(vB * (1. - meltA), meltA) * (1. - liq) * (1. - sc);
+          if (bareA > 0.) { float xa = max(vX, 0.), Fa = film(xa, .55, vec2(2.4, .5), vec2(2.87, 2.95));
+            alb = mix(alb, mix(.03, .022, smoothstep(.2, .5, log(xa + 1e-3) / 2.3026)), bareA); F0 = mix(F0, Fa, bareA); rough = mix(rough, .42, bareA); } }
         if (uDbg < 3.5) col += arcLitM(vP, n, alb, rough, F0, uMir * liq * (1. - sc));
         // the arc's plasma where it meets the work spreads over the surface as a thin glowing layer (about a quarter of the column's radiance),
         // falling off like its luminous core (Gaussian, about 0.9 mm at 90 A, 0.47 of the heat's sigma uArcS), so the rod hides its
