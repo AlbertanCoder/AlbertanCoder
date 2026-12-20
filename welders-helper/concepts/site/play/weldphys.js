@@ -105,8 +105,10 @@ const PK = { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15, Tstick: 1700, 
 // iron in air, kp = 6.1 exp(-40500 cal/mol / RT) g^2 cm^-4 s^-1 (Paidassi 1958, as reviewed by Chen and Yuen 2003; measured 700 to 1250 C, used
 // below that too, stated), turned into thickness by the scale's mass gain (FeO: 5.7 g/cm3, 22.3% oxygen), so kp = A exp(-QR / T) in um^2/s.
 // A liquid surface keeps none (its oxide goes into the slag); slag on top keeps the air off (cover 1 - exp(-h / 20 um), as the drawing's);
-// the root's underside, inside an open pipe, has the air (air: 1, stated)
-const OX = { A: 6.1 * 1e8 / Math.pow(.223 * 5.7, 2), QR: 40500 / 1.987, hSl: .02, air: 1 };
+// the root's underside is flooded by the coating's gas while it's hot (40% hydrogen, 45% carbon monoxide: reducing; the reference's rust beside the
+// root went black, magnetite, which only happens in a reducing gas, where air would have turned it red): its oxidising power there is stated as
+// 3.5e-6 of air's, set so the bead's film comes out the reference's temper blue (about 0.065 um: WeldTube SgLNm3KNdJI at 1:31)
+const OX = { A: 6.1 * 1e8 / Math.pow(.223 * 5.7, 2), QR: 40500 / 1.987, hSl: .02, air: 3.5e-6 };
 const GAS = { fH: 1.9, fN: 2.4, trap: .01, km: 30, pBulk: 3, kA: 50, kS: .2, ksH: 1, ksN: .3, pNuc: 1.6, air0: .01, airMm: 1, tStir: .1, rP: 1 };
 function create(o) {
   o = Object.assign({ detail: 'medium', t: 6.35, behind: 25, ahead: 12, xf: 8, xmax: 40, T0: 293, joint: 'vee', bevel: 30, land: 1.6, gap: 2.0, losses: true }, o || {});

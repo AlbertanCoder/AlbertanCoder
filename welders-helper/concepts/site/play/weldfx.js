@@ -265,13 +265,13 @@ function create(renderer, scene, S, R, o) {
   const bIdx = []; for (let j = 0; j < H - 1; j++) for (let k = 0; k < W - 1; k++) { const a = j * W + k, b = a + 1, c = a + W, d = c + 1; bIdx.push(a, c, b, b, c, d) }   // wound to face into the pipe (-Y)
   const bGeo = new THREE.BufferGeometry(); bGeo.setIndex(bIdx);
   bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3)); bGeo.setAttribute('aT', new THREE.BufferAttribute(bT, 1)); bGeo.setAttribute('aP', new THREE.BufferAttribute(bP, 1)); bGeo.setAttribute('aX', new THREE.BufferAttribute(bX, 1)); bGeo.setAttribute('aH', new THREE.BufferAttribute(bH, 1));
-  Object.assign(U, { uShopE: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3(0, -400, 0) }, uLampR: { value: o.lampR }, uAmb: { value: o.amb }, uEnv: { value: o.env }, uTs: { value: S.mat.M.Ts } });
+  Object.assign(U, { uFarL: { value: new THREE.Vector3() }, uFarP: { value: new THREE.Vector3() }, uFarR: { value: 77 }, uShopE: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3(0, -400, 0) }, uLampR: { value: o.lampR }, uAmb: { value: o.amb }, uEnv: { value: o.env }, uTs: { value: S.mat.M.Ts } });
   // the shop's light on a surface: the lamp as a sphere light (Lambert, and GGX for its highlight, widened by the lamp's size as the arc's is),
   // and the room's share evenly from all round (matte: albedo E / pi; shine: the room mirrored, which is lit surfaces, not lamps, so F times
   // their albedo o.env (stated, a pipe's dim inside and the shop round it) times E / pi). uShopE is the lamp's illuminance
   // where the camera looks (lux) times the exposure; it falls off with the square of the distance from there
   const shopLight = `
-      uniform vec3 uShopE; uniform vec3 uLamp; uniform float uLampR; uniform float uAmb; uniform float uEnv;
+      uniform vec3 uShopE; uniform vec3 uLamp; uniform float uLampR; uniform float uAmb; uniform float uEnv; uniform vec3 uFarL; uniform vec3 uFarP; uniform float uFarR;
       vec3 shopLit(vec3 P, vec3 n, vec3 alb, float rough, vec3 F0) {
         vec3 v = normalize(uCam - P), l = uLamp - P; float d = length(l); l /= d; float d0 = length(uLamp - uCam) + 60.;
         float nl = max(dot(n, l), 0.), nv = max(dot(n, v), .05); vec3 E = uShopE * (1. - uAmb) * d0 * d0 / (d * d);
@@ -279,7 +279,13 @@ function create(renderer, scene, S, R, o) {
         float al = min(1., rough * rough + uLampR / (2. * d)), a2 = al * al, dd = nh * nh * (a2 - 1.) + 1., D = a2 / (3.14159 * dd * dd);
         float Vs = .5 / (nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2) + 1e-5);
         vec3 Fv = F0 + (1. - F0) * pow(1. - nv, 5.);
-        return E * nl * (alb / 3.14159 + F * D * Vs) + uShopE * uAmb * (alb + Fv * uEnv) / 3.14159; }`;
+        vec3 sum = E * nl * (alb / 3.14159 + F * D * Vs) + uShopE * uAmb * (alb + Fv * uEnv) / 3.14159;
+        // inside a pipe, the far open end: a bright disc (the shop seen through it, luminance uFarL, radius uFarR) the shine mirrors
+        if (uFarR > 0.) { vec3 lf = uFarP - P; float df = length(lf); lf /= df; float nlf = max(dot(n, lf), 0.); vec3 hf = normalize(lf + v); float nhf = max(dot(n, hf), 0.);
+          vec3 Ffr = F0 + (1. - F0) * pow(1. - max(dot(v, hf), 0.), 5.); float alf = min(1., rough * rough + uFarR / (2. * df)), a2f = alf * alf, ddf = nhf * nhf * (a2f - 1.) + 1., Df = a2f / (3.14159 * ddf * ddf);
+          float Vf = .5 / (nlf * sqrt(nv * nv * (1. - a2f) + a2f) + nv * sqrt(nlf * nlf * (1. - a2f) + a2f) + 1e-5);
+          sum += uFarL * 3.14159 * uFarR * uFarR / (df * df) * nlf * (alb / 3.14159 + Ffr * Df * Vf); }
+        return sum; }`;
   const under = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `
       attribute float aT; attribute float aP; attribute float aX; attribute float aH; varying float vT; varying float vP; varying float vX; varying float vH; varying vec3 vPos; varying vec3 vN;
       void main() { vT = aT; vP = aP; vX = aX; vH = aH; vPos = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
@@ -297,38 +303,59 @@ function create(renderer, scene, S, R, o) {
         vec2 b = 2. * 3.14159 * x / lam * nf * 2.;                       // the round trip's phase (2 beta), complex: its imaginary part is the film's absorption
         vec2 e = exp(-b.y) * vec2(cos(b.x), sin(b.x)), t = cm(r12, e);
         vec2 r = cd(r01 + t, one + cm(r01, t)); return dot(r, r); }
+      // a hemisphere of radius r at c (a spatter ball, or a pit if sunk): its outward slope at point g, and 1 inside it
+      vec3 dome(vec2 g, vec2 c, float r) { vec2 d = g - c; float q = dot(d, d); if (q >= r * r) return vec3(0.); float h = sqrt(r * r - q); return vec3(d / max(h, r * .2), 1.); }
       void main() {
         if (vH < .5) discard;                                            // the open gap, or a hole burnt through
-        vec3 n = normalize(vN); float melted = smoothstep(uTs - 30., uTs, vP), x = max(vX, 0.);
+        vec3 n = normalize(vN); vec2 g = vPos.xz; float x = max(vX, 0.);
+        // the toes wander a little where the drops splashed and wet the steel (stated: the melt line about 0.1 mm either way under the engine's grid)
+        float mv = vP + 110. * (vn(vPos * 1.5) - .5) + 50. * (vn(vPos * 5.) - .5), melted = smoothstep(uTs - 30., uTs, mv);
+        // the toe: the corner where the bead wet the land, a shallow groove where the coating's slag and soot settle (stated: 0.15 mm wide, dark)
+        float toe = exp(-pow((mv - uTs + 15.) / 45., 2.));
         // stated optical constants: iron (Johnson and Christy) and magnetite (its n about 2.4, k 0.45 to 0.6 across the visible)
         vec3 Ff = vec3(film(x, .61, vec2(2.35, .45), vec2(2.95, 3.)), film(x, .55, vec2(2.4, .5), vec2(2.87, 2.95)), film(x, .465, vec2(2.45, .6), vec2(2.6, 2.8)));
-        // the oxide hides what's under it by its absorption, twice through (alpha = 4 pi k / lam); a thick scale is black glass with some shine
-        vec3 hide = 1. - exp(-x * 4. * 3.14159 * vec3(.45 / .61, .5 / .55, .6 / .465) * 2.);
-        // the pipe's inside: pale rust over mill scale (stated albedo, its colour from the reference's tan; patchy over a few mm), rough and matte
-        // (its grain: patches of a few mm, and pits and flakes a few tenths of a mm across)
-        float pat = .8 + .25 * vn(vPos * .35) + .15 * vn(vPos * 1.9) + .2 * (vn(vPos * 6.) - .5) + .15 * (vn(vPos * 14.) - .5);
-        vec3 rust = vec3(.40, .33, .27) * pat;
-        // a used pipe's inside is pitted and flaked (stated): in each 1 mm square a pit a third of the time, 0.08 to 0.3 mm across, and in each
-        // 3 mm square a flake of scale a sixth of the time, 0.3 to 0.7 mm, ragged; both dark, the pits' bottoms catching a glint
-        vec2 g = vPos.xz; float pit = 0., flk = 0.;
-        { vec2 c = floor(g), f = g - c; float h1 = hs(vec3(c, 1.)), h2 = hs(vec3(c, 2.)), h3 = hs(vec3(c, 3.)), h4 = hs(vec3(c, 4.));
-          float r = .04 + .11 * h3; if (h4 < .33) pit = 1. - smoothstep(r * .7, r, length(f - vec2(.2 + .6 * h1, .2 + .6 * h2))); }
-        { vec2 G = g / 3., c = floor(G), f = G - c; float h1 = hs(vec3(c, 5.)), h2 = hs(vec3(c, 6.)), h3 = hs(vec3(c, 7.)), h4 = hs(vec3(c, 8.));
-          float r = (.05 + .07 * h3) * (.75 + .5 * vn(vPos * 4.)); if (h4 < .17) flk = 1. - smoothstep(r * .8, r, length(f - vec2(.2 + .6 * h1, .2 + .6 * h2))); }
-        // over rust a film makes no colours (rust is no mirror). The rust goes black as the scale grows down through it, over xr um (stated 1 um,
-        // matched to the reference's dark band, about twice the bead's width; thicker where the rust is thicker, so the band's edge is blotchy).
-        // The black is porous scale: a blue-black powder (stated albedo, the reference's), with almost no shine of its own
-        float hr = 1. - exp(-x / (1. * (.45 + 1.1 * vn(vPos * .7))));
+        // ---- the pipe's inside: pale rust over mill scale (stated albedo, its colour from the reference's tan), patchy over several mm, grainy,
+        // with darker leftover scale in patches; rough and matte
+        float pat = .8 + .25 * vn(vPos * .35) + .15 * vn(vPos * 1.9) + .2 * (vn(vPos * 6.) - .5) + .15 * (vn(vPos * 14.) - .5) + .18 * (vn(vPos * 32.) - .5);
+        float msc = smoothstep(.66, .8, vn(vPos * .8 + 7.) + .25 * vn(vPos * 3.));
+        vec3 rust = mix(vec3(.40, .29, .20), vec3(.16, .14, .13), msc * .3) * pat;
+        // the rust goes black where the coating's hydrogen and carbon monoxide reduce it to magnetite (fast above 570 C; stated: black where a spot
+        // peaked past about 1250 K, matched to the reference's band, about the bead's width each side, hard-edged), sooner where the rust is thin, so the
+        // band's edge is blotchy and ragged
+        float Tr = 1250. + 120. * (vn(vPos * .8) - .5) + 60. * (vn(vPos * 4.) - .5), hr = smoothstep(Tr - 40., Tr + 40., vP);
         vec3 scale = vec3(.022, .026, .034);
-        vec3 albB = mix(rust, scale, hr) * (1. - .75 * max(pit, flk)), F0B = vec3(.03) + vec3(.05) * pit; float rB = mix(.8, .45, pit);
-        // the weld metal: its own frozen surface, smooth from the liquid, coloured by its film; a little matte from its fine ripples
-        vec3 albW = vec3(.02) + scale * hide, F0W = Ff; float rW = .3;
-        vec3 alb = mix(albB, albW, melted), F0 = mix(F0B, F0W, melted); float rough = mix(rB, rW, melted);
+        // a used pipe's inside (stated): pits, ragged flakes of scale, and old spatter balls, in each 1 mm square a pit a quarter of the time, in each
+        // 1.3 mm square a ball a fifth of the time (0.05 to 0.18 mm, steel under a thin blue film, so they catch the light), and in each 3 mm
+        // square a flake a sixth of the time. The pits and balls bend the surface: their slopes go into the normal
+        float pit = 0., ball = 0., flk = 0.; vec2 sl = vec2(0.);
+        // pits: sizes spread over a decade (0.03 to 0.3 mm, more small than large), ragged, some drawn out into gouges along a random line
+        for (int k = 0; k < 2; k++) { float sc = k == 0 ? 1. : 2.6; vec2 G = g / sc, c = floor(G), f = G - c;
+          float h1 = hs(vec3(c, 1. + 9. * float(k))), h2 = hs(vec3(c, 2. + 9. * float(k))), h3 = hs(vec3(c, 3. + 9. * float(k))), h4 = hs(vec3(c, 4. + 9. * float(k))), h5 = hs(vec3(c, 5.5 + 9. * float(k)));
+          if (h4 < (k == 0 ? .3 : .22)) { float r = (.03 * exp(2.3 * h3 * h3)) / sc * (k == 0 ? 1. : 1.6), an = 6.2832 * h5, el = h5 < .4 ? 1. + 3. * h5 : 1.;
+            vec2 d = f - vec2(.2 + .6 * h1, .2 + .6 * h2), u = vec2(cos(an), sin(an)); d = vec2(dot(d, u) / el, dot(d, vec2(-u.y, u.x)));
+            r *= .7 + .6 * vn(vec3(g * 9., 1.)); vec3 dm = dome(d, vec2(0.), r); pit = max(pit, dm.z * (.6 + .4 * h3)); sl -= dm.xy * .5; } }
+        { vec2 G = g / 1.3, c = floor(G), f = G - c; float h1 = hs(vec3(c, 11.)), h2 = hs(vec3(c, 12.)), h3 = hs(vec3(c, 13.)), h4 = hs(vec3(c, 14.));
+          if (h4 < .2) { float r = (.04 + .1 * h3); vec3 dm = dome(f, vec2(.2 + .6 * h1, .2 + .6 * h2), r); ball = dm.z; sl += dm.xy; } }
+        { vec2 G = g / 3., c = floor(G), f = G - c; float h1 = hs(vec3(c, 5.)), h2 = hs(vec3(c, 6.)), h3 = hs(vec3(c, 7.)), h4 = hs(vec3(c, 8.));
+          float r = (.05 + .07 * h3) * (.6 + .8 * vn(vPos * 4.)); if (h4 < .17) flk = 1. - smoothstep(r * .8, r, length(f - vec2(.2 + .6 * h1, .2 + .6 * h2))); }
+        vec3 albB = mix(rust, scale, hr) * (1. - .5 * flk) * (1. - .7 * pit), F0B = vec3(.03); float rB = .8;
+        // ---- the weld metal: its own frozen surface under its film (Ff: the thin film's colours), smooth and glossy from the liquid, with uneven
+        // lumps from the drops, 1.5 to 3 mm across (stated, under the engine's grid: about 0.06 mm high)
+        vec2 rp; { float e = .06; vec3 q = vPos * .45, q2 = vPos * .9;
+          float l0 = vn(q) + .5 * vn(q2), lx = vn(q + vec3(e * .45, 0., 0.)) + .5 * vn(q2 + vec3(e * .9, 0., 0.)), lz = vn(q + vec3(0., 0., e * .45)) + .5 * vn(q2 + vec3(0., 0., e * .9));
+          rp = .09 * vec2(lx - l0, lz - l0) / e; }
+        vec3 albW = vec3(.015), F0W = Ff; float rW = .15;
+        // the spatter balls are steel too
+        albB = mix(albB, vec3(.02), ball); F0B = mix(F0B, vec3(.25, .3, .4), ball);     // (a thin blue film, as the bead's) rB = mix(rB, .25, ball);
+        vec2 slope = mix(sl, rp, melted);
+        n = normalize(n + vec3(-slope.x, 0., -slope.y));
+        vec3 alb = mix(albB, albW, melted) * (1. - .7 * toe), F0 = mix(F0B, F0W, melted) * (1. - .6 * toe); float rough = mix(rB, rW, melted);
         vec3 col = shopLit(vPos, n, alb, rough, F0) + mix(uEm.y, uEm.x, smoothstep(uTs - 30., uTs + 30., vT)) * glow(vT);
         gl_FragColor = vec4(col, 1.);
       }` });
   const bMesh = new THREE.Mesh(bGeo, under); bMesh.frustumCulled = false; scene.add(bMesh); fx.under = bMesh;
   fx.lamp = null;           // where the shop's lamp is (a THREE.Vector3, world mm); none: behind the camera
+  fx.far = null;            // inside a pipe, its far open end: { P: THREE.Vector3 (world mm), R: its radius (mm), L: its luminance (cd/m2) }
   // ---- the rod: its coating (lit by the arc), the coating's glowing cup at the end, and the droplet hanging off the core
   const rodMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `varying vec3 vP; varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: glsl.glow + arcLight + `varying vec3 vP; varying vec3 vN;
@@ -563,7 +590,8 @@ function create(renderer, scene, S, R, o) {
     if (o.liqSm > 0) smoothLiquid(o.liqSm);
     U.uCam.value.copy(cam.position);
     { const e = expo() * o.shop; U.uShopE.value.set(e * wbNow[0], e * wbNow[1], e * wbNow[2]);
-      if (fx.lamp) U.uLamp.value.copy(fx.lamp); else { const f = new THREE.Vector3(); cam.getWorldDirection(f); U.uLamp.value.copy(cam.position).addScaledVector(f, -400) } U.uLampR.value = o.lampR; U.uAmb.value = o.amb }
+      if (fx.lamp) U.uLamp.value.copy(fx.lamp); else { const f = new THREE.Vector3(); cam.getWorldDirection(f); U.uLamp.value.copy(cam.position).addScaledVector(f, -400) } U.uLampR.value = o.lampR; U.uAmb.value = o.amb;
+      if (fx.far) { const f = expo() * fx.far.L; U.uFarL.value.set(f * wbNow[0], f * wbNow[1], f * wbNow[2]); U.uFarP.value.copy(fx.far.P); U.uFarR.value = fx.far.R } else U.uFarR.value = 0 }
     // the rod, from the holder's jaws to its tip along d
     const d = pose.d, h = pose.h, tip = R.tip || [h[0] + d[0] * R.L, h[1] + d[1] * R.L, h[2] + d[2] * R.L], cupL = R.spec.cup || 1;
     const a = W3(h[0], h[1], h[2]), b = W3(tip[0] + d[0] * cupL, tip[1] + d[1] * cupL, tip[2] + d[2] * cupL), mid = a.clone().add(b).multiplyScalar(.5), len = a.distanceTo(b);
