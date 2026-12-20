@@ -19,15 +19,28 @@ const list=a=>[...new Set(a)].slice(0,3).map(c=>c+" o'clock").join(', ').replace
 // the hot pass's own look (ROADMAP Chapter 0 step 7): finer ripples than the root's (one every 2.75 mm, not 5.5), softer, with the wire
 // wheel's fine scratches running along the bead; a touch rougher, so the low sun doesn't light each ripple up like a bulb
 let HMAT=null;function hotMat(){if(HMAT)return HMAT;const m=window.WELD.beadMat().clone();
- const t=canvasTex(64,32,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data,row=[];for(let y=0;y<h;y++)row.push(Math.random());
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=.5+.5*Math.cos(x/w*2*TAU),v=Math.round(.45*(165+k*45+28*(row[y]-.5)+8*(Math.random()-.5))),o=(y*w+x)*4;D[o]=v;D[o+1]=v+2;D[o+2]=v+5;D[o+3]=255}
+ /* (step 9b try 2, 20 Dec) brushed steel is a metal: it has no matte colour of its own, it shows what it reflects (the sky, the snow,
+    the sun's glint on each ripple's crest), so a brushed bead reads silver-grey under any light. At metalness .25 three quarters of it
+    was matte and took the low sun's warm colour: the bead read brown (the judge's "striped brown band"). Steel's reflectance is about
+    0.56 (F0), so its colour comes back to full and the metalness to 1; satin from the wire, roughness .5.
+    The ripples (7Q3MDgSZWyc 3:48, a cleaned hot pass in its groove; duGtsZ8ScaY 0:22): irregular, each a low dome between creases,
+    2 to 3.5 mm apart, bowed back toward the toes, the crests brushed bright, the creases dark (the wire doesn't reach them).
+    Both textures span RU of the bead's uv units (5.5 mm each; the bump map takes the colour map's repeat in this three), so the
+    pattern repeats every 44 mm, not every ripple. */
+ const RU=8,L=RU*5.5,xs=[];{let x=0;const g=[];while(x<L){const d=2.75*(.72+.56*Math.random());g.push(d);x+=d}const k=L/x;let c=0;for(const d of g){xs.push({x:c,h:.55+.45*Math.random(),b:.7+.6*Math.random()});c+=d*k}}
+ const lump=[...Array(6)].map(()=>[Math.random()*TAU,Math.random()*TAU]);
+ // height 0..1 at mm x along the bead, v 0..1 across it
+ const H=(x,v)=>{const a=2*v-1,bow=(1-a*a);let best=null;for(let i=0;i<xs.length;i++){const p=xs[i],q=xs[(i+1)%xs.length],x0=p.x+p.b*bow,x1=(i+1<xs.length?q.x:q.x+L)+q.b*bow;
+   for(const o of[-L,0,L]){const f=(x-x0-o)/(x1-x0);if(f>=0&&f<1){best={f,h:p.h};break}}if(best)break}
+  const f=best?best.f:.5,dome=Math.pow(Math.sin(Math.PI*Math.pow(f,.8)),.55)*(best?best.h:.7);
+  const lo=.5+.25*Math.sin(x/L*TAU*2+lump[0][0]+a*1.3)+.15*Math.sin(x/L*TAU*5+lump[1][0]+a*2.1);return Math.max(0,Math.min(1,.78*dome+.22*lo))};
+ const W2=512,H2=32,HT=new Float32Array(W2*H2);for(let y=0;y<H2;y++)for(let x=0;x<W2;x++)HT[y*W2+x]=H(x/W2*L,(y+.5)/H2);
+ const t=canvasTex(W2,H2,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data,row=[];for(let y=0;y<h;y++)row.push(Math.random());
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const hh=HT[y*w+x],v=Math.round(Math.min(255,(150+58*Math.pow(hh,1.2))*(1+.16*(row[y]-.5))+10*(Math.random()-.5))),o=(y*w+x)*4;D[o]=v;D[o+1]=v+1;D[o+2]=v+3;D[o+3]=255}
   d.putImageData(im,0,0)});
- /* (step 9b, 20 Dec) a brushed hot pass is dull satin grey, bright only on its ripple crests (duGtsZ8ScaY at 0:22, a stringer-brushed weld
-    close up): the stripes were a glowing tube (165 to 210 of 255, no relief), now 0.45 of that, and the ripples are real bumps the sun
-    shades: rounded crests every 2.75 mm, about 0.25 mm high (bumpScale is the height in metres) */
- const bt=canvasTex(64,8,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=.5+.5*Math.cos(x/w*2*TAU),v=Math.round(255*Math.pow(c,.6)),o=(y*w+x)*4;D[o]=D[o+1]=D[o+2]=v;D[o+3]=255}d.putImageData(im,0,0)});
- bt.wrapS=THREE.RepeatWrapping;
- t.wrapS=THREE.RepeatWrapping;m.map=t;m.bumpMap=bt;m.bumpScale=.00025;m.roughness=.82;m.metalness=.25;/* satin: the low sun mustn't make a bulb of each ripple */
+ const bt=canvasTex(W2,H2,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=Math.round(255*HT[y*w+x]),o=(y*w+x)*4;D[o]=D[o+1]=D[o+2]=v;D[o+3]=255}d.putImageData(im,0,0)},false);
+ for(const q of[t,bt]){q.wrapS=THREE.RepeatWrapping;q.repeat.set(1/RU,1)}
+ m.map=t;m.bumpMap=bt;m.bumpScale=.0005;m.roughness=.55;m.metalness=1;
  /* the comic look's ink: whatever the shared bead material is given (play/capjobs.js ink() sets it after this is made) */Object.defineProperty(m,'lookN',{get:()=>window.WELD.beadMat().lookN,configurable:true});return HMAT=m}
 function build(){const W=window.WELD;if(!W||!W.beadMat())return;const RB=W.RB(),gm=W.GLOW[0].material;
  for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-.0012,h:.0013,w:.0026});B.mesh=new THREE.Mesh(B.g,hotMat());B.mesh.visible=false;WELD.jf().add(B.mesh);

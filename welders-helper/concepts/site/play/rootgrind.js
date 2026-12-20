@@ -62,7 +62,7 @@ function bevelNext(){const J=window.NEXTJ,z0=window.NEXTJ_Z0;if(!J||z0==null||J.
  const b1=J.children.find(o=>o.isMesh&&Math.abs(o.position.z-(z0-.05))<.002);if(!b1)return;J.userData.bevelled=true;
  const len=.1-BEV-.0004;b1.scale.z=len/.1;b1.position.z=z0-.1+len/2;
  const g=new THREE.LatheGeometry([[PRi,.012],[PRi,0],[PRi+LAND,0],[PR,BEV],[PR+.0006,BEV+.0004]].map(p=>new THREE.Vector2(p[0],p[1])),96);g.rotateX(-Math.PI/2);
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc2c5c9,roughness:.45,metalness:.3,side:THREE.DoubleSide}));m.position.set(0,PY,z0);
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xc2c5c9,roughness:.5,metalness:1,side:THREE.DoubleSide})/* (step 9b try 2) ground steel is a metal: at .3 it took the low sun as matte white and drew the far groove wall as a blown-out white line beside the bead */);m.position.set(0,PY,z0);
  if(window.LOOK&&LOOK.bevelN)m.material.lookN=LOOK.bevelN(THREE.DoubleSide);if(window.LOOK&&LOOK.steel)LOOK.steel(m.material);/* its bevel and land never fall into shadow: freshly ground steel *//* the comic look draws this bevel's edges faint, as on the string's end (play/buff.js) */m.castShadow=m.receiveShadow=true;J.add(m)}
 function build(){const W=window.WELD;if(!W||!W.BEAD.length)return;try{bevelNext()}catch(e){console.error('next joint bevel',e)}
  GR=window.TOOLS?TOOLS.grinder({size:4.5,disc:'wheel',side:'left'}):new THREE.Group();GR.visible=false;scene.add(GR);
@@ -306,7 +306,7 @@ function step(dt,t){if(!built)return;WT+=dt;for(let i=TM.length-1;i>=0;i--)if(WT
     else G.th[k]+=dt*wg*(G.w<.15?THIN_DWELL:THIN_MOVE);
     G.dirty=true;dirtyHere=Math.max(dirtyHere,Math.max(G.tr[k],G.cr[k],G.hu[k]));thinHere=Math.max(thinHere,G.th[k])}}
   // sparks: a tight orange fan off the wheel (the wire wheel throws a few), back along its spin
-  window.WELD&&WELD.emit(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.35).add(_z.set(0,-.2,-.45)),brush?.65:.3,brush?3.4:5.5,Math.round(dt*(brush?210:(window.LOW_GFX?420:800))),brush?.14:0);/* the wire wheel's: fine, short and quick to die */
+  window.WELD&&WELD.emit(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.35).add(_z.set(0,-.2,-.45)),brush?.65:.3,brush?3.4:5.5,Math.round(dt*(brush?30:(window.LOW_GFX?420:800))+(brush?Math.random()-.5:0)),brush?.14:0);/* the wire wheel's: fine, short and quick to die; a few a second (step 9b try 2: duGtsZ8ScaY 0:20, one thin spark in view; 210 a second read as a grinding disc) */
   if(brush&&window.WELD)if(dirtyHere>.03&&WELD.dust)WELD.dust(cp,_e.copy(_t).multiplyScalar(-1).addScaledVector(_n,.5),Math.floor(dt*(window.LOW_GFX?140:300)*Math.min(1,dirtyHere*2)+Math.random()));/* slag dust, as long as there's slag under the wheel */
   if(!brush&&thinHere>.55&&!cw){G.warnT-=dt;if(G.warnT<=0){G.warnT=5;PLAY.say(`Griff: Easy! You're going through at ${clockOf(G.ph)}!`,3)}}}
  window.SITE_SOUND&&SITE_SOUND.tool&&SITE_SOUND.tool('grinder.mp3',G.spin>.05&&G.dir>0,(brush?1.0:1.16)-.14*G.c,on?95:86,cp);
