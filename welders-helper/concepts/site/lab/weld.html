@@ -36,8 +36,9 @@
 const Q = new URLSearchParams(location.search), q = (k, d) => Q.has(k) ? Q.get(k) : d, n = (k, d) => +q(k, d);
 const cfg = { detail: q('detail', 'medium'), amps: n('amps', 90), v: n('v', 2.5), arc: n('arc', 1.6), secs: n('secs', 6), rod: q('rod', '6010-1/8'), g: q('g', '0,0,-1').split(',').map(Number), drag: n('drag', 15), seed: n('seed', 5) };
 const S = WELDPHYS.create(Object.assign({ detail: cfg.detail, joint: 'vee', T0: 293, gap: n('gap', 2.0), land: n('land', 1.6), t: n('wall', 6.35), behind: n('behind', 25), ahead: n('ahead', 12) },
-  Q.has('bridge') ? { bridge: true } : {}, Q.has('twet') ? { Twet: n('twet', 1500) } : {}));     // the engine's switches: bridge=1 (M5's bridge rule), twet=1753 (liquid wets only steel this hot, K)
-const R = WELDPHYS.rod(S, cfg.rod, { amps: cfg.amps, dig: .3 }, Object.assign({ seed: cfg.seed }, n('rootjump', 0) > 0 ? { rootJump: n('rootjump', 0) } : {}));
+  Q.has('bridge') ? { bridge: true } : {}, Q.has('twet') ? { Twet: n('twet', 1500) } : {},
+  Q.has('f9') ? Object.assign({ bridge: true, Twet: 1760, mar: .005, jet: true, tack: 4, gamma: 1.2 }, n('gamb', 0) > 0 ? { gamB: n('gamb', 0) } : {}) : {}));   // f9=1: step 9f's keyhole physics (research/weldphys_design.md, "9f")     // the engine's switches: bridge=1 (M5's bridge rule), twet=1753 (liquid wets only steel this hot, K)
+const R = WELDPHYS.rod(S, cfg.rod, { amps: cfg.amps, dig: .3 }, Object.assign({ seed: cfg.seed }, n('rootjump', Q.has('f9') ? .3 : 0) > 0 ? { rootJump: n('rootjump', Q.has('f9') ? .3 : 0) } : {}));
 const th = cfg.drag * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60;
 let y = 0, t = 0, tz = cfg.arc, pose = null;
 const STOP = Q.has('stop') ? n('stop', 8) : null, COOL = n('cool', 20), lifted = () => STOP != null && t >= STOP;
@@ -46,6 +47,7 @@ function stepSim() {
   if (lifted()) { t += dt; tz = Math.min(150, tz + 2); const tip = [0, y, tz]; pose = { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: cfg.g }; R.step(dt, pose); return }   // the hand lifts the rod away
   y += cfg.v * dt; t += dt;
   if (t >= .1) { if (R.state === 'arc') tz += .25 * (cfg.arc - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
+  if (Q.has('ride') && t >= .1) tz = n('ride', 2.8);   // ride=2.8: the rod's coating riding the bevels (the core's end held that high), a 6010 root's drag
   const tip = t < .1 ? [Math.max(1.2, n('gap', 2) / 2 + .2), y, n('land', 1.6) - .1] : [0, y, tz];   // the strike: on the root face, just in from the gap's edge (the same spot as before on the default joint)
   pose = { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: cfg.g };
   R.step(dt, pose);
@@ -58,7 +60,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(n('fov', 30),
 const LW = () => Q.has('lw') || (window.CAMQ && new URLSearchParams(window.CAMQ).has('lw')) ? n2('lw', 180) : shopWhite() ? shopWhite() : 'auto';
 const shopWhite = () => n('shop', 0) > 0 && R.state !== 'arc' ? n('shop', 0) * INSIDE / Math.PI : 0;     // a white card under the light where we look (the eye adapts to it), cd/m2
 const BORE = n('bore', 0), INSIDE = BORE > 0 ? n('inside', .1) : 1;      // inside a pipe: its bore's radius (mm) and the share of the shop's light that gets in
-const FX = WELDFX.create(renderer, scene, S, R, { spMirror: n('spmir', 1), xHalf: n('xhalf', 11), shop: n('shop', 0) * INSIDE, lampR: n('lampr', 60), amb: n('amb', .3), env: n('env', .35), shade: n('shade', 10), lw: Q.has('lw') ? n('lw', 180) : 'auto', obs: q('obs', 'eye'), tint: q('tint', 'true'), meter: q('meter', 'view'), liqSm: n('liqsm', .3), mirror: n('mirror', 1), liqF0: Q.has('liqf0') ? n('liqf0', .6) : null, Tcol: n('tcol', 6500), fume: n('fume', .02), spatter: n('spat', 1) > 0, smoke: n('smoke', 1) > 0, smkW: n('smkw', .5), smkK: n('smkk', 4), smkG: n('smkg', .3), smkAg: n('smkag', .1), smkC: n('smkc', .5), smkY: n('smky', .1), na: n('na', 1) > 0, naFree: n('nafree', .5), naG: n('nag', 6.5e9), naField: n('nafield', 1) > 0, naSub: n('nasub', 4), naSteel: n('nasteel', 1) > 0, te: n('te', 1 / 60) });
+const FX = WELDFX.create(renderer, scene, S, R, { bSm: n('bsm', 0), bSoft: n('bsoft', 0), bRough: n('brough', 0), spMirror: n('spmir', 1), xHalf: n('xhalf', 11), shop: n('shop', 0) * INSIDE, lampR: n('lampr', 60), amb: n('amb', .3), env: n('env', .35), shade: n('shade', 10), lw: Q.has('lw') ? n('lw', 180) : 'auto', obs: q('obs', 'eye'), tint: q('tint', 'true'), meter: q('meter', 'view'), liqSm: n('liqsm', .3), mirror: n('mirror', 1), liqF0: Q.has('liqf0') ? n('liqf0', .6) : null, Tcol: n('tcol', 6500), fume: n('fume', .02), spatter: n('spat', 1) > 0, smoke: n('smoke', 1) > 0, smkW: n('smkw', .5), smkK: n('smkk', 4), smkG: n('smkg', .3), smkAg: n('smkag', .1), smkC: n('smkc', .5), smkY: n('smky', .1), na: n('na', 1) > 0, naFree: n('nafree', .5), naG: n('nag', 6.5e9), naField: n('nafield', 1) > 0, naSub: n('nasub', 4), naSteel: n('nasteel', 1) > 0, te: n('te', 1 / 60) });
 const C = WELDFX.composer(renderer, scene, cam, w, h, { exposure: n('exp', 1), bloom: n('bloom', .04), threshold: n('thr', 1), radius: n('rad', .4), fov: Q.has('bloom') ? 0 : n('fov', 30), obs: q('obs', 'eye') });
 // a picture tool can change the view's settings without a new run: window.CAMQ = 'el=40&exp=.5' (address settings) over the page's own
 const Q2 = () => window.CAMQ ? new URLSearchParams(window.CAMQ) : null, n2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? +z.get(k) : n(k, dd) }, q2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? z.get(k) : q(k, dd) };

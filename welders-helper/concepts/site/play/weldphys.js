@@ -876,9 +876,9 @@ function create(o) {
         const xl = xc[i] - wx[i] / 2, xr = xc[i2] + wx[i2] / 2, a = (xr - xl) / 2, xm = (xl + xr) / 2; let P = 0, Vr = 0, ww = 0;
         for (let k = i; k <= i2; k++) { const c = j * nx + k, th = zt[c] - zb[c]; P += (RHOL * gn * th + pa(xc[k], S.yOfRow(j)) + RIM[c]) * wx[k]; ww += wx[k]; Vr += th * wx[k] * dy }
         P /= ww;                                                         // kg/(mm s^2): 1 = 1000 Pa
-        const R = Math.abs(P) > 1e-12 ? GAM / Math.abs(P) : 1e9;
+        const R = Math.abs(P) > 1e-12 ? (o.gamB || GAM) / Math.abs(P) : 1e9;
         if (R <= a * 1.0001) {                                           // can't be held: a drip falls through from the middle
-          const kc = j * nx + Math.round((i + i2) / 2), thc = zt[kc] - zb[kc], Vd = Math.min(thc * wx[kc % nx] * dy * .5, Math.max(.2, 2 * Math.PI * a * GAM / (RHOL * Math.max(1, Math.abs(gn))) * dt));
+          const kc = j * nx + Math.round((i + i2) / 2), thc = zt[kc] - zb[kc], Vd = Math.min(thc * wx[kc % nx] * dy * .5, Math.max(.2, 2 * Math.PI * a * (o.gamB || GAM) / (RHOL * Math.max(1, Math.abs(gn))) * dt));
           if (Vd > 1e-6 && P > 0) { { const Lq = liqDepth(kc) * wx[kc % nx] * dy, fq = Lq > 1e-12 ? Math.min(1, Vd / Lq) : 0, qh = aH[kc] * fq, qn = aN[kc] * fq; aH[kc] -= qh; aN[kc] -= qn; S.gas.dripH += qh; S.gas.dripN += qn }
             const E = takeTop(kc, Vd); S.drips.push({ x: xc[kc % nx], y: S.yOfRow(j), z: zb[kc], v: Vd, e: E / (rho * Vd), t: S.time }); S.dripV += Vd; S.dripE = (S.dripE || 0) + E }
         }
@@ -1114,7 +1114,7 @@ function rod(S, type, machine, o) {
             const dL = Pt * h / (A * rho * eNeed + coat * 1.5e6); st.L -= dL; const dm = dL * A * rho; st.dropV += dm / rho; st.melted += dm;
             st.coatM += dL * coat; st.gasM += dL * coat * R.gas; st.slagM += dL * coat * R.slag; st.fumeM = (st.fumeM || 0) + (R.fume || .02) * (dm + dL * coat);
             // the work gets eta V I less what went into the tip (that heat arrives in the droplets); spread by the arc's heat-flux width (S12)
-            const Pw = Math.max(0, o.eta * V * I - Pt), sq = 1e3 * (.161 * Math.pow(La * 1e-3, .976) + 2.23e-4 * Math.pow(I, .395));
+            const Pw = Math.max(0, o.eta * V * I - Pt) * (S.o.jet && S.o.jetLoss ? 1 - S.o.jetLoss * (st.pk0 || 0) : 1), sq = 1e3 * (.161 * Math.pow(La * 1e-3, .976) + 2.23e-4 * Math.pow(I, .395));
             // 9f (o.jet): the arc's heat lands round where the rod points (the axis met at the root's height), as its push does: the root
             // itself wanders over both lands on a real open root, where the nearest-metal rule pins it to one
             let ax = rt[1], ay = rt[2]; if (S.o.jet) { const tq = Math.max(0, (tip[2] - rt[3]) / Math.max(.2, -pd[2])); ax = tip[0] + pd[0] * tq; ay = tip[1] + pd[1] * tq }

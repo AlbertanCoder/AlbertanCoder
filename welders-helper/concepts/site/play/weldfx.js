@@ -447,7 +447,7 @@ function create(renderer, scene, S, R, o) {
   const under = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `
       attribute float aT; attribute float aP; attribute float aX; attribute float aH; varying float vT; varying float vP; varying float vX; varying float vH; varying vec3 vPos; varying vec3 vN;
       void main() { vT = aT; vP = aP; vX = aX; vH = aH; vPos = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: glsl.glow + `uniform vec3 uCam; uniform float uTs; uniform vec3 uEm;` + surfFns + shopLight + `
+    fragmentShader: glsl.glow + `uniform vec3 uCam; uniform float uTs; uniform vec3 uEm; uniform float uBsf; uniform float uBrW;` + surfFns + shopLight + `
       varying float vT; varying float vP; varying float vX; varying float vH; varying vec3 vPos; varying vec3 vN;
       // a hemisphere of radius r at c (a spatter ball, or a pit if sunk): its outward slope at point g, and 1 inside it
       vec3 dome(vec2 g, vec2 c, float r) { vec2 d = g - c; float q = dot(d, d); if (q >= r * r) return vec3(0.); float h = sqrt(r * r - q); return vec3(d / max(h, r * .2), 1.); }
@@ -468,7 +468,9 @@ function create(renderer, scene, S, R, o) {
         // the rust goes black where the coating's hydrogen and carbon monoxide reduce it to magnetite (fast above 570 C; stated: black where a spot
         // peaked past about 1250 K, matched to the reference's band, about the bead's width each side, hard-edged), sooner where the rust is thin, so the
         // band's edge is blotchy and ragged
-        float Tr = 1250. + 120. * (vn(vPos * .8) - .5) + 60. * (vn(vPos * 4.) - .5), hr = smoothstep(Tr - 40., Tr + 40., vP);
+        float Tr = 1250. + 120. * (vn(vPos * .8) - .5) + 60. * (vn(vPos * 4.) - .5), hr = uBsf > 0. ? smoothstep(1250. - uBsf, 1250. + .4 * uBsf, vP + 40. * (vn(vPos * .8) - .5)) : smoothstep(Tr - 40., Tr + 40., vP);
+        // (uBsf, K: the reduction runs at a rate rising steeply with temperature, so the band fades over the peak temperatures where it was
+        // partly done, about 1,000 to 1,350 K (stated), and its edge is soft as in the reference, not a ruled isotherm)
         vec3 scale = vec3(.022, .026, .034);
         // a used pipe's inside (stated): pits, ragged flakes of scale, and old spatter balls, in each 1 mm square a pit a quarter of the time, in each
         // 1.3 mm square a ball a fifth of the time (0.05 to 0.18 mm, steel under a thin blue film, so they catch the light), and in each 3 mm
@@ -490,7 +492,7 @@ function create(renderer, scene, S, R, o) {
         vec2 rp; { float e = .06; vec3 q = vPos * .45, q2 = vPos * .9;
           float l0 = vn(q) + .5 * vn(q2), lx = vn(q + vec3(e * .45, 0., 0.)) + .5 * vn(q2 + vec3(e * .9, 0., 0.)), lz = vn(q + vec3(0., 0., e * .45)) + .5 * vn(q2 + vec3(0., 0., e * .9));
           rp = .09 * vec2(lx - l0, lz - l0) / e; }
-        vec3 albW = vec3(.015), F0W = Ff; float rW = .15;
+        vec3 albW = vec3(.015), F0W = Ff; float rW = uBrW > 0. ? uBrW : .15;   // uBrW: the frozen bead's roughness (a satin skin of oxide and the inside's scale dust, stated .35)
         // the spatter balls are steel too
         albB = mix(albB, vec3(.02), ball); F0B = mix(F0B, vec3(.25, .3, .4), ball);     // (a thin blue film, as the bead's) rB = mix(rB, .25, ball);
         vec2 slope = mix(sl, rp, melted);
@@ -499,6 +501,7 @@ function create(renderer, scene, S, R, o) {
         vec3 col = shopLit(vPos, n, alb, rough, F0) + mix(uEm.y, uEm.x, smoothstep(uTs - 30., uTs + 30., vT)) * glow(vT);
         gl_FragColor = vec4(col, 1.);
       }` });
+  U.uBsf = { value: o.bSoft || 0 }; U.uBrW = { value: o.bRough || 0 };   // the underside's scorch fade (K) and the bead's roughness: 0 = the old look
   const bMesh = new THREE.Mesh(bGeo, under); bMesh.frustumCulled = false; scene.add(bMesh); fx.under = bMesh;
   fx.lamp = null;           // where the shop's lamp is (a THREE.Vector3, world mm); none: behind the camera
   fx.far = null;            // inside a pipe, its far open end: { P: THREE.Vector3 (world mm), R: its radius (mm), L: its luminance (cd/m2) }
@@ -994,6 +997,14 @@ function create(renderer, scene, S, R, o) {
       wbNow = SPEC.wb(tau, fx.La); U.uWB.value.set(wbNow[0], wbNow[1], wbNow[2]);
       if (typeof o.lw !== 'number' && o.meter !== 'view') { const ob = fx.obs(), want = whiteFor(ob, fx.La); setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) } else setLw(lw)
       if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); { const pg = fx.poolGl == null ? 1 : fx.poolGl; U.uPoolL.value.set(g[0] / A * e * wbNow[0] * pg, g[1] / A * e * wbNow[1] * pg, g[2] / A * e * wbNow[2] * pg) } U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
+    // the underside's grid noise, smoothed along the bead (o.bSm, mm; 0 = off): the engine hangs each row on its own, so its heights jump by
+    // a few hundredths of a mm row to row, which no real underside keeps: surface tension flattens any ripple under about a millimetre in a
+    // few ms (capillary time sqrt(rho L^3 / gamma), 2 ms at 1 mm), long before it freezes. A Gaussian along y over the metal's rows
+    if (o.bSm > 0) { const sr = o.bSm / S.dy, K = Math.ceil(2.5 * sr), wk = []; for (let m = -K; m <= K; m++) wk.push(Math.exp(-m * m / (2 * sr * sr)));
+      if (!fx._bz || fx._bz.length !== W * H) fx._bz = new Float32Array(W * H); const bz = fx._bz; for (let q = 0; q < W * H; q++) bz[q] = bPos[q * 3 + 1];
+      for (let j = 0; j < H; j++) for (let k = 0; k < W; k++) { const q = j * W + k; if (!bH[q]) continue; let a = 0, w = 0;
+        for (let m = -K; m <= K; m++) { const jj = j + m; if (jj < 0 || jj >= H) continue; const qq = jj * W + k; if (!bH[qq]) continue; a += wk[m + K] * bz[qq]; w += wk[m + K] }
+        bPos[q * 3 + 1] = a / w } }
     for (const k of ['position', 'aT', 'aP', 'aX', 'aH']) bGeo.attributes[k].needsUpdate = true; bGeo.computeVertexNormals();
     geo.attributes.position.needsUpdate = true; geo.attributes.aT.needsUpdate = true; geo.attributes.aL.needsUpdate = true; geo.attributes.aM.needsUpdate = true; geo.attributes.aS.needsUpdate = true; geo.attributes.aX.needsUpdate = true; geo.attributes.aP.needsUpdate = true; geo.attributes.aB.needsUpdate = true; geo.computeVertexNormals();
     // M5, the pool a smooth moving mirror: a liquid's ripples shorter than about 1.2 mm die (viscous damping, 2 nu k^2, steel's nu about 8.6e-7 m2/s)

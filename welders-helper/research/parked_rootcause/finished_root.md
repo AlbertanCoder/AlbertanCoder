@@ -95,7 +95,7 @@ The real thing is a pipe root in an open V, hood up, with the slag on.
 
 ---
 
-## 2. The root's inside after the weld (M8 job 3, parked at 4: tries 2, 3, 4, 4)
+## 2. The root's inside after the weld (M8 job 3, parked at 4: tries 2, 3, 4, 4; step 9's regrade parked at 4 again: tries 3, 4, 4, 4)
 
 ### The 8 (traits)
 From `SgLNm3KNdJI_0091` and `_0091_close`: a 6 inch pipe, 6010 root, seen from inside.
@@ -160,6 +160,17 @@ From `SgLNm3KNdJI_0091` and `_0091_close`: a 6 inch pipe, 6010 root, seen from i
 - Then one picture: the bore view, lit as in the ruler.
 
 ---
+
+### Step 9's regrade (20 Dec, after 9f's keyhole; the lab's `f9=1&ride=2.8`, the bore view, `_0091_close` the ruler)
+- **Try 1, the keyhole physics on (predicted 4 to 5, judged 3).** The keyhole travels with the arc and the root fuses both lands, but the inside bead stays 0.2 to 0.4 mm: "a wide, flat, dull slate-blue strip with scattered glints"; the same as before.
+  - Questions: does a smaller pool (Griff: a root puddle is about the rod's size; ours runs 6 mm of liquid underside behind the arc) freeze the bead in before it relaxes? Tried losing the arc's column heat through the open keyhole (`jetLoss`): the pool shortens and the bead gets *lower* (0.1 to 0.16): the engine's underside has no bulge near the keyhole to freeze in. Not the cause.
+  - Root cause: the pressure on the underside. Hanging 1 mm across a 3.5 mm opening at gamma 1.2 takes about 600 Pa; behind the keyhole the engine has the root's weight, about 250 Pa, and the push down the hole only right at its back wall.
+- **Try 2, the underside's own surface tension (predicted 4, judged 4).** The pipe's inside is scaled and rusty and the root's underside is in its air: Blecher et al. 2015 (Welding Journal, laser-arc roots in DH36) found the oxide scale on the root side cut the root's restraining surface-tension force to 40% and caused drop-through; iron with 0.06 to 0.1% oxygen has half its clean tension (their Ref. 21); Sahoo's formula at oxygen saturation gives 0.76 to 0.79 N/m near freezing. `gamB` 0.8: the bead 0.35 to 0.55 mm, lumpier, some small icicles. Judge: a bit better, still "a wide, flat ribbon of scattered glints".
+- **Try 3, the look (predicted 5, judged 4).** The underside smoothed along the bead (`bsm` 0.5 mm: the engine's row-to-row noise, which surface tension flattens in about 2 ms), a satin skin (`brough` 0.35), and the scorch fading over the peak temperatures where the rust is part reduced (`bsoft` 250 K) instead of a ruled isotherm. Softer scorch, smoother sheen; still "wide, flat, glossy ribbon with patchy glints"; the real one's crown is "one bright, frosted silver line" with dark edges.
+- **What's left:** the height. The engine's underside hangs on one pressure per row, peaked at the keyhole (where hotter settings drip: 100 A gives 0.6 to 0.8 mm but 28 to 40 mm3 of icicles in 6 s) and only the weight behind it. A real good root holds about 1 mm without icicles, so its pressure behind the keyhole is steadier and higher than ours: the likely missing piece is the metal driven down and back through the keyhole (the jet's shear and the downward thermocapillary flow on the hole's walls, which the columns can't carry), landing on the underside behind the hole.
+
+- **Try 4, a hotter root (100 A at 2.5 mm/s, `gamb` 0.78; predicted 5, judged 4).** The bead hangs 0.6 to 0.8 mm, lumpy and silvery, with small icicles at its edge. Judge: better than before, but "a wide, glassy, wet chrome ribbon with big blown-out highlights", where the real one is "narrow, rounded, matte grey-silver with crusty whitish oxide, in a wide blue-black scorch band on both sides"; ours has "only a one-sided drop shadow" and a flat, cartoon-speckled pipe.
+- **PARKED at 4 (tries 3, 4, 4, 4; 20 Dec).** Next time, in this order: (1) the metal driven through the keyhole onto the underside behind it (the engine's missing pressure; it would also stop the icicles at the hole's back); (2) the bead's skin: matte grey with a whitish oxide crust, not a wet mirror (the frozen underside oxidised in the pipe's air); (3) the scorch on both sides: our band is drawn by peak temperature, so its one-sidedness is the shop lamp's shadow, not the band: check it in the shadow pass; (4) the pipe's inside: grain and pits at the reference's scale instead of blotches.
 
 ## 3. M5's keyhole (engine physics, parked after three rounds)
 
