@@ -27,20 +27,26 @@ let HMAT=null;function hotMat(){if(HMAT)return HMAT;const m=window.WELD.beadMat(
     2 to 3.5 mm apart, bowed back toward the toes, the crests brushed bright, the creases dark (the wire doesn't reach them).
     Both textures span RU of the bead's uv units (5.5 mm each; the bump map takes the colour map's repeat in this three), so the
     pattern repeats every 44 mm, not every ripple. */
- const RU=8,L=RU*5.5,xs=[];{let x=0;const g=[];while(x<L){const d=2.75*(.72+.56*Math.random());g.push(d);x+=d}const k=L/x;let c=0;for(const d of g){xs.push({x:c,h:.55+.45*Math.random(),b:.7+.6*Math.random()});c+=d*k}}
+ const RU=8,L=RU*5.5,xs=[];{let x=0;const g=[];while(x<L){const d=2.1*(.76+.48*Math.random());g.push(d);x+=d}const k=L/x;let c=0;for(const d of g){xs.push({x:c,h:.55+.45*Math.random(),b:.7+.6*Math.random()});c+=d*k}}
  const lump=[...Array(6)].map(()=>[Math.random()*TAU,Math.random()*TAU]);
  // height 0..1 at mm x along the bead, v 0..1 across it
  const H=(x,v)=>{const a=2*v-1,bow=(1-a*a);let best=null;for(let i=0;i<xs.length;i++){const p=xs[i],q=xs[(i+1)%xs.length],x0=p.x+p.b*bow,x1=(i+1<xs.length?q.x:q.x+L)+q.b*bow;
    for(const o of[-L,0,L]){const f=(x-x0-o)/(x1-x0);if(f>=0&&f<1){best={f,h:p.h};break}}if(best)break}
-  const f=best?best.f:.5,dome=Math.pow(Math.sin(Math.PI*Math.pow(f,.8)),.55)*(best?best.h:.7);
-  const lo=.5+.25*Math.sin(x/L*TAU*2+lump[0][0]+a*1.3)+.15*Math.sin(x/L*TAU*5+lump[1][0]+a*2.1);return Math.max(0,Math.min(1,.78*dome+.22*lo))};
+  const f=best?best.f:.5,dome=Math.pow(Math.sin(Math.PI*Math.pow(f,.8)),1.2)*(best?best.h:.7);/* try 3: smooth shallow waves, no hard crease (try 2's sin^.55 stood near vertical at each crease and read as black gaps) */
+  const lo=.5+.25*Math.sin(x/L*TAU*2+lump[0][0]+a*1.3)+.15*Math.sin(x/L*TAU*5+lump[1][0]+a*2.1);return Math.max(0,Math.min(1,.6*dome+.4*lo))};
  const W2=512,H2=32,HT=new Float32Array(W2*H2);for(let y=0;y<H2;y++)for(let x=0;x<W2;x++)HT[y*W2+x]=H(x/W2*L,(y+.5)/H2);
  const t=canvasTex(W2,H2,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data,row=[];for(let y=0;y<h;y++)row.push(Math.random());
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const hh=HT[y*w+x],v=Math.round(Math.min(255,(150+58*Math.pow(hh,1.2))*(1+.16*(row[y]-.5))+10*(Math.random()-.5))),o=(y*w+x)*4;D[o]=v;D[o+1]=v+1;D[o+2]=v+3;D[o+3]=255}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const hh=HT[y*w+x],v=Math.round(Math.min(255,(160+45*Math.pow(hh,1.2))*(1+.16*(row[y]-.5))+10*(Math.random()-.5))),o=(y*w+x)*4;D[o]=v;D[o+1]=v+1;D[o+2]=v+3;D[o+3]=255}
   d.putImageData(im,0,0)});
  const bt=canvasTex(W2,H2,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=Math.round(255*HT[y*w+x]),o=(y*w+x)*4;D[o]=D[o+1]=D[o+2]=v;D[o+3]=255}d.putImageData(im,0,0)},false);
  for(const q of[t,bt]){q.wrapS=THREE.RepeatWrapping;q.repeat.set(1/RU,1)}
- m.map=t;m.bumpMap=bt;m.bumpScale=.0005;m.roughness=.55;m.metalness=1;
+ m.map=t;m.bumpMap=bt;m.bumpScale=.0002;m.roughness=.6;m.metalness=1;
+ /* (try 3) real hot pass ripples are a tenth or two of a millimetre deep (bumpScale is the full height in metres here: 0.2 mm, the ripples
+    about 0.12 of it); and the slag crust is glass poured over them, so no ripples show through it: the bump fades out by the crust's dark
+    vertex colour (paint(): crust about .03, clean steel .5 to .9) */
+ {const ob=m.onBeforeCompile,k0=m.customProgramCacheKey.bind(m);m.onBeforeCompile=(sh,r)=>{if(ob)ob.call(m,sh,r);
+   sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace('dHdxy_fwd()','dHdxy_fwd()*smoothstep(.1,.4,vColor.r)'))};
+  m.customProgramCacheKey=()=>k0()+'|hotbump'}
  /* the comic look's ink: whatever the shared bead material is given (play/capjobs.js ink() sets it after this is made) */Object.defineProperty(m,'lookN',{get:()=>window.WELD.beadMat().lookN,configurable:true});return HMAT=m}
 function build(){const W=window.WELD;if(!W||!W.beadMat())return;const RB=W.RB(),gm=W.GLOW[0].material;
  for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-.0012,h:.0013,w:.0026});B.mesh=new THREE.Mesh(B.g,hotMat());B.mesh.visible=false;WELD.jf().add(B.mesh);
