@@ -519,7 +519,9 @@ function create(renderer, scene, S, R, o) {
     for (let s = 0; s < n; s++) {
       const k = L[s], p = k.p, v = k.v, vr = Math.hypot(v[0], v[1], v[2]) || 1e-6, r = k.r;
       const fd = .5 * PKf.rhoA * PKf.Cd * Math.PI * r * r * vr / k.m, a0 = g[0] * G0f - fd * v[0], a1 = g[1] * G0f - fd * v[1], a2 = g[2] * G0f - fd * v[2];
-      const Re = vr * 2 * r / PKf.nuA, hc = (2 + .6 * Math.sqrt(Re) * .89) * PKf.kA / (2 * r), Tdot = (PKf.eps * SBf * (k.T ** 4 - Ta ** 4) + hc * (k.T - Ta)) * 4 * Math.PI * r * r / (k.m * S.mat.cOf(k.T));
+      // how fast it was cooling: the engine's own rate over its last step (k.Td, K/s), which has its burning in it (a burning piece holds its
+      // heat, so its tail isn't drawn hotter than it was); radiation and the air alone for a drop from an engine without it
+      const Re = vr * 2 * r / PKf.nuA, hc = (2 + .6 * Math.sqrt(Re) * .89) * PKf.kA / (2 * r), Tdot = k.Td != null ? -k.Td : (PKf.eps * SBf * (k.T ** 4 - Ta ** 4) + hc * (k.T - Ta)) * 4 * Math.PI * r * r / (k.m * S.mat.cOf(k.T));
       const span = Math.min(eye ? 4 * te : te, k.t), kt = SPAT.keep(r, vr, te);
       for (let gq = 0; gq <= SEG; gq++) {
         const f = gq / SEG, sb = span * (eye ? f * f : f), wt = eye ? Math.exp(-sb / te) : 1, ex = p[0] - v[0] * sb + .5 * a0 * sb * sb, ey = p[1] - v[1] * sb + .5 * a1 * sb * sb, ez = p[2] - v[2] * sb + .5 * a2 * sb * sb;     // (the eye's samples closer together near the head)
@@ -528,7 +530,7 @@ function create(renderer, scene, S, R, o) {
         let sx = ty * oz - tz * oy, sy = tz * ox - tx * oz, sz = tx * oy - ty * ox; const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl;
         const w = Math.max(Math.hypot(2 * r, o.pupil * Math.abs(Df - D) / Df), 1.5 * D * mpp), hw = w / 2, kw = 2 * r / w, q = s * SV + gq * 2;
         spPos[q * 3] = X - sx * hw; spPos[q * 3 + 1] = Y - sy * hw; spPos[q * 3 + 2] = Z - sz * hw; spPos[q * 3 + 3] = X + sx * hw; spPos[q * 3 + 4] = Y + sy * hw; spPos[q * 3 + 5] = Z + sz * hw;
-        spT[q] = spT[q + 1] = Math.min(k.T + Tdot * sb, 3200); spK[q] = spK[q + 1] = PKf.eps * kt * kw * wt;
+        spT[q] = spT[q + 1] = Math.max(Ta, Math.min(k.T + Tdot * sb, 3200)); spK[q] = spK[q + 1] = PKf.eps * kt * kw * wt;
         // and the arc mirrored in it: a shiny sphere of radius r sends a mirror's share rho of the irradiance E falling on it out evenly, so it
         // looks like a disc of radiance rho E / (4 pi); E from the arc (radiance uArcL, the area of a sphere of radius aR) at distance d is
         // uArcL pi aR^2 / d^2, so the disc's radiance is rho uArcL aR^2 / (4 d^2). rho: liquid, 1 - its emissivity; frozen under its oxide skin, .06

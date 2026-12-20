@@ -269,12 +269,28 @@ if (run('particles')) {
     S.addSpatter([{ p: [0, 0, 20000], v: [0, 0, 0], r, T: 293 }]); for (let i = 0; i < 150; i++) S.partStep(1 / 60);
     const k = S.spk[0], vt = Math.sqrt(2 * m * 9810 / (P.rhoA * P.Cd * Math.PI * r * r)), got = k ? Math.abs(k.v[2]) : 0;
     ok(Math.abs(got - vt) / vt < .02, `a 0.3 mm spark falls at ${(got / 1000).toFixed(2)} m/s after 2.5 s, against ${(vt / 1000).toFixed(2)} m/s where drag equals its weight`) }
+  // burning (step 9a(2) try 3): a fine drop of liquid iron in still air burns at about the 2,500 K measured for burning iron particles in air
+  // (2,300 to 2,800 K), where one that didn't burn would be dull red within 20 ms; it burns until its iron is gone
+  { const P = W.PK, fly = (eta, ms) => { const keep = P.eta; P.eta = eta; const S = W.create({ detail: 'low', joint: 'vee', T0: 293 }); S.g = [0, 0, 0]; S.draft = [0, 0, 0];
+      S.addSpatter([{ p: [0, 0, 20000], v: [0, 0, 0], r: .025, T: 2500 }]); const k = S.spk[0]; k.xO = Infinity; let gone = null;
+      for (let i = 1; i <= ms; i++) { S.partStep(1e-3); if (gone == null && k.fe <= 0) gone = i } P.eta = keep; return { T: k.T, gone } };
+    const b = fly(P.eta, 20), c = fly(0, 20), e = fly(P.eta, 150);
+    ok(b.T > 2300 && b.T < 2800 && c.T < 1500 && e.gone != null, `a 0.05 mm drop burning in still air holds ${b.T.toFixed(0)} K after 20 ms (burning iron particles: 2,300 to 2,800 K); not burning it falls to ${c.T.toFixed(0)} K; its iron is gone in ${e.gone} ms`) }
+  // a burst: the drop's carbon monoxide bursts it into 8 to 24 pieces; metal and momentum kept, the bubble's surface energy given to the pieces
+  { const P = W.PK, S = W.create({ detail: 'low', joint: 'vee', T0: 293 }); S.g = [0, 0, 0]; S.draft = [0, 0, 0];
+    S.addSpatter([{ p: [0, 0, 20000], v: [3000, 0, 0], r: .2, T: 2500 }]); const k = S.spk[0]; k.xO = 0; const m0 = k.m, p0 = k.m * 3000;
+    S.partStep(1e-4); const all = S.spk, m1 = all.reduce((t, q) => t + q.m, 0) - S.spkAcc.ox, px = all.reduce((t, q) => t + q.m * q.v[0], 0), py = all.reduce((t, q) => t + q.m * q.v[1], 0), pz = all.reduce((t, q) => t + q.m * q.v[2], 0);
+    const pcs = all.filter(q => q !== k), ke = pcs.reduce((t, q) => t + .5 * q.m * ((q.v[0] - k.v[0]) ** 2 + q.v[1] ** 2 + q.v[2] ** 2), 0), rb = P.xB * .2, Eb = 2 * P.gam / rb * 4 / 3 * Math.PI * rb ** 3;
+    ok(pcs.length >= P.xN0 && pcs.length <= P.xN1 && Math.abs(m1 - m0) / m0 < 1e-9 && Math.hypot(px - p0, py, pz) / p0 < 1e-3 && Math.abs(ke - Eb) / Eb < .02 && pcs.every(q => q.c === 0 && q.xO === Infinity) && k.c === 0,
+      `a 0.4 mm drop bursts into ${pcs.length} pieces (${(2000 * Math.min(...pcs.map(q => q.r))).toFixed(0)} to ${(2000 * Math.max(...pcs.map(q => q.r))).toFixed(0)} um) at ${Math.sqrt(2 * ke / pcs.reduce((t, q) => t + q.m, 0)).toFixed(0)} mm/s, its metal and momentum kept, the carbon spent`) }
   let flame = [], top = [], old = null;
   const r = runRoot({ secs: 6, each: S => { let fh = 0, tp = 0; for (const k of S.smk) { const z = k.p[2] - k.z0; if (k.T > 1000) fh = Math.max(fh, z); tp = Math.max(tp, z) } flame.push(fh); top.push(tp) } });
   const S = r.S, a = S.spkAcc, b = S.spkBalance(), dist = S.stuck.map(q => Math.abs(q.p[0])).sort((x, y) => x - y);
   ok(Math.abs(b.sum - b.launched) / b.launched < 1e-9 && a.stuck > 0 && a.gone > 0, `spatter's books: ${(a.launched * 1e6).toFixed(0)} mg thrown = ${(a.stuck * 1e6).toFixed(0)} stuck + ${(a.pool * 1e6).toFixed(0)} back in the pool + ${(a.gone * 1e6).toFixed(0)} off the pipe + the rest in the air`);
-  const med = dist[dist.length >> 1];
-  ok(med < 10 && S.stuck.every(q => q.T >= W.PK.Tstick || q.loose), `spatter sticks where it lands still soft, most near the weld: ${S.stuck.length} pieces, half within ${med.toFixed(1)} mm of the joint's middle`);
+  // the arc's own drops (since step 9a(2) try 3 a drop that bursts in the air also throws 8 to 24 fine pieces, which fly further: counted apart)
+  const own = S.stuck.filter(q => !q.pc).map(q => Math.abs(q.p[0])).sort((x, y) => x - y), pcs = S.stuck.filter(q => q.pc).map(q => Math.abs(q.p[0])).sort((x, y) => x - y);
+  const med = own[own.length >> 1], medP = pcs.length ? pcs[pcs.length >> 1] : 0;
+  ok(med < 10 && S.stuck.every(q => q.T >= W.PK.Tstick || q.loose), `spatter sticks where it lands still soft, most near the weld: ${own.length} drops from the arc, half within ${med.toFixed(1)} mm of the joint's middle; and ${pcs.length} burst pieces, half within ${medP.toFixed(1)} mm`);
   const fm = flame.slice(-200).sort((x, y) => x - y)[100];
   ok(fm > 3 && fm < 30, `the coating's flame (its gas over 1000 K, burning as air mixes in) reaches ${fm.toFixed(1)} mm over the pool`);
   old = S.smk.filter(k => k.t > .5)[0];

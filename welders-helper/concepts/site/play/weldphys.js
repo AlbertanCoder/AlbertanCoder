@@ -99,8 +99,23 @@ const SHR = { sA: .2, sD: .05, Tl: 873, Lr: 50, Lt: 160 };
 // kg of electrode consumed, E6010 25.6 g, E7018 18.4 g; mostly boiled off the tip and the drops, the pool's own iron, S.fume, a small part of
 // it), and the soot its flame makes, soot (a share of the fuel burnt, stated 0.1%: the coating's gas is mostly hydrogen and carbon monoxide,
 // which burn almost clean; a 6010's orange flame is mostly sodium's glow from the coating's binder, not soot)
+// Spatter burning in the air (step 9a(2) try 3, 20 Dec): a flying drop of liquid iron burns, Fe + O -> FeO giving 272 kJ a mole (NIST's
+// heat of formation of FeO), so QO 17.0 MJ a kg of oxygen taken in and FeFeO 3.49 kg of iron burnt with it. Its oxygen arrives through the
+// boundary layer like its heat leaves (the heat and mass analogy, Lewis number about 1): hc / cp of air a second a mm2 at the air's oxygen share
+// Yo2 (0.233 by mass); eta, the share of that diffusion limit it reaches, is fitted so a fine drop burning in still air holds the measured
+// 2,500 K of burning iron particles in air (single particles 2,300 to 2,800 K; diffusion-limited models overestimate it: research/spatter_burn.md).
+// The air round the drop (kA, nuA) is taken at the film's mean temperature (conductivity as T^0.8, viscosity as T^1.7, from their 293 K
+// values). Tox: it burns while its oxide is liquid (FeO melts at 1,650 K); under that a solid skin slows it to the slow scaling growth,
+// taken as none. C0: its carbon (0.1%, a 6010's low-carbon core and deposit, stated). As oxygen comes in, the carbon makes carbon monoxide
+// inside the drop; a share xP of drops (stated, fitted to the reference's bursts) hold it until the bubble bursts the drop once the oxygen
+// taken in reaches the carbon's own (16/12 of it) times a spread of 0.5 to 1.5 (stated). The burst throws xF of the drop (stated half) as
+// xN0 to xN1 fine pieces (stated 8 to 24, the reference's starburst, 4fuSXbIuuiU f0062, has 15 to 25 branches), out in all directions at the
+// speed the bubble's surface energy gives them: its overpressure 2 gamma / rb (rb = xB of the drop's radius at rupture, stated: the bubble has
+// grown to a thin shell) over its volume, shared as their kinetic energy. The carbon leaves as the gas, so the pieces don't burst again.
+// Dust: a piece under 0.1 mm across (its oxide in) that has cooled under 1,000 K no longer glows and is too small to stick as a ball; it is let go as dust.
 const PK = { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15, Tstick: 1700, rest: .3, fric: .7, Tg0: 1900, v0: 500, alpha: .1, turb: .3, R: 109.5,
-  heat: 12e6, air: 3.1, cp: 1200, Tad: 2400, soot: .001 };
+  heat: 12e6, air: 3.1, cp: 1200, Tad: 2400, soot: .001,
+  Yo2: .233, QO: 17.0e6, FeFeO: 3.49, eta: .78, Tox: 1650, C0: .001, xP: 1, xF: .5, xN0: 8, xN1: 24, xB: .8, gam: 1.5, rDust: .05, Tdust: 1000 };
 // M8, the oxide film each steel surface grows in air while it's hot and solid (the heat tint): parabolic, x^2 grows by kp dt, Paidassi's rate for
 // iron in air, kp = 6.1 exp(-40500 cal/mol / RT) g^2 cm^-4 s^-1 (Paidassi 1958, as reviewed by Chen and Yuen 2003; measured 700 to 1250 C, used
 // below that too, stated), turned into thickness by the scale's mass gain (FeO: 5.7 g/cm3, 22.3% oxygen), so kp = A exp(-QR / T) in um^2/s.
@@ -492,7 +507,8 @@ function create(o) {
   // keeps the steel's top temperature where it landed (Tw, K) and the surface's normal there (n), so it can be drawn as it froze. Smoke and
   // the coating's flame: parcels of the coating's burning gas that rise by buoyancy, take in air as they go (cooling and growing), and curl
   // with a stated turbulence; hot, they are the flame (their soot glows by its temperature), cooler, smoke.
-  S.g = [0, 0, -1]; S.spk = []; S.stuck = []; S.smk = []; S.spkAcc = { launched: 0, stuck: 0, pool: 0, gone: 0 };
+  S.g = [0, 0, -1]; S.spk = []; S.stuck = []; S.smk = []; S.spkAcc = { launched: 0, stuck: 0, pool: 0, gone: 0, ox: 0, dust: 0, bursts: 0, pieces: 0 };
+  const xrnd = rng(((o.seed | 0) || 1) + 104729);           // the bursts' own random stream, so nothing else's draws move
   const capSpk = D.spk || 400, capSmk = D.smk || 800, Ta = o.T0, SB = 5.67e-14, G0 = 9810;
   // the shop's air: never quite still (o.draft, mm/s in the engine's x, y, z; stated 0.1 m/s across the joint, the drift of a closed shop's
   // air, ASHRAE's "still air" being under 0.2 m/s; outside on a pipeline it's the wind). The air a smoke parcel takes in brings the draft's
@@ -500,30 +516,68 @@ function create(o) {
   S.draft = o.draft || [100, 0, 0];
   S.addSpatter = list => { for (const q of list) { const m = rho * 4 / 3 * Math.PI * q.r ** 3; S.spkAcc.launched += m;
     if (S.spk.length >= capSpk) { S.spkAcc.gone += m; continue }
-    S.spk.push({ p: q.p.slice(), v: q.v.slice(), r: q.r, m, e: mat.eOf(q.T), T: q.T, t: 0 }) } };
+    S.spk.push(spark(q.p, q.v, q.r, m, mat.eOf(q.T), q.T, m, PK.C0 * m)) } };
+  // a flying drop: fe its iron not yet burnt (kg), c its carbon (kg), ox the oxygen it has taken in (kg), xO the oxygen at which it bursts
+  // (Infinity: it won't), Td its temperature's rate over the last step (K/s, for the drawing)
+  const spark = (p, v, r, m, e, T, fe, c) => ({ p: p.slice(), v: v.slice(), r, m, e, T, t: 0, fe, c, ox: 0, Td: 0,
+    xO: c > 0 && xrnd() < PK.xP ? 16 / 12 * c * (.5 + xrnd()) : Infinity });
   // the steel's top under a point, and its normal: the joint in the window, the pipe's outside beyond it (curving away round the pipe),
   // nothing over the open gap (a spark falls through to the inside)
   const surfAt = (x, yp) => { const c = S.colAt(x, yp);
     if (c >= 0) { if (zt[c] - zb[c] <= 1e-9) return null; const i = c % nx, j = (c / nx) | 0, zl = i > 0 ? zt[c - 1] : zt[c], zr = i < nx - 1 ? zt[c + 1] : zt[c], zd = j > 0 ? zt[c - nx] : zt[c], zu = j < ny - 1 ? zt[c + nx] : zt[c];
       const gx = -(zr - zl) / (2 * dx), gy = -(zu - zd) / (2 * dy), n = Math.hypot(gx, gy, 1); return { z: zt[c], n: [gx / n, gy / n, 1 / n], c } }
     const off = yp - (S.ya == null ? 0 : S.ya); return { z: o.t - off * off / (2 * PK.R), n: [0, -off / PK.R, 1], c: -1 } };
+  // a flying drop's heat over h seconds: radiation and the air take it (Ranz and Marshall's Nusselt number, the air at the film's mean
+  // temperature), its burning gives it (PK, above). Sub-stepped at a quarter of its own time constant (a 0.04 mm piece's is a few ms).
+  // Returns true once it has gone as dust (its books done). A burst puts its pieces in `born`, added after the step.
+  const born = [];
+  const burst = k => {
+    const n = PK.xN0 + Math.floor((PK.xN1 - PK.xN0 + 1) * xrnd()), mf = PK.xF * k.m, rb = PK.xB * k.r;
+    const Eb = 2 * PK.gam / rb * 4 / 3 * Math.PI * rb ** 3;            // the bubble's surface energy (kg mm2/s2), given to the pieces
+    const w = [], u = []; let ws = 0;
+    for (let i = 0; i < n; i++) { w.push(.5 + xrnd()); ws += w[i]; const z = 2 * xrnd() - 1, ph = 2 * Math.PI * xrnd(), s = Math.sqrt(1 - z * z); u.push([s * Math.cos(ph), s * Math.sin(ph), z]) }
+    // no momentum from the burst (the mass-weighted mean kick taken off), and exactly Eb of kinetic energy among the pieces
+    const mi = w.map(x => mf * x / ws), mean = [0, 1, 2].map(a => u.reduce((t, ui, i) => t + mi[i] * ui[a], 0) / mf); let ke = 0;
+    for (let i = 0; i < n; i++) { for (let a = 0; a < 3; a++) u[i][a] -= mean[a]; ke += .5 * mi[i] * (u[i][0] ** 2 + u[i][1] ** 2 + u[i][2] ** 2) }
+    const sc = Math.sqrt(Eb / Math.max(ke, 1e-30));
+    for (let i = 0; i < n; i++) { const pc = spark(k.p, [k.v[0] + sc * u[i][0], k.v[1] + sc * u[i][1], k.v[2] + sc * u[i][2]], Math.cbrt(3 * mi[i] / (4 * Math.PI * rho)), mi[i], k.e, k.T, k.fe * mi[i] / k.m, 0); pc.pc = 1; born.push(pc) }   // pc: a burst's piece
+    k.fe *= 1 - mf / k.m; k.m -= mf; k.r = Math.cbrt(3 * k.m / (4 * Math.PI * rho)); k.c = 0; k.xO = Infinity;
+    S.spkAcc.bursts++; S.spkAcc.pieces += n };
+  const heatSpark = (k, vr, h) => {
+    const T0 = k.T; let tt = 0;
+    while (tt < h) {
+      const Tf = (k.T + Ta) / 2, kA = PK.kA * (Tf / 293) ** .8, nuA = PK.nuA * (Tf / 293) ** 1.7;
+      const Re = vr * 2 * k.r / nuA, hc = (2 + .6 * Math.sqrt(Re) * .89) * kA / (2 * k.r), As = 4 * Math.PI * k.r * k.r;
+      const mO = k.fe > 0 && k.T >= PK.Tox ? PK.eta * hc * As * PK.Yo2 / PK.cp : 0;            // oxygen burnt in, kg a second
+      const loss = (PK.eps * SB * (k.T ** 4 - Ta ** 4) + hc * (k.T - Ta)) * As;
+      const tau = k.m * mat.cOf(k.T) / ((4 * PK.eps * SB * k.T ** 3 + hc) * As), dh = Math.min(h - tt, Math.max(.25 * tau, 1e-6));
+      const dO = Math.min(mO * dh, k.fe / PK.FeFeO), E = k.e * k.m + dO * PK.QO - loss * dh;
+      k.m += dO; k.e = E / k.m; k.fe = Math.max(0, k.fe - dO * PK.FeFeO); k.ox += dO; S.spkAcc.ox += dO; k.T = mat.TOf(k.e);
+      k.r = Math.cbrt(3 * k.m / (4 * Math.PI * rho)); tt += dh;
+      if (k.ox >= k.xO && k.T >= mat.M.Ts) burst(k);
+    }
+    k.Td = (k.T - T0) / h;
+    if (k.r < PK.rDust && k.T < PK.Tdust) { S.spkAcc.dust += k.m; return true }
+    return false };
   const spkStep = h => {
     const g = S.g;
     for (let q = S.spk.length - 1; q >= 0; q--) { const k = S.spk[q], v = k.v, p = k.p, vr = Math.hypot(v[0], v[1], v[2]);
       const fd = .5 * PK.rhoA * PK.Cd * Math.PI * k.r * k.r * vr / k.m;
       for (let a = 0; a < 3; a++) { v[a] += (g[a] * G0 - fd * v[a]) * h; p[a] += v[a] * h }
-      const Re = vr * 2 * k.r / PK.nuA, hc = (2 + .6 * Math.sqrt(Re) * .89) * PK.kA / (2 * k.r), As = 4 * Math.PI * k.r * k.r;
-      k.e -= (PK.eps * SB * (k.T ** 4 - Ta ** 4) + hc * (k.T - Ta)) * As * h / k.m; k.T = mat.TOf(k.e); k.t += h;
+      if (heatSpark(k, vr, h)) { S.spk.splice(q, 1); continue }
+      k.t += h;
       const sf = Math.abs(p[0]) < 300 ? surfAt(p[0], p[1]) : null;
       if (sf && p[2] < sf.z && p[2] > sf.z - 3) {
         if (sf.c >= 0 && Lg[sf.c] > 1e-9) { S.spkAcc.pool += k.m; S.spk.splice(q, 1); continue }   // into the pool
         if (S.stuck.length > 4000) S.stuck.shift();
-        if (k.T >= PK.Tstick) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time, Tw: sf.c >= 0 ? T[sf.c * nz + nz - 1] : Ta, n: sf.n }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue }
+        if (k.T >= PK.Tstick) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time, pc: k.pc, Tw: sf.c >= 0 ? T[sf.c * nz + nz - 1] : Ta, n: sf.n }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue }
         const n = sf.n, vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
         if (vn < 0) for (let a = 0; a < 3; a++) { const vt = v[a] - vn * n[a]; v[a] = vt * PK.fric - PK.rest * vn * n[a] }
         p[2] = sf.z + 1e-3;
-        if (Math.hypot(v[0], v[1], v[2]) < 30) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time, loose: true, Tw: sf.c >= 0 ? T[sf.c * nz + nz - 1] : Ta, n: sf.n }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue } }
-      if (p[2] < -120 || Math.abs(p[0]) > 400 || Math.abs(p[1] - (S.ya || 0)) > 600) { S.spkAcc.gone += k.m; S.spk.splice(q, 1) } } };
+        if (Math.hypot(v[0], v[1], v[2]) < 30) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time, loose: true, pc: k.pc, Tw: sf.c >= 0 ? T[sf.c * nz + nz - 1] : Ta, n: sf.n }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue } }
+      if (p[2] < -120 || Math.abs(p[0]) > 400 || Math.abs(p[1] - (S.ya || 0)) > 600) { S.spkAcc.gone += k.m; S.spk.splice(q, 1) } }
+    // a burst's pieces never take the last quarter of the room, kept for fresh drops from the arc (the detail level's cap is for speed)
+    for (const b of born) { if (S.spk.length >= .75 * capSpk) S.spkAcc.gone += b.m; else S.spk.push(b) } born.length = 0 };
   // the coating's gas this frame (kg) leaves the pool at the arc as one parcel, burning
   S.addSmoke = (at, mg, fume) => { if (!(mg > 0)) return; if (S.smk.length >= capSmk) S.smk.shift();
     const T = PK.Tg0, V = mg / (PK.rhoA * Ta / T), up = [-S.g[0], -S.g[1], -S.g[2]];
@@ -550,8 +604,8 @@ function create(o) {
       if (k.T - Ta < 5 || k.t > 20) S.smk.splice(q, 1) } };
   S.partStep = dt => { const n = Math.max(1, Math.ceil(dt / 1e-3)), h = dt / n; for (let s2 = 0; s2 < n; s2++) spkStep(h);
     const m = Math.max(1, Math.ceil(dt / 5e-3)); for (let s2 = 0; s2 < m; s2++) smkStep(dt / m) };
-  // spatter launched = in the air + stuck + into the pool + gone (kg)
-  S.spkBalance = () => { const a = S.spkAcc; let f = 0; for (const k of S.spk) f += k.m; return { launched: a.launched, sum: f + a.stuck + a.pool + a.gone } };
+  // spatter launched, with the oxygen it burnt in from the air = in the air + stuck + into the pool + gone + let go as dust (kg)
+  S.spkBalance = () => { const a = S.spkAcc; let f = 0; for (const k of S.spk) f += k.m; return { launched: a.launched + a.ox, sum: f + a.stuck + a.pool + a.gone + a.dust } };
   // take dv mm3 off the top of column c (layers re-spaced); returns the heat it carried (J)
   function takeTop(c, dv) {
     Lg[c] = Math.max(0, Lg[c] - dv);
