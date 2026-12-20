@@ -11,7 +11,7 @@ const W = require(path.join(__dirname, '..', 'concepts', 'site', 'play', 'weldph
 const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d };
 const out = process.argv[2], arcL = +arg('arc', 1.6), amps = +arg('amps', 90), secs = +arg('secs', 7), o = JSON.parse(arg('o', '{}'));
 const S = W.create({ detail: arg('detail', 'medium'), joint: 'vee', T0: 293, gap: +arg('gap', 2.0), land: +arg('land', 1.6) });
-const R = W.rod(S, arg('rod', '6010-1/8'), { amps, dig: .3 }, Object.assign({ seed: +arg('seed', 5) }, arg('surge', null) != null ? { surge: +arg('surge') } : {}));
+const R = W.rod(S, arg('rod', '6010-1/8'), { amps, dig: .3 }, Object.assign({ seed: +arg('seed', 5) }, arg('surge', null) != null ? { surge: +arg('surge') } : {}, arg('burstRand', null) != null ? { burstRand: +arg('burstRand') } : {}));
 const th = 15 * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60;
 // a real hand (--hand=mm, --tremor=mm): the arc length it aims for wanders slowly (0.6 to 2.6 Hz, the hand's own corrections, spread hand mm)
 // and shakes (a hand's tremor, about 9.5 Hz, spread tremor mm); steady by default

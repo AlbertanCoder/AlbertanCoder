@@ -968,7 +968,7 @@ function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79
 function rod(S, type, machine, o) {
   const R = Object.assign({}, typeof type === 'string' ? RODS[type] : type), mat = S.mat, rho = mat.M.rho, M = Object.assign({ amps: 90, dig: .3 }, machine);
   // o.spread: spread landed metal this wide (mm) instead of where it lands, for checks that run before the liquid flows (step 3)
-  o = Object.assign({ seed: 1, dropT: 2500, eta: .8, gamma: 1.5, rc: .004, tStick: .25, sub: 5e-4 }, o || {});
+  o = Object.assign({ seed: 1, dropT: 2500, eta: .8, gamma: 1.5, rc: .004, tStick: .25, sub: 5e-4, burstRand: 0 }, o || {});
   const rnd = rng(o.seed), re = R.d / 2, A = Math.PI * re * re, eDrop = mat.eOf(o.dropT), ocv = M.ocv || R.ocv, knee = .52 * ocv;
   // the coating's gas comes in surges (stated, M6 of Shad's twin): a cellulosic coating doesn't burn evenly (moisture and cellulose in pockets, the
   // cup breaking off in bits), so the bursts' rate rides on a slow random factor (log-normal, correlation time surgeT, spread surge times the
@@ -1067,7 +1067,15 @@ function rod(S, type, machine, o) {
             if (sa >= 0 && sa < 1.8 * rd2 && rd2 > .25) { st.state = 'short'; st.Ish = I; st.bridge = .003 * Math.pow(rd2, 1.5) * (100 / I) }
             else {
               if (sSd > 0) sLg += -sLg * h / sT + sSd * Math.sqrt(2 * h / sT) * sGauss();
-              const hot = 1 + Math.max(0, st.Trod - 300) / 300, lam = R.burst * st.dropV * hot * (I / 100) * (sSd > 0 ? Math.exp(sLg - sSd * sSd / 2) : 1);
+              // the coating's gas bursting the drop. A bubble nucleates at random as the gas is made, so a drop can burst at any size: the chance
+              // a second doesn't grow with the drop (9e, 20 Dec: it did, R.burst times the drop's volume, so with the drop growing steadily the
+              // bursts came nearly by the clock, their gaps spread 0.52 of their mean, and the sound's big pops ticked evenly where a real root's
+              // come at random). Its rate is the mean the size-driven rule gives at this growth (g mm3/s): sqrt(2 k g / pi), k = R.burst hot I/100.
+              // Both, in the share burstRand (a bigger drop holds more gas, and its bubbles nucleate at random): 0.7, the gaps spread 0.90 of their
+              // mean (all at random, 1.12, some drops grew to short the tight root's arc, sharp relights a real close root doesn't show);
+              // o.burstBySize: true the old rule.
+              const hot = 1 + Math.max(0, st.Trod - 300) / 300, kb = R.burst * hot * (I / 100), sg = sSd > 0 ? Math.exp(sLg - sSd * sSd / 2) : 1,
+                bm = o.burstBySize ? 0 : o.burstRand, lam = (bm * Math.sqrt(2 * kb * Math.max(0, dL * A / h) / Math.PI) + (1 - bm) * kb * st.dropV) * sg;
               if (rnd() < lam * h) { const f = .12 * (I / 100); land(st.dropV * (1 - f), st.root, rd2); sparks(st.dropV * f * rho, st.root, d, 3 + (20 * f) | 0); st.dropV = 0; st.bursts++ }
               else { const mD = st.dropV * rho, Fg = mD * 9.81 * Math.max(0, d[0] * g[0] + d[1] * g[1] + d[2] * g[2]), Fem = 1e-7 * I * I * Math.max(0, Math.log(Math.max(rd2, re) / re) + .5),
                   Fj = (R.coatG * 1e-3 * R.gas * dL / h) * 30, Fs = 2 * Math.PI * re * 1e-3 * o.gamma;
