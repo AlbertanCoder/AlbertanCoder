@@ -459,7 +459,7 @@ function create(o) {
       if (a1 > th0) s += ev * (a1 - Math.max(a0, th0)); lay[k] = s / (a1 - a0) }
     zt[c] = zb[c] + th1; for (let k = 0; k < nz; k++) { e[b + k] = lay[k]; T[b + k] = mat.TOf(lay[k]); if (T[b + k] > Tmax[b + k]) Tmax[b + k] = T[b + k] }
   }
-  const BR = new Uint8Array(NC), XA = new Float64Array(nx), XB = new Float64Array(nx), HXF = new Float64Array(nx), PT = new Float64Array(NC), PX = new Float64Array(NC), tc = new Float64Array(Math.max(nx, ny)), td = new Float64Array(Math.max(nx, ny));
+  const BR = new Uint8Array(NC), WR = new Float64Array(NC), XA = new Float64Array(nx), XB = new Float64Array(nx), HXF = new Float64Array(nx), PT = new Float64Array(NC), PX = new Float64Array(NC), tc = new Float64Array(Math.max(nx, ny)), td = new Float64Array(Math.max(nx, ny));
   S.flow = dt => {
     let i0 = nx, i1 = -1, j0 = ny, j1 = -1;
     for (let c = 0; c < NC; c++) { hl[c] = liqDepth(c); eta[c] = zt[c]; if (hl[c] > 0) { const i = c % nx, j = (c / nx) | 0; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j } else { uf[c] = 0; vf[c] = 0 } }
@@ -491,11 +491,16 @@ function create(o) {
     // arc filling the gap as if it had a floor (putTop fills an empty column from z = 0); with it the front stops at the melt line, about
     // 1.2 mm ahead of the rod's tip, still ahead of the arc, so still no keyhole. Engine checks all pass with it; the sound's --stick and one
     // --behave margin change, so it waits for the rest of the keyhole (research/weldphys_design.md, "M5's keyhole").
-    const BRon = !!o.bridge;
-    if (BRon) for (let j = j0; j <= j1; j++) { let i = 0; while (i < nx) { const c0 = j * nx + i; if (zt[c0] - zb[c0] > 1e-9) { BR[c0] = 1; i++; continue }
-      let e2 = i; while (e2 + 1 < nx && zt[j * nx + e2 + 1] - zb[j * nx + e2 + 1] <= 1e-9) e2++;
+    const BRon = !!o.bridge, SHon = !!o.sheet, SHK = o.sheet === true ? 1 : +o.sheet || 0;
+    // M5's keyhole, round 3, OFF unless o.sheet (true, or the factor on the opening's width): a liquid sheet across the open gap is held only
+    // where it is thicker than the opening beside it. Taylor and Michael (1973, "On making holes in a sheet of fluid", J. Fluid Mech. 58):
+    // a hole in a liquid sheet larger than about the sheet's thickness grows, a smaller one closes. For the open gap (a slot of width w),
+    // moving the front on by dy makes 2 w dy of new top and bottom and wets 2 th dy of wall, so it bridges only where th > w and pulls back
+    // where th < w. WR: each empty column's run width across its row (w).
+    if (BRon || SHon) for (let j = j0; j <= j1; j++) { let i = 0; while (i < nx) { const c0 = j * nx + i; if (zt[c0] - zb[c0] > 1e-9) { BR[c0] = 1; WR[c0] = 0; i++; continue }
+      let e2 = i, wr = 0; while (e2 + 1 < nx && zt[j * nx + e2 + 1] - zb[j * nx + e2 + 1] <= 1e-9) e2++; for (let k = i; k <= e2; k++) wr += wx[k];
       const L = i > 0 ? j * nx + i - 1 : -1, Rr = e2 + 1 < nx ? j * nx + e2 + 1 : -1, ok = L >= 0 && Rr >= 0 && T[L * nz + nz - 1] >= Tmid && T[Rr * nz + nz - 1] >= Tmid ? 1 : 0;
-      for (let k = i; k <= e2; k++) BR[j * nx + k] = ok; i = e2 + 1 } }
+      for (let k = i; k <= e2; k++) { BR[j * nx + k] = BRon ? ok : 1; WR[j * nx + k] = wr } i = e2 + 1 } }
     for (let q = 0; q < n; q++) {
       // pressure: hydrostatic + arc - gamma * curvature (in x the neighbours over, nonuniform)
       for (let j = j0; j <= j1; j++) { const pb = (j - j0) * BW - i0; for (let i = i0; i <= i1; i++) { const c = j * nx + i; out[c] = 0; if (hl[c] <= 0) { Pr[c] = RHOL * gn * eta[c] + PA[pb + i]; continue }
@@ -523,6 +528,7 @@ function create(o) {
         if (hf <= 0) { U[c] = 0; continue }
         if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
         if (BRon && !BR[dn]) { U[c] = 0; continue }   // the open gap fills only between melted walls
+        if (SHon && zt[dn] - zb[dn] <= 1e-9 && eta[up] - zb[up] < SHK * WR[dn]) { U[c] = 0; continue }   // and only from a sheet thicker than its width
         u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u } }
       { const U = vf; for (let j = j0; j < j1; j++) for (let i = i0; i <= i1; i++) { const c = j * nx + i, c2 = c + nx;
         if (hl[c] <= 0 && hl[c2] <= 0) { U[c] = 0; continue }
@@ -531,6 +537,7 @@ function create(o) {
         if (hf <= 0) { U[c] = 0; continue }
         if (hl[dn] <= 0 && T[dn * nz + nz - 1] < TWET && eta[up] - eta[dn] < HPIN) { U[c] = 0; continue }      // won't wet cold steel until it stands over it
         if (BRon && !BR[dn]) { U[c] = 0; continue }   // the open gap fills only between melted walls
+        if (SHon && zt[dn] - zb[dn] <= 1e-9 && eta[up] - zb[up] < SHK * WR[dn]) { U[c] = 0; continue }   // and only from a sheet thicker than its width
         u /= 1 + h * 3 * NU / Math.max(hf * hf, .0025); U[c] = u } }
       { const kv = h * 2 * NU; for (let ax = 0; ax < 2; ax++) { const U = ax ? vf : uf; for (let j = j0 + 1; j < j1; j++) for (let i = i0 + 1; i < i1; i++) { const c = j * nx + i; if (!U[c]) continue;
         Pr[c] = U[c] + kv * ((U[c + 1] - 2 * U[c] + U[c - 1]) / (wx[i] * wx[i]) + (U[c + nx] - 2 * U[c] + U[c - nx]) / DY2) }
@@ -565,6 +572,21 @@ function create(o) {
       for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > HRUP && T[k * nz + nz - 1] >= Tmid) ws += t2 }
       if (!ws) continue; const V = th * wx[ii] * dy, E = takeTop(c, V), gh = aH[c], gn = aN[c]; aH[c] = 0; aN[c] = 0; S.ruptures = (S.ruptures || 0) + 1;
       for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > HRUP && T[k * nz + nz - 1] >= Tmid) { putTop(k, V * t2 / ws, E * t2 / ws); aH[k] += gh * t2 / ws; aN[k] += gn * t2 / ws } } }
+    // M5's keyhole, round 3 (o.sheet, above): a column liquid to its bottom (a sheet with a free underside) beside the open gap, thinner than
+    // the gap's width there, can't hold its edge: it pulls back to its wet neighbours and the opening grows (the keyhole). Checked over the
+    // whole box, not only the columns the flow touched, so an opening walks back until the sheet is thick enough. Where both lands' bottom
+    // corners at the gap are still solid, the sheet's underside is pinned to those sharp edges (Gibbs: a contact line holds at an edge over a
+    // range of angles) and it stays: only where a land has melted through at the gap (or opened) can the sheet pull back.
+    const edgeSolid = (j, side) => { const g = S.gapAt(S.yOfRow(j)) / 2; let k = -1;
+      if (side < 0) { for (let i = nx - 1; i >= 0; i--) if (xc[i] <= -g) { k = i; break } } else { for (let i = 0; i < nx; i++) if (xc[i] >= g) { k = i; break } }
+      if (k < 0) return false; const c = j * nx + k; return zt[c] - zb[c] > 1e-9 && T[c * nz] < Tmid };
+    if (SHon) for (let jj = j0; jj <= j1; jj++) { if (edgeSolid(jj, -1) && edgeSolid(jj, 1)) continue; for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii, th = zt[c] - zb[c]; if (th <= 1e-9 || T[c * nz] < Tmid) continue;
+      let w = Infinity; for (const k of [c - 1, c + 1, c - nx, c + nx]) if (zt[k] - zb[k] <= 1e-9) { const j = (k / nx) | 0; let l = k % nx, r = l, wr = 0;
+        while (l - 1 >= 0 && zt[j * nx + l - 1] - zb[j * nx + l - 1] <= 1e-9) l--; while (r + 1 < nx && zt[j * nx + r + 1] - zb[j * nx + r + 1] <= 1e-9) r++; for (let q = l; q <= r; q++) wr += wx[q]; if (wr < w) w = wr }
+      if (!(th < SHK * w)) continue; let ws = 0; const nb = [c - 1, c + 1, c - nx, c + nx];
+      for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > (o.sheetTo === 'thick' ? th : HRUP) && T[k * nz + nz - 1] >= Tmid) ws += t2 }
+      if (!ws) continue; const V = th * wx[ii] * dy, E = takeTop(c, V), gh = aH[c], gn = aN[c]; aH[c] = 0; aN[c] = 0; S.sheetOpen = (S.sheetOpen || 0) + 1;
+      for (const k of nb) { const t2 = zt[k] - zb[k]; if (t2 > (o.sheetTo === 'thick' ? th : HRUP) && T[k * nz + nz - 1] >= Tmid) { putTop(k, V * t2 / ws, E * t2 / ws); aH[k] += gh * t2 / ws; aN[k] += gn * t2 / ws } } } }
     // a column with only a trace of metal left (under HMIN, 5 um) gives it to its thickest neighbour: it's empty
     for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) { const c = jj * nx + ii, th = zt[c] - zb[c]; if (th <= 1e-12 || th >= HMIN) continue;
       let kb = -1, tb = 0; for (const k of [c - 1, c + 1, c - nx, c + nx]) { const t2 = zt[k] - zb[k]; if (t2 > tb) { tb = t2; kb = k } }
