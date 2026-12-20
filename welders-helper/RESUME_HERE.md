@@ -23,6 +23,14 @@ The desktop launcher is now a shortcut like the other two projects (Windows Term
 - Start M8 by finding real through-the-lens frames of the bead glowing under its slag behind the arc (`research/ref/lens/hot`, `fill`, `cap`; and ygLbldJF_dc for slag islands). Then make the before picture from the lab's 40 cm view, with a longer bead (secs=8), and find the biggest gap.
 - The handoff tool can't find its own Claude when run from Git Bash (the parent chain breaks); run it from PowerShell.
 
+## START HERE: overnight rules while Shad sleeps (Shad, 19 Dec, night; every fresh window follows them)
+- **Keep working the plan exactly as written:** step 9 (the parked jobs' root-cause pass, then the retries), then step 8's jobs 3 and 4 and its clip. Don't drift off the plan, don't rewrite big parts unasked, don't guess.
+- **Be meticulous. Every claim needs proof:** a commit hash, a picture, or a command's output.
+- **Hand off before the context gets heavy:** at about 70%, or sooner if you notice yourself losing the thread. First update `RESUME_HERE.md` fully (the BOOKMARK says exactly where you are and the next action), commit and back up, then `python -I tools/one_window.py handoff` (run it from PowerShell). The old window must close.
+- **RAM and heat through the shared lock** (`claude-heavy.py`), as always. If the laptop runs hot or memory is high, pause and cool down.
+- **If anything looks wrong** (repeated errors, a result you can't explain, a step you're unsure about): stop that step, write what happened under "Waiting on Shad" below, and move to the next safe step.
+- **Questions for Shad wait until morning** unless it's really important.
+
 ## START HERE: new rules, 19 Dec morning (Shad woke to about ten pictures popped open and about ten terminal windows, most idle)
 
 - **One window per project, always.** Never open a second Claude window for Welder's Helper. Hand off only with `python -I tools/one_window.py handoff`: it refuses with uncommitted work or an unpushed backup, opens the desktop .bat, waits until the new window's Claude is running and working, then closes the old window, its Claude and its terminal. The .bat (`tools/Welder's Helper - Pick Up Where I Left Off.bat`, the same file as the Desktop one) closes older idle Claude windows for this project before it starts, and won't start a second one while another is working (tested 19 Dec: a second double-click says so and closes itself in 20 s). `python -I tools/one_window.py status` lists the open ones. How it works, tested 19 Dec: Claude keeps a record of each running session in `%USERPROFILE%\.claude\sessions\<pid>.json` (its folder and busy or idle); ending a window's cmd closes a plain console window, but Windows Terminal leaves a "process exited" window, which the new window's .bat closes by its title (`one_window.py reap`).
