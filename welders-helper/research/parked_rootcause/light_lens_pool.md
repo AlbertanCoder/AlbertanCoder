@@ -489,3 +489,8 @@ Attribution at this view (`d9_ap_t2_attr.jpg` and `d9_ap_walls.jpg`, the white f
 - The bead cooling: regraded once (9c try 3's shot, `bead9d_t1.jpg`; pair `bead_cooling_9d_try1.jpg`): **judged 3**, "almost identical". Still parked: the bevel walls the brightest thing in the frame and the rod over the pool. The walls are the same fault as the arc and pool's: lit by an arc that roots high on a pool running ahead of it (9f).
 
 **9d done (20 Dec).** The column is now physics (sourced, a hard edge about the rod's width, steady under exposure), and it's kept. None of the four 9c jobs passes on it: in every one the biggest gap left is the groove's walls lit by the arc, the pool's own look, or the rod over the pool, all the engine's (9f: the keyhole, the hand riding the bevels, the pool's place). Regrade all four after 9f, the arc and pool at its new measured shot.
+
+## After 9f (20 Dec): the keyhole on, checked before regrading
+
+- **The arc and pool (9d's shot, the reference's own 6G weld: 85 A, uphill, gap 2.4, land 2.4, wall 10.9; lab `f9=1&ride=3.3`): not graded.** With the hand riding the bevels the 2.4 mm land never melts through at 85 A: the probe (`tests/root_section.js` with that joint in `--o`) gives a keyhole share of 0 and the root open behind the arc at a riding height of 3.3 or 4 mm, and the picture (`concepts/site/out/lab/ap_9f_try1.jpg`) shows the open gap's edges white-hot for 15 mm ahead instead of a pool. 9f's settings were found on the game's joint (land 1.6, gap 2); a 2.4 mm land at 85 A needs the rod pushed into the gap (the real one's whip buries the arc), which the riding hand can't do. Next: the hand on this joint (how deep the 6G welder pushes the rod in on the whip), then this regrade.
+
