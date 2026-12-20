@@ -1,7 +1,8 @@
 # Pictures of the welding engine's sandbox (concepts/site/lab/weld.html), through the lens. Local only.
 #   python -I tests/lab_still.py <name> [--q=<address settings, e.g. amps=90&secs=6&detail=medium>] [--vp=960x540] [--clip=<seconds>]
 #     [--views="el=40&az=20|el=60&az=-30" (several cameras from the one run, tiled)] [--labels="first|second" (written on each view)]
-# Output: concepts/site/out/lab/<name>.jpg (with --clip: <name>.mp4, the sim run live from secs= for that long at 30 fps). Uses the graphics card.
+# Output: concepts/site/out/lab/<name>.jpg (with --clip: <name>.mp4, the sim run live from secs= for that long at 30 fps, with the arc's sound
+#   made from the same run's power by play/arcvoice.js as its track, also saved as <name>.wav; --nosound for pictures only). Uses the graphics card.
 # Heavy: run it through the shared lock (C:/Users/SHADHUNTER/claude-heavy.py run ...).
 import sys, pathlib, threading, functools, http.server, socketserver, time, subprocess, io
 from playwright.sync_api import sync_playwright
@@ -45,11 +46,18 @@ with sync_playwright() as p:
     else:
         fr = OUT / f"{NAME}_frames"; fr.mkdir(exist_ok=True)
         for f in list(fr.glob("*.jpg")): f.unlink()
-        n = int(CLIP * 30)
+        n = int(CLIP * 30); SND = "--nosound" not in A
+        # the sound track (M6): the engine's power, sub-step lengths, drop radius and arc length logged at every sub-step of the clip's own run
+        pg.evaluate("window.SND={pw:[],hs:[],pd:[],pa:[]};LAB.stepSnd=()=>{LAB.stepSim();const R=LAB.R;for(let q=0;q<R.pw.length;q++){SND.pw.push(R.pw[q]);SND.hs.push(R.subH);SND.pd.push(R.pd[q]);SND.pa.push(R.pa[q])}}")
         for k in range(n):
-            pg.evaluate("LAB.stepSim();LAB.stepSim();LAB.frame()")      # 2 sim steps of 1/60 s a picture: 30 fps of real time
+            pg.evaluate("LAB.stepSnd();LAB.stepSnd();LAB.frame()")      # 2 sim steps of 1/60 s a picture: 30 fps of real time
             Image.open(io.BytesIO(pg.screenshot(type="jpeg", quality=90))).save(fr / f"f{k:04d}.jpg")
-        ff = r"C:\Users\SHADHUNTER\AppData\Local\Microsoft\WinGet\Links\ffmpeg"
-        subprocess.run([ff, "-y", "-loglevel", "error", "-framerate", "30", "-i", str(fr / "f%04d.jpg"), "-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", str(OUT / f"{NAME}.mp4")])
-        print(f"saved {OUT / (NAME + '.mp4')} ({n} frames)  {info}  errors: {errs[:3]}")
+        ff = r"C:\Users\SHADHUNTER\AppData\Local\Microsoft\WinGet\Links\ffmpeg"; au = []
+        if SND:      # the keyhole taken as open (null), as the sound's ruler does until the engine makes one (M5's keyhole, parked)
+            import base64, wave
+            b64 = pg.evaluate("(()=>{const x=ARCVOICE.render(SND.pw,SND.hs,{},SND.pd,SND.pa,null),b=new Int16Array(x.length);for(let i=0;i<x.length;i++)b[i]=Math.max(-32767,Math.min(32767,Math.round(x[i]*32000)));let s='';const u=new Uint8Array(b.buffer);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)})()")
+            with wave.open(str(OUT / f"{NAME}.wav"), "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100); w.writeframes(base64.b64decode(b64))
+            au = ["-i", str(OUT / f"{NAME}.wav"), "-c:a", "aac", "-b:a", "160k", "-shortest"]
+        subprocess.run([ff, "-y", "-loglevel", "error", "-framerate", "30", "-i", str(fr / "f%04d.jpg")] + au + ["-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", str(OUT / f"{NAME}.mp4")])
+        print(f"saved {OUT / (NAME + '.mp4')} ({n} frames{', with the sound' if SND else ''})  {info}  errors: {errs[:3]}")
     b.close()
