@@ -79,5 +79,21 @@ ok(fcw / fw > .05 && fcw / fw < .12, `glare: a clean camera lens scatters ${(fcw
   const gw = SPEC.wb(SPEC.tint('green', 10), 20), cw = ch(g10.map((x, k) => x * gw[k]));
   ok(Math.abs(cw[1] / cw[0] - 1) < Math.abs(ch(g10)[1] / ch(g10)[0] - 1) * .3, `tint: the eye takes most of it back (g/r ${(cw[1] / cw[0]).toFixed(2)} after adapting)`) }
 
+// spatter (M4): a streak keeps the drop's light; a stuck ball cools into the steel through its weld patch
+{ const { SPAT } = window.WELDFX, WP = require(require('path').join(__dirname, '..', 'concepts', 'site', 'play', 'weldphys.js')), mat = WP.material(WP.STEEL);
+  // light kept: the streak's mean radiance times its area (2 r wide, v te long) is the drop's (pi r^2) over the whole exposure
+  const r = .15, v = 3000, te = 1 / 60, kept = SPAT.keep(r, v, te) * 2 * r * v * te / (Math.PI * r * r);
+  ok(Math.abs(kept - 1) < 1e-9, `spatter: a streak keeps the drop's light (${kept.toFixed(4)} of it)`);
+  ok(SPAT.keep(r, 0, te) === 1, 'spatter: a drop standing still is drawn at its own radiance');
+  // the eye's comet (exp(-s / te), drawn back 4 te) holds all but 2% of the light
+  const kc = 1 - Math.exp(-4); ok(kc > .98, `spatter: the eye's trail drawn back 4 te holds ${(kc * 100).toFixed(1)}% of the light`);
+  // cooling: a 0.3 mm ball landing at 2,490 K on cold steel stops glowing (under Draper's 798 K) within 0.1 s; a 0.6 mm one takes longer;
+  // one on steel at 1,300 K (beside the pool) stays at 1,300 K
+  const tDark = (rr, Tb) => { let e = mat.eOf(2490), t = 0; while (t < 2) { const c = SPAT.cool(mat, rr, e, Tb, 1e-3, .03); e = c[0]; t += 1e-3; if (c[1] < 798) return t } return 99 };
+  const t3 = tDark(.15, 293), t6 = tDark(.3, 293), hot = SPAT.cool(mat, .15, mat.eOf(2490), 1300, 1, .03)[1];
+  ok(t3 < .1, `spatter: a 0.3 mm ball on cold steel stops glowing in ${(t3 * 1000).toFixed(0)} ms`);
+  ok(t6 > t3 * 2, `spatter: a 0.6 mm ball takes longer (${(t6 * 1000).toFixed(0)} ms)`);
+  ok(Math.abs(hot - 1300) < 5, `spatter: one on 1,300 K steel beside the pool stays at ${hot.toFixed(0)} K`) }
+
 console.log(fails ? `${fails} FAILED` : 'all pass');
 process.exit(fails ? 1 : 0);

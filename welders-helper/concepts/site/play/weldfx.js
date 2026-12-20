@@ -106,6 +106,16 @@ const glsl = {
       return exp(mix(a, b, f)) * uExpo * uWB;
     }`,
 };
+// M4's spatter, its numbers (checked by tests/check_lens.js)
+const SPAT = {
+  // the share of the light gathering (te seconds) a point on a moving drop's streak gets: (pi r / 2) / (v te), r mm, v mm/s, at most 1
+  keep: (r, v, te) => Math.min(1, Math.PI * r / 2 / Math.max(v * te, 1e-9)),
+  // a stuck ball (radius r mm, energy e J/kg) cooling for h seconds into the steel under it (Tb K) through its weld patch (radius r / 2,
+  // spreading resistance 1 / (4 k a), k W/(mm K)), in steps of at most 1 ms and half its time constant; returns [e, T]
+  cool: (mat, r, e, Tb, h, k) => { const m = mat.M.rho * 4 / 3 * Math.PI * r ** 3, Rs = 1 / (2 * k * r); let T = Math.max(mat.TOf(e), Tb);
+    for (let t = 0; t < h && T > Tb + 3;) { const d = Math.min(h - t, 1e-3, .5 * Rs * m * mat.cOf(T)); e -= (T - Tb) / (Rs * m) * d; T = Math.max(mat.TOf(e), Tb); t += d }
+    return T <= Tb + 3 ? [mat.eOf(Tb), Tb] : [e, T] },
+};
 function spriteTex(soft) {
   // a Gaussian, 1/e at half the sprite's half-width, brought to zero at its edge; float data (no 8-bit steps)
   const N = 128, data = new Float32Array(N * N * 4);
@@ -116,7 +126,7 @@ function spriteTex(soft) {
 // S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
 //    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: null, liqR: .15, emB: -6, liqSm: .3, spatter: true, te: 1 / 60, kSt: .03 }, o || {});
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: null, liqR: .15, emB: -6, liqSm: .3, spatter: true, te: 1 / 60, kSt: .03, pupil: 3 }, o || {});
   // the liquid is opaque, so what it doesn't emit it reflects (Kirchhoff): its reflectance head on is 1 - its emissivity (about 0.6), and no matte part
   if (o.liqF0 == null) o.liqF0 = 1 - o.emL;
   const glowT = new THREE.DataTexture(new Float32Array(SPEC.tab), SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
@@ -278,12 +288,17 @@ function create(renderer, scene, S, R, o) {
   const arcS = [];
   // ---- M4, the spatter (Shad's doc: drops thrown off as orange streaks that cool in flight and stick to the bevel as small balls). The engine
   // flies each drop (S.spk: gravity, the air's drag, cooling by radiation and the air) and sticks it where it lands (S.stuck); this draws them.
-  // A flying drop shows as the streak it leaves while the camera's shutter (or the eye) gathers light, o.te seconds: the path it took over that
-  // time (back along its velocity, with the same gravity and drag), its temperature along it (the tail hotter, by the drop's own cooling rate),
-  // glowing by its emissivity (PK.eps, as the engine cools it). Light is kept: a point on the streak is covered only while the drop passes,
-  // (pi r / 2) / (v te) of the time; a drop narrower than a pixel and a half is widened, its radiance cut to match
+  // A flying drop shows as the streak it leaves while the light is gathered: the path it took (back along its velocity, with the same gravity
+  // and drag), its temperature along it (the tail hotter, by the drop's own cooling rate), glowing by its emissivity (PK.eps, as the engine
+  // cools it). A camera's shutter gathers evenly for o.te seconds, so its streak is even; the eye's response fades (taken as first order, time
+  // constant o.te, stated), so what the eye sees is a comet: brightest at the drop, fading behind it as exp(-s / te), drawn back 4 te. The light
+  // is kept either way: a point on the streak is covered only while the drop passes, (pi r / 2) / (v te) of the time at the head; a drop
+  // narrower than a pixel and a half is widened, its radiance cut to match. And the eye is focused on the arc: a drop nearer or further is
+  // out of focus, its light spread over a blur circle o.pupil |Df - D| / Df wide at its own distance D (Df the arc's; the pupil 3 mm, Moon
+  // and Spencer's at the tens to hundreds of cd/m2 the eye meters through the lens, stated), so a drop flying out toward the welder blurs
+  // and fades and the sharp ones are those near the arc
   const PKf = (typeof WELDPHYS !== 'undefined' && WELDPHYS.PK) || { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15 }, SBf = 5.67e-14, G0f = 9810, Ta = 293;
-  const SMAX = 4000, SEG = 4, SV = (SEG + 1) * 2;
+  const SMAX = 4000, SEG = 6, SV = (SEG + 1) * 2;
   const spPos = new Float32Array(SMAX * SV * 3), spT = new Float32Array(SMAX * SV), spK = new Float32Array(SMAX * SV), spU = new Float32Array(SMAX * SV), spIdx = [];
   for (let s = 0; s < SMAX; s++) for (let g = 0; g < SEG; g++) { const a = s * SV + g * 2; spIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) }
   for (let v = 0; v < SMAX * SV; v++) spU[v] = v & 1 ? 1 : -1;
@@ -295,8 +310,9 @@ function create(renderer, scene, S, R, o) {
     // across the streak a rounded profile whose mean is 1 (1.5 (1 - u^2)), so the light across it is the drop's
     fragmentShader: glsl.glow + `varying float vT; varying float vK; varying float vU; void main(){ gl_FragColor = vec4(vK * 1.5 * (1. - vU * vU) * glow(vT), 1.); }` }));
   spMesh.frustumCulled = false; spMesh.renderOrder = .5; scene.add(spMesh);
-  // the stuck ones: small balls sitting on the steel (centre .4 r above it), lit by the arc like the oxidised steel round them (a little shinier:
-  // a drop freezes smooth), glowing by their own temperature. A ball welded on by a patch of radius r / 2 loses its heat into the steel through
+  // the stuck ones: small balls sitting on the steel (centre .4 r above it), glowing by their own temperature. Spatter freezes under a skin of
+  // oxide grown in flight, dull grey-black, so a ball is lit by the arc as the heated oxide on the bevel round it (albedo .06, rough .6, F0 .06;
+  // tried as a smooth mirror of the arc, 19 Dec: every ball a white glint, read as glitter). A ball welded on by a patch of radius r / 2 loses its heat into the steel through
   // that patch's spreading resistance, 1 / (4 k a) (k o.kSt, steel's conductivity near red heat, stated), toward the steel's own temperature under
   // it: a 0.3 mm ball goes dark within a few hundredths of a second, one on the hot bevel next to the pool stays lit
   const BMAX = 4000, aTb = new THREE.InstancedBufferAttribute(new Float32Array(BMAX), 1), ballGeo = new THREE.SphereGeometry(1, 12, 8); ballGeo.setAttribute('aT', aTb);
@@ -304,26 +320,26 @@ function create(renderer, scene, S, R, o) {
     vertexShader: `attribute float aT; varying float vT; varying vec3 vP; varying vec3 vN; void main(){ vT = aT; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: glsl.glow + arcLight + `uniform vec3 uEm; varying float vT; varying vec3 vP; varying vec3 vN;
       void main(){ float em = mix(uEm.y, uEm.x, smoothstep(${S.mat.M.Ts.toFixed(1)}, ${S.mat.M.Tl.toFixed(1)}, vT));
-        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .45, .06) + em * glow(vT), 1.); }` }), BMAX);
+        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .6, .06) + em * glow(vT), 1.); }` }), BMAX);
   ball.frustumCulled = false; ball.renderOrder = .5; ball.count = 0; scene.add(ball);
   const v2 = new THREE.Vector2(), mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), sB = new THREE.Vector3(), pB = new THREE.Vector3();
   const spatter = cam => {
-    const L = o.spatter ? S.spk || [] : [], n = Math.min(L.length, SMAX), te = o.te, g = S.g || [0, 0, -1], yR = fx.yRef;
+    const L = o.spatter ? S.spk || [] : [], n = Math.min(L.length, SMAX), te = o.te, g = S.g || [0, 0, -1], yR = fx.yRef, eye = o.obs === 'eye';
     renderer.getDrawingBufferSize(v2); const mpp = 2 * Math.tan(cam.fov * Math.PI / 360) / v2.y;     // mm a pixel, a millimetre from the camera
-    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, fa = R.root || R.tip, Df = fa ? cam.position.distanceTo(W3(fa[0], fa[1], fa[2])) : 400;
     for (let s = 0; s < n; s++) {
       const k = L[s], p = k.p, v = k.v, vr = Math.hypot(v[0], v[1], v[2]) || 1e-6, r = k.r;
       const fd = .5 * PKf.rhoA * PKf.Cd * Math.PI * r * r * vr / k.m, a0 = g[0] * G0f - fd * v[0], a1 = g[1] * G0f - fd * v[1], a2 = g[2] * G0f - fd * v[2];
       const Re = vr * 2 * r / PKf.nuA, hc = (2 + .6 * Math.sqrt(Re) * .89) * PKf.kA / (2 * r), Tdot = (PKf.eps * SBf * (k.T ** 4 - Ta ** 4) + hc * (k.T - Ta)) * 4 * Math.PI * r * r / (k.m * S.mat.cOf(k.T));
-      const span = Math.min(te, k.t), kt = Math.min(1, Math.PI * r / 2 / Math.max(vr * te, 1e-9));
+      const span = Math.min(eye ? 4 * te : te, k.t), kt = SPAT.keep(r, vr, te);
       for (let gq = 0; gq <= SEG; gq++) {
-        const sb = span * gq / SEG, ex = p[0] - v[0] * sb + .5 * a0 * sb * sb, ey = p[1] - v[1] * sb + .5 * a1 * sb * sb, ez = p[2] - v[2] * sb + .5 * a2 * sb * sb;
+        const f = gq / SEG, sb = span * (eye ? f * f : f), wt = eye ? Math.exp(-sb / te) : 1, ex = p[0] - v[0] * sb + .5 * a0 * sb * sb, ey = p[1] - v[1] * sb + .5 * a1 * sb * sb, ez = p[2] - v[2] * sb + .5 * a2 * sb * sb;     // (the eye's samples closer together near the head)
         const X = ex, Y = ez, Z = -(ey - yR), tx = v[0] - a0 * sb, ty = v[2] - a2 * sb, tz = -(v[1] - a1 * sb);           // where it was, and its heading then (world)
         const ox = cx - X, oy = cy - Y, oz = cz - Z, D = Math.hypot(ox, oy, oz) || 1;
         let sx = ty * oz - tz * oy, sy = tz * ox - tx * oz, sz = tx * oy - ty * ox; const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl;
-        const w = Math.max(2 * r, 1.5 * D * mpp), hw = w / 2, kw = 2 * r / w, q = s * SV + gq * 2;
+        const w = Math.max(Math.hypot(2 * r, o.pupil * Math.abs(Df - D) / Df), 1.5 * D * mpp), hw = w / 2, kw = 2 * r / w, q = s * SV + gq * 2;
         spPos[q * 3] = X - sx * hw; spPos[q * 3 + 1] = Y - sy * hw; spPos[q * 3 + 2] = Z - sz * hw; spPos[q * 3 + 3] = X + sx * hw; spPos[q * 3 + 4] = Y + sy * hw; spPos[q * 3 + 5] = Z + sz * hw;
-        spT[q] = spT[q + 1] = Math.min(k.T + Tdot * sb, 3200); spK[q] = spK[q + 1] = PKf.eps * kt * kw }
+        spT[q] = spT[q + 1] = Math.min(k.T + Tdot * sb, 3200); spK[q] = spK[q + 1] = PKf.eps * kt * kw * wt }
     }
     spGeo.setDrawRange(0, n * SEG * 6);
     for (const nm of ['position', 'aT', 'aK']) spGeo.attributes[nm].needsUpdate = true;
@@ -333,11 +349,9 @@ function create(renderer, scene, S, R, o) {
       const k = B[s], p = k.p, r = k.r; if (Math.abs(p[0]) > o.xHalf) continue;
       const c = S.colAt(p[0], p[1]); if (c < 0) continue;
       const zt = S.zt[c], Tb = S.T[c * nz + nz - 1]; if (zt > p[2] + .5 * r || zt < p[2] - r || Tb >= S.mat.M.Ts) continue;
-      if (k.e == null) { k.e = S.mat.eOf(k.T); k.tu = k.t }
-      if (k.T > Tb + 3) { const m = S.mat.M.rho * 4 / 3 * Math.PI * r ** 3, Rs = 1 / (2 * o.kSt * r);       // 1 / (4 k a), a = r / 2
-        for (let it = 0; k.tu < S.time && it < 200; it++) { const h = Math.min(S.time - k.tu, 1e-3); k.e -= (k.T - Tb) / (Rs * m) * h; k.T = Math.max(S.mat.TOf(k.e), Tb); k.tu += h }
-        k.tu = S.time } else { k.T = Tb; k.e = S.mat.eOf(Tb) }
-      pB.set(p[0], zt + .4 * r, -(p[1] - yR)); sB.setScalar(r); mB.compose(pB, qB, sB); ball.setMatrixAt(nb, mB); aTb.array[nb] = k.T; nb++ }
+      if (k.e == null) { k.e = S.mat.eOf(k.T); k.Td = k.T; k.tu = k.t }       // (k.Td the drawn temperature: the engine's k.T stays as it landed)
+      if (S.time > k.tu) { const c2 = SPAT.cool(S.mat, r, k.e, Tb, S.time - k.tu, o.kSt); k.e = c2[0]; k.Td = c2[1]; k.tu = S.time }
+      pB.set(p[0], zt + .4 * r, -(p[1] - yR)); sB.setScalar(r); mB.compose(pB, qB, sB); ball.setMatrixAt(nb, mB); aTb.array[nb] = k.Td; nb++ }
     ball.count = nb; ball.instanceMatrix.needsUpdate = true; aTb.needsUpdate = true;
   };
   // the arc's radiance at this exposure (linear sRGB, display units: 1 is the eye's white), at Iref amps; scaled by the current in update
@@ -491,5 +505,5 @@ function composer(renderer, scene, camera, w, h, o) {
   const fin = new THREE.ShaderPass(FinalShader); fin.uniforms.uExp.value = o.exposure; fin.uniforms.uPx.value.set(1 / w, 1 / h); fin.uniforms.uSoft.value = o.soft; fin.uniforms.uGrain.value = o.grain; C.addPass(fin); C.bloom = bl; C.fin = fin;
   if (o.fov) C.glareFor(o.fov, o.obs); return C;
 }
-window.WELDFX = { create, composer, lens: { SPEC, OBS, gsf, glareFit, tviCone, whiteFor } };
+window.WELDFX = { create, composer, lens: { SPEC, OBS, gsf, glareFit, tviCone, whiteFor }, SPAT };
 })();
