@@ -28,6 +28,18 @@ const SPEC = (() => {
   // the glow table: ln of linear sRGB (cd/m2) of a blackbody, 300 to 4300 K by 10 K
   const N = 401, tab = new Float32Array(N * 4);
   for (let q = 0; q < N; q++) { const c = rgb(l => B(l, 300 + 10 * q)); for (let k = 0; k < 3; k++) tab[q * 4 + k] = Math.log(Math.max(c[k], 1e-30)); tab[q * 4 + 3] = 1 }
+  // a camera's colours (M8, 19 Dec): its blue dye passes deep red (650 to 700 nm) again, and its IR-cut filter lets some of that through, so
+  // glowing steel reads a little pink on video where the eye sees it orange (the references' trailing bead runs blue as high as green).
+  // The leak is stated as 8% of what the red channel gets from a 1,500 K body, through a window rising from 620 nm to full at 650 and the
+  // filter's edge (half at 680, gone by 710); the camera's matrix keeps white (a 6500 K body) white. rgbC is rgb as the camera sees it
+  const win = l => l < 620 ? 0 : l < 650 ? (l - 620) / 30 : l < 710 ? .5 + .5 * Math.cos(Math.PI * (l - 650) / 60) : 0;
+  const deep = f => { let d = 0; for (let l = 620; l <= 710; l += 2) d += win(l) * f(l) * 2e-9 * 683; return d };
+  const LEAK = .08, kD = LEAK * rgb(l => B(l, 1500))[0] / deep(l => B(l, 1500));
+  const rgbL = f => { const c = rgb(f); c[2] += kD * deep(f); return c };
+  const wC = (() => { const a = rgb(l => B(l, 6500)), b = rgbL(l => B(l, 6500)); return a.map((v, k) => v / b[k]) })();
+  const rgbC = f => rgbL(f).map((v, k) => v * wC[k]);
+  const tabC = new Float32Array(N * 4);
+  for (let q = 0; q < N; q++) { const c = rgbC(l => B(l, 300 + 10 * q)); for (let k = 0; k < 3; k++) tabC[q * 4 + k] = Math.log(Math.max(c[k], 1e-30)); tabC[q * 4 + 3] = 1 }
   const glow = T => { const u = Math.min(N - 1.001, Math.max(0, (T - 300) / 10)), q = u | 0, f = u - q; return [0, 1, 2].map(k => Math.exp(tab[q * 4 + k] * (1 - f) + tab[(q + 1) * 4 + k] * f)) };
   const arc = (Tcol, LB) => { let s = 0; for (let l = 380; l <= 780; l++) s += B(l, Tcol) * bh(l) * 1e-9; const A = LB / s; return rgb(l => A * B(l, Tcol)) };
   // the lens's tint: a true-colour lens passes every colour alike; green glass (and a blue-green auto-darkening lens) absorbs least at its
@@ -37,13 +49,13 @@ const SPEC = (() => {
   const tint = (name, S) => { const pk = name === 'green' ? 555 : name === 'bluegreen' ? 520 : 0; if (!pk) return null; const c = 3 * (S - 1) / 7;
     const t = l => Math.pow(10, -c * ((l - pk) / 150) ** 2); let a = 0, b = 0; for (let l = 380; l <= 780; l += 2) { const v = cmf(l)[1] * B(l, 2856); a += v * t(l); b += v } return l => t(l) * b / a };
   // the glow table through a tint (the same layout as tab), and the arc's colour through it
-  const tabFor = tau => { const t = new Float32Array(N * 4); for (let q = 0; q < N; q++) { const c = rgb(l => B(l, 300 + 10 * q) * tau(l)); for (let k = 0; k < 3; k++) t[q * 4 + k] = Math.log(Math.max(c[k], 1e-30)); t[q * 4 + 3] = 1 } return t };
+  const tabFor = (tau, cam) => { const t = new Float32Array(N * 4), f = cam ? rgbC : rgb; for (let q = 0; q < N; q++) { const c = f(l => B(l, 300 + 10 * q) * tau(l)); for (let k = 0; k < 3; k++) t[q * 4 + k] = Math.log(Math.max(c[k], 1e-30)); t[q * 4 + 3] = 1 } return t };
   const arcT = (Tcol, LB, tau) => { const a = arc(Tcol, LB); if (!tau) return a; const n = rgb(l => B(l, Tcol)), m = rgb(l => B(l, Tcol) * tau(l)); return a.map((v, k) => v * m[k] / Math.max(n[k], 1e-30)) };
   // the eye's chromatic adaptation to the tint (von Kries on linear sRGB, a simplification): the gains that take the tinted white (a 6500 K
   // body seen through it) back toward white, to the degree D of CIECAM02 at the adapting luminance La (F = 1): about 0.83 at 1 cd/m2, 0.9 at 100
   const wb = (tau, La) => { if (!tau) return [1, 1, 1]; const w = rgb(l => B(l, 6500) * tau(l)), n = rgb(l => B(l, 6500)), D = 1 - Math.exp((-La - 42) / 92) / 3.6;
     return w.map((v, k) => Math.pow(n[k] / Math.max(v, 1e-30) * (.2126 * w[0] + .7152 * w[1] + .0722 * w[2]) / (.2126 * n[0] + .7152 * n[1] + .0722 * n[2]), D)) };
-  return { N, tab, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7), tint, tabFor, arcT, wb };
+  return { N, tab, tabC, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7), tint, tabFor, arcT, wb };
 })();
 // A real lens (Shad's five steps, step 2, 19 Dec). What's behind the filter is drawn as the real footage was filmed, a camera behind the lens
 // (the 'eye' is the other observer), with three physical traits in place of a stated white, glow and floor:
@@ -132,7 +144,8 @@ function create(renderer, scene, S, R, o) {
   const glowT = new THREE.DataTexture(new Float32Array(SPEC.tab), SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
   // the lens's tint (SPEC.tint): the glow table and the arc's colour through it, and the eye's gains back toward white (SPEC.wb)
   let tau = null, tabNow = SPEC.tab, wbNow = [1, 1, 1], tintKey = '';
-  const retint = () => { const k = o.tint + '@' + o.shade; if (k === tintKey) return; tintKey = k; tau = SPEC.tint(o.tint, o.shade); tabNow = tau ? SPEC.tabFor(tau) : SPEC.tab; glowT.image.data.set(tabNow); glowT.needsUpdate = true };
+  // (a camera sees the glow in its own colours, SPEC.tabC; the eye in the standard observer's)
+  const retint = () => { const cam = o.obs !== 'eye', k = o.tint + '@' + o.shade + '@' + cam; if (k === tintKey) return; tintKey = k; tau = SPEC.tint(o.tint, o.shade); tabNow = tau ? SPEC.tabFor(tau, cam) : cam ? SPEC.tabC : SPEC.tab; glowT.image.data.set(tabNow); glowT.needsUpdate = true };
   const glowNow = T => { const u = Math.min(SPEC.N - 1.001, Math.max(0, (T - 300) / 10)), q = u | 0, f = u - q; return [0, 1, 2].map(k => Math.exp(tabNow[q * 4 + k] * (1 - f) + tabNow[(q + 1) * 4 + k] * f)) };
   retint();
   // the white (cd/m2 through the lens that shows as white): set by the observer from the puddle it meters (adapt, below), or fixed (o.lw a number)
@@ -426,7 +439,7 @@ function create(renderer, scene, S, R, o) {
   fx.SPEC = SPEC; fx.arcCd = () => SPEC.arc(o.Tcol, o.LB);
   const setLw = v => { lw = v; U.uExpo.value = expo(); const L = arcL(); for (let i = 0; i < 3; i++) Larc[i] = L[i] };
   // the lens's shade, and the white: a number fixes it, 'auto' lets the observer meter the puddle (and an observer: 'camera' or 'eye')
-  fx.setExposure = (shade, w, obs) => { if (obs) o.obs = obs; if (shade === o.shade && w === o.lw) return; o.shade = shade; o.lw = w; retint(); if (typeof w === 'number') setLw(w); else setLw(lw) };
+  fx.setExposure = (shade, w, obs) => { if (obs && obs !== o.obs) { o.obs = obs; retint() } if (shade === o.shade && w === o.lw) return; o.shade = shade; o.lw = w; retint(); if (typeof w === 'number') setLw(w); else setLw(lw) };
   // the eye adapting to what it sees round the arc (o.meter 'view'): La, cd/m2 through the lens, measured off the drawn picture (composer's
   // C.meter, times the white it was drawn with). The white follows it, over tau seconds with dt, at once without
   fx.meterView = (LaView, dt) => { fx.LaView = LaView; if (typeof o.lw === 'number') return; const want = whiteFor(fx.obs(), LaView);
