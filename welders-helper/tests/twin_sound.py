@@ -1,0 +1,33 @@
+# M6 of Shad's digital twin: the engine's arc sound (play/arcvoice.js, made by tests/twin_sound.js) measured beside a real 8 inch root (the
+# numbers and the ruler are tests/sound_passes.py's: FyM4wm0cdQM, 1/8 6010 downhill). I can't hear, so this is the ruler; Shad's ear is the last word.
+#   python -I tests/twin_sound.py [--arc=1.6] [--amps=90] [--o={json}] [--name=twin_root] [--fit] [--check]
+# --fit: set the fixed filter (the pipe, hood and air: twelve half-octave gains) so the bands match the real root, and print it for ROOT.eq
+import sys, json, subprocess, pathlib, numpy as np
+P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import arc_texture as A
+OUT = P / "concepts/site/out/sound"; OUT.mkdir(parents=True, exist_ok=True)
+REAL = dict(hits=43.6, hi=2.63, kurt=5.24, lo=0.56, var=0.45, wid=0.66, bands=[0.2, 3.6, 0.8, -4.7, 0.1, 3.5, 3.1, 5.4, 4.8, -2.9, -6.7, -7.4])
+ED = [250, 355, 500, 710, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 11000, 16000]; SR = 44100; NF = 8192; FR = np.fft.rfftfreq(NF, 1 / SR)
+def bands(X):
+    Pw = np.zeros(NF // 2 + 1)
+    for i in range(0, len(X) - NF, NF // 2): Pw += np.abs(np.fft.rfft(X[i:i + NF] * np.hanning(NF))) ** 2
+    b = np.array([10 * np.log10(max(Pw[(FR >= ED[j]) & (FR < ED[j + 1])].sum(), 1e-12)) for j in range(12)]); nb = lambda f, w: 10 * np.log10(Pw[(FR >= f - w) & (FR < f + w)].mean())
+    return (b - b.mean()).tolist(), [nb(635, 15) - (nb(575, 20) + nb(690, 15)) / 2, nb(1291, 25) - (nb(1150, 60) + nb(1430, 60)) / 2]
+opt = lambda k, d: next((a[len(k) + 3:] for a in sys.argv if a.startswith(f"--{k}=")), d)
+def run(o, name):
+    f = OUT / f"{name}.wav"; r = subprocess.run(["node", str(P / "tests/twin_sound.js"), str(f), f"--arc={opt('arc', '1.6')}", f"--amps={opt('amps', '90')}", f"--o={json.dumps(o)}"], capture_output=True, text=True)
+    print(r.stdout.strip(), r.stderr.strip()[:300])
+    x = A.load(str(f)); Q = [A.feat(x[i:i + A.W] - x[i:i + A.W].mean()) for i in range(0, len(x) - A.W + 1, A.SR // 2)]
+    g = {m: float(np.median([q[m] for q in Q])) for m in ("hits", "hi", "kurt", "lo", "var", "wid")}
+    import wave; w = wave.open(str(f)); X = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32000; g["bands"], g["notes"] = bands(X); return g
+o = json.loads(opt("o", "{}"))
+if "--fit" in sys.argv:
+    o["eq"] = [0] * 12; o.setdefault("notes", [[635, 30, 0], [1291, 40, 0]])
+    for it in range(3):
+        g = run(o, "twin_fit"); o["eq"] = [round(e + (r - b), 1) for e, r, b in zip(o["eq"], REAL["bands"], g["bands"])]
+    print("ROOT.eq =", json.dumps(o["eq"]))
+g = run(o, opt("name", "twin_root")); r = REAL
+print(f"{'':6}{'hits/s':>8}{'stand out':>11}{'spiky':>8}{'between':>9}{'uneven':>8}{'hit ms':>8}   tone by band, 250 Hz to 16 kHz")
+for who, v in (("real", r), ("twin", g)): print(f"{who:6}{v['hits']:8.0f}{v['hi']:11.2f}{v['kurt']:8.1f}{v['lo']:9.2f}{v['var']:8.2f}{v['wid']:8.2f}   " + " ".join(f"{b:4.0f}" for b in v["bands"]))
+ok = dict(hits=abs(g["hits"] - r["hits"]) <= 10, hi=abs(g["hi"] - r["hi"]) <= .5, kurt=abs(g["kurt"] - r["kurt"]) <= max(3, r["kurt"] * .3), wid=abs(g["wid"] - r["wid"]) <= .25, lo=abs(g["lo"] - r["lo"]) <= .1, bands=max(abs(a - c) for a, c in zip(g["bands"], r["bands"])) <= 3, notes=min(g["notes"]) > 1.5)
+print("      " + "  ".join(f"{k} {'ok' if v else 'OFF'}" for k, v in ok.items()), f"  the pipe's notes stand {g['notes'][0]:.1f} and {g['notes'][1]:.1f} dB proud")
+print("PASS" if all(ok.values()) else "NOT YET"); sys.exit(0 if all(ok.values()) or "--check" not in sys.argv else 1)

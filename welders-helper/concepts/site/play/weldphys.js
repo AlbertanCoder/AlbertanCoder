@@ -738,7 +738,7 @@ function rod(S, type, machine, o) {
   }
   // one frame. pose: {h: [x, yp, z] the holder's jaws, d: unit vector along the rod toward its tip, g: unit gravity (window frame), strike: true while scratching}
   st.step = (dt, pose) => {
-    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0; st.pw = []; st.subH = 0;
+    const d = pose.d, g = pose.g || [0, 0, -1]; let Eh = 0, hx = 0, hy = 0, hr = 0; st.spat.length = 0; st.pw = []; st.pd = []; st.subH = 0;
     const tip0 = [pose.h[0] + d[0] * st.L, pose.h[1] + d[1] * st.L, pose.h[2] + d[2] * st.L]; S.follow(tip0[1]);
     const n = Math.max(1, Math.ceil(dt / o.sub)), h = dt / n;
     for (let q = 0; q < n; q++) {
@@ -802,7 +802,7 @@ function rod(S, type, machine, o) {
         const C = Mc() * mat.cOf(Math.min(st.Trod, 1700)) + Mcoat() * 1000; st.Trod += (P - loss) * h / Math.max(1e-4, C) }
       if (st.L < 5) { st.state = 'out'; st.I = 0 }
       // the arc's power each sub-step (M1, 2,000 times a second): the sound (M6) is its rate of change (Cayo and Alfaro: sound goes as d(V I)/dt)
-      st.pw.push(st.state === 'arc' || st.state === 'short' || st.state === 'stuck' ? st.V * st.I : 0); st.subH = h
+      st.pw.push(st.state === 'arc' || st.state === 'short' || st.state === 'stuck' ? st.V * st.I : 0); st.pd.push(st.state === 'arc' ? st.drop || 0 : 0); st.subH = h   // and the drop hanging off the tip (its radius, mm): the arc rides on it
     }
     if (Eh > 0) S.heat({ x: hx / Eh, y: hy / Eh, Q: Eh / dt, r: hr / Eh }, dt);
     // the arc's push on the pool (research/weld_physics.md): its own force mu0 I^2 / 4 pi, the coating's gas jet (stated 30 m/s) and the droplets
