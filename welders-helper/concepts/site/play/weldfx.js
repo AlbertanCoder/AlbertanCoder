@@ -651,6 +651,103 @@ function create(renderer, scene, S, R, o) {
           na = uNaC * Ls * uExpo * uWB; }
         gl_FragColor = vec4((1. - exp(-vA * g * m)) * glow(vT) + na + uSmkW * (1. - exp(-vE * g * m)) * c, 1.); }` }), KMAX);
   smk.frustumCulled = false; smk.renderOrder = .6; smk.count = 0; scene.add(smk);
+  // ---- the coating's flame from the summed gas (step 9a(3) try 4). Tries 1 to 3 drew each parcel's flame sheet from its own mixture
+  // fraction, as if it sat alone in air, so the flame beaded or broke into balls. Real gas from a steady source is one field: the parcels'
+  // gas overlaps and adds up, and the flame sheet is one surface round the whole plume. So every parcel's coating gas (f0, kg) and sodium
+  // (na) is laid into a 3D grid round the arc as its Gaussian (sigma b / 2, as drawn), and one pass marches each sight line through it:
+  //  - the mixture fraction from the summed gas: Z = rho_f / rho, the gas's density from its temperature (the same pressure everywhere:
+  //    rho = rho_air Ta / T) and T from Z by Burke and Schumann's sheet (as try 2); solved in closed form on each side of the sheet;
+  //  - the sodium's column from the eye, and the D lines' radiance by the curve of growth, each layer adding B_nu(T) times its growth (as try 2);
+  //  - the rod (a solid cylinder above its tip) and the steel (a third channel of the grid, 1 inside it) end the sight line.
+  // And the camera gathers light over its exposure (te, 1/60 s, as the spatter's streaks): the field is laid down at o.naSub moments back
+  // through it (each parcel back along its path, if it had left the arc by then) and each drawn at 1 / naSub of the light, so a flapping
+  // flame averages soft. (Averaging the light, not the gas: the glow isn't linear in the gas.) Lab: nafield=0 for the old per-parcel flame.
+  const FD = 64, NSUB = Math.max(1, Math.round(o.naSub || 4)), fieldOn = () => o.naField !== false;
+  const fGrid = [], fBox = { min: [0, 0, 0], size: [1, 1, 1] }; let fKey = '';
+  const fGeo = new THREE.BoxGeometry(1, 1, 1);
+  for (let j = 0; j < NSUB; j++) {
+    const data = new Float32Array(FD * FD * FD * 4), tex = new THREE.Data3DTexture(data, FD, FD, FD);
+    tex.format = THREE.RGBAFormat; tex.type = THREE.FloatType; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = tex.wrapR = THREE.ClampToEdgeWrapping; tex.unpackAlignment = 1; tex.needsUpdate = true;
+    const FU = { tF: { value: tex }, uGMin: { value: new THREE.Vector3() }, uGSize: { value: new THREE.Vector3(1, 1, 1) }, uGyR: { value: 0 }, uDs: { value: .6 }, uRhoTa: { value: 1.2 * 293 }, uWt: { value: 1 / NSUB }, uJit: { value: j / NSUB } };
+    const mesh = new THREE.Mesh(fGeo, new THREE.ShaderMaterial({ uniforms: Object.assign({}, U, KU, FU), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, side: THREE.BackSide,
+      vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: `precision highp sampler3D; uniform sampler3D tF; uniform vec3 uGMin; uniform vec3 uGSize; uniform float uGyR; uniform float uDs; uniform float uRhoTa; uniform float uWt; uniform float uJit;
+        uniform vec3 uCam; uniform vec3 uRodA; uniform vec3 uRodD; uniform float uRodR; uniform float uExpo; uniform vec3 uWB; uniform vec3 uNaC; uniform float uNaG; uniform float uZst; uniform float uTst; uniform float uTF; uniform float uTa; varying vec3 vW;
+        void main(){ vec3 O = uCam, V = normalize(vW - uCam);
+          // the grid's box in the world (engine x, y, z to world x, z, -(y - yRef))
+          vec3 bmin = vec3(uGMin.x, uGMin.z, uGyR - uGMin.y - uGSize.y), bmax = vec3(uGMin.x + uGSize.x, uGMin.z + uGSize.z, uGyR - uGMin.y);
+          vec3 iv = 1. / V, ta = (bmin - O) * iv, tb = (bmax - O) * iv, tn = min(ta, tb), tx = max(ta, tb);
+          float t0 = max(max(max(tn.x, tn.y), tn.z), 0.), t1 = min(min(tx.x, tx.y), tx.z);
+          // the rod: a solid cylinder up from its cup's mouth
+          { vec3 w = O - uRodA, Vp = V - dot(V, uRodD) * uRodD, wp = w - dot(w, uRodD) * uRodD; float a = dot(Vp, Vp), b = 2. * dot(wp, Vp), c = dot(wp, wp) - uRodR * uRodR, D = b * b - 4. * a * c;
+            if (D > 0. && a > 1e-9) { float th = (-b - sqrt(D)) / (2. * a); if (th > 0. && dot(w + V * th, uRodD) > 0.) t1 = min(t1, th); } }
+          if (t1 <= t0) discard;
+          float Nc = 0., Wa = 0., Ls = 0., t = t0 + uDs * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uJit * 7.3) * 43758.5453);
+          float kR = (uTF - uTst) / (1. - uZst);
+          for (int i = 0; i < 400; i++) { if (t >= t1) break; vec3 P = O + V * t, e = vec3(P.x, uGyR - P.z, P.y); vec4 f = texture(tF, (e - uGMin) / uGSize);
+            if (f.b > .5) break;                    // into the steel
+            float a = max(f.r, 0.) / uRhoTa, Z, Tz;
+            if (a < uZst / uTst) { Z = a * uTa / (1. - a * (uTst - uTa) / uZst); Tz = uTa + (uTst - uTa) * Z / uZst; }
+            else { Z = min(1., a * (uTst - kR * uZst) / (1. - a * kR)); Tz = uTst + kR * (Z - uZst); }
+            Nc += max(f.g, 0.) * 1e20 * uDs * 1e-3;  // free sodium atoms a m2 so far from the eye
+            float S2 = Nc * 1.701e-6, S1 = Nc * .8493e-6, Wn = S2 / sqrt(1. + S2 / (4. * uNaG)) + S1 / sqrt(1. + S1 / (4. * uNaG));
+            Ls += 1.942e-6 / (exp(min(24415. / max(Tz, 300.), 80.)) - 1.) * (Wn - Wa); Wa = Wn; t += uDs; }
+          gl_FragColor = vec4(uNaC * Ls * uExpo * uWB * uWt, 1.); }` }));
+    mesh.frustumCulled = false; mesh.renderOrder = .61; mesh.visible = false; scene.add(mesh); fGrid.push({ data, tex, mesh, FU });
+  }
+  // lay the field down (once per engine moment; the scene is drawn several times a frame)
+  const fieldBuild = (L, NA) => {
+    const key = S.time + ':' + L.length; if (key === fKey) return; fKey = key;
+    const a = R.root || R.tip, te = o.te || 1 / 60, SPL = [], PKw = (typeof WELDPHYS !== 'undefined' && WELDPHYS.PK) || {};
+    for (let j = 0; j < NSUB; j++) SPL.push([]);
+    let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    if (a) for (const k of L) { if (k.hold > 1e-9 || !(k.f0 > 0)) continue; const s = Math.max(.3, k.b / 2);
+      if (2.128 * k.f0 / k.m < 2e-3) continue;       // too thin with air to change anything near the flame
+      for (let j = 0; j < NSUB; j++) { const tau = (j + .5) / NSUB * te; if (tau > k.t) break;
+        const p = [k.p[0] - k.v[0] * tau, k.p[1] - k.v[1] * tau, k.p[2] - k.v[2] * tau];
+        if (Math.abs(p[0] - a[0]) > 60 || Math.abs(p[1] - a[1]) > 60 || Math.abs(p[2] - a[2]) > 60) continue;
+        SPL[j].push(p, s, k.f0, k.na || 0);
+        for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], p[c] - 3 * s); hi[c] = Math.max(hi[c], p[c] + 3 * s) } } }
+    if (!(hi[0] > lo[0])) { for (const g of fGrid) g.mesh.visible = false; return }
+    for (let c = 0; c < 3; c++) { lo[c] = Math.max(lo[c], a[c] - 60); hi[c] = Math.min(hi[c], a[c] + 60) }
+    const h = [0, 1, 2].map(c => (hi[c] - lo[c]) / FD), N3 = FD * FD * FD;
+    // the steel in the box: inside the joint's window its columns (open over the gap), beyond it the pipe's wall curving away
+    const steel = new Uint8Array(N3), PKR = PKw.R || 109.5, wall = S.o.t;
+    for (let iy = 0; iy < FD; iy++) { const y = lo[1] + (iy + .5) * h[1];
+      for (let ix = 0; ix < FD; ix++) { const x = lo[0] + (ix + .5) * h[0], c = S.colAt(x, y); let zt, zb;
+        if (c >= 0) { zt = S.zt[c]; zb = S.zb[c]; if (zt - zb <= 1e-9) continue } else { const off = y - (S.ya == null ? 0 : S.ya); zt = wall - off * off / (2 * PKR); zb = zt - wall }
+        for (let iz = 0; iz < FD; iz++) { const z = lo[2] + (iz + .5) * h[2]; if (z < zt && z > zb) steel[(iz * FD + iy) * FD + ix] = 1 } } }
+    const wx = new Float32Array(FD), wy = new Float32Array(FD), wz = new Float32Array(FD);
+    for (let j = 0; j < NSUB; j++) { const g = fGrid[j], D4 = g.data, sp = SPL[j]; D4.fill(0);
+      if (o.naSteel !== false) for (let q = 0; q < N3; q++) D4[q * 4 + 2] = steel[q];     // (lab nasteel=0: the steel doesn't end the sight lines, a check)
+      for (let i = 0; i < sp.length; i += 4) { const p = sp[i], s = sp[i + 1], A = 1e9 / (15.7496 * s * s * s), fr = sp[i + 2] * A, nr = NA * sp[i + 3] * A / 1e20;
+        const rg = [0, 1, 2].map(c => [Math.max(0, Math.floor((p[c] - 3 * s - lo[c]) / h[c])), Math.min(FD - 1, Math.ceil((p[c] + 3 * s - lo[c]) / h[c]))]);
+        const wf = (w, c) => { for (let m = rg[c][0]; m <= rg[c][1]; m++) { const d = (lo[c] + (m + .5) * h[c] - p[c]) / s; w[m] = Math.exp(-.5 * d * d) } };
+        wf(wx, 0); wf(wy, 1); wf(wz, 2);
+        for (let iz = rg[2][0]; iz <= rg[2][1]; iz++) for (let iy = rg[1][0]; iy <= rg[1][1]; iy++) { const wyz = wy[iy] * wz[iz]; if (wyz < 1e-4) continue; const b = (iz * FD + iy) * FD;
+          for (let ix = rg[0][0]; ix <= rg[0][1]; ix++) { const w = wx[ix] * wyz, q = (b + ix) * 4; D4[q] += fr * w; D4[q + 1] += nr * w } } }
+      g.tex.needsUpdate = true;
+      const yR = fx.yRef; g.FU.uGMin.value.set(lo[0], lo[1], lo[2]); g.FU.uGSize.value.set(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]); g.FU.uGyR.value = yR;
+      g.FU.uDs.value = Math.min(1, Math.max(.4, .5 * (h[0] + h[1] + h[2]) / 3)); g.FU.uRhoTa.value = (PKw.rhoA || 1.2e-9) * 1e9 * ((S.o && S.o.T0) || 293);
+      g.mesh.position.set((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, -((lo[1] + hi[1]) / 2 - yR)); g.mesh.scale.set(hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]); g.mesh.visible = true }
+    fx.flameBox = { lo, hi, h, splats: SPL.map(l => l.length / 4) } };
+  // a probe (numbers, no drawing): march one sight line from the eye through the world point P as the shader does (trilinear, the same
+  // closure and curve of growth, the rod left out), averaged over the moments; returns the picture's linear rgb there (1 = white), the
+  // hottest T met, the sodium column (atoms/m2) and the most fuel (kg/m3)
+  fx.flameProbe = (P, eye) => { const B = fx.flameBox; if (!B) return null; const { lo, hi, h } = B, V = P.clone().sub(eye).normalize(), out = { rgb: [0, 0, 0], Tmax: 0, N: 0, rf: 0 };
+    const PKw = (typeof WELDPHYS !== 'undefined' && WELDPHYS.PK) || {}, rTa = (PKw.rhoA || 1.2e-9) * 1e9 * ((S.o && S.o.T0) || 293), Zst = KU.uZst.value, Tst = KU.uTst.value, TF = KU.uTF.value, Ta = KU.uTa.value, gam = KU.uNaG.value, kR = (TF - Tst) / (1 - Zst);
+    const smp = (D4, e) => { const u = [0, 1, 2].map(c => (e[c] - lo[c]) / h[c] - .5); if (u.some(v => v < 0 || v > FD - 1)) return [0, 0, 0];
+      const i0 = u.map(Math.floor), f = u.map((v, c) => v - i0[c]), r = [0, 0, 0];
+      for (let dz = 0; dz < 2; dz++) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const ix = Math.min(FD - 1, i0[0] + dx), iy = Math.min(FD - 1, i0[1] + dy), iz = Math.min(FD - 1, i0[2] + dz), w = (dx ? f[0] : 1 - f[0]) * (dy ? f[1] : 1 - f[1]) * (dz ? f[2] : 1 - f[2]), q = ((iz * FD + iy) * FD + ix) * 4;
+        for (let c = 0; c < 3; c++) r[c] += w * D4[q + c] } return r };
+    const ds = .5;
+    for (const g of fGrid) { if (!g.mesh.visible) continue; let Nc = 0, Wa = 0, Ls = 0;
+      for (let t = -80; t <= 80; t += ds) { const X = P.clone().addScaledVector(V, t), e = [X.x, fx.yRef - X.z, X.y], f = smp(g.data, e); if (f[2] > .5 && t > 0) break;
+        const a = Math.max(f[0], 0) / rTa; let Z, Tz; if (a < Zst / Tst) { Z = a * Ta / (1 - a * (Tst - Ta) / Zst); Tz = Ta + (Tst - Ta) * Z / Zst } else { Z = Math.min(1, a * (Tst - kR * Zst) / (1 - a * kR)); Tz = Tst + kR * (Z - Zst) }
+        Nc += Math.max(f[1], 0) * 1e20 * ds * 1e-3; const S2 = Nc * 1.701e-6, S1 = Nc * .8493e-6, Wn = S2 / Math.sqrt(1 + S2 / (4 * gam)) + S1 / Math.sqrt(1 + S1 / (4 * gam));
+        Ls += 1.942e-6 / (Math.exp(Math.min(24415 / Math.max(Tz, 300), 80)) - 1) * (Wn - Wa); Wa = Wn; out.Tmax = Math.max(out.Tmax, Tz); out.rf = Math.max(out.rf, f[0]) }
+      const k = Ls * U.uExpo.value / NSUB; out.rgb = out.rgb.map((v, c) => v + k * KU.uNaC.value.getComponent(c) * U.uWB.value.getComponent(c)); out.N += Nc / NSUB }
+    return out };
   const smoke = (cam, on) => {
     const L = o.smoke === false ? [] : S.smk || [], yR = fx.yRef, KS = 8.7e9, KF = (o.smkK || 4) * 1e9, ag = o.smkAg || .1;
     KU.uSmkW.value = o.smkW == null ? .5 : o.smkW; KU.uSmkG.value = o.smkG == null ? .3 : o.smkG; KU.uSmkOn.value = on ? 1 : 0; KU.uSmkC.value = o.smkC == null ? .5 : o.smkC;
@@ -658,6 +755,7 @@ function create(renderer, scene, S, R, o) {
     // in the hot burnt gas some is held as NaOH by the steam, a little ionised), na=0 to leave the flame's sodium out
     const nc = SPEC.line(589.3, tau, o.obs !== 'eye'), NA = (o.na === false ? 0 : 1) * (o.naFree == null ? .5 : o.naFree) * 6.02214e23 / .02299;
     KU.uNaC.value.set(nc[0], nc[1], nc[2]); KU.uNaG.value = o.naG || 6.5e9;
+    const fOn = fieldOn() && NA > 0; if (fOn) fieldBuild(L, NA); else for (const g of fGrid) g.mesh.visible = false;
     const PKe = (typeof WELDPHYS !== 'undefined' && WELDPHYS.PK) || {}; KU.uTst.value = PKe.Tad || 2400; KU.uTF.value = PKe.Tg0 || 1900; KU.uZst.value = 1 / (1 + (PKe.air || 3.1));
     let n = 0;
     const cp = cam.position;
@@ -670,12 +768,12 @@ function create(renderer, scene, S, R, o) {
       for (let it = 0; it < 6; it++) { const f = 6.2832 * sg * sg * (2.5066 * sg + Ls) - s3, df = 6.2832 * (3 * 2.5066 * sg * sg + 2 * sg * Ls); sg = Math.max(.05, sg - f / df) }
       const ex = cp.x - k.p[0], ey = cp.y - k.p[2], ez = cp.z + (k.p[1] - yR), em = Math.hypot(ex, ey, ez) || 1, cv = (vw[0] * ex + vw[1] * ey + vw[2] * ez) / (vm * em);
       const Lp = Ls * Math.sqrt(Math.max(0, 1 - cv * cv)), sl = Lp / 2, ar = 2 * Math.PI * sg * sg + 2.5066 * sg * Lp;
-      const tA = KS * (k.so || 0) / ar, tE = KF * (k.fm || 0) / ar * (1 - (1 - (o.smkY == null ? .1 : o.smkY)) * Math.exp(-k.t / ag)); if (tA < 1e-5 && tE < 1e-5 && !(k.na > 0 && NA > 0)) continue;
+      const tA = KS * (k.so || 0) / ar, tE = KF * (k.fm || 0) / ar * (1 - (1 - (o.smkY == null ? .1 : o.smkY)) * Math.exp(-k.t / ag)); if (tA < 1e-5 && tE < 1e-5 && !(k.na > 0 && NA > 0 && !fOn)) continue;
       if (k.sd == null) k.sd = (kSeed++ * 37.17) % 97;
       kP.array[n * 3] = k.p[0]; kP.array[n * 3 + 1] = k.p[2]; kP.array[n * 3 + 2] = -(k.p[1] - yR);
       kM.array[n * 4] = sg; kM.array[n * 4 + 1] = k.T; kM.array[n * 4 + 2] = k.sd; kM.array[n * 4 + 3] = k.t;
       // free sodium atoms a m2 through the middle; the mixture fraction there
-      kK.array[n * 4] = tA; kK.array[n * 4 + 1] = tE; kK.array[n * 4 + 2] = NA * (k.na || 0) / (ar * 1e-6); kK.array[n * 4 + 3] = Math.min(1, 2.128 * (k.f0 || 0) / k.m);
+      kK.array[n * 4] = tA; kK.array[n * 4 + 1] = tE; kK.array[n * 4 + 2] = fOn ? 0 : NA * (k.na || 0) / (ar * 1e-6); kK.array[n * 4 + 3] = Math.min(1, 2.128 * (k.f0 || 0) / k.m);
       kD.array[n * 4] = vw[0] / vm; kD.array[n * 4 + 1] = vw[1] / vm; kD.array[n * 4 + 2] = vw[2] / vm; kD.array[n * 4 + 3] = sl; n++ }
     smk.count = n; for (const at of [kP, kM, kK, kD]) at.needsUpdate = true;
   };

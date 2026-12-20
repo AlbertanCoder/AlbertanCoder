@@ -601,9 +601,10 @@ function create(o) {
   S.addSmoke = (at, mg, fume, na, dt) => { if (!(mg > 0)) return; dt = dt || 1 / 60;
     const Lf = 1e3 * PK.Ro * (mg / dt / PK.rhoF) / PK.lnS;     // the flame's length at this frame's gas flow (Roper), mm
     const n = Math.max(1, Math.ceil(dt / 5e-3)), m1 = mg / n, T = PK.Tg0, V = m1 / (PK.rhoA * Ta / T), up = [-S.g[0], -S.g[1], -S.g[2]];
-    // two directions along the steel (across the up direction)
-    const a0 = Math.abs(up[0]) < .9 ? [1, 0, 0] : [0, 1, 0], t1 = [up[1] * a0[2] - up[2] * a0[1], up[2] * a0[0] - up[0] * a0[2], up[0] * a0[1] - up[1] * a0[0]], l1 = Math.hypot(...t1);
-    for (let c = 0; c < 3; c++) t1[c] /= l1; const t2 = [up[1] * t1[2] - up[2] * t1[1], up[2] * t1[0] - up[0] * t1[2], up[0] * t1[1] - up[1] * t1[0]];
+    // two directions along the steel: across its normal, the plate's out (z), whatever the clock (step 9a(3) try 4: they were taken across
+    // gravity's up, the same on top, but with the pipe upright (3 o'clock) half the gas was sent into the steel and through the root)
+    const sn = [0, 0, 1], a0 = [1, 0, 0], t1 = [sn[1] * a0[2] - sn[2] * a0[1], sn[2] * a0[0] - sn[0] * a0[2], sn[0] * a0[1] - sn[1] * a0[0]];
+    const t2 = [sn[1] * t1[2] - sn[2] * t1[1], sn[2] * t1[0] - sn[0] * t1[2], sn[0] * t1[1] - sn[1] * t1[0]];
     const fm = Math.max(0, fume || 0) / n, n1 = Math.max(0, na || 0) / n;
     for (let i = 0; i < n; i++) { if (S.smk.length >= capSmk) S.smk.shift();
       const ph = 2 * Math.PI * krnd(), cw = Math.cos(ph) * PK.vw, sw = Math.sin(ph) * PK.vw;
@@ -630,6 +631,9 @@ function create(o) {
       for (let a = 0; a < 3; a++) v[a] = v[a] * f + (1 - f) * S.draft[a]; k.T = Math.min(PK.Tad, Tn); k.m += dm; k.b = Math.cbrt(3 * k.m / (PK.rhoA * Ta / k.T) / (4 * Math.PI));
       curl(p, k.b, S.time, cu); const tv = PK.turb * vr;
       for (let a = 0; a < 3; a++) p[a] += (v[a] + tv * cu[a]) * h; k.t += h;
+      // gas can't go into the steel (step 9a(3) try 4): a parcel whose middle went under the steel's top is set back on it, its speed into the
+      // steel taken off, so the wall jet and the plume run along the bevels and the plate (over the open gap it may go through to the inside)
+      if (Math.abs(p[0]) < 300) { const sf = surfAt(p[0], p[1]); if (sf && p[2] < sf.z) { const n = sf.n, vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2]; if (vn < 0) for (let a = 0; a < 3; a++) v[a] -= vn * n[a]; p[2] = sf.z } }
       if (k.T - Ta < 5 || k.t > 20) S.smk.splice(q, 1) } };
   S.partStep = dt => { const n = Math.max(1, Math.ceil(dt / 1e-3)), h = dt / n; for (let s2 = 0; s2 < n; s2++) spkStep(h);
     const m = Math.max(1, Math.ceil(dt / 5e-3)); for (let s2 = 0; s2 < m; s2++) smkStep(dt / m) };
