@@ -40,12 +40,13 @@ let WT=0;const TM=[],later=(s,fn)=>TM.push([WT+s,fn]);// game-time timers (the t
 const paint=m=>{if(window.FILLCAP)FILLCAP.paint(m,ph=>at(SL[m],ph))};
 const want=m=>built&&PLAY.ready(JOB[m])&&!PLAY.job[JOB[m]],wanted=()=>want('fill')?'fill':want('cap')?'cap':null;
 // ---------- build at load: the ink, the grinder (its own, the same parts as the brush's), the slag chips, the paint stick and the mark
-const CN=window.LOW_GFX?90:180,CP=new Float32Array(CN*3),CC=new Float32Array(CN*3),CH=[];let chI=0;
+const CN=window.LOW_GFX?90:180,CP=new Float32Array(CN*3),CC=new Float32Array(CN*3),CH=[];let chI=0;const CLP=new Float32Array(CN*6),CLC=new Float32Array(CN*8);let CHL=null;/* flying chips: the streak each leaves over a frame (step 9b) */
 function build(){if(!window.WELD||!window.FILLCAP||!WELD.BEAD.length)return;ink();
  GR=window.TOOLS?TOOLS.grinder({size:4.5,disc:'wire',side:'left'}):new THREE.Group();GR.visible=false;scene.add(GR);
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(CP,3));g.setAttribute('color',new THREE.BufferAttribute(CC,3));
- CHIPS=new THREE.Points(g,new THREE.PointsMaterial({size:window.LOW_GFX?.005:.0042,vertexColors:true,sizeAttenuation:true,map:flake(),alphaTest:.5}));CHIPS.frustumCulled=false;scene.add(CHIPS);
- for(let i=0;i<CN;i++){CH.push({p:V(0,-9,0),v:V(0,0,0),life:1,max:0});CP[i*3+1]=-9}
+ CHIPS=new THREE.Points(g,new THREE.PointsMaterial({size:window.LOW_GFX?.0024:.0016,vertexColors:true,sizeAttenuation:true,map:flake(),alphaTest:.5}));CHIPS.frustumCulled=false;scene.add(CHIPS);/* landed bits only, their real size (0.5 to 2 mm; it was 4.2) */
+ CHL=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(CLP,3)).setAttribute('color',new THREE.BufferAttribute(CLC,4)),new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));CHL.frustumCulled=false;CHL.visible=false;scene.add(CHL);
+ for(let i=0;i<CN;i++){CH.push({p:V(0,-9,0),q:V(0,-9,0),v:V(0,0,0),life:1,max:0,k:0,s:0});CP[i*3+1]=-9}
  for(const m of['fill','cap'])if(PLAY.before(JOB[m])){SL[m].fill(0);PLAY.job[JOB[m]]={skipped:true,slagLeft:[],time:0,line:''}}
  markBuild();built=true;STEPS.push(step)}
 // The comic look's ink ripples (parts/looks.js beadInk) for every bead: the root's, the tacks' and the hot pass's ribbons (weld.js's bead
@@ -57,11 +58,21 @@ function ink(){const LK=window.LOOK,bm=WELD.beadMat();if(!LK||!LK.beadInk||!bm)r
 // the chip points are drawn through this (squares read as pixels):
 // a slag flake: one irregular outline for all of them, cut sharp with alphaTest
 let FLK=null;function flake(){if(FLK)return FLK;return FLK=canvasTex(32,32,(d,w,h)=>{d.fillStyle='#fff';d.beginPath();for(let i=0;i<9;i++){const a=i/9*Math.PI*2,r=w*(.28+.17*Math.abs(Math.sin(i*2.3+1)));d[i?'lineTo':'moveTo'](w/2+Math.cos(a)*r,h/2+Math.sin(a)*r*.8)}d.fill()})}
-function chip(p,dir){const c=CH[chI=(chI+1)%CN];c.p.copy(p);c.v.copy(dir).add(V(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).multiplyScalar(.9)).normalize().multiplyScalar(rnd(.6,1.8));c.life=0;c.max=rnd(.5,1.2);
+// (step 9b, 20 Dec) the wheel's rim runs 45 to 59 m/s (a 4 in wheel at 8,500 to 11,000 rpm), and slag bits leave it at 8 to 30 m/s (they were
+// drawn at 0.6 to 1.8, hanging in the air): 0.5 to 2 mm across, slowing by the air's drag (0.5 rho Cd A / m, a flake a quarter as thick as
+// it's wide: k = 0.00096 / size per m) and falling
+function chip(p,dir){const c=CH[chI=(chI+1)%CN];c.p.copy(p);c.q.copy(p);c.v.copy(dir).add(V(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).multiplyScalar(.9)).normalize().multiplyScalar(rnd(8,30));c.life=0;c.max=rnd(.5,1.2);c.s=rnd(.0005,.002);c.k=.00096/c.s;
  /* slag: mostly dark glassy grey-black flakes, about one in five catching the light */const gl=Math.random()<.2,v=gl?rnd(.22,.38):rnd(.025,.075);CC[chI*3]=v*(gl?1:.92);CC[chI*3+1]=v*(gl?1:.95);CC[chI*3+2]=v*(gl?1.05:1.08)}
-function stepChips(dt){let any=false;for(let i=0;i<CN;i++){const c=CH[i];if(c.life>=c.max){if(CP[i*3+1]>-8){CP[i*3+1]=-9;any=true}continue}any=true;
-  c.life+=dt;c.v.y-=9.8*dt;c.p.addScaledVector(c.v,dt);if(c.p.y<.01){c.p.y=.01;c.v.set(0,0,0)}CP[i*3]=c.p.x;CP[i*3+1]=c.p.y;CP[i*3+2]=c.p.z}
- if(any)CHIPS.geometry.attributes.position.needsUpdate=CHIPS.geometry.attributes.color.needsUpdate=true}
+// a flying bit is drawn as the streak it leaves over the frame (where it was to where it is), each spot on it covered for only the share of
+// the frame the bit sat there (its size over the streak's length): at these speeds a dark flake is a faint line or nothing, as on video
+// (the real frame: duGtsZ8ScaY at 0:20, a stringer wheel on a pipe weld, shows no flakes in the air). Landed bits are crisp specks.
+function stepChips(dt){let any=false,anyL=false;for(let i=0;i<CN;i++){const c=CH[i],o=i*6,q=i*8;if(c.life>=c.max){if(CP[i*3+1]>-8){CP[i*3+1]=-9;any=true}if(CLC[q+3]||CLC[q+7]){CLC[q+3]=CLC[q+7]=0;anyL=true}continue}any=true;
+  c.life+=dt;c.q.copy(c.p);const sp=c.v.length();if(sp>0){c.v.multiplyScalar(1/(1+c.k*sp*dt));c.v.y-=9.8*dt}c.p.addScaledVector(c.v,dt);if(c.p.y<.01){c.p.y=.01;c.v.set(0,0,0)}
+  const L=c.p.distanceTo(c.q);
+  if(L>c.s){CP[i*3+1]=-9;CLP[o]=c.q.x;CLP[o+1]=c.q.y;CLP[o+2]=c.q.z;CLP[o+3]=c.p.x;CLP[o+4]=c.p.y;CLP[o+5]=c.p.z;const a=Math.min(1,c.s/L);for(const e of[0,4]){CLC[q+e]=CC[i*3];CLC[q+e+1]=CC[i*3+1];CLC[q+e+2]=CC[i*3+2];CLC[q+e+3]=a}anyL=true}
+  else{CP[i*3]=c.p.x;CP[i*3+1]=c.p.y;CP[i*3+2]=c.p.z;if(CLC[q+3]||CLC[q+7]){CLC[q+3]=CLC[q+7]=0;anyL=true}}}
+ if(any){CHIPS.geometry.attributes.position.needsUpdate=true;CHIPS.geometry.attributes.color.needsUpdate=true}CHIPS.visible=any;
+ if(anyL){CHL.geometry.attributes.position.needsUpdate=true;CHL.geometry.attributes.color.needsUpdate=true}CHL.visible=any}
 let NZ=null;function crackle(){const L=window.SITE_SOUND&&SITE_SOUND.live,c=L&&L.ctx;if(!c||c.state!=='running')return;
  if(!NZ){NZ=c.createBuffer(1,c.sampleRate*.05|0,c.sampleRate);const d=NZ.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(d.length*.15))}
  const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=NZ;s.playbackRate.value=rnd(.7,1.4);f.type='bandpass';f.frequency.value=rnd(2200,5200);f.Q.value=1.2;

@@ -87,3 +87,9 @@ Also searched, with lens moments found (`find/`) but nothing grabbed yet:
   - Measure: median brightness (0 to 255) in rings round the arc's white centre, at 0.1, 0.15, 0.2, 0.3, 0.4, 0.5 and 0.7 frame heights out: 109, 66, 44, 27, 20, 17, 16.
   - The inner two are mostly the camera's own glare. From 0.2 out, ours (try 4) reads 42, 29, 20, 18, 15.
 - The flame's look (later): -3vcGBhvxYQ at 1258 s (Taylor Welding), a torn orange plume, most likely sodium's glow.
+
+## Wire wheel on a pipe weld (step 9b, 20 Dec; files in `research/ref/brush/`, contact sheets `sheet1.jpg` to `sheet4.jpg`)
+- `duGtsZ8ScaY_0020.jpg` (crop `_0020_crop.jpg`): https://www.youtube.com/watch?v=duGtsZ8ScaY at 0:20, Osborn (maker's clip, 29 s). A 7 in knotted stringer-bead wheel at speed on a pipe butt weld in a shop: the wheel a dark grey disc, one thin spark streak, no flakes or dust cloud in view.
+- `duGtsZ8ScaY_0022.jpg`: same clip at 0:22. A brushed weld bead close up beside the wheel: dull satin grey, deep rounded ripples, brush scratches, a lighter brushed band beside it on rusty plate.
+- `real_wheel_and_brushed_bead.jpg`: the two above stacked (the real panel for the 9b pairs).
+- Looked at, not used: TwvLku46I7k at 9:05 (Weld.com, a disc grinding the root, sparks), J-x4UckCneM at 5:51 to 6:18 (xAZAZELx13, a winter pipeline hot pass, welding only), KYhGC7WauVs (CALDEIREIRO, a wire brush on a grinder over plywood), 0cx2uJxqaik (Make Everything, wire wheels in a shop), _zYZolccmn0 (Austin Ross, hot pass, wide), MM3CBFVfRwQ and 07flDYQs1uU (Weld.com, no brushing in the frames grabbed).

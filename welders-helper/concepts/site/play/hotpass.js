@@ -20,9 +20,14 @@ const list=a=>[...new Set(a)].slice(0,3).map(c=>c+" o'clock").join(', ').replace
 // wheel's fine scratches running along the bead; a touch rougher, so the low sun doesn't light each ripple up like a bulb
 let HMAT=null;function hotMat(){if(HMAT)return HMAT;const m=window.WELD.beadMat().clone();
  const t=canvasTex(64,32,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data,row=[];for(let y=0;y<h;y++)row.push(Math.random());
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=.5+.5*Math.cos(x/w*2*TAU),v=Math.round(165+k*45+28*(row[y]-.5)+8*(Math.random()-.5)),o=(y*w+x)*4;D[o]=v;D[o+1]=v+2;D[o+2]=v+6;D[o+3]=255}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=.5+.5*Math.cos(x/w*2*TAU),v=Math.round(.45*(165+k*45+28*(row[y]-.5)+8*(Math.random()-.5))),o=(y*w+x)*4;D[o]=v;D[o+1]=v+2;D[o+2]=v+5;D[o+3]=255}
   d.putImageData(im,0,0)});
- t.wrapS=THREE.RepeatWrapping;m.map=t;m.roughness=.82;m.metalness=.25;/* satin: the low sun mustn't make a bulb of each ripple */
+ /* (step 9b, 20 Dec) a brushed hot pass is dull satin grey, bright only on its ripple crests (duGtsZ8ScaY at 0:22, a stringer-brushed weld
+    close up): the stripes were a glowing tube (165 to 210 of 255, no relief), now 0.45 of that, and the ripples are real bumps the sun
+    shades: rounded crests every 2.75 mm, about 0.25 mm high (bumpScale is the height in metres) */
+ const bt=canvasTex(64,8,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=.5+.5*Math.cos(x/w*2*TAU),v=Math.round(255*Math.pow(c,.6)),o=(y*w+x)*4;D[o]=D[o+1]=D[o+2]=v;D[o+3]=255}d.putImageData(im,0,0)});
+ bt.wrapS=THREE.RepeatWrapping;
+ t.wrapS=THREE.RepeatWrapping;m.map=t;m.bumpMap=bt;m.bumpScale=.00025;m.roughness=.82;m.metalness=.25;/* satin: the low sun mustn't make a bulb of each ripple */
  /* the comic look's ink: whatever the shared bead material is given (play/capjobs.js ink() sets it after this is made) */Object.defineProperty(m,'lookN',{get:()=>window.WELD.beadMat().lookN,configurable:true});return HMAT=m}
 function build(){const W=window.WELD;if(!W||!W.beadMat())return;const RB=W.RB(),gm=W.GLOW[0].material;
  for(const s of[1,2]){const B=W.beadGeo(s,{r:PR-.0012,h:.0013,w:.0026});B.mesh=new THREE.Mesh(B.g,hotMat());B.mesh.visible=false;WELD.jf().add(B.mesh);

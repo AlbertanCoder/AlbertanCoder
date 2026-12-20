@@ -73,15 +73,21 @@ function sparks(){const g=new T.BufferGeometry();g.setAttribute('position',new T
  for(let i=0;i<SN;i++)SPK.push({p:V(0,0,0),v:V(0,0,0),life:1,max:0,b:0,g:0})}
 const _r=V(0,0,0);
 // ---------- the wire wheel's dust (ROADMAP Chapter 0 step 7): a fine grey haze of slag dust thrown off the wheel, slowing fast in the air
-const DN=window.LOW_GFX?120:320,DP=new Float32Array(DN*3).fill(-9),DC=new Float32Array(DN*3),DU=[];let duI=0,DUST=null;
-function dustInit(){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(DP,3));g.setAttribute('color',new T.BufferAttribute(DC,3));
- DUST=new T.Points(g,new T.PointsMaterial({size:window.LOW_GFX?.0024:.0019,vertexColors:true,transparent:true,opacity:.75,depthWrite:false,alphaTest:.4,map:canvasTex(16,16,(d,w,h)=>{d.fillStyle='#fff';d.beginPath();d.arc(w/2,h/2,w*.42,0,Math.PI*2);d.fill()})})/* round specks */);DUST.frustumCulled=false;scene.add(DUST);
- for(let i=0;i<DN;i++)DU.push({p:V(0,0,0),v:V(0,0,0),life:1,max:0})}
+const DN=window.LOW_GFX?120:320,DP=new Float32Array(DN*3).fill(-9),DC=new Float32Array(DN*4),DS=new Float32Array(DN),DU=[];let duI=0,DUST=null;
+// (step 9b, 20 Dec) not specks: each puff is a soft, see-through cloud of fine dust that grows as the air mixes it (about 2 cm a second) and
+// thins as it grows (the same dust over a wider patch: its cover goes as the square of its first size over its size), fading out over its life;
+// grey-brown (slag dust and the wire's own). The real frame (duGtsZ8ScaY at 0:20) shows no cloud at all at the wheel, so it stays faint
+function dustInit(){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(DP,3));g.setAttribute('color',new T.BufferAttribute(DC,4));g.setAttribute('aS',new T.BufferAttribute(DS,1));
+ const m=new T.PointsMaterial({size:1,vertexColors:true,transparent:true,depthWrite:false,sizeAttenuation:true,map:canvasTex(32,32,(d,w,h)=>{const r=d.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.45,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');d.fillStyle=r;d.fillRect(0,0,w,h)})});
+ m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('void main() {','attribute float aS;\nvoid main() {').replace('gl_PointSize = size;','gl_PointSize = size * aS;')};
+ DUST=new T.Points(g,m);DUST.frustumCulled=false;scene.add(DUST);
+ for(let i=0;i<DN;i++)DU.push({p:V(0,0,0),v:V(0,0,0),life:1,max:0,s0:0})}
 function dust(p,dir,n){if(!DUST)dustInit();for(let k=0;k<n;k++){const d=DU[duI=(duI+1)%DN];d.p.copy(p);d.v.copy(dir).add(_r.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(.9)).normalize().multiplyScalar(rnd(.3,1.6));
-  d.life=0;d.max=rnd(.25,.65);const c=rnd(.16,.4);DC[duI*3]=c;DC[duI*3+1]=c*.98;DC[duI*3+2]=c*.95}DUST.geometry.attributes.color.needsUpdate=true}
-function stepDust(dt){if(!DUST)return;let any=false;for(let i=0;i<DN;i++){const d=DU[i];if(d.life>=d.max){if(DP[i*3+1]>-8){DP[i*3+1]=-9;any=true}continue}any=true;
-  d.life+=dt;d.v.multiplyScalar(Math.exp(-dt*5));d.v.y-=.5*dt;d.p.addScaledVector(d.v,dt);DP[i*3]=d.p.x;DP[i*3+1]=d.p.y;DP[i*3+2]=d.p.z}
- if(any)DUST.geometry.attributes.position.needsUpdate=true;DUST.visible=any}
+  d.life=0;d.max=rnd(.3,.7);d.s0=rnd(.002,.004);const c=rnd(.3,.45);DC[duI*4]=c;DC[duI*4+1]=c*.95;DC[duI*4+2]=c*.88;DC[duI*4+3]=0}DUST.geometry.attributes.color.needsUpdate=true}
+function stepDust(dt){if(!DUST)return;let any=false;for(let i=0;i<DN;i++){const d=DU[i];if(d.life>=d.max){if(DP[i*3+1]>-8){DP[i*3+1]=-9;DC[i*4+3]=0;any=true}continue}any=true;
+  d.life+=dt;d.v.multiplyScalar(Math.exp(-dt*5));d.v.y-=.5*dt;d.p.addScaledVector(d.v,dt);DP[i*3]=d.p.x;DP[i*3+1]=d.p.y;DP[i*3+2]=d.p.z;
+  const S=d.s0+.02*d.life;DS[i]=S;DC[i*4+3]=.6*(d.s0/S)*(d.s0/S)*(1-d.life/d.max)}
+ if(any){DUST.geometry.attributes.position.needsUpdate=true;DUST.geometry.attributes.color.needsUpdate=true;DUST.geometry.attributes.aS.needsUpdate=true}DUST.visible=any}
 /* ln: streak length times this, and a shorter life (the wire wheel's fine, short sparks: .28; ROADMAP Chapter 0 step 7) */
 function emit(p,dir,spread,speed,n,ln){for(let k=0;k<n;k++){const s=SPK[spI=(spI+1)%SN];s.p.copy(p);s.v.copy(dir).add(_r.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(spread)).normalize().multiplyScalar(speed*rnd(.4,1.2));s.life=0;s.max=rnd(.25,.9)*(ln?.55:1);s.b=0;s.g=0;s.ls=ln||1}}
 function stepSparks(dt){let any=false;const cm=!!(window.LOOK&&LOOK.n);for(let i=0;i<SN;i++){const s=SPK[i],o=i*6;if(s.life>=s.max){if(SP[o+1]!==0){SP.fill(0,o,o+6);SC.fill(0,o,o+6);any=true}continue}any=true;
