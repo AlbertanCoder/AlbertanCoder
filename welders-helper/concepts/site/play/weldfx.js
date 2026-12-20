@@ -314,7 +314,14 @@ function create(renderer, scene, S, R, o) {
           // fine spatter and grit stuck on the plate (dark specks, more near the joint; stated)
           { vec3 g = vP * vec3(1.3, 1.3, 1.3); vec3 ci = floor(g), cf = fract(g) - .5; float r = .04 + .16 * pow(hs(ci + 3.), 3.), keep = step(hs(ci), .3 * exp(-abs(vP.x) / 9.));
             albS = mix(albS, vec3(.012), keep * (1. - smoothstep(r * .7, r, length((cf.xz - (vec2(hs(ci + 1.), hs(ci + 2.)) - .5) * .5) * vec2(1., .6 + .8 * hs(ci + 4.)))))); }
-          vec3 F0S = vec3(.04); float rS = .75;
+          // the smoke's dust: 6010 fume is iron oxide that settles brown on the plate near the joint where the plume went, in streaks and smudges (stated)
+          float fu = exp(-abs(vP.x) / 9.) * smoothstep(.35, .75, vn(vP * vec3(.22, .22, .06) + 2.) + .3 * vn(vP * .9));
+          albS = mix(albS, vec3(.17, .11, .065) * (.8 + .4 * vn(vP * 3.)), .75 * fu);
+          // scuffs and scratches through the scale from handling, bright steel showing (stated)
+          float sc1 = abs(fract(dot(vP.xz, vec2(.82, .57)) * .35 + .6 * vn(vP * .2)) - .5), sc2 = abs(fract(dot(vP.xz, vec2(-.3, .95)) * .22 + .8 * vn(vP * .15 + 4.)) - .5);
+          float scr = .35 * ((1. - smoothstep(.002, .006, sc1)) * smoothstep(.72, .8, vn(vP * .3 + 8.)) + (1. - smoothstep(.002, .005, sc2)) * smoothstep(.75, .82, vn(vP * .25 + 1.)));
+          albS = mix(albS, vec3(.13, .13, .135), clamp(scr, 0., 1.) * (1. - fu));
+          vec3 F0S = vec3(.05) + .3 * clamp(scr, 0., 1.); float rS = .5 - .2 * clamp(scr, 0., 1.);
           vec3 albM = vec3(.03) * (1. - smoothstep(.2, .5, lx)) + vec3(.018, .02, .026) * smoothstep(.2, .5, lx); vec3 F0M = Ff; float rM = .35;
           float bare = max(bev, melted);
           vec3 al = mix(albS, albM, bare), F0o = mix(F0S, F0M, bare); float ro = mix(rS, rM, bare);
@@ -322,7 +329,7 @@ function create(renderer, scene, S, R, o) {
           // 1.6 mm on a 6010 root, height about 0.15 mm, the steep side forward), irregular with the hand
           vec3 nn = n;
           if (melted > .01) { float s0 = vP.z + .28 * vP.x * vP.x + 1.2 * vn(vec3(vP.z * .5, 0., 1.)), pch = 1.6, f = fract(s0 / pch);
-            float dh = (f < .8 ? .15 / (.8 * pch) : -.15 / (.2 * pch)) * (.6 + .8 * vn(vec3(floor(s0 / pch), 2., 0.))) * smoothstep(3.2, 2.2, abs(vP.x));
+            float dh = .07 * 6.2832 / pch * cos(6.2832 * (f + .12 * sin(6.2832 * f))) * (.6 + .8 * vn(vec3(floor(s0 / pch), 2., 0.))) * smoothstep(3.2, 2.2, abs(vP.x));
             float e = .06; vec3 q = vP * .5; float l0 = vn(q), lx2 = vn(q + vec3(e * .5, 0., 0.)), lz = vn(q + vec3(0., 0., e * .5));
             vec2 sl = .08 * vec2(lx2 - l0, lz - l0) / e; nn = normalize(n + melted * vec3(-sl.x - dh * .56 * vP.x, 0., -sl.y - dh)); }
           // the slag over it: dark glass, cracked into plates a couple of mm across as it cooled (stated), about a third popped off showing
@@ -485,7 +492,7 @@ function create(renderer, scene, S, R, o) {
     vertexShader: `attribute float aT; varying float vT; varying vec3 vP; varying vec3 vN; void main(){ vT = aT; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: glsl.glow + arcLight + shopLight + `uniform vec3 uEm; varying float vT; varying vec3 vP; varying vec3 vN;
       void main(){ float em = mix(uEm.y, uEm.x, smoothstep(${S.mat.M.Ts.toFixed(1)}, ${S.mat.M.Tl.toFixed(1)}, vT));
-        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .6, .06) + em * glow(vT) + (uShopE.g > 0. ? shopLit(vP, normalize(vN), vec3(.025), .8, vec3(.04)) : vec3(0.)), 1.); }` }), BMAX);
+        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .6, .06) + em * glow(vT) + (uShopE.g > 0. ? shopLit(vP, normalize(vN), vec3(.015), .9, vec3(.03)) : vec3(0.)), 1.); }` }), BMAX);
   ball.frustumCulled = false; ball.renderOrder = .5; ball.count = 0; scene.add(ball);
   const v2 = new THREE.Vector2(), mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), sB = new THREE.Vector3(), pB = new THREE.Vector3();
   const spatter = cam => {
