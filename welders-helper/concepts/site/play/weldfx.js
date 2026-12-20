@@ -1014,7 +1014,9 @@ function create(renderer, scene, S, R, o) {
     // the arc
     const on = R.state === 'arc' && R.root;
     if (on) {
-      const r = W3(R.root[0], R.root[1], R.root[2]), k = R.I / o.Iref;       // radiance rising with the current (Okuno's group; in proportion, stated)
+      // (fx.rootDz, lab rootdz=: a probe only, 9d: the drawn arc's root, its light and its column, lowered that many mm into the joint, as
+      // if it rooted down in a keyhole; the engine's root is unchanged)
+      const r = W3(R.root[0], R.root[1], R.root[2] - (fx.rootDz || 0)), k = R.I / o.Iref;       // radiance rising with the current (Okuno's group; in proportion, stated)
       const sig = .161 * Math.pow(R.La * 1e-3, .976) * 1e3 + .223 * Math.pow(R.I, .395);           // the arc's width on the steel (the engine's, S12)
       U.uArc.value.copy(tw).lerp(r, .55); U.uArcA.value.copy(tw); U.uArcB.value.copy(r); U.uArcS.value = sig;
       // the fume's fill: the arc's light output (radiance times its glowing area, pi r^2 each way) times the share the fume scatters back, o.fume
