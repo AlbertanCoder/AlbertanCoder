@@ -4,6 +4,9 @@
 # --behave: the sound as feedback (Shad's doc, M6): a longer arc louder, hissier and more uneven (it thins to hiss and flutter); more amps louder
 # --keyhole: the pipe's notes driven by the arc's share through the root (a steady stand-in share: none, a core-sized keyhole's, twice that),
 #   then by the engine's own opening (the tight root, and the root closed under it as on a hot pass)
+# --stick: about to stick. A tight root, then from 3 s the hand pushes the rod in at 1 mm/s and never backs off (freezing once it sticks):
+#   the hits come faster as the arc closes, then a last loud hit (the dead short) and near silence while it's stuck; and a short arc held
+#   (0.8 mm, the hand backing off each short) crackles faster than the tight root
 # --fit: set the fixed filter (the pipe, hood and air: twelve half-octave gains) so the bands match the real root, and print it for ROOT.eq
 import sys, json, subprocess, pathlib, numpy as np
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import arc_texture as A
@@ -23,6 +26,27 @@ def run(o, name, arc=None, amps=None, extra=()):
     g = {m: float(np.median([q[m] for q in Q])) for m in ("hits", "hi", "kurt", "lo", "var", "wid")}
     import wave; w = wave.open(str(f)); X = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32000; g["bands"], g["notes"] = bands(X); g["rms"] = 20 * np.log10(np.sqrt((X ** 2).mean()) + 1e-9); return g
 o = json.loads(opt("o", "{}"))
+if "--stick" in sys.argv:
+    g1, g0 = run(o, "twin_arc08", "0.8"), run(o, "twin_root")   # a short arc held (the hand backing off each short), and the tight root
+    g = run(o, "twin_stick", None, None, ["--push=1", "--pushAt=3", "--secs=7"]); J = json.loads((OUT / "twin_stick.json").read_text())
+    import wave; w = wave.open(str(OUT / "twin_stick.wav")); X = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float64) / 32000
+    F = np.fft.rfft(X); fr = np.fft.rfftfreq(len(X), 1 / SR); y = np.fft.irfft(np.where(fr >= 400, F, 0), len(X))
+    e = np.sqrt(np.convolve(y * y, np.ones(44) / 44, "same"))[::22]; er = len(e) / (len(X) / SR)   # the 1 ms envelope, 2,000 a second (arc_texture's)
+    span = lambda a, b: e[int(a * er):int(b * er)]; st = span(.25, 2.0); md = np.median(st); on = e > 2 * md; starts = np.flatnonzero(on[1:] & ~on[:-1]) / er
+    rate = lambda a, b: ((starts >= a) & (starts < b)).sum() / (b - a); sa = J["stuckAt"]; r0 = rate(.25, 2.0)
+    print(f"the engine: shorts each quarter second {J['shorts'][7:17]} (from 1.75 s), stuck at {sa} s")
+    win = [(a, rate(a, a + .25)) for a in np.arange(1.75, sa + .25, .25)]; print("hits a second each quarter: " + " ".join(f"{a:.2f}:{r:.0f}" for a, r in win))
+    # the dead short: the rod held in the metal for tStick (1 + 2 dig) = 0.4 s before the engine calls it stuck, so the loudest moment in the
+    # 0.6 s before then, and nothing as loud after it
+    i0 = int((sa - .6) * er); last = (i0 + int(np.argmax(e[i0:int(sa * er)]))) / er; pk = e[int(last * er)]
+    quiet = 20 * np.log10(np.sqrt((y[int((sa + .05) * SR):] ** 2).mean()) / np.sqrt((y[int(.25 * SR):int(2 * SR)] ** 2).mean()) + 1e-12)
+    peak0 = np.percentile(st, 99.5); bad = 0
+    for ok, msg in ((g1["hits"] >= 1.5 * g0["hits"], f"a short arc held (0.8 mm) crackles faster: {g1['hits']:.0f} hits a second against {g0['hits']:.0f} at 1.6 mm"),
+                    (max(r for a, r in win if a >= 2) >= 1.5 * r0, f"the hits come faster as the arc closes (up to {max(r for a, r in win if a >= 2):.0f} a second against the root's {r0:.0f})"),
+                    (pk >= peak0 and e[int((last + .06) * er):].max() < peak0, f"a last loud hit at {last:.2f} s, the dead short ({20 * np.log10(pk / peak0):+.1f} dB over the root's loudest), then nothing as loud"),
+                    (quiet <= -20, f"then near silence while it's stuck ({quiet:.0f} dB against the root)")):
+        print(("ok    " if ok else "FAIL  ") + msg); bad += not ok
+    print("PASS" if not bad else "NOT YET"); sys.exit(1 if bad and "--check" in sys.argv else 0)
 if "--keyhole" in sys.argv:
     G = {k: run(o, f"twin_kh_{k}", None, None, a) for k, a in (("none", ["--pk=0"]), ("core", ["--pk=0.45"]), ("twice", ["--pk=0.9"]), ("engine", ["--keyhole"]), ("closed", ["--keyhole", "--gap=0", "--land=3.2"]))}
     for k, g in G.items(): print(f"{k:7} the pipe's notes {g['notes'][0]:5.1f} and {g['notes'][1]:5.1f} dB proud")
