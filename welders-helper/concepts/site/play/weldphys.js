@@ -488,7 +488,8 @@ function create(o) {
   S.slagBalance = () => { let t = 0, b = 0; for (let c = 0; c < NC; c++) { t += sl[c]; b += sb[c] } const a = S.slagAcc; return { made: a.made, top: t, buried: b, sum: t + b + a.through + a.out + a.inclOut } };
   S.inclusionList = () => { const l = S.inclusions.slice(); for (let c = 0; c < NC; c++) if (sb[c] > 0) l.push({ x: xc[c % nx], y: S.yOfRow((c / nx) | 0), z: sbz[c], v: sb[c] }); return l };
   // ---- step 7: particles. Spatter: molten drops thrown by shorts and bursts (the rod model), flying under gravity and the air's drag,
-  // cooling by radiation and the air through freezing, sticking where they land still soft (S.stuck) and bouncing off once hard. Smoke and
+  // cooling by radiation and the air through freezing, sticking where they land still soft (S.stuck) and bouncing off once hard. Each stuck one
+  // keeps the steel's top temperature where it landed (Tw, K) and the surface's normal there (n), so it can be drawn as it froze. Smoke and
   // the coating's flame: parcels of the coating's burning gas that rise by buoyancy, take in air as they go (cooling and growing), and curl
   // with a stated turbulence; hot, they are the flame (their soot glows by its temperature), cooler, smoke.
   S.g = [0, 0, -1]; S.spk = []; S.stuck = []; S.smk = []; S.spkAcc = { launched: 0, stuck: 0, pool: 0, gone: 0 };
@@ -517,11 +518,11 @@ function create(o) {
       if (sf && p[2] < sf.z && p[2] > sf.z - 3) {
         if (sf.c >= 0 && Lg[sf.c] > 1e-9) { S.spkAcc.pool += k.m; S.spk.splice(q, 1); continue }   // into the pool
         if (S.stuck.length > 4000) S.stuck.shift();
-        if (k.T >= PK.Tstick) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue }
+        if (k.T >= PK.Tstick) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time, Tw: sf.c >= 0 ? T[sf.c * nz + nz - 1] : Ta, n: sf.n }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue }
         const n = sf.n, vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
         if (vn < 0) for (let a = 0; a < 3; a++) { const vt = v[a] - vn * n[a]; v[a] = vt * PK.fric - PK.rest * vn * n[a] }
         p[2] = sf.z + 1e-3;
-        if (Math.hypot(v[0], v[1], v[2]) < 30) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time, loose: true }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue } }
+        if (Math.hypot(v[0], v[1], v[2]) < 30) { S.stuck.push({ p: [p[0], p[1], sf.z], r: k.r, T: k.T, t: S.time, loose: true, Tw: sf.c >= 0 ? T[sf.c * nz + nz - 1] : Ta, n: sf.n }); S.spkAcc.stuck += k.m; S.spk.splice(q, 1); continue } }
       if (p[2] < -120 || Math.abs(p[0]) > 400 || Math.abs(p[1] - (S.ya || 0)) > 600) { S.spkAcc.gone += k.m; S.spk.splice(q, 1) } } };
   // the coating's gas this frame (kg) leaves the pool at the arc as one parcel, burning
   S.addSmoke = (at, mg, fume) => { if (!(mg > 0)) return; if (S.smk.length >= capSmk) S.smk.shift();

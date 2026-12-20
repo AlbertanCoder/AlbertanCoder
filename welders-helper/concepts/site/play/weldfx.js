@@ -127,6 +127,14 @@ const SPAT = {
   cool: (mat, r, e, Tb, h, k) => { const m = mat.M.rho * 4 / 3 * Math.PI * r ** 3, Rs = 1 / (2 * k * r); let T = Math.max(mat.TOf(e), Tb);
     for (let t = 0; t < h && T > Tb + 3;) { const d = Math.min(h - t, 1e-3, .5 * Rs * m * mat.cOf(T)); e -= (T - Tb) / (Rs * m) * d; T = Math.max(mat.TOf(e), Tb); t += d }
     return T <= Tb + 3 ? [mat.eOf(Tb), Tb] : [e, T] },
+  // the contact angle (degrees) a drop at T (K) freezes at on bare steel at Tw (K). Where a drop touches steel the two meet at about the mean
+  // of their temperatures (liquid and solid steel have about the same thermal effusivity, stated). If that is under the solidus the contact
+  // freezes at once and the drop stays nearly round, barely fused (stated 110 degrees, about liquid iron on its own oxide); once it reaches
+  // the steel's solidus Ts the steel under it melts too and the drop runs into it, nearly flush (stated 10 degrees). A drop at 2000 K on
+  // steel at 300 K meets it at 1150 K: round. The engine's drops on a root's bevel walls (2490 K on 1180 K, 19 Dec probe) meet at 1835 K: flush
+  angle: (T, Tw, Ts) => { const tc = (T + Tw) / 2, s = Math.min(1, Math.max(0, (tc - 1150) / (Ts - 1150))); return 110 - 100 * s * s * (3 - 2 * s) },
+  // a spherical cap holding a drop of radius r (mm) at contact angle th (degrees): its sphere's radius and its height, [R, h]
+  cap: (r, th) => { const c = Math.cos(th * Math.PI / 180), R = r * Math.cbrt(4 / ((1 - c) * (1 - c) * (2 + c))); return [R, R * (1 - c)] },
 };
 function spriteTex(soft) {
   // a Gaussian, 1/e at half the sprite's half-width, brought to zero at its edge; float data (no 8-bit steps)
@@ -332,16 +340,18 @@ function create(renderer, scene, S, R, o) {
             float dh = .07 * 6.2832 / pch * cos(6.2832 * (f + .12 * sin(6.2832 * f))) * (.6 + .8 * vn(vec3(floor(s0 / pch), 2., 0.))) * smoothstep(3.2, 2.2, abs(vP.x));
             float e = .06; vec3 q = vP * .5; float l0 = vn(q), lx2 = vn(q + vec3(e * .5, 0., 0.)), lz = vn(q + vec3(0., 0., e * .5));
             vec2 sl = .08 * vec2(lx2 - l0, lz - l0) / e; nn = normalize(n + melted * vec3(-sl.x - dh * .56 * vP.x, 0., -sl.y - dh)); }
-          // the slag over it: dark glass, cracked into plates a couple of mm across as it cooled (stated), about a third popped off showing
-          // the bright metal; lumpy, conforming to the ripples; red-brown only in its thinnest slivers at the bead's edges
+          // the slag over it: dark glass, cracked into plates a couple of mm across as it cooled (stated); a few small flakes popped off showing
+          // the bright metal (the reference: black glassy lumps with a few silver spots); lumpy, conforming to the ripples; red-brown only in its
+          // thinnest slivers at the bead's edges. Glass: blue-black body (stated albedo .025), smooth (roughness .1 to .22), Fresnel F0 .04 (n 1.5),
+          // so it's dark but for sharp glints wherever a lump faces the light (19 Dec: drawn rough and grey, it read as gravel)
           float cr = vn(vP * vec3(.9, .9, .7) + 5.), crack = 1. - smoothstep(.0, .025, abs(cr - .5));
-          float flk = smoothstep(.86, .9, vn(vP * 2.6 + 3.) + .35 * vn(vP * 7.)), cov = (1. - exp(-vS / .02)) * (1. - flk);
+          float flk = smoothstep(.93, .96, vn(vP * 2.6 + 3.) + .35 * vn(vP * 7.)), cov = (1. - exp(-vS / .02)) * (1. - flk);
           float thin = exp(-vS / .03) * smoothstep(.55, .7, vn(vP * 1.7 + 9.));
-          vec3 albG = mix(vec3(.075, .077, .08), vec3(.2, .05, .035), thin) * (.55 + .5 * vn(vP * 4.) + .35 * (vn(vP * 14.) - .5)) * (1. - .75 * crack);
-          float rG = .55 + .25 * vn(vP * 2.5);
-          { float e = .03; vec3 q = vP * 2.2 + 11.; float g0 = vn(q) + .5 * vn(q * 2.6), gx = vn(q + vec3(e * 2.2, 0., 0.)) + .5 * vn((q + vec3(e * 2.2, 0., 0.)) * 2.6), gz = vn(q + vec3(0., 0., e * 2.2)) + .5 * vn((q + vec3(0., 0., e * 2.2)) * 2.6);
-            nn = normalize(mix(nn, normalize(nn + .35 * vec3(-(gx - g0) / e, 0., -(gz - g0) / e)), cov)); }
-          al = mix(al, albG, cov); F0o = mix(F0o, vec3(.035), cov); ro = mix(ro, rG, cov);
+          vec3 albG = mix(vec3(.022, .024, .03), vec3(.2, .05, .035), thin) * (.7 + .4 * vn(vP * 4.) + .2 * (vn(vP * 14.) - .5)) * (1. - .6 * crack);
+          float rG = .1 + .12 * vn(vP * 2.5) + .5 * crack;
+          { float e = .05; vec3 q = vP * .9 + 11.; float g0 = vn(q) + .3 * vn(q * 2.6), gx = vn(q + vec3(e * .9, 0., 0.)) + .3 * vn((q + vec3(e * .9, 0., 0.)) * 2.6), gz = vn(q + vec3(0., 0., e * .9)) + .3 * vn((q + vec3(0., 0., e * .9)) * 2.6);
+            nn = normalize(mix(nn, normalize(nn + .3 * vec3(-(gx - g0) / e, 0., -(gz - g0) / e)), cov)); }   // lumps a mm or two across (the reference), smooth: glass
+          al = mix(al, albG, cov); F0o = mix(F0o, vec3(.04), cov); ro = mix(ro, rG, cov);
           col += shopLit(vP, nn, al, ro, F0o);
         }
         if (uDbg > .5 && uDbg < 2.5) { vec3 l = mix(uArcA, uArcB, .5) - vP; float d = length(l); col = uDbg < 1.5 ? n * .5 + .5 : vec3(max(dot(n, l / d), 0.), d / 20., 0.); }   // checks: 1 normals, 2 light angle and distance, 3 the arc's light only, 4 the metal's own glow only
@@ -487,14 +497,19 @@ function create(renderer, scene, S, R, o) {
   // tried as a smooth mirror of the arc, 19 Dec: every ball a white glint, read as glitter). A ball welded on by a patch of radius r / 2 loses its heat into the steel through
   // that patch's spreading resistance, 1 / (4 k a) (k o.kSt, steel's conductivity near red heat, stated), toward the steel's own temperature under
   // it: a 0.3 mm ball goes dark within a few hundredths of a second, one on the hot bevel next to the pool stays lit
-  const BMAX = 4000, aTb = new THREE.InstancedBufferAttribute(new Float32Array(BMAX), 1), ballGeo = new THREE.SphereGeometry(1, 12, 8); ballGeo.setAttribute('aT', aTb);
+  const BMAX = 4000, aTb = new THREE.InstancedBufferAttribute(new Float32Array(BMAX), 1), aWb = new THREE.InstancedBufferAttribute(new Float32Array(BMAX), 1), aXb = new THREE.InstancedBufferAttribute(new Float32Array(BMAX), 1), ballGeo = new THREE.SphereGeometry(1, 16, 10); ballGeo.setAttribute('aT', aTb); ballGeo.setAttribute('aW', aWb); ballGeo.setAttribute('aX', aXb);
   const ball = new THREE.InstancedMesh(ballGeo, new THREE.ShaderMaterial({ uniforms: U,
-    vertexShader: `attribute float aT; varying float vT; varying vec3 vP; varying vec3 vN; void main(){ vT = aT; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: glsl.glow + arcLight + shopLight + `uniform vec3 uEm; varying float vT; varying vec3 vP; varying vec3 vN;
+    vertexShader: `attribute float aT; attribute float aW; attribute float aX; varying float vT; varying float vW; varying float vX; varying vec3 vP; varying vec3 vN; void main(){ vT = aT; vW = aW; vX = aX; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * transpose(inverse(mat3(instanceMatrix))) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: glsl.glow + arcLight + surfFns + shopLight + `uniform vec3 uEm; varying float vT; varying float vW; varying float vX; varying vec3 vP; varying vec3 vN;
       void main(){ float em = mix(uEm.y, uEm.x, smoothstep(${S.mat.M.Ts.toFixed(1)}, ${S.mat.M.Tl.toFixed(1)}, vT));
-        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .6, .06) + em * glow(vT) + (uShopE.g > 0. ? shopLit(vP, normalize(vN), vec3(.035), 1., vec3(.02)) : vec3(0.)), 1.); }` }), BMAX);
+        // with the hood up: a ball that froze round on cold steel is dark oxide, matte; one that fused flat into hot bare steel cooled with it
+        // and grew the same oxide film as the steel round it (vX, the engine's film there, um^.5 as the steel's), shaded as the steel shader
+        // shades bare metal (vW, its fused share)
+        float x = max(vX, 0.); vec3 Ff = vec3(film(x, .61, vec2(2.35, .45), vec2(2.95, 3.)), film(x, .55, vec2(2.4, .5), vec2(2.87, 2.95)), film(x, .465, vec2(2.45, .6), vec2(2.6, 2.8)));
+        float lx = log(x + 1e-3) / 2.3026; vec3 albM = vec3(.03) * (1. - smoothstep(.2, .5, lx)) + vec3(.018, .02, .026) * smoothstep(.2, .5, lx);
+        gl_FragColor = vec4(arcLit(vP, normalize(vN), .06, .6, .06) + em * glow(vT) + (uShopE.g > 0. ? shopLit(vP, normalize(vN), mix(vec3(.035), albM, vW), mix(1., .42, vW), mix(vec3(.02), Ff, vW)) : vec3(0.)), 1.); }` }), BMAX);
   ball.frustumCulled = false; ball.renderOrder = .5; ball.count = 0; scene.add(ball);
-  const v2 = new THREE.Vector2(), mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), sB = new THREE.Vector3(), pB = new THREE.Vector3();
+  const v2 = new THREE.Vector2(), mB = new THREE.Matrix4(), qB = new THREE.Quaternion(), sB = new THREE.Vector3(), pB = new THREE.Vector3(), UPB = new THREE.Vector3(0, 1, 0);
   const spatter = cam => {
     const L = o.spatter ? S.spk || [] : [], n = Math.min(L.length, SMAX), te = o.te, g = S.g || [0, 0, -1], yR = fx.yRef, eye = o.obs === 'eye';
     renderer.getDrawingBufferSize(v2); const mpp = 2 * Math.tan(cam.fov * Math.PI / 360) / v2.y;     // mm a pixel, a millimetre from the camera
@@ -523,8 +538,20 @@ function create(renderer, scene, S, R, o) {
       const zt = S.zt[c], Tb = S.T[c * nz + nz - 1]; if (zt > p[2] + .5 * r || zt < p[2] - r || Tb >= S.mat.M.Ts) continue;
       if (k.e == null) { k.e = S.mat.eOf(k.T); k.Td = k.T; k.tu = k.t }       // (k.Td the drawn temperature: the engine's k.T stays as it landed)
       if (S.time > k.tu) { const c2 = SPAT.cool(S.mat, r, k.e, Tb, S.time - k.tu, o.kSt); k.e = c2[0]; k.Td = c2[1]; k.tu = S.time }
-      pB.set(p[0], zt, -(p[1] - yR)); sB.set(r * 1.2, r * .45, r * 1.2); mB.compose(pB, qB, sB); ball.setMatrixAt(nb, mB); aTb.array[nb] = k.Td; nb++ }
-    ball.count = nb; ball.instanceMatrix.needsUpdate = true; aTb.needsUpdate = true;
+      if (k.R == null) {     // its shape, once: a cap of the drop's own volume at the contact angle it froze at (SPAT.cap), turned to the surface.
+        // Flatter than a half ball (th under 90): a dome of the cap's base radius and height, its middle on the surface (its lower half in the
+        // steel); rounder: the cap's own sphere, its centre above the surface. (19 Dec: a flat cap drawn as its big sphere buried in the steel
+        // poked out of the next face at the bevel's edges as whole pearls.)
+        const th = k.loose ? 170 : SPAT.angle(k.T, k.Tw == null ? Ta : k.Tw, S.mat.M.Ts), cp = SPAT.cap(r, th), nn = k.n || [0, 0, 1];
+        k.R = cp[0]; k.h = cp[1]; k.th = th; k.w = Math.min(1, Math.max(0, (110 - th) / 100)); k.nW = new THREE.Vector3(nn[0], nn[2], -nn[1]).normalize() }
+      // fused nearly flush (under 45 degrees) it's weld metal in the steel now, under the same oxide, a bump of a few hundredths of a mm: it's
+      // drawn as the steel itself once it has cooled to the steel's own temperature, not as a piece of its own (19 Dec: as flat discs on the
+      // engine's surface they stood out of the drawn one as coins); while still hotter than the steel it glows as its own small dome
+      if (k.th < 45 && k.Td <= Tb + 50) continue;
+      qB.setFromUnitVectors(UPB, k.nW); pB.set(p[0], zt, -(p[1] - yR));
+      if (k.th <= 90) { const a = k.R * Math.sin(k.th * Math.PI / 180); sB.set(a, k.h, a) } else { pB.addScaledVector(k.nW, k.h - k.R); sB.setScalar(k.R) }
+      mB.compose(pB, qB, sB); ball.setMatrixAt(nb, mB); aTb.array[nb] = k.Td; aWb.array[nb] = k.w; aXb.array[nb] = S.oxT ? Math.sqrt(S.oxT[c]) : 0; nb++ }
+    ball.count = nb; ball.instanceMatrix.needsUpdate = true; aTb.needsUpdate = true; aWb.needsUpdate = true; aXb.needsUpdate = true;
   };
   // ---- M7, the smoke (Shad's doc: no glow of its own but the flame's, lit only by the arc and the shop; through the lens a faint orange-white
   // haze close to the arc, gone further out). The engine flies the coating's burning gas as parcels (S.smk: buoyant, taking in air, burning),
