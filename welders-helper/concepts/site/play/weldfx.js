@@ -530,16 +530,26 @@ function create(renderer, scene, S, R, o) {
   // width as before), from the coating's cup mouth (inside the cup it's hidden) to where it roots. Each pixel of the bell's near wall shows what
   // its line of sight gathers: the radiance on the axis times exp(-p^2 / 2 sigma^2), p its closest pass to the axis, times how much longer the
   // path through the column is when it's seen end on (1 / sin of the angle to the axis, at most the column's length over its width). So the edge
-  // is soft and, through a darker shade, less of it clears the white: the crescent thins
-  const bellU = { uL: { value: new THREE.Vector3() }, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uS0: { value: 1 }, uS1: { value: 1 } };
+  // is soft and, through a darker shade, less of it clears the white: the crescent thins.
+  // Step 9d (S2, uCm 1, the default): the same line of sight, but what it gathers comes from the column's temperature (colTable below: the
+  // channel's radius by Ohm's law, the heat conducted out past it, the plasma's emission at each temperature), so across the column it's the
+  // table uCt (log10, 64 steps) of p over the column's outer radius (uR0 at the cup's mouth, uR1 at the root), and end on the path is the column's length over
+  // its width as the table sees it (uDe). uCm 0 is the old Gaussian (lab colm=0, for before pictures)
+  const bellU = { uL: { value: new THREE.Vector3() }, uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uS0: { value: 1 }, uS1: { value: 1 },
+    uCm: { value: 1 }, uR0: { value: 1 }, uR1: { value: 1 }, uDe: { value: 1 }, uCt: { value: new Array(64).fill(-12) } };
   const bell = new THREE.Mesh(bellGeo, new THREE.ShaderMaterial({ uniforms: bellU, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, transparent: true, side: THREE.FrontSide,
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform vec3 uL; uniform vec3 uA; uniform vec3 uB; uniform float uS0; uniform float uS1; varying vec3 vW;
+    fragmentShader: `uniform vec3 uL; uniform vec3 uA; uniform vec3 uB; uniform float uS0; uniform float uS1; uniform float uCm; uniform float uR0; uniform float uR1; uniform float uDe; uniform float uCt[64]; varying vec3 vW;
       void main(){ vec3 rd = normalize(vW - cameraPosition), A = uA - cameraPosition, ab = uB - uA; float abl = max(dot(ab, ab), 1e-6);
         float rb = dot(rd, ab), ra = dot(rd, A), aa = dot(A, ab), den = abl - rb * rb, u = clamp(den > 1e-6 ? (ra * rb - aa) / den : 0., 0., 1.);
         vec3 C = A + ab * u; float t = max(dot(C, rd), 0.), p = length(C - rd * t), sg = mix(uS0, uS1, u);
-        float sn = sqrt(max(1. - rb * rb / abl, 1e-4)), path = min(1. / sn, sqrt(abl) / (2.5066 * sg));
-        gl_FragColor = vec4(uL * exp(-p * p / (2. * sg * sg)) * path, 1.); }` }));
+        float sn = sqrt(max(1. - rb * rb / abl, 1e-4));
+        if (uCm > .5) {
+          float q = p / mix(uR0, uR1, u) * 63.; if (q >= 63.) discard;
+          int i0 = int(q); float f = q - float(i0), c0 = -12., c1 = -12.;
+          for (int k = 0; k < 64; k++) { if (k == i0) c0 = uCt[k]; if (k == i0 + 1) c1 = uCt[k]; }
+          gl_FragColor = vec4(uL * pow(10., mix(c0, c1, f)) * min(1. / sn, sqrt(abl) / uDe), 1.);
+        } else gl_FragColor = vec4(uL * exp(-p * p / (2. * sg * sg)) * min(1. / sn, sqrt(abl) / (2.5066 * sg)), 1.); }` }));
   bell.frustumCulled = false; scene.add(bell);
   // the arc's plasma stands above the pool: only the rod and its cup hide it, not the pool's ripples (cut by them, it showed as white ribbons).
   // The steel is drawn first; then the depth is cleared and the rod, its cup and the drop are drawn, and the arc is tested against them alone
@@ -916,6 +926,38 @@ function create(renderer, scene, S, R, o) {
     const gMax = Math.max(1, Gm - Gu), e = new Array(32); for (let k = 0; k < 32; k++) { const G = Gu + gMax * k / 31; e[k] = G > Gend ? -12 : lerpT(Gs, Ls, G) }
     return { gMax, e, T0: lerpT(Gs, Ts, Gu) } };
   fx.jetG = jetG; fx.jetTable = jetTable;
+  // ---- step 9d (S2): the arc's column, its light from its temperature in place of a tuned Gaussian (research/parked_rootcause/light_lens_pool.md,
+  // "Step 9d"). Elenbaas and Heller's channel model: the current flows in a channel where the plasma conducts, at about the column's
+  // temperature (PJ.Tc), so Ohm's law over it, I = pi Rc^2 sigma E, gives its radius from the engine's own field E (R.Ea, V/mm) and current.
+  // Outside it nothing conducts, and the column's heat (E I a metre) is carried out by conduction across each radius r:
+  // kappa(T) dT/dr = -E I / (2 pi r). Radiation and the coating's gas carry some of it too (taken as none: the steepest edge this model
+  // gives). Each line of sight past the axis at p then gathers the plasma's emission (PJ.lgE) along it (Abel's integral), kept as a table
+  // of p over the outer radius Rm (where the emission is a millionth of the axis's), over its value through the axis
+  const COLM = {
+    // electrical conductivity at PJ.Tc (10 kK), S/m: hydrogen 2,224 (Grier 1966, NASA TN D-3186, its 1 atm table); half CO2, half H2 about
+    // 2,800 (Tanaka et al. 2006, IEEJ Trans. PE 126(1):80, fig. 15, off the graph); CO2 with 1% iron about 3,500 (Methong et al. 2017,
+    // QJJWS 35(2):103s, fig. 6). The coating's gas is about 40% hydrogen by volume, the rest mostly CO (no table found): 2,500 taken
+    sig: 2500,
+    // thermal conductivity, W/(m K), against T: hydrogen's, the gas that carries heat best (so this is the softest edge the
+    // model gives; the coating's CO and CO2 conduct less: half CO2, half H2 about 1.1 to 2.7 from 5 to 8 kK, Tanaka et al. 2006, fig. 17). From 6 kK
+    // up Grier's printed 1 atm table (NASA TN D-3186, atomic hydrogen); under it, where the molecules splitting add their own peak, Boulos's
+    // data off the graph in Mauer and Vassen 2025 (Sci. Rep., fig. 4): 7 at 3 kK, 16.6 at 3.7 kK, 14 at 4 kK, 3.3 at 5 kK
+    Tk: [3000, 3700, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000], kap: [7, 16.6, 14, 3.3, 2.04, 2.39, 2.82, 3.90, 4.87, 5.65]
+  };
+  const colTable = (I, Ea) => {
+    const E = Ea * 1e3, Rc = Math.sqrt(I / (Math.PI * COLM.sig * E)) * 1e3, lc = lerpT(PJ.Te, PJ.lgE, PJ.Tc);
+    // T(r) out from the channel's edge in steps of 2 microns, down to the table's floor (3,000 K)
+    const rs = [0, Rc], Tr = [PJ.Tc, PJ.Tc]; let r = Rc, T = PJ.Tc;
+    while (T > PJ.Te[0] && r < Rc + 20) { const dr = .002, g = E * I / (2 * Math.PI * r * 1e-3 * lerpT(COLM.Tk, COLM.kap, T)); T -= g * dr * 1e-3; r += dr; rs.push(r); Tr.push(T) }
+    const lgAt = rr => rr >= r ? -99 : lerpT(PJ.Te, PJ.lgE, lerpT(rs, Tr, rr)) - lc;
+    let Rm = Rc; for (let k = 0; k < rs.length; k++) if (lerpT(PJ.Te, PJ.lgE, Tr[k]) - lc > -6) Rm = rs[k];
+    // the chord integral at each p (in mm, the axis's emission as 1), 400 steps along the half chord; the table holds its log10 over the axis's
+    const chord = p => { const h = Math.sqrt(Math.max(0, Rm * Rm - p * p)); let s = 0; for (let k = 0; k < 400; k++) { const x = (k + .5) / 400 * h; s += Math.pow(10, lgAt(Math.hypot(p, x))) } return 2 * s * h / 400 };
+    const c0 = chord(0), t = new Array(64); for (let q = 0; q < 64; q++) t[q] = q === 63 ? -12 : Math.max(-12, Math.log10(Math.max(1e-30, chord(Rm * q / 63) / c0)));
+    return { Rc, Rm, De: c0, t, rs, Tr } };
+  // cached by the current to the amp and the field
+  const colCache = new Map(), colFor = (I, Ea) => { const key = Math.round(I) + '@' + Ea; let c = colCache.get(key); if (!c) { c = colTable(Math.max(5, Math.round(I)), Ea); colCache.set(key, c) } return c };
+  fx.colTable = colTable;
   // the slot: the rim's height over the steel at 36 points round it (the engine's surface under each, slag on top), and the gas's flow
   const jetSet = (rim, up, Rr) => {
     if (o.jet === 0 || !(R.arcOn > 0)) { U.uJet.value.x = 0; return }
@@ -999,8 +1041,11 @@ function create(renderer, scene, S, R, o) {
       // the rod's width (weldingtipsandtricks, 4fuSXbIuuiU, 115 to 160 s)
       const Rb = f => (fx.bellR || .7) * (R.spec.d / 2 + (2 * sig - R.spec.d / 2) * f), f0 = Math.min(.95, cupL / Lb);
       bellU.uA.value.copy(tw).addScaledVector(ax, f0 * Lb); bellU.uB.value.copy(r); bellU.uS0.value = Rb(f0) / 3; bellU.uS1.value = Rb(1) / 3;
+      // 9d: from the column's temperature (colTable): one width all along, as the channel's is (the same field and current all along it)
+      const cm = fx.colM !== 0, ct = cm ? colFor(R.I, R.Ea || (R.spec && R.spec.Ea) || 3.5) : null;
+      bellU.uCm.value = cm ? 1 : 0; if (ct) { bellU.uR0.value = bellU.uR1.value = ct.Rm; bellU.uDe.value = ct.De; for (let q = 0; q < 64; q++) bellU.uCt.value[q] = ct.t[q] }
       // the near wall it's drawn on: from the cup mouth to the root, wide enough (1.6 times the bell, 4.8 sigma) to hold all of its glow
-      for (let t = 0; t < NT; t++) { const f = f0 + (1 - f0) * t / (NT - 1), rr = 1.6 * Rb(f);
+      for (let t = 0; t < NT; t++) { const f = f0 + (1 - f0) * t / (NT - 1), rr = ct ? 1.02 * ct.Rm : 1.6 * Rb(f);
         for (let kk = 0; kk < NS; kk++) { const ph = kk / NS * 2 * Math.PI, q = (t * NS + kk) * 3, cx = Math.cos(ph) * rr, cy = Math.sin(ph) * rr;
           bellPos[q] = tw.x + ax.x * f * Lb + e1.x * cx + e2.x * cy; bellPos[q + 1] = tw.y + ax.y * f * Lb + e1.y * cx + e2.y * cy; bellPos[q + 2] = tw.z + ax.z * f * Lb + e1.z * cx + e2.z * cy } }
       bellGeo.attributes.position.needsUpdate = true; bellGeo.computeVertexNormals(); bell.visible = true; bellU.uL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
