@@ -832,7 +832,7 @@ function create(renderer, scene, S, R, o) {
       fx.La = A > 0 ? (.2126 * g[0] + .7152 * g[1] + .0722 * g[2]) / A * SPEC.shadeT(o.shade) : 0;
       wbNow = SPEC.wb(tau, fx.La); U.uWB.value.set(wbNow[0], wbNow[1], wbNow[2]);
       if (typeof o.lw !== 'number' && o.meter !== 'view') { const ob = fx.obs(), want = whiteFor(ob, fx.La); setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) } else setLw(lw)
-      if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); U.uPoolL.value.set(g[0] / A * e * wbNow[0], g[1] / A * e * wbNow[1], g[2] / A * e * wbNow[2]); U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
+      if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); { const pg = fx.poolGl == null ? 1 : fx.poolGl; U.uPoolL.value.set(g[0] / A * e * wbNow[0] * pg, g[1] / A * e * wbNow[1] * pg, g[2] / A * e * wbNow[2] * pg) } U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
     for (const k of ['position', 'aT', 'aP', 'aX', 'aH']) bGeo.attributes[k].needsUpdate = true; bGeo.computeVertexNormals();
     geo.attributes.position.needsUpdate = true; geo.attributes.aT.needsUpdate = true; geo.attributes.aL.needsUpdate = true; geo.attributes.aM.needsUpdate = true; geo.attributes.aS.needsUpdate = true; geo.attributes.aX.needsUpdate = true; geo.attributes.aP.needsUpdate = true; geo.attributes.aB.needsUpdate = true; geo.computeVertexNormals();
     // M5, the pool a smooth moving mirror: a liquid's ripples shorter than about 1.2 mm die (viscous damping, 2 nu k^2, steel's nu about 8.6e-7 m2/s)
@@ -857,7 +857,18 @@ function create(renderer, scene, S, R, o) {
       const sig = .161 * Math.pow(R.La * 1e-3, .976) * 1e3 + .223 * Math.pow(R.I, .395);           // the arc's width on the steel (the engine's, S12)
       U.uArc.value.copy(tw).lerp(r, .55); U.uArcA.value.copy(tw); U.uArcB.value.copy(r); U.uArcS.value = sig;
       // the fume's fill: the arc's light output (radiance times its glowing area, pi r^2 each way) times the share the fume scatters back, o.fume
-      U.uFill.value.copy(r).add(new THREE.Vector3(0, 6, 0)); { const sc = o.fume * 4 * Math.PI * U.uArcR.value * U.uArcR.value * Math.PI / (4 * Math.PI * 100); U.uFillE.value.set(Larc[0] * k * sc * 4, Larc[1] * k * sc * 4, Larc[2] * k * sc * 4) } U.uArcL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
+      // (aged fume's). The fume round the arc is young: born as particles a few hundredths of a micron across, which scatter about a tenth of
+      // what aged fume does, growing as 1 - 0.9 exp(-t / o.smkAg) (the smoke's own rule, below); at the fill's reach (about 20 mm) on the plume's
+      // 0.5 m/s (the engine's PK.v0) it's 0.04 s old, so it scatters about 0.4 of aged fume's (step 9c try 4: the real downhill root's rod and
+      // plate sit at the frame's black, i7lxXL1ydFA 95 s, where the full share lit ours a mid grey slab)
+      U.uFill.value.copy(r).add(new THREE.Vector3(0, 6, 0)); { const PKy = (typeof WELDPHYS !== 'undefined' && WELDPHYS.PK) || {}, young = o.fumeYoung === false ? 1 : 1 - .9 * Math.exp(-(20 / (PKy.v0 || 500)) / (o.smkAg || .1));
+        // and only the arc's light that gets out of the groove reaches the plume above it: from the column's middle, at zc up the wall, the vee's
+        // two top edges leave an opening of half angle atan(xtop / (t - zc)) across the joint, open along it, so a share beta / pi of an
+        // even glow gets out (a root, the arc down by the land: about a fifth; a flat plate or the top of the groove: half). The rest lands on
+        // the walls and the root (lit directly, above) or goes down through the gap into the pipe
+        const so = S.o || {}, tW = so.t || 6.35, zc = Math.min(tW, Math.max(0, (R.root[2] + tip[2]) / 2)), xtop = (so.gap == null ? 2 : so.gap) / 2 + (tW - (so.land == null ? 1.6 : so.land)) * Math.tan((so.bevel == null ? 30 : so.bevel) * Math.PI / 180);
+        const esc = o.fumeEsc === false ? 1 : so.joint === 'plate' ? .5 : (zc >= tW - 1e-6 ? Math.PI / 2 : Math.atan(xtop / (tW - zc))) / Math.PI; fx.fillShare = young * esc;
+        const sc = young * esc * o.fume * 4 * Math.PI * U.uArcR.value * U.uArcR.value * Math.PI / (4 * Math.PI * 100); U.uFillE.value.set(Larc[0] * k * sc * 4, Larc[1] * k * sc * 4, Larc[2] * k * sc * 4) } U.uArcL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
       U.uArcR.value = .6 * Math.sqrt(R.I / 90);      // the light comes from the arc's bright core, about 1.2 mm across at 90 A (stated)
       // the bell, round the axis from the tip to the root
       const ax = r.clone().sub(tw), Lb = Math.max(ax.length(), .3); ax.normalize();
