@@ -196,6 +196,15 @@ function create(renderer, scene, S, R, o) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); geo.setAttribute('aM', new THREE.BufferAttribute(aM, 1)); geo.setAttribute('aS', new THREE.BufferAttribute(aS, 1)); geo.setAttribute('aX', new THREE.BufferAttribute(aX, 1)); geo.setAttribute('aP', new THREE.BufferAttribute(aP, 1)); geo.setAttribute('aB', new THREE.BufferAttribute(aB, 1));
   const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGlowT: { value: glowT }, uExpo: { value: expo() }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uEm: { value: new THREE.Vector3(o.emL, o.emO, o.emS) },
     uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uJet: { value: new THREE.Vector4() }, uJetE: { value: new Array(32).fill(-12) }, uJetH: { value: 0 }, uBare: { value: 0 }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB }, uMir: { value: o.mirror == null ? 1 : o.mirror } };
+  // the steel's own shadow from the arc (9c, the bead cooling, try 2): the top surface's heights (the slag's top where there's slag) on an even
+  // grid, across (x, 0.1 mm) by the engine's rows, which the shader marches each point's line to the arc over. A pool sits in a crater below the
+  // bead it leaves (the arc's push), so the crater's trailing rim hides the arc's root from the bead behind; a ripple's crest hides the trough
+  // past it; the groove's walls hide the arc from the plate's top. Without it every face turned to the arc was lit, however buried
+  // (try 1's stamped crescents, all from the arc's light: `dbg=3` against `dbg=4`). uSteelSh 0 is the old way
+  const hx0 = S.xc[ii[0]], hx1 = S.xc[ii[W - 1]], NU = Math.min(1024, Math.max(64, Math.round((hx1 - hx0) / .1) + 1)), hU = new Float32Array(NU * H), uK = new Int32Array(NU), uF = new Float32Array(NU);
+  for (let u = 0, k = 0; u < NU; u++) { const x = hx0 + (hx1 - hx0) * u / (NU - 1); while (k < W - 2 && S.xc[ii[k + 1]] < x) k++; uK[u] = k; uF[u] = Math.min(1, Math.max(0, (x - S.xc[ii[k]]) / (S.xc[ii[k + 1]] - S.xc[ii[k]]))) }
+  const hTex = new THREE.DataTexture(hU, NU, H, THREE.RedFormat, THREE.FloatType); hTex.magFilter = hTex.minFilter = THREE.LinearFilter; hTex.needsUpdate = true;
+  Object.assign(U, { uHt: { value: hTex }, uHtM: { value: new THREE.Vector4((NU - 1) / ((hx1 - hx0) * NU), (-hx0 * (NU - 1) / (hx1 - hx0) + .5) / NU, -1 / (S.dy * H), 0) }, uSteelSh: { value: o.steelSh == null ? 1 : o.steelSh } });
   // the arc's light at a point. The column from the tip (uArcA) to where it roots (uArcB) glows evenly; it's lit from sixteen points along and across
   // it, each a small sphere of radiance uArcL (together the area of one of radius uArcR): irradiance L pi r^2 / d^2, the mirror image widened by its size
   // (Karis). The rod and its coating's cup (a cylinder from uRodA, its rim, up along uRodD, radius uRodR) block what's behind them: the part of
@@ -232,13 +241,28 @@ function create(renderer, scene, S, R, o) {
         float al = rough * rough, w = max(1.1 * al * dist, .02), k = .5 * (erfA((uArcR - dm) / (1.4142 * w)) + erfA((uArcR + dm) / (1.4142 * w)));
         float F = F0 + (1. - F0) * pow(1. - max(dot(v, n), 0.), 5.);
         return uArcL * F * k * rodClear(P, P + C); }
-      vec3 arcLitM(vec3 P, vec3 n, float albedo, float rough, float F0, float mir) {
+      // how much of a point C of the arc a point P on the steel sees past the steel itself: the line from just off the surface to C, marched
+      // over the surface's heights (uHt; uv from x and z by uHtM) in 40 steps, stopping short of the column; soft over a tenth of a mm
+      uniform sampler2D uHt; uniform vec4 uHtM;
+      float steelClear(vec3 P, vec3 n, vec3 C) {
+        vec3 s = P + n * .08, dv = C - s; float vis = 1.;
+        for (int k = 0; k < 40; k++) {
+          vec3 X = s + dv * ((float(k) + .5) / 40. * .95); vec2 uv = vec2(X.x * uHtM.x + uHtM.y, X.z * uHtM.z + uHtM.w);
+          if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) continue;
+          vis = min(vis, clamp((X.y - texture2D(uHt, uv).r) / .1, 0., 1.)); if (vis <= 0.) break; }
+        return vis; }
+      vec3 arcLitS(vec3 P, vec3 n, float albedo, float rough, float F0, float mir, float shd) {
         vec3 v = normalize(uCam - P); float nv = max(dot(n, v), .05), r = uArcR * .25; vec3 sum = vec3(0.);
         vec3 ax = normalize(uArcB - uArcA), e1 = normalize(cross(abs(ax.x) < .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.), ax)), e2 = cross(ax, e1);
+        // the steel's shadow, found at four points down the column (tip, thirds, root) and read between them for each of the sixteen: what
+        // hides an arc from the steel is a rim or a crest cutting off its lower part, so it changes along the column, hardly across it
+        float sv0 = 1., sv1 = 1., sv2 = 1., sv3 = 1.;
+        if (shd > 0.) { sv0 = steelClear(P, n, uArcA); sv1 = steelClear(P, n, mix(uArcA, uArcB, 1. / 3.)); sv2 = steelClear(P, n, mix(uArcA, uArcB, 2. / 3.)); sv3 = steelClear(P, n, uArcB); }
         for (int i = 0; i < 16; i++) {
           float f = (float(i) + .5) / 16., ph = float(i) * 2.39996;      // spread through the column's width (a golden-angle spiral), for soft shadows
           vec3 C = mix(uArcA, uArcB, f) + (e1 * cos(ph) + e2 * sin(ph)) * uArcR * .8 * sqrt(f);
-          float vis = rodClear(P, C); if (vis <= 0.) continue;
+          float sv = f < 1. / 3. ? mix(sv0, sv1, f * 3.) : f < 2. / 3. ? mix(sv1, sv2, f * 3. - 1.) : mix(sv2, sv3, f * 3. - 2.);
+          float vis = rodClear(P, C) * mix(1., sv, shd); if (vis <= 0.) continue;
           vec3 l = C - P; float d2 = max(dot(l, l), r * r); float d = sqrt(d2); l /= max(length(l), 1e-4);
           float nl = max(dot(n, l), 0.); vec3 E = uArcL * 3.14159 * r * r / d2;
           vec3 h = normalize(l + v); float nh = max(dot(n, h), 0.), F = F0 + (1. - F0) * pow(1. - max(dot(v, h), 0.), 5.);
@@ -261,6 +285,7 @@ function create(renderer, scene, S, R, o) {
         if (mir > 0.) sum += mir * arcMirror(P, n, rough, F0);
         return sum;
       }
+      vec3 arcLitM(vec3 P, vec3 n, float albedo, float rough, float F0, float mir) { return arcLitS(P, n, albedo, rough, F0, mir, 0.); }
       vec3 arcLit(vec3 P, vec3 n, float albedo, float rough, float F0) { return arcLitM(P, n, albedo, rough, F0, 0.); }`;
   Object.assign(U, { uFarL: { value: new THREE.Vector3() }, uFarP: { value: new THREE.Vector3() }, uFarR: { value: 77 }, uShopE: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3(0, -400, 0) }, uLampR: { value: o.lampR }, uAmb: { value: o.amb }, uEnv: { value: o.env }, uTs: { value: S.mat.M.Ts } });
   // the shop's light on a surface: the lamp as a sphere light (Lambert, and GGX for its highlight, widened by the lamp's size as the arc's is),
@@ -303,6 +328,7 @@ function create(renderer, scene, S, R, o) {
     fragmentShader: glsl.glow + arcLight + surfFns + shopLight + `
       uniform float uTs; varying float vX; varying float vPk; varying float vB;
       uniform vec4 uJet; uniform float uJetE[32]; uniform float uJetH; uniform float uBare;
+      uniform float uSteelSh;
       uniform float uDbg; uniform vec3 uArc; uniform float uArcS; uniform float uPlasma; uniform float uLiqF0; uniform float uLiqR; uniform float uEmB; uniform float uMir; uniform vec3 uEm; varying float vT; varying float vL; varying float vM; varying float vS; varying vec3 vP; varying vec3 vN;
       void main() {
         vec3 n = normalize(vN); float liq = clamp(vL, 0., 1.);
@@ -323,7 +349,7 @@ function create(renderer, scene, S, R, o) {
         { float meltA = smoothstep(uTs - 30., uTs, vPk), bareA = uBare * max(vB * (1. - meltA), meltA) * (1. - liq) * (1. - sc);
           if (bareA > 0.) { float xa = max(vX, 0.), Fa = film(xa, .55, vec2(2.4, .5), vec2(2.87, 2.95));
             alb = mix(alb, mix(.03, .022, smoothstep(.2, .5, log(xa + 1e-3) / 2.3026)), bareA); F0 = mix(F0, Fa, bareA); rough = mix(rough, .42, bareA); } }
-        if (uDbg < 3.5) col += arcLitM(vP, n, alb, rough, F0, uMir * liq * (1. - sc));
+        if (uDbg < 3.5) col += arcLitS(vP, n, alb, rough, F0, uMir * liq * (1. - sc), uSteelSh);
         // the arc's plasma where it meets the work spreads over the surface as a thin glowing layer (about a quarter of the column's radiance),
         // falling off like its luminous core (Gaussian, about 0.9 mm at 90 A, 0.47 of the heat's sigma uArcS), so the rod hides its
         // middle and leaves a crescent round its end (stated)
@@ -405,6 +431,7 @@ function create(renderer, scene, S, R, o) {
           col += shopLit(vP, nn, al, ro, F0o);
         }
         if (uDbg > .5 && uDbg < 2.5) { vec3 l = mix(uArcA, uArcB, .5) - vP; float d = length(l); col = uDbg < 1.5 ? n * .5 + .5 : vec3(max(dot(n, l / d), 0.), d / 20., 0.); }   // checks: 1 normals, 2 light angle and distance, 3 the arc's light only, 4 the metal's own glow only
+        if (uDbg > 4.5 && uDbg < 5.5) col = vec3(steelClear(vP, n, mix(uArcA, uArcB, .5)));   // 5: what the steel lets through of the column's middle (white seen, black hidden)
         gl_FragColor = vec4(col, 1.);
       }` });
   const mesh = new THREE.Mesh(geo, steel); mesh.frustumCulled = false; scene.add(mesh); fx.mesh = mesh;
@@ -914,6 +941,9 @@ function create(renderer, scene, S, R, o) {
       aT[q] = Tt; aS[q] = hsl; aL[q] = (Tm - S.mat.M.Ts) / (S.mat.M.Tl - S.mat.M.Ts); aM[q] = th > .005 ? Math.min(1, Math.max(0, (S.Tmax[c * nz + nz - 1] - 900) / 900)) : 0
       bPos[q * 3] = S.xc[i]; bPos[q * 3 + 1] = th > .005 ? S.zb[c] : 0; bPos[q * 3 + 2] = pos[q * 3 + 2]; bH[q] = th > .005 ? 1 : 0;
       bT[q] = th > .005 ? S.T[c * nz] : 293; bP[q] = th > .005 ? S.Tmax[c * nz] : 293; bX[q] = S.oxB ? Math.sqrt(S.oxB[c]) : 0 } }
+    // the steel's heights on the shadow's even grid, and where its rows sit now (the window moves with the arc, and z is taken from the tip)
+    if (U.uSteelSh.value > 0) { for (let j = 0; j < H; j++) for (let u = 0; u < NU; u++) { const q = (j * W + uK[u]) * 3 + 1; hU[j * NU + u] = pos[q] + (pos[q + 3] - pos[q]) * uF[u] }
+      hTex.needsUpdate = true; U.uHtM.value.w = (fx.yRef - S.Y0) / (S.dy * H) }
     { let A = 0, sx = 0, sy = 0, sz = 0, g = [0, 0, 0];
       for (let q = 0; q < W * H; q++) if (aL[q] > .5) { const pl = glowNow(aT[q]), cell = S.wx[ii[q % W]] * S.dy; A += cell; sx += pos[q * 3] * cell; sy += pos[q * 3 + 1] * cell; sz += pos[q * 3 + 2] * cell; for (let c = 0; c < 3; c++) g[c] += o.emL * pl[c] * cell }
       // the observer meters the puddle: its mean luminance through the lens (La, cd/m2) at middle grey, no brighter than its limit lets it
