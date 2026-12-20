@@ -40,7 +40,7 @@ let HMAT=null;function hotMat(){if(HMAT)return HMAT;const m=window.WELD.beadMat(
   d.putImageData(im,0,0)});
  const bt=canvasTex(W2,H2,(d,w,h)=>{const im=d.createImageData(w,h),D=im.data;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=Math.round(255*HT[y*w+x]),o=(y*w+x)*4;D[o]=D[o+1]=D[o+2]=v;D[o+3]=255}d.putImageData(im,0,0)},false);
  for(const q of[t,bt]){q.wrapS=THREE.RepeatWrapping;q.repeat.set(1/RU,1)}
- m.map=t;m.bumpMap=bt;m.bumpScale=.0002;m.roughness=.6;m.metalness=1;
+ m.map=t;m.bumpMap=bt;m.bumpScale=.0002;m.roughness=.75;/* (try 4) satin: wire-brushed steel scatters the low sun's glint over a broad lobe, so it reads matte silver-grey, not a gold shine */m.metalness=1;
  /* (try 3) real hot pass ripples are a tenth or two of a millimetre deep (bumpScale is the full height in metres here: 0.2 mm, the ripples
     about 0.12 of it); and the slag crust is glass poured over them, so no ripples show through it: the bump fades out by the crust's dark
     vertex colour (paint(): crust about .03, clean steel .5 to .9) */

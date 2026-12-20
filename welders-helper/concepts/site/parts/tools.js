@@ -16,7 +16,7 @@ function wireBlur(){if(WB)return WB;return WB=canvasTex(512,512,(d,w,h)=>{const 
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=x+.5-w/2,dy=y+.5-h/2,r=Math.hypot(dx,dy)/(w/2),o=(y*w+x)*4,b=rng(Math.min(1,r));
   const ai=Math.floor((Math.atan2(dy,dx)/(2*Math.PI)+.5)*AN)%AN,s=ra[ai]-.5,fe=fr(ai);/* each wire's own brightness and where its tip ends: fine streaks and a frayed edge */
   const out=Math.max(0,Math.min(1,(r-.66)/.3));
-  let a=r<.53||r>fe?0:r<.66?.97:.93-.4*out*out,c=r<.62?.3+.1*b:.42+.2*out+.05*(b-.5);
+  let a=r<.53||r>fe?0:r<.66?.97:.93-.4*out*out,c=(r<.62?.3+.1*b:.42+.2*out+.05*(b-.5))*.55;/* (step 9b try 4) the wires are dark (oxidised, slag-dusted): at speed the wheel reads as a dark grey disc (duGtsZ8ScaY 0:20) */
   a*=1+out*.5*s;c+=out*.16*s;if(r>fe-.09)a*=Math.pow((fe-r)/.09,1.3);
   D[o]=D[o+1]=255*Math.max(0,Math.min(1,c));D[o+2]=Math.max(0,Math.min(255,255*c*1.04));D[o+3]=255*Math.max(0,Math.min(1,a))}
  d.putImageData(im,0,0)})}
