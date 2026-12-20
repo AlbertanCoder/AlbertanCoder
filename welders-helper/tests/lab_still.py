@@ -52,9 +52,19 @@ with sync_playwright() as p:
         n = int(CLIP * 30); SND = "--nosound" not in A
         # the sound track (M6): the engine's power, sub-step lengths, drop radius and arc length logged at every sub-step of the clip's own run
         pg.evaluate("window.SND={pw:[],hs:[],pd:[],pa:[],pg:[],pf:[]};LAB.stepSnd=()=>{LAB.stepSim();const R=LAB.R;for(let q=0;q<R.pw.length;q++){SND.pw.push(R.pw[q]);SND.hs.push(R.subH);SND.pd.push(R.pd[q]);SND.pa.push(R.pa[q]);SND.pg.push(R.pg[q]);SND.pf.push(R.pf[q])}}")
-        for k in range(n):
-            pg.evaluate("LAB.stepSnd();LAB.stepSnd();LAB.frame()")      # 2 sim steps of 1/60 s a picture: 30 fps of real time
-            Image.open(io.BytesIO(pg.screenshot(type="jpeg", quality=90))).save(fr / f"f{k:04d}.jpg")
+        # --at=4,30,52 (with round=1 in --q): a clip of --clip= seconds from each of those times into the side (s), the sim run on between them
+        # unfilmed, each piece marked with the clock it starts at
+        AT = [float(v) for v in arg("at", "").split(",") if v] or [None]; k = 0
+        from PIL import ImageDraw
+        for a0 in AT:
+            if a0 is not None: pg.evaluate(f"(()=>{{let i=0;while(LAB.time()<{a0}&&!(LAB.ROUND&&LAB.ROUND.state==='done')&&i<1e6){{LAB.stepSim();i++}}}})()")
+            lab = pg.evaluate("LAB.clock()==null?'':(c=>{const h=Math.floor(c+1e-9),m=Math.round((c-h)*60);return (h===0?12:h)+':'+String(m).padStart(2,'0')+' o\\'clock'})(LAB.clock())") if a0 is not None else ""
+            for _ in range(n):
+                pg.evaluate("LAB.stepSnd();LAB.stepSnd();LAB.frame()")      # 2 sim steps of 1/60 s a picture: 30 fps of real time
+                im = Image.open(io.BytesIO(pg.screenshot(type="jpeg", quality=90)))
+                if lab: ImageDraw.Draw(im).text((10, 8), lab, fill=(230, 230, 230))
+                im.save(fr / f"f{k:04d}.jpg"); k += 1
+        n = k
         ff = r"C:\Users\SHADHUNTER\AppData\Local\Microsoft\WinGet\Links\ffmpeg"; au = []
         if SND:      # the keyhole taken as open (null), as the sound's ruler does until the engine makes one (M5's keyhole, parked)
             import base64, wave

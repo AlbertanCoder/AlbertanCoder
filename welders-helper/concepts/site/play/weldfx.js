@@ -892,6 +892,7 @@ function create(renderer, scene, S, R, o) {
     geo.attributes.normal.needsUpdate = true };
   const W3 = (x, y, z) => new THREE.Vector3(x, z, -(y - fx.yRef));            // engine (x across, y along, z out) to world
   fx.world = W3;
+  fx.setRod = r => { R = r };   // a new rod (the round's rod change, lab round=1)
   // ---- step 9c try 2: the arc's plasma leaving the coating's cup (research/parked_rootcause/light_lens_pool.md, "Try 2"). On a drag root the
   // cup's rim rides a fraction of a mm over the steel, so the column burns inside the cup and a camera sees the plasma that leaves it: the
   // coating's gas, heated by the arc, out through the slot between the rim and the steel and along the steel as a thin layer. All round the
