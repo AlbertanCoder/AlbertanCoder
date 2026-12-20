@@ -3,6 +3,7 @@
 // side, hanging underneath). Gravity in the window frame at clock angle th (0 at 12, 90 degrees at 3): [0, sin th, -cos th].
 //   node tests/full_root.js                                  the hand at 12, 2, 3, 4, 5 and 6 o'clock
 //   node tests/full_root.js --check                          job 1's checks: the pool by its place (top, side, underneath)
+//   node tests/full_root.js --check2                         job 2's checks: a welder round the pipe (play/pipewelder.js); --round to watch one
 //   node tests/full_root.js --at=0,3,6 --amps=90 --v=2.5 --arc=1.6 --lean=15 --secs=10 --rod=6010-1/8 --detail=low
 // Prints per place: the metal run ahead into the open gap (its height at the gap's centre 2 to 5 mm ahead of the tip, mean and most),
 // the pool's front and tail along the joint from the rod's tip (mm, the furthest liquid either way, averaged over the
@@ -41,6 +42,45 @@ const show = r => { const f = r.f, m = v => v.toFixed(2);
   console.log(`${hr(r.o.at).padStart(5)}  pool ${m(r.front)} ahead of the tip to ${m(-r.tail)} behind, ${m(r.width)} wide, ${m(r.ahead)} ahead of the arc's root | metal in the gap 2 to 5 mm ahead ${m(r.run)} high (most ${m(r.runMax)}) | inside bead ${m(r.inside)} proud (least ${m(r.insideMin)}), outside at ${m(r.outside)} | dripped ${r.drip.toFixed(1)} mm3 | ` +
     `burn-through ${f.burn.toFixed(1)}, root not fused ${f.rootL.toFixed(1)}/${f.rootR.toFixed(1)}, cold lap ${f.cold.toFixed(1)}, undercut ${f.uc.toFixed(1)}, sag max ${f.sagMax.toFixed(2)} | arc on ${(100 * r.on).toFixed(0)}%`) };
 const base = { amps: +arg('amps', 90), v: +arg('v', 2.5), arc: +arg('arc', 1.6), lean: +arg('lean', 15), secs: +arg('secs', 10), rod: arg('rod', '6010-1/8'), detail: arg('detail', 'low'), gap: +arg('gap', 2) };
+// job 2: a welder down one side, 12 to 6 (play/pipewelder.js). --round [--c0=0 --c1=6 --amps=130 --v=4.5 --push=.6 --drop=10 --detail=low]
+function round(po) {
+  const P = require(path.join(__dirname, '..', 'concepts', 'site', 'play', 'pipewelder.js'));
+  const S = W.create({ detail: po.detail || 'low', joint: 'vee', T0: 293, gap: 2, land: 1.6 }), me = P.create(W, S, po), dt = 1 / 60;
+  const t0 = Date.now(); let n = 0; while (me.state !== 'done' || me.st < 1) { me.step(dt); n++; if (n > 60 * 400) break }
+  const f = (a, b) => S.inspect(a, b), parts = [], ends = me.stops.filter(s => !s.end);
+  let a = 4; for (const s of ends) { parts.push([a, s.y - 3]); a = s.y + 8 } parts.push([a, me.y - 10]);
+  const sum = parts.map(([p, q]) => f(p, q)).reduce((A, B) => { const o = {}; for (const k of ['len', 'burn', 'rootL', 'rootR', 'cold', 'uc', 'ucIn']) o[k] = (A[k] || 0) + B[k]; o.sagMax = Math.max(A.sagMax || 0, B.sagMax); o.pores = (A.pores || 0) + B.pores; return o }, {});
+  const tie = ends.map(s => f(s.y - 3, s.y + 8));
+  return { me, S, sum, tie, whole: f(4, me.y - 10), wall: (Date.now() - t0) / 1000 };
+}
+const hrs = c => { const h = Math.floor(c + 1e-9), m = Math.round((c - h) * 60); return `${h === 0 ? 12 : h}:${String(m).padStart(2, '0')}` };
+function showRound(r) { const me = r.me, m = v => v.toFixed(2);
+  console.log(`${me.o.rod || '6010-5/32'} round the pipe, ${hrs(me.o.c0 || 0)} to ${hrs(me.o.c1 || 6)}: ${me.rods} rods, ${me.t.toFixed(1)} s, ${r.wall.toFixed(0)} s to run`);
+  let last = -1; for (const l of me.log) { if (Math.floor(l.c * 2) === last) continue; last = Math.floor(l.c * 2);
+    console.log(`  ${hrs(l.c).padStart(5)} rod ${l.rod} ${l.amps} A, drag ${l.lean.toFixed(0)}, arc ${m(l.La)} (aim ${m(l.aim)}), ${m(l.v)} mm/s | puddle ${m(l.w)} wide, gap metal ahead ${m(l.run)} | at ${hrs(l.cBehind)} the inside ${m(l.inside)} proud, outside ${m(l.outside)}`) }
+  for (const s of me.stops) console.log(`  ${s.end ? 'finished' : 'rod out'} at ${hrs(s.c)} (${s.t.toFixed(1)} s)`); for (const s of me.starts) console.log(`  new rod struck at ${hrs(s.c)} (${s.t.toFixed(1)} s)`);
+  const q = r.sum; console.log(`  inspector, ${q.len.toFixed(0)} mm (strike and tie-ins left out): burn-through ${q.burn.toFixed(1)}, root not fused ${q.rootL.toFixed(1)}/${q.rootR.toFixed(1)}, cold lap ${q.cold.toFixed(1)}, undercut ${q.uc.toFixed(1)}, inside ${q.ucIn.toFixed(1)}, sag max ${q.sagMax.toFixed(2)}, pores ${q.pores}`);
+  const hours = []; for (let h = Math.floor(me.o.c0 || 0); h < (me.o.c1 || 6); h++) { const q = r.S.inspect(Math.max(4, me.yAt(h)), Math.min(me.y - 10, me.yAt(h + 1))); hours.push(`${hrs(h)} burn ${q.burn.toFixed(1)} unfused ${(q.rootL + q.rootR).toFixed(1)} cold ${q.cold.toFixed(1)} uc ${q.uc.toFixed(1)}`) }
+  console.log('  by hour: ' + hours.join(' | '));
+  r.tie.forEach((q, i) => console.log(`  tie-in ${i + 1}: burn-through ${q.burn.toFixed(1)}, root not fused ${q.rootL.toFixed(1)}/${q.rootR.toFixed(1)}, cold lap ${q.cold.toFixed(1)}, pores ${q.pores}`)) }
+if (process.argv.includes('--round')) {
+  const po = {}; for (const k of ['c0', 'c1', 'amps', 'v', 'push', 'drop', 'arc', 'kw', 'kr', 'stub', 'holdMax']) if (arg(k, null) != null) po[k] = +arg(k); if (arg('rod', null)) po.rod = arg('rod'); po.detail = arg('detail', 'low'); if (process.argv.includes('--stiff')) po.stiff = true;
+  showRound(round(po)); process.exit(0);
+}
+if (process.argv.includes('--check2')) {
+  // job 2's checks: a welder who changes his hand round the pipe lays a clean side; the 12 o'clock hand carried down doesn't
+  const good = round({}), stiff = round({ stiff: true }), chg = round({ stub: 170 }); [good, stiff, chg].forEach(showRound);
+  let bad = 0; const ok = (c, msg) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${msg}`); if (!c) bad++ }, m = v => v.toFixed(2), q = good.sum, s2 = stiff.sum;
+  const vAt = (r, c) => { let b = null; for (const l of r.me.log) if (!b || Math.abs(l.c - c) < Math.abs(b.c - c)) b = l; return b.v };
+  ok(q.burn < .5 && q.rootL + q.rootR < 1 && q.cold < 1 && q.pores === 0, `the welder lays a clean side, 12 to 6 (burn-through ${m(q.burn)}, unfused ${m(q.rootL + q.rootR)}, cold lap ${m(q.cold)}, pores ${q.pores})`);
+  ok(s2.cold >= q.cold + 2, `the 12 o'clock hand carried down leaves cold lap (${m(s2.cold)} mm against ${m(q.cold)})`);
+  const v12 = vAt(good, .5), v3 = vAt(good, 3), v55 = vAt(good, 5.5);
+  ok(v3 > v12 + .5 && v55 < v3 - .5, `he carries more speed down the side and less underneath (${m(v12)} mm/s at 12:30, ${m(v3)} at 3, ${m(v55)} at 5:30)`);
+  const amps = [130, ...good.me.calls.map(k => k.amps)];
+  ok(amps[0] === 130 && amps[amps.length - 1] === 120 && amps.every((a, i) => !i || amps[i - 1] - a === 2), `he calls the amps down by twos for the bottom (${amps.join(', ')}; from ${hrs(good.me.calls[0].c)} to ${hrs(good.me.calls[good.me.calls.length - 1].c)})`);
+  ok(chg.me.rods === 2 && chg.tie[0].burn < .5 && chg.tie[0].rootL + chg.tie[0].rootR < 1, `a rod change at ${hrs(chg.me.stops[0].c)} ties in fused (tie-in cold lap ${m(chg.tie[0].cold)}, pores ${chg.tie[0].pores}: step 8 job 4's)`);
+  console.log(bad ? `${bad} FAILED` : 'all pass'); process.exit(bad ? 1 : 0);
+}
 if (process.argv.includes('--check')) {
   // job 1's checks: the pool behaves by its place on the pipe. Hands: good (the game's 5/32 at 130 A, 4.5 mm/s), hot and slow (1/8 at 125 A,
   // 1.5 mm/s), slow (5/32 at 130 A, 3 mm/s)
