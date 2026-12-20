@@ -1,6 +1,7 @@
 # M6 of Shad's digital twin: the engine's arc sound (play/arcvoice.js, made by tests/twin_sound.js) measured beside a real 8 inch root (the
 # numbers and the ruler are tests/sound_passes.py's: FyM4wm0cdQM, 1/8 6010 downhill). I can't hear, so this is the ruler; Shad's ear is the last word.
-#   python -I tests/twin_sound.py [--arc=1.6] [--amps=90] [--o={json}] [--name=twin_root] [--fit] [--check]
+#   python -I tests/twin_sound.py [--arc=1.6] [--amps=90] [--o={json}] [--name=twin_root] [--fit] [--check] [--behave]
+# --behave: the sound as feedback (Shad's doc, M6): a longer arc louder, hissier and more uneven (it thins to hiss and flutter); more amps louder
 # --fit: set the fixed filter (the pipe, hood and air: twelve half-octave gains) so the bands match the real root, and print it for ROOT.eq
 import sys, json, subprocess, pathlib, numpy as np
 P = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(P / "tests")); import arc_texture as A
@@ -13,13 +14,24 @@ def bands(X):
     b = np.array([10 * np.log10(max(Pw[(FR >= ED[j]) & (FR < ED[j + 1])].sum(), 1e-12)) for j in range(12)]); nb = lambda f, w: 10 * np.log10(Pw[(FR >= f - w) & (FR < f + w)].mean())
     return (b - b.mean()).tolist(), [nb(635, 15) - (nb(575, 20) + nb(690, 15)) / 2, nb(1291, 25) - (nb(1150, 60) + nb(1430, 60)) / 2]
 opt = lambda k, d: next((a[len(k) + 3:] for a in sys.argv if a.startswith(f"--{k}=")), d)
-def run(o, name):
-    f = OUT / f"{name}.wav"; r = subprocess.run(["node", str(P / "tests/twin_sound.js"), str(f), f"--arc={opt('arc', '1.6')}", f"--amps={opt('amps', '90')}", f"--o={json.dumps(o)}"], capture_output=True, text=True)
+def run(o, name, arc=None, amps=None):
+    f = OUT / f"{name}.wav"; r = subprocess.run(["node", str(P / "tests/twin_sound.js"), str(f), f"--arc={arc or opt('arc', '1.6')}", f"--amps={amps or opt('amps', '90')}", f"--o={json.dumps(o)}"], capture_output=True, text=True)
     print(r.stdout.strip(), r.stderr.strip()[:300])
     x = A.load(str(f)); Q = [A.feat(x[i:i + A.W] - x[i:i + A.W].mean()) for i in range(0, len(x) - A.W + 1, A.SR // 2)]
     g = {m: float(np.median([q[m] for q in Q])) for m in ("hits", "hi", "kurt", "lo", "var", "wid")}
-    import wave; w = wave.open(str(f)); X = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32000; g["bands"], g["notes"] = bands(X); return g
+    import wave; w = wave.open(str(f)); X = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32000; g["bands"], g["notes"] = bands(X); g["rms"] = 20 * np.log10(np.sqrt((X ** 2).mean()) + 1e-9); return g
 o = json.loads(opt("o", "{}"))
+if "--behave" in sys.argv:
+    G = {k: run(o, f"twin_{k}", *a) for k, a in (("arc1.6", ("1.6", "90")), ("arc3", ("3", "90")), ("arc4.5", ("4.5", "90")), ("amps70", ("1.6", "70")), ("amps110", ("1.6", "110")))}
+    hiss = lambda g: sum(g["bands"][8:]) / 4 - sum(g["bands"][:4]) / 4
+    for k, g in G.items(): print(f"{k:8} loud {g['rms']:6.1f} dB  hiss {hiss(g):5.1f} dB  uneven {g['var']:.2f}  hits {g['hits']:.0f}")
+    a, b, c = G["arc1.6"], G["arc3"], G["arc4.5"]; bad = 0
+    for ok, msg in ((b["rms"] - a["rms"] >= 2 and c["rms"] > b["rms"], f"a longer arc is louder ({b['rms'] - a['rms']:+.1f} dB at 3 mm, {c['rms'] - a['rms']:+.1f} at 4.5)"),
+                    (hiss(b) - hiss(a) >= 3 and hiss(c) >= hiss(b), f"and hissier (its top over its bottom {hiss(b) - hiss(a):+.1f} dB at 3 mm, {hiss(c) - hiss(a):+.1f} at 4.5)"),
+                    (b["var"] > a["var"] and c["var"] > b["var"], f"and more uneven, it flutters ({a['var']:.2f}, {b['var']:.2f}, {c['var']:.2f})"),
+                    (G["amps110"]["rms"] > a["rms"] + 1 and G["amps70"]["rms"] < a["rms"] - 1, f"more amps louder (70 A {G['amps70']['rms'] - a['rms']:+.1f} dB, 110 A {G['amps110']['rms'] - a['rms']:+.1f})")):
+        print(("ok    " if ok else "FAIL  ") + msg); bad += not ok
+    print("PASS" if not bad else "NOT YET"); sys.exit(1 if bad and "--check" in sys.argv else 0)
 if "--fit" in sys.argv:
     o["eq"] = [0] * 12; o.setdefault("notes", [[635, 30, 0], [1291, 40, 0]])
     for it in range(3):
