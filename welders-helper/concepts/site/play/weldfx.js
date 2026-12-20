@@ -182,7 +182,7 @@ function create(renderer, scene, S, R, o) {
   const geo = new THREE.BufferGeometry(); geo.setIndex(idx);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1)); geo.setAttribute('aL', new THREE.BufferAttribute(aL, 1)); geo.setAttribute('aM', new THREE.BufferAttribute(aM, 1)); geo.setAttribute('aS', new THREE.BufferAttribute(aS, 1)); geo.setAttribute('aX', new THREE.BufferAttribute(aX, 1)); geo.setAttribute('aP', new THREE.BufferAttribute(aP, 1)); geo.setAttribute('aB', new THREE.BufferAttribute(aB, 1));
   const U = { uArc: { value: new THREE.Vector3() }, uArcA: { value: new THREE.Vector3() }, uArcB: { value: new THREE.Vector3() }, uRodA: { value: new THREE.Vector3() }, uRodD: { value: new THREE.Vector3(0, 1, 0) }, uRodR: { value: 2.25 }, uPool: { value: new THREE.Vector3() }, uPoolL: { value: new THREE.Vector3() }, uPoolR: { value: 2 }, uFill: { value: new THREE.Vector3() }, uFillE: { value: new THREE.Vector3() }, uArcL: { value: new THREE.Vector3() }, uArcR: { value: 1.5 }, uGlowT: { value: glowT }, uExpo: { value: expo() }, uWB: { value: new THREE.Vector3(1, 1, 1) }, uEm: { value: new THREE.Vector3(o.emL, o.emO, o.emS) },
-    uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB }, uMir: { value: o.mirror == null ? 1 : o.mirror } };
+    uCam: { value: new THREE.Vector3() }, uDbg: { value: 0 }, uArcS: { value: 0 }, uPlasma: { value: o.plasma }, uJet: { value: new THREE.Vector4() }, uJetE: { value: new Array(32).fill(-12) }, uJetH: { value: 0 }, uLiqF0: { value: o.liqF0 }, uLiqR: { value: o.liqR }, uEmB: { value: o.emB }, uMir: { value: o.mirror == null ? 1 : o.mirror } };
   // the arc's light at a point. The column from the tip (uArcA) to where it roots (uArcB) glows evenly; it's lit from sixteen points along and across
   // it, each a small sphere of radiance uArcL (together the area of one of radius uArcR): irradiance L pi r^2 / d^2, the mirror image widened by its size
   // (Karis). The rod and its coating's cup (a cylinder from uRodA, its rim, up along uRodD, radius uRodR) block what's behind them: the part of
@@ -289,6 +289,7 @@ function create(renderer, scene, S, R, o) {
       void main() { vT = aT; vL = aL; vM = aM; vS = aS; vX = aX; vPk = aP; vB = aB; vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: glsl.glow + arcLight + surfFns + shopLight + `
       uniform float uTs; varying float vX; varying float vPk; varying float vB;
+      uniform vec4 uJet; uniform float uJetE[32]; uniform float uJetH;
       uniform float uDbg; uniform vec3 uArc; uniform float uArcS; uniform float uPlasma; uniform float uLiqF0; uniform float uLiqR; uniform float uEmB; uniform float uMir; uniform vec3 uEm; varying float vT; varying float vL; varying float vM; varying float vS; varying vec3 vP; varying vec3 vN;
       void main() {
         vec3 n = normalize(vN); float liq = clamp(vL, 0., 1.);
@@ -306,6 +307,22 @@ function create(renderer, scene, S, R, o) {
         // falling off like its luminous core (Gaussian, about 0.9 mm at 90 A, 0.47 of the heat's sigma uArcS), so the rod hides its
         // middle and leaves a crescent round its end (stated)
         { vec3 dr = vP - uArcB; float sg = .47 * uArcS, q2 = dot(dr, dr) / (2. * sg * sg); if (uArcS > 0. && uDbg < 3.5) col += uPlasma * uArcL * exp(-q2); }
+        // step 9c try 2: the arc's plasma leaving the coating's cup (fx.jet, below). It leaves under the rim through the slot between the rim and
+        // the steel, all round at one speed, as a layer as thick as the slot there (h: the rim's nearest point over this point's own tangent plane),
+        // thinning as it spreads out radially, and cools into the steel and the air beside it: the table uJetE holds the radiance it keeps (log10,
+        // over the column's) against the reduced distance g = s' / (uJet.y h^2), s' the distance past the rim stretched for the thinning. Thin
+        // gas glows by how much of it the eye looks through: the layer's thickness over the view's cosine, over the bright core's own width
+        if (uJet.x > 0. && uDbg < 3.5) {
+          vec3 pA = vP - uRodA; float pa = dot(pA, uRodD); vec3 rv = pA - pa * uRodD; float rr = length(rv), s = rr - uRodR;
+          vec3 Q = uRodA + rv / max(rr, 1e-4) * uRodR; float h = min(dot(Q - vP, n), uJetH);   // no thicker than the slot's widest, round the rim
+          if (s > 0. && h > .02 && pa < 0.) {
+            float R0 = uRodR, sp = (pow(R0 + s, 3.) - R0 * R0 * R0) / (3. * R0 * R0), g = sp / (uJet.y * h * h), u = clamp(g / uJet.z, 0., 1.) * 31.;
+            int k0 = int(floor(min(u, 30.999))); float f = u - float(k0), e0 = 0., e1 = 0.;
+            for (int k = 0; k < 32; k++) { if (k == k0) e0 = uJetE[k]; if (k == k0 + 1) e1 = uJetE[k]; }
+            float lg = g >= uJet.z ? -12. : mix(e0, e1, f), dl = h * R0 / (R0 + s), path = dl / max(abs(dot(n, normalize(uCam - vP))), .15);
+            col += uArcL * pow(10., lg) * path / uJet.w;
+          }
+        }
         // M8: the outside with the hood up, by the shop's light (none through a dark lens to speak of). From what the engine says happened there:
         //  - the plate's top keeps its mill scale (grey-black, matte; stated albedo), the bevels their ground steel (bright, a little rough);
         //  - the oxide the engine grew in air (vX, um, Paidassi's rate; none under slag or on liquid): on bare steel by thin-film interference
@@ -814,6 +831,57 @@ function create(renderer, scene, S, R, o) {
     geo.attributes.normal.needsUpdate = true };
   const W3 = (x, y, z) => new THREE.Vector3(x, z, -(y - fx.yRef));            // engine (x across, y along, z out) to world
   fx.world = W3;
+  // ---- step 9c try 2: the arc's plasma leaving the coating's cup (research/parked_rootcause/light_lens_pool.md, "Try 2"). On a drag root the
+  // cup's rim rides a fraction of a mm over the steel, so the column burns inside the cup and a camera sees the plasma that leaves it: the
+  // coating's gas, heated by the arc, out through the slot between the rim and the steel and along the steel as a thin layer. All round the
+  // rim it leaves at one speed (one pressure in the cup), u = mdot / (rho A), A the slot's area (its height h round the rim), so a layer of
+  // thickness h carries rho u h. Crossing it, the heat goes out to the steel on one side and the air it meets on the other (the slowest mode
+  // of a layer cooled on both faces, decay rate pi^2 alpha / h^2), so along it rho cp u h dT/ds = -pi^2 k (T - Tw) / h, and the distance to
+  // fall from T0 to T is s = (mdot / (pi^2 A)) h^2 G(T), G(T) the integral of (cp / k) dT' / (T' - Tw) from T to T0: the gas's own
+  // properties, not its density. Spreading out radially the layer thins as R / r, folded into the distance s' the shader uses. Its glow is
+  // the plasma's emission coefficient at T over the column's (PJ.lgE), through the layer's thickness, over the bright core's width
+  const PJ = {
+    // cp / k (s m / kg) against T: hydrogen's at 1 atm (cp Murphy's, k Chen and Wang's, both from Chen and Wang 2011, IEPC-2011-152, figs 4
+    // and 13a, read off the graphs). The coating's gas is 40% hydrogen by volume but mostly CO by mass, whose tables we haven't found;
+    // hydrogen has the most heat per kg of any gas, so this is the slow-cooling bound: the glow reaches as far as it can
+    Tk: [3000, 3800, 5000, 7000, 10000, 12000, 15000], cpk: [13300, 13800, 10300, 8300, 10800, 16600, 44400],
+    // the emission coefficient, log10 W / (m3 sr), against T: an arc gas with 10% iron vapour, seen through 1 mm (Wang, Cressault et al.
+    // 2022, Materials 15:6415, figs 3b and 4, read off the graphs: 5 kK 2e7, 7 kK 5e8, 10 kK 2.4e9, 15 kK 1.7e10; 12 kK between). Why 10%:
+    // the rod's fume (the engine's, AP-42's 25.6 g a kg for a 6010) boils off as iron vapour at about half the coating gas's mass, some 10 to
+    // 15% of the moles. Under 5 kK it falls as iron's excited levels empty, exp(-E / kT) with E fitted to 5 and 7 kK (4.9 eV)
+    Te: [3000, 4000, 5000, 7000, 10000, 12000, 15000], lgE: [4.04, 6.08, 7.30, 8.70, 9.38, 9.72, 10.23],
+    // the column's temperature that the arc's radiance (Okuno's) stands for, and where the gas starts out: Glickstein (1976, Welding Journal
+    // 55, 222s) measured a 100 A, 2 mm TIG arc, much this one's size: 11,000 K near the narrow end, 8,000 K near the other; the middle taken.
+    // Tw: the steel under the gas, about the liquid's surface (stated)
+    Tc: 10000, Tw: 2000
+  };
+  const lerpT = (xs, ys, x) => { if (x <= xs[0]) return ys[0]; for (let k = 1; k < xs.length; k++) if (x <= xs[k]) return ys[k - 1] + (ys[k] - ys[k - 1]) * (x - xs[k - 1]) / (xs[k] - xs[k - 1]); return ys[ys.length - 1] };
+  // Gc(T): the integral of (cp / k) dT' / (T' - Tw) from T up to Tc, every 10 K, and the emission there over the column's (log10)
+  const jetG = (() => { const lc = lerpT(PJ.Te, PJ.lgE, PJ.Tc), Ts = [PJ.Tc], Gs = [0], Ls = [0]; let G = 0;
+    for (let T = PJ.Tc; T > PJ.Tw + 310; T -= 10) { G += lerpT(PJ.Tk, PJ.cpk, T - 5) * 10 / (T - 5 - PJ.Tw); Ts.push(T - 10); Gs.push(G); Ls.push(lerpT(PJ.Te, PJ.lgE, T - 10) - lc) }
+    return { Ts, Gs, Ls } })();
+  // the table: from the column's edge (r0, the bright core's radius) the gas spreads out under the cup between the pool and the coating, a
+  // layer as thick as the arc is long, so by the rim it has used up Gu = pi^3 (R^2 - r0^2) / (mdot La) (the same balance in the radial
+  // flow: rho u = mdot / (2 pi r La)); past the rim, g more. The radiance kept (log10, over the column's) against g, 32 steps up to where
+  // it's a millionth
+  const jetTable = Gu => { const { Gs, Ls, Ts } = jetG, Gend = Gs[Gs.length - 1]; let kk = Ls.findIndex(v => v < -6); const Gm = kk > 0 ? Gs[kk] : Gend;
+    const gMax = Math.max(1, Gm - Gu), e = new Array(32); for (let k = 0; k < 32; k++) { const G = Gu + gMax * k / 31; e[k] = G > Gend ? -12 : lerpT(Gs, Ls, G) }
+    return { gMax, e, T0: lerpT(Gs, Ts, Gu) } };
+  fx.jetG = jetG; fx.jetTable = jetTable;
+  // the slot: the rim's height over the steel at 36 points round it (the engine's surface under each, slag on top), and the gas's flow
+  const jetSet = (rim, up, Rr) => {
+    if (o.jet === 0 || !(R.arcOn > 0)) { U.uJet.value.x = 0; return }
+    const a = up.clone().normalize(), e1 = new THREE.Vector3(1, 0, 0).cross(a); if (e1.lengthSq() < 1e-6) e1.set(0, 0, 1).cross(a); e1.normalize(); const e2 = a.clone().cross(e1);
+    let A = 0; const hs36 = [];
+    for (let k = 0; k < 36; k++) { const ph = k / 36 * 2 * Math.PI, Q = rim.clone().addScaledVector(e1, Math.cos(ph) * Rr).addScaledVector(e2, Math.sin(ph) * Rr);
+      const x = Q.x, y = fx.yRef - Q.z, j = Math.floor((y - S.Y0) / S.dy); let i = 0, bb = 1e9; for (let q = 0; q < S.nx; q++) { const dd = Math.abs(S.xc[q] - x); if (dd < bb) { bb = dd; i = q } }
+      let h = 0; if (j >= 0 && j < S.ny) { const c = j * S.nx + i, th = S.zt[c] - S.zb[c], z = th > .005 ? S.zt[c] + (S.sl ? S.sl[c] / (S.wx[i] * S.dy) : 0) : -1e9; h = Math.min(Math.max(0, Q.y - z), 6) }   // the vertical gap (a little more than the shortest, on the bevel walls; an open gap below counted as 6 mm)
+      hs36.push(h); A += h * Rr * 2 * Math.PI / 36 }
+    const mdot = R.gasM / R.arcOn, r0 = U.uArcR.value, La = Math.max(.5, R.La || 1.6), Gu = Math.pow(Math.PI, 3) * Math.max(0, Rr * Rr - r0 * r0) * 1e-3 / (mdot * La);
+    const kJ = 1e3 * mdot / (Math.PI * Math.PI * Math.max(A, .05)), tb = jetTable(Gu);
+    U.uJet.value.set(1, kJ, tb.gMax, 2 * U.uArcR.value); U.uJetH.value = Math.max(...hs36); for (let k = 0; k < 32; k++) U.uJetE.value[k] = tb.e[k];
+    fx.jet = { A, h: hs36, mdot, kJ, Gu, T0: tb.T0, gMax: tb.gMax, e: tb.e, rhoU: mdot / (Math.max(A, .05) * 1e-6) };
+  };
   fx.update = (cam, pose, dt) => {
     const nz = S.nz; fx.yRef = R.tip ? R.tip[1] : fx.yRef;
     for (let j = 0; j < H; j++) { const y = S.yOfRow(j); for (let k = 0; k < W; k++) { const i = ii[k], c = j * S.nx + i, q = j * W + k, th = S.zt[c] - S.zb[c];
@@ -870,6 +938,7 @@ function create(renderer, scene, S, R, o) {
         const esc = o.fumeEsc === false ? 1 : so.joint === 'plate' ? .5 : (zc >= tW - 1e-6 ? Math.PI / 2 : Math.atan(xtop / (tW - zc))) / Math.PI; fx.fillShare = young * esc;
         const sc = young * esc * o.fume * 4 * Math.PI * U.uArcR.value * U.uArcR.value * Math.PI / (4 * Math.PI * 100); U.uFillE.value.set(Larc[0] * k * sc * 4, Larc[1] * k * sc * 4, Larc[2] * k * sc * 4) } U.uArcL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
       U.uArcR.value = .6 * Math.sqrt(R.I / 90);      // the light comes from the arc's bright core, about 1.2 mm across at 90 A (stated)
+      jetSet(b, U.uRodD.value, R.spec.D / 2);
       // the bell, round the axis from the tip to the root
       const ax = r.clone().sub(tw), Lb = Math.max(ax.length(), .3); ax.normalize();
       const e1 = new THREE.Vector3(1, 0, 0).cross(ax); if (e1.lengthSq() < 1e-6) e1.set(0, 1, 0).cross(ax); e1.normalize(); const e2 = ax.clone().cross(e1);
@@ -884,7 +953,7 @@ function create(renderer, scene, S, R, o) {
         for (let kk = 0; kk < NS; kk++) { const ph = kk / NS * 2 * Math.PI, q = (t * NS + kk) * 3, cx = Math.cos(ph) * rr, cy = Math.sin(ph) * rr;
           bellPos[q] = tw.x + ax.x * f * Lb + e1.x * cx + e2.x * cy; bellPos[q + 1] = tw.y + ax.y * f * Lb + e1.y * cx + e2.y * cy; bellPos[q + 2] = tw.z + ax.z * f * Lb + e1.z * cx + e2.z * cy } }
       bellGeo.attributes.position.needsUpdate = true; bellGeo.computeVertexNormals(); bell.visible = true; bellU.uL.value.set(Larc[0] * k, Larc[1] * k, Larc[2] * k);
-    } else { bell.visible = false; U.uArcL.value.set(0, 0, 0); U.uFillE.value.set(0, 0, 0); U.uArcS.value = 0 }
+    } else { bell.visible = false; U.uArcL.value.set(0, 0, 0); U.uFillE.value.set(0, 0, 0); U.uArcS.value = 0; U.uJet.value.x = 0 }
     spatter(cam); smoke(cam, on);
   };
   return fx;
