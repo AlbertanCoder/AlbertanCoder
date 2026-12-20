@@ -292,7 +292,10 @@ if (run('particles')) {
   const med = own[own.length >> 1], medP = pcs.length ? pcs[pcs.length >> 1] : 0;
   ok(med < 10 && S.stuck.every(q => q.T >= W.PK.Tstick || q.loose), `spatter sticks where it lands still soft, most near the weld: ${own.length} drops from the arc, half within ${med.toFixed(1)} mm of the joint's middle; and ${pcs.length} burst pieces, half within ${medP.toFixed(1)} mm`);
   const fm = flame.slice(-200).sort((x, y) => x - y)[100];
-  ok(fm > 3 && fm < 30, `the coating's flame (its gas over 1000 K, burning as air mixes in) reaches ${fm.toFixed(1)} mm over the pool`);
+  // (step 9a(3), 20 Dec: the flame is laminar, its length Roper's measured law for a laminar jet flame at the coating's gas flow, about 45 mm
+  // at 90 A, as the real 6010 plumes show; it was 3 to 30 mm while it burnt by a turbulent plume's entrainment)
+  const lfs = S.smk.map(k => k.Lf).filter(v => v > 0).sort((x, y) => x - y), lf = lfs[lfs.length >> 1] || 0;
+  ok(fm > .6 * lf && fm < 1.4 * lf && fm > 20 && fm < 80, `the coating's flame (its gas over 1000 K, burning at its sheet) reaches ${fm.toFixed(1)} mm over the pool (Roper's laminar flame length at its gas flow ${lf.toFixed(1)} mm)`);
   old = S.smk.filter(k => k.t > .5)[0];
   const up = old ? old.p[2] - old.z0 : 0, sp = old ? up / old.t : 0, spread = old ? old.b / up : 0;
   ok(old && sp > 100 && sp < 1000 && spread > .08 && spread < .3, `smoke rises at ${(sp / 1000).toFixed(2)} m/s on average (${up.toFixed(0)} mm in ${old ? old.t.toFixed(2) : '-'} s) and spreads as it goes: radius ${spread.toFixed(2)} of its height (a rising plume's about 0.1 to 0.25)`);

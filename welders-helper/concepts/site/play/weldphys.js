@@ -95,10 +95,23 @@ const SHR = { sA: .2, sD: .05, Tl: 873, Lr: 50, Lt: 160 };
 // The coating's gas burns as air mixes in: stated 40% hydrogen, 45% carbon monoxide, the rest CO2 and steam by volume (the hydrogen share
 // unverified), so per kg of gas: heat 12 MJ (hydrogen 120 MJ/kg, CO 10.1) and 3.1 kg of air to burn it all (the oxygen it needs over
 // air's 23%). cp: the hot gas's heat capacity (J/(kg K), stated); Tad: no hotter than hydrogen's flame in air, about 2400 K (dissociation).
+// The flame is laminar (step 9a(3), 20 Dec): a root's coating gives about 0.01 g of gas a second, a flame of about 125 W, whose Reynolds number
+// is tens to a hundred, so its fuel meets the air by diffusion at a thin sheet where they meet in proportion (Burke and Schumann), not by a
+// turbulent plume's entrainment, which burnt it all within 10 mm and cooled it under 1,500 K by the first frame drawn. A laminar jet flame's
+// length is Roper's (1977, round port, measured): L = Ro Q / ln(1 + 1/S), Ro 1330 (m per m3/s), Q the fuel's flow at room temperature (its
+// mass flow over rhoF, 0.745 kg/m3 for the stated mix, 18 g/mol), S the moles of air a mole of fuel burns with (2.02 for the mix: lnS 0.402);
+// about 45 mm at 90 A. So each parcel's fuel burns evenly over that length as it goes. Meanwhile the laminar flame draws in air as a laminar
+// round jet does (Schlichting: its mass flow grows by 8 pi mu a metre of travel, whatever its speed, mu the gas's viscosity, 1.81e-5 Pa s at
+// 293 K going as T^0.7), so each parcel, a 5 ms share of the flow, takes in 8 pi mu u te a second (te its share of time). The two agree: the
+// middle of a Gaussian puff falls to the stoichiometric mixture (Burke and Schumann's flame tip) after about 45 mm, as Roper's length says.
+// Once burnt out, the hot products rise as a plume and take in air by entrainment (alpha) as before.
 // M7, the smoke: each parcel also carries the welding fume made that frame (the rod's fume, measured: EPA AP-42 Table 12.19-1, total fume per
 // kg of electrode consumed, E6010 25.6 g, E7018 18.4 g; mostly boiled off the tip and the drops, the pool's own iron, S.fume, a small part of
 // it), and the soot its flame makes, soot (a share of the fuel burnt, stated 0.1%: the coating's gas is mostly hydrogen and carbon monoxide,
-// which burn almost clean; a 6010's orange flame is mostly sodium's glow from the coating's binder, not soot)
+// which burn almost clean; a 6010's orange flame is mostly sodium's glow from the coating's binder, not soot), and the sodium boiled off with
+// the fume (the rod's na, its share of the fume by mass: stated 3% for a 6010, whose coating is bound with sodium silicate (makers' safety
+// sheets: sodium silicate 1 to 7% and sodium oxide under 2% of the electrode), so the fume carries about a tenth of the rod's sodium, the
+// rest going to the slag; 0.5% for a 7018, bound mostly with potassium silicate), which play/weldfx.js draws as the flame's D-line glow
 // Spatter burning in the air (step 9a(2) try 3, 20 Dec): a flying drop of liquid iron burns, Fe + O -> FeO giving 272 kJ a mole (NIST's
 // heat of formation of FeO), so QO 17.0 MJ a kg of oxygen taken in and FeFeO 3.49 kg of iron burnt with it. Its oxygen arrives through the
 // boundary layer like its heat leaves (the heat and mass analogy, Lewis number about 1): hc / cp of air a second a mm2 at the air's oxygen share
@@ -114,7 +127,7 @@ const SHR = { sA: .2, sD: .05, Tl: 873, Lr: 50, Lt: 160 };
 // grown to a thin shell) over its volume, shared as their kinetic energy. The carbon leaves as the gas, so the pieces don't burst again.
 // Dust: a piece under 0.1 mm across (its oxide in) that has cooled under 1,000 K no longer glows and is too small to stick as a ball; it is let go as dust.
 const PK = { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15, Tstick: 1700, rest: .3, fric: .7, Tg0: 1900, v0: 500, alpha: .1, turb: .3, R: 109.5,
-  heat: 12e6, air: 3.1, cp: 1200, Tad: 2400, soot: .001,
+  heat: 12e6, air: 3.1, cp: 1200, Tad: 2400, soot: .001, rhoF: .745, lnS: .402, Ro: 1330,
   Yo2: .233, QO: 17.0e6, FeFeO: 3.49, eta: .78, Tox: 1650, C0: .001, xP: 1, xF: .5, xN0: 8, xN1: 24, xB: .8, gam: 1.5, rDust: .05, Tdust: 1000 };
 // M8, the oxide film each steel surface grows in air while it's hot and solid (the heat tint): parabolic, x^2 grows by kp dt, Paidassi's rate for
 // iron in air, kp = 6.1 exp(-40500 cal/mol / RT) g^2 cm^-4 s^-1 (Paidassi 1958, as reviewed by Chen and Yuen 2003; measured 700 to 1250 C, used
@@ -579,10 +592,14 @@ function create(o) {
     // a burst's pieces never take the last quarter of the room, kept for fresh drops from the arc (the detail level's cap is for speed)
     for (const b of born) { if (S.spk.length >= .75 * capSpk) S.spkAcc.gone += b.m; else S.spk.push(b) } born.length = 0 };
   // the coating's gas this frame (kg) leaves the pool at the arc as one parcel, burning
-  S.addSmoke = (at, mg, fume) => { if (!(mg > 0)) return; if (S.smk.length >= capSmk) S.smk.shift();
-    const T = PK.Tg0, V = mg / (PK.rhoA * Ta / T), up = [-S.g[0], -S.g[1], -S.g[2]];
-    const fm = Math.max(0, fume || 0);
-    S.smk.push({ p: at.slice(), v: up.map(u => u * PK.v0), m: mg, f: mg, T, b: Math.cbrt(3 * V / (4 * Math.PI)), t: 0, z0: at[2], fm, so: 0 }) };   // f: its fuel not yet burnt (kg of the coating's gas); fm its fume, so its soot (kg)
+  // The gas leaves the arc all through the frame, so it goes as one parcel for each of the smoke's sub-steps (5 ms), each held back by the
+  // time into the frame it leaves (hold, s), so the flame is a stream and not one ball a frame (at 1.5 m/s a frame's gas spans 25 mm)
+  S.addSmoke = (at, mg, fume, na, dt) => { if (!(mg > 0)) return; dt = dt || 1 / 60;
+    const Lf = 1e3 * PK.Ro * (mg / dt / PK.rhoF) / PK.lnS;     // the flame's length at this frame's gas flow (Roper), mm
+    const n = Math.max(1, Math.ceil(dt / 5e-3)), m1 = mg / n, T = PK.Tg0, V = m1 / (PK.rhoA * Ta / T), up = [-S.g[0], -S.g[1], -S.g[2]];
+    const fm = Math.max(0, fume || 0) / n, n1 = Math.max(0, na || 0) / n;
+    for (let i = 0; i < n; i++) { if (S.smk.length >= capSmk) S.smk.shift();
+      S.smk.push({ p: at.slice(), v: up.map(u => u * PK.v0), m: m1, f: m1, T, b: Math.cbrt(3 * V / (4 * Math.PI)), t: 0, z0: at[2], fm, so: 0, na: n1, f0: m1, Lf, hold: i * dt / n, te: dt / n }) } };   // f: its fuel not yet burnt (kg of the coating's gas); fm its fume, so its soot, na its sodium (kg)
   // a divergence-free curl (each part depends on a different axis), at the parcel's own size, drifting in time
   const curl = (p, b, t, out) => { const k = 1 / Math.max(.5, b), w = 3;
     out[0] = Math.cos(p[2] * k + t * w + 1.3) + .5 * Math.cos(p[2] * 2.1 * k - t * w * 1.7 + .4);
@@ -592,12 +609,16 @@ function create(o) {
   const smkStep = h => {
     const g = S.g;
     for (let q = S.smk.length - 1; q >= 0; q--) { const k = S.smk[q], v = k.v, p = k.p, vr = Math.hypot(v[0], v[1], v[2]);
+      if (k.hold > 1e-9) { k.hold -= h; continue }     // not out of the arc yet
       // buoyancy: the air it pushes aside against its own weight, (T/Ta - 1) g, up
       const aB = (k.T / Ta - 1) * G0; for (let a = 0; a < 3; a++) v[a] -= g[a] * aB * h;
       // it takes in the shop's air over its surface at alpha times its speed through it: mass up, momentum and heat shared out
-      const ur = Math.hypot(v[0] - S.draft[0], v[1] - S.draft[1], v[2] - S.draft[2]), dm = PK.alpha * ur * PK.rhoA * 4 * Math.PI * k.b * k.b * h, f = k.m / (k.m + dm);
-      // the air burns what fuel it meets (3.1 kg of air a kg of gas), giving up its heat into the parcel
-      const burn = Math.min(k.f, dm / PK.air), Tn = Ta + ((k.T - Ta) * k.m + burn * PK.heat / PK.cp) / (k.m + dm); k.f -= burn; k.so = (k.so || 0) + PK.soot * burn;
+      const ur = Math.hypot(v[0] - S.draft[0], v[1] - S.draft[1], v[2] - S.draft[2]);
+      // while it still has fuel it is the flame: the fuel burns evenly over the flame's length (Roper) as it goes, taking in the air it burns
+      // (3.1 kg of air a kg of gas); burnt out, it takes in air by a plume's entrainment, and the air burns what fuel it meets
+      let dm, burn; if (k.f > 0 && k.Lf > 0) { burn = Math.min(k.f, k.f0 * ur / k.Lf * h); dm = Math.max(burn * PK.air, 8 * Math.PI * 1.81e-8 * Math.pow(k.T / Ta, .7) * ur * (k.te || 5e-3) * h) }
+      else { dm = PK.alpha * ur * PK.rhoA * 4 * Math.PI * k.b * k.b * h; burn = Math.min(k.f, dm / PK.air) }
+      const f = k.m / (k.m + dm), Tn = Ta + ((k.T - Ta) * k.m + burn * PK.heat / PK.cp) / (k.m + dm); k.f -= burn; k.so = (k.so || 0) + PK.soot * burn;
       for (let a = 0; a < 3; a++) v[a] = v[a] * f + (1 - f) * S.draft[a]; k.T = Math.min(PK.Tad, Tn); k.m += dm; k.b = Math.cbrt(3 * k.m / (PK.rhoA * Ta / k.T) / (4 * Math.PI));
       curl(p, k.b, S.time, cu); const tv = PK.turb * vr;
       for (let a = 0; a < 3; a++) p[a] += (v[a] + tv * cu[a]) * h; k.t += h;
@@ -923,9 +944,9 @@ function create(o) {
 // Numbers and sources: research/weld_physics.md. Stated models (not from a source) are marked "stated".
 // (Ve, the tip's heating per amp, fitted to ESAB's burn-off for each size: the 5/32's to its 4.0 mm figures at 140 and 170 A, M4 of Shad's twin)
 const RODS = {
-  '6010-1/8':  { name: 'E6010 1/8 in', d: 3.2, D: 4.5, len: 355, grip: 25, coatG: .0115, Ve: 5.3, Vc: 19, Ea: 3.5, ocv: 70, gas: .30, slag: .45, burst: 160, cup: 1.2, h2: .4, fume: .0256 },
-  '6010-5/32': { name: 'E6010 5/32 in', d: 4.0, D: 5.6, len: 350, grip: 25, coatG: .0172, Ve: 6.1, Vc: 19, Ea: 3.2, ocv: 70, gas: .30, slag: .45, burst: 120, cup: 1.4, h2: .4, fume: .0256 },
-  '7018-1/8':  { name: 'E7018 1/8 in', d: 3.2, D: 5.3, len: 355, grip: 25, coatG: .0230, Ve: 6.3, Vc: 22, Ea: 2.6, ocv: 70, gas: .06, slag: .65, burst: 8, cup: .8, h2: .02, fume: .0184 },
+  '6010-1/8':  { name: 'E6010 1/8 in', d: 3.2, D: 4.5, len: 355, grip: 25, coatG: .0115, Ve: 5.3, Vc: 19, Ea: 3.5, ocv: 70, gas: .30, slag: .45, burst: 160, cup: 1.2, h2: .4, fume: .0256, na: .03 },
+  '6010-5/32': { name: 'E6010 5/32 in', d: 4.0, D: 5.6, len: 350, grip: 25, coatG: .0172, Ve: 6.1, Vc: 19, Ea: 3.2, ocv: 70, gas: .30, slag: .45, burst: 120, cup: 1.4, h2: .4, fume: .0256, na: .03 },
+  '7018-1/8':  { name: 'E7018 1/8 in', d: 3.2, D: 5.3, len: 355, grip: 25, coatG: .0230, Ve: 6.3, Vc: 22, Ea: 2.6, ocv: 70, gas: .06, slag: .65, burst: 8, cup: .8, h2: .02, fume: .0184, na: .005 },
 };
 // low-carbon steel's electrical resistivity against temperature (ohm m): standard tables
 const RES = { T: [300, 500, 700, 900, 1000, 1100, 1200, 1500], r: [1.6e-7, 3.0e-7, 4.9e-7, 7.3e-7, 8.6e-7, 1.0e-6, 1.1e-6, 1.2e-6] };
@@ -1060,7 +1081,7 @@ function rod(S, type, machine, o) {
     st.slagPut = st.slagM;
     // what flew off this frame: spatter, and the coating's gas rising off the pool at the arc
     S.addSpatter(st.spat);
-    if (st.state === 'arc' && st.root) S.addSmoke([st.root[0], st.root[1], st.root[2]], st.gasM - (st.gasPut || 0), (st.fumeM || 0) - (st.fumePut || 0)); st.gasPut = st.gasM; st.fumePut = st.fumeM || 0;
+    if (st.state === 'arc' && st.root) S.addSmoke([st.root[0], st.root[1], st.root[2]], st.gasM - (st.gasPut || 0), (st.fumeM || 0) - (st.fumePut || 0), ((st.fumeM || 0) - (st.fumePut || 0)) * (R.na || 0), dt); st.gasPut = st.gasM; st.fumePut = st.fumeM || 0;
     S.step(dt, null);
     return st;
   };

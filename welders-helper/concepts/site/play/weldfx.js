@@ -60,7 +60,12 @@ const SPEC = (() => {
   // arc blue; the 6010 root reference (4fuSXbIuuiU at 1:55) fits about 2,800 K by two things in it: its cooling bead (blue 0.66 of red) and
   // its burning spatter (0.82): research/spatter_burn.md, "The camera's white"
   const camWB = W => { const a = rgbC(l => B(l, 6500)), b = rgbC(l => B(l, W)), g = a.map((v, k) => v / b[k]); return g.map(v => v / g[1]) };
-  return { N, tab, tabC, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7), tint, tabFor, arcT, wb, camWB };
+  // one spectral line (M7's flame, step 9a(3), 20 Dec: sodium's D lines at 589 nm): the linear sRGB of 1 W/(m2 sr) at lnm, as the eye sees it
+  // (or the camera: its deep-red leak, 620 to 710 nm, passes none of it) through the tint; 589 nm lies outside sRGB, its negative blue clipped as rgb does
+  const line = (lnm, tau, cam) => { const c = cmf(lnm), t = tau ? tau(lnm) : 1, X = c.map(v => v * 683 * t);
+    const r = [3.2406 * X[0] - 1.5372 * X[1] - .4986 * X[2], -.9689 * X[0] + 1.8758 * X[1] + .0415 * X[2], .0557 * X[0] - .2040 * X[1] + 1.0570 * X[2]].map(v => Math.max(v, 0));
+    return cam ? r.map((v, k) => v * wC[k]) : r };
+  return { N, tab, tabC, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7), tint, tabFor, arcT, wb, camWB, line };
 })();
 // A real lens (Shad's five steps, step 2, 19 Dec). What's behind the filter is drawn as the real footage was filmed, a camera behind the lens
 // (the 'eye' is the other observer), with three physical traits in place of a stated white, glow and floor:
@@ -591,20 +596,26 @@ function create(renderer, scene, S, R, o) {
   //    light the smoke takes out of what's behind it (thin: a few per cent).
   // So the haze is brightest right by the arc and fades as 1 / d^2 and as each parcel spreads.
   const KMAX = 8000, kGeo = new THREE.PlaneGeometry(2, 2), mk = (nm, w) => { const at = new THREE.InstancedBufferAttribute(new Float32Array(KMAX * w), w); at.setUsage(THREE.DynamicDrawUsage); kGeo.setAttribute(nm, at); return at };
-  const kP = mk('iP', 3), kS = mk('iS', 1), kT = mk('iT', 1), kA = mk('iA', 1), kE = mk('iE', 1), kR = mk('iR', 2); let kSeed = 0;
-  const KU = { uSmkW: { value: .5 }, uSmkG: { value: .5 }, uSmkOn: { value: 0 }, uSmkC: { value: 2.5 } };
+  // (packed, WebGL's 16 vertex inputs: iM = sigma across, T, seed, age; iK = soot's and fume's depths, sodium's column, mixture fraction; iD = its motion's direction, sigma along)
+  const kP = mk('iP', 3), kM = mk('iM', 4), kK = mk('iK', 4), kD = mk('iD', 4); let kSeed = 0;
+  const KU = { uSmkW: { value: .5 }, uSmkG: { value: .5 }, uSmkOn: { value: 0 }, uSmkC: { value: 2.5 }, uNaC: { value: new THREE.Vector3() }, uNaG: { value: 6.5e9 }, uZst: { value: .244 }, uTst: { value: 2400 }, uTF: { value: 1900 }, uTa: { value: 293 } };
   const smk = new THREE.InstancedMesh(kGeo, new THREE.ShaderMaterial({ uniforms: Object.assign({}, U, KU), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true, transparent: true, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 iP; attribute float iS; attribute float iT; attribute float iA; attribute float iE; attribute vec2 iR; varying vec2 vU; varying float vT; varying float vA; varying float vE; varying vec3 vW; varying vec3 vQ; varying float vS;
+    vertexShader: `attribute vec3 iP; attribute vec4 iM; attribute vec4 iK; attribute vec4 iD; varying float vZ; varying vec2 vU2; varying float vH; varying float vT; varying float vA; varying float vE; varying vec3 vW; varying vec3 vQ; varying float vS; varying float vN;
       void main(){ vec3 Rt = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), Up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-        vU = position.xy * 3.; vT = iT; vA = iA; vE = iE; vS = iS; vW = iP + (Rt * position.x + Up * position.y) * 3. * iS;
-        vQ = vec3(position.xy * 3. * 2.5, iR.y * 4.) + iR.x; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
-    fragmentShader: glsl.glow + arcLight + `uniform float uSmkW; uniform float uSmkG; uniform float uSmkOn; uniform float uSmkC; varying vec2 vU; varying float vT; varying float vA; varying float vE; varying vec3 vW; varying vec3 vQ; varying float vS;
+        float iS = iM.x, iT = iM.y, iA = iK.x, iE = iK.y, iN = iK.z, iZ = iK.w, iL = iD.w; vec2 iR = iM.zw; vec3 iV = iD.xyz;
+        // each parcel is the stretch of the stream that left the arc in its share of time (try 2): a segment iL long (half, on the screen)
+        // along its motion, spread by a Gaussian iS across (a capsule), so the parcels join into a stream; its noise stretched along it
+        vec2 d = vec2(dot(Rt, iV), dot(Up, iV)); float dl = length(d); d = dl > 1e-4 ? d / dl : vec2(1., 0.); vec2 e = vec2(-d.y, d.x);
+        vec2 q = vec2(position.x * (iL / iS + 4.5), position.y * 4.5);
+        vU2 = q; vH = iL / iS; vT = iT; vA = iA; vE = iE; vS = iS; vN = iN; vZ = iZ; vW = iP + (Rt * (d.x * q.x + e.x * q.y) + Up * (d.y * q.x + e.y * q.y)) * iS;
+        vQ = vec3(q.x * 2.5 / (1. + .5 * vH), q.y * 2.5, iR.y * 4.) + iR.x; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
+    fragmentShader: glsl.glow + arcLight + `uniform float uSmkW; uniform float uSmkG; uniform float uSmkOn; uniform float uSmkC; uniform vec3 uNaC; uniform float uNaG; uniform float uZst; uniform float uTst; uniform float uTF; uniform float uTa; varying float vZ; varying vec2 vU2; varying float vH; varying float vT; varying float vA; varying float vE; varying vec3 vW; varying vec3 vQ; varying float vS; varying float vN;
       float hg(float c){ float g2 = uSmkG * uSmkG; return (1. - g2) / (12.566 * pow(1. + g2 - 2. * uSmkG * c, 1.5)); }
       float hs(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
         return mix(mix(mix(hs(i), hs(i + vec3(1., 0., 0.)), f.x), mix(hs(i + vec3(0., 1., 0.)), hs(i + vec3(1., 1., 0.)), f.x), f.y),
                    mix(mix(hs(i + vec3(0., 0., 1.)), hs(i + vec3(1., 0., 1.)), f.x), mix(hs(i + vec3(0., 1., 1.)), hs(i + vec3(1., 1., 1.)), f.x), f.y), f.z); }
-      void main(){ float g = exp(-.5 * dot(vU, vU));
+      void main(){ vec2 vU = vec2(max(abs(vU2.x) - vH, 0.), vU2.y); float g = exp(-.5 * dot(vU, vU));
         // the plume's patchiness: its fume gathers in thin sheets and threads that the eddies stretch (three octaves of ridged noise, a few
         // across the parcel, evolving with its age), its mean kept
         float fb = 0., a = .5; vec3 q = vQ; for (int i = 0; i < 3; i++) { float r = 1. - abs(2. * vn(q) - 1.); fb += a * r * r * r; a *= .5; q = q * 2.03 + 5.1; }
@@ -618,18 +629,55 @@ function create(renderer, scene, S, R, o) {
         // and the pool's, a glowing disc facing up
         vec3 l = vW - uPool; float d2 = dot(l, l), dl = sqrt(d2 + 1e-6);
         c += uPoolL * 3.1416 * uPoolR * uPoolR / (d2 + uPoolR * uPoolR) * max(l.y / dl, 0.) * hg(dot(l, V) / dl);
-        gl_FragColor = vec4((1. - exp(-vA * g * m)) * glow(vT) + uSmkW * (1. - exp(-vE * g * m)) * c, 1.); }` }), KMAX);
+        // the flame's sodium (step 9a(3)): its two D lines. A hot gas gives at each frequency the blackbody's radiance times 1 - exp(-tau)
+        // (Kirchhoff), so a uniform layer gives B_nu(T) times the line's equivalent width W, by the curve of growth of a pressure-broadened
+        // line: W = S / sqrt(1 + S / (4 gamma)), S = N sigma_int f (N the free atoms a m2 along the sight line, sigma_int = e^2 / (4 eps0 m_e c)
+        // = 2.654e-6 m2 Hz, f 0.641 for D2 and 0.320 for D1): linear while thin, 2 sqrt(S gamma) once the line's core is black and only its
+        // wings grow. gamma, the lines' half width from collisions in a flame at one atmosphere (uNaG, stated 6.5e9 Hz, a 0.015 nm full
+        // width). B_nu at 589.3 nm = 2 h nu^3 / c^2 / (exp(h nu / k T) - 1), h nu / k = 24,415 K.
+        // But a laminar flame is not one temperature (try 2): in each parcel (a Gaussian puff) the mixture fraction Z, the share of its gas
+        // that came off the coating, is vZ in its middle (from the engine: 2.13 times its gas over all it holds, the middle of a Gaussian of
+        // the parcel's volume) and falls off as the puff does. Burke and Schumann's flame sheet sits where Z is stoichiometric (uZst, 0.244:
+        // 3.1 kg of air a kg of gas) at the flame's temperature (uTst, the engine's Tad); inside it the gas is cooler toward the fuel's own
+        // (uTF, the engine's Tg0), outside it falls to the room's. The sodium came with the fuel, so it goes as Z. Along the sight line (12
+        // steps through 3 sigma each side) each layer adds its sodium N, and the radiance grows by that layer's B_nu(T) times the growth it
+        // gives W(N), counted from the eye's side (once the core is black, the layers in front set it and those behind add only wings)
+        vec3 na = vec3(0.); if (vN > 0.) { float r2 = dot(vU, vU), Nc = 0., Wa = 0., Ls = 0.;
+          for (int i = 0; i < 12; i++) { float u = -2.75 + float(i) * .5, e = exp(-.5 * (r2 + u * u)), Z = vZ * e;
+            float Tz = Z > uZst ? uTst + (uTF - uTst) * (Z - uZst) / (1. - uZst) : uTa + (uTst - uTa) * Z / uZst;
+            Nc += vN * m * e * .19947;     // du 0.5 over sqrt(2 pi)
+            float S2 = Nc * 1.701e-6, S1 = Nc * .8493e-6, Wn = S2 / sqrt(1. + S2 / (4. * uNaG)) + S1 / sqrt(1. + S1 / (4. * uNaG));
+            Ls += 1.942e-6 / (exp(min(24415. / max(Tz, 300.), 80.)) - 1.) * (Wn - Wa); Wa = Wn; }
+          na = uNaC * Ls * uExpo * uWB; }
+        gl_FragColor = vec4((1. - exp(-vA * g * m)) * glow(vT) + na + uSmkW * (1. - exp(-vE * g * m)) * c, 1.); }` }), KMAX);
   smk.frustumCulled = false; smk.renderOrder = .6; smk.count = 0; scene.add(smk);
   const smoke = (cam, on) => {
     const L = o.smoke === false ? [] : S.smk || [], yR = fx.yRef, KS = 8.7e9, KF = (o.smkK || 4) * 1e9, ag = o.smkAg || .1;
     KU.uSmkW.value = o.smkW == null ? .5 : o.smkW; KU.uSmkG.value = o.smkG == null ? .3 : o.smkG; KU.uSmkOn.value = on ? 1 : 0; KU.uSmkC.value = o.smkC == null ? .5 : o.smkC;
+    // sodium's D lines through the lens, as this observer sees them; naFree: the share of the flame's sodium that is free atoms (stated 0.5:
+    // in the hot burnt gas some is held as NaOH by the steam, a little ionised), na=0 to leave the flame's sodium out
+    const nc = SPEC.line(589.3, tau, o.obs !== 'eye'), NA = (o.na === false ? 0 : 1) * (o.naFree == null ? .5 : o.naFree) * 6.02214e23 / .02299;
+    KU.uNaC.value.set(nc[0], nc[1], nc[2]); KU.uNaG.value = o.naG || 6.5e9;
+    const PKe = (typeof WELDPHYS !== 'undefined' && WELDPHYS.PK) || {}; KU.uTst.value = PKe.Tad || 2400; KU.uTF.value = PKe.Tg0 || 1900; KU.uZst.value = 1 / (1 + (PKe.air || 3.1));
     let n = 0;
-    for (let q = 0; q < L.length && n < KMAX; q++) { const k = L[q], sg = Math.max(.3, k.b / 2), ar = 2 * Math.PI * sg * sg;
-      const tA = KS * (k.so || 0) / ar, tE = KF * (k.fm || 0) / ar * (1 - (1 - (o.smkY == null ? .1 : o.smkY)) * Math.exp(-k.t / ag)); if (tA < 1e-5 && tE < 1e-5) continue;
+    const cp = cam.position;
+    for (let q = 0; q < L.length && n < KMAX; q++) { const k = L[q], s0 = Math.max(.3, k.b / 2);
+      // the parcel as a stretch of the stream (try 2): it left the arc over te (5 ms), so it spans its speed times that, Ls, along its
+      // motion: a segment Ls long spread by a Gaussian sg across (a capsule). It holds the same Gaussian volume as the round one,
+      // 2 pi sg^2 (sqrt(2 pi) sg + Ls) = (2 pi)^1.5 s0^3 (solved by Newton), so its middle's mixture fraction is the engine's; seen at an
+      // angle its length foreshortens (sl, half of it on the screen), and ar is the area it covers, for the depths through its middle
+      const vw = [k.v[0], k.v[2], -k.v[1]], vm = Math.hypot(vw[0], vw[1], vw[2]) || 1, Ls = vm * (k.te || 5e-3), s3 = 15.7496 * s0 * s0 * s0; let sg = s0;
+      for (let it = 0; it < 6; it++) { const f = 6.2832 * sg * sg * (2.5066 * sg + Ls) - s3, df = 6.2832 * (3 * 2.5066 * sg * sg + 2 * sg * Ls); sg = Math.max(.05, sg - f / df) }
+      const ex = cp.x - k.p[0], ey = cp.y - k.p[2], ez = cp.z + (k.p[1] - yR), em = Math.hypot(ex, ey, ez) || 1, cv = (vw[0] * ex + vw[1] * ey + vw[2] * ez) / (vm * em);
+      const Lp = Ls * Math.sqrt(Math.max(0, 1 - cv * cv)), sl = Lp / 2, ar = 2 * Math.PI * sg * sg + 2.5066 * sg * Lp;
+      const tA = KS * (k.so || 0) / ar, tE = KF * (k.fm || 0) / ar * (1 - (1 - (o.smkY == null ? .1 : o.smkY)) * Math.exp(-k.t / ag)); if (tA < 1e-5 && tE < 1e-5 && !(k.na > 0 && NA > 0)) continue;
       if (k.sd == null) k.sd = (kSeed++ * 37.17) % 97;
-      kP.array[n * 3] = k.p[0]; kP.array[n * 3 + 1] = k.p[2]; kP.array[n * 3 + 2] = -(k.p[1] - yR); kS.array[n] = sg; kT.array[n] = k.T; kA.array[n] = tA; kE.array[n] = tE;
-      kR.array[n * 2] = k.sd; kR.array[n * 2 + 1] = k.t; n++ }
-    smk.count = n; for (const at of [kP, kS, kT, kA, kE, kR]) at.needsUpdate = true;
+      kP.array[n * 3] = k.p[0]; kP.array[n * 3 + 1] = k.p[2]; kP.array[n * 3 + 2] = -(k.p[1] - yR);
+      kM.array[n * 4] = sg; kM.array[n * 4 + 1] = k.T; kM.array[n * 4 + 2] = k.sd; kM.array[n * 4 + 3] = k.t;
+      // free sodium atoms a m2 through the middle; the mixture fraction there
+      kK.array[n * 4] = tA; kK.array[n * 4 + 1] = tE; kK.array[n * 4 + 2] = NA * (k.na || 0) / (ar * 1e-6); kK.array[n * 4 + 3] = Math.min(1, 2.128 * (k.f0 || 0) / k.m);
+      kD.array[n * 4] = vw[0] / vm; kD.array[n * 4 + 1] = vw[1] / vm; kD.array[n * 4 + 2] = vw[2] / vm; kD.array[n * 4 + 3] = sl; n++ }
+    smk.count = n; for (const at of [kP, kM, kK, kD]) at.needsUpdate = true;
   };
   fx.smokeOn = () => smk.count;
   // the arc's radiance at this exposure (linear sRGB, display units: 1 is the eye's white), at Iref amps; scaled by the current in update
