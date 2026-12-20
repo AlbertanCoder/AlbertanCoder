@@ -23,6 +23,14 @@
   - When Shad is around, send him the three-way picture (`SendUserFile`, proactive) and ask his grade. If he says under 8, ask him exactly why, fix that, and carry on. His grade is final, and overrides the judge's any time.
   - **Shad's grade always beats the judge's, both ways (Shad, 19 Dec).** Judged 7 and he says 8: stop, it passed, move on. Judged 8 and he says 7: stop, ask him what's wrong, rework it, then carry on. Send every before, after and real-reference picture with `SendUserFile` as soon as it's made, not in batches.
   - Every visual change gets this, as pictures or a short clip where motion matters.
+- **Under 8: work it out backwards from the 8; never retry the same thing (Shad, 19 Dec, night; standing rule for every graded job, the parked-jobs retry included).** 8 still passes. When a job scores under 8, stop retrying and work from first principles:
+  1. **Define the 8.** What exactly a real welder would see or hear in the reference, broken into measurable traits: shape, colour, size, motion, timing, sound.
+  2. **Gap analysis.** For each trait, how ours differs and by how much. Name the single biggest gap.
+  3. **Root cause.** Why that gap exists: keep asking "why" until the real cause shows: a wrong physics model, the wrong reference, the judge measuring the wrong thing, a rendering or engine limit, or a misunderstanding of the real process.
+  4. **Research the real thing in depth** (how it truly looks, sounds and behaves, and why), and question your own questions: are they the right ones?
+  5. **Plan backwards.** The smallest change that closes the biggest gap, and a prediction of the new score before trying it.
+  6. **Try, compare, learn.** Before and after against the reference, check the prediction, update the understanding. Every retry must change the approach.
+  Each job's note, and every parked note, shows the questions asked, the root cause found, what changed and why, and the scores (predicted and judged).
 - **Heat and memory, shared with Dirt Yard and Home Network Security (Shad, 18 Dec night):** one heavy job at a time across all terminals, through one lock, `%USERPROFILE%\claude-heavy.lock`, and one script, `%USERPROFILE%\claude-heavy.py`.
   - Heavy means RAM- or graphics-heavy: pictures, clips, playtests, game checks, builds. Run each one through the script:
     `python -I C:/Users/SHADHUNTER/claude-heavy.py run --owner "Welder's Helper" --log RESUME_HERE.md --wait 8 -- python -I tests/still.py ...`
