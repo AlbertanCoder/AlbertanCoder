@@ -6,13 +6,16 @@
      (play/weldphys.js) and it's drawn through the lens (play/weldfx.js). Settings in the address:
        detail=low|medium|high  amps=90  v=2.5 (mm/s)  arc=1.6 (mm, the length the hand keeps)  secs=6 (run this long first)  play=1 (then keep going live)
        rod=6010-1/8  g=0,0,-1 (gravity in the joint's frame; top of the pipe)  drag=15 (degrees)
-       wall=6.35 gap=2.0 land=1.6 (the joint, mm: wall thickness, root gap, root face; a 60 degree vee)
+       wall=6.35 gap=2.0 land=1.6 (the joint, mm: wall thickness, root gap, root face; a 60 degree vee)  behind=25 (mm of the joint the engine keeps behind the arc)
        cam: dist=35 (mm back along the rod)  up=6  side=4 (mm off the rod's line)  fov=30 (degrees, up and down)  exp=1 (exposure)
        view=lens|side|cut (from beside the joint; from ahead, along it)   or el=50&az=0 (degrees above the steel, bearing round the arc)  roll=0 (the helmet's tilt, degrees)  px=0 py=0 (pan, mm)
        light (real units, play/weldfx.js): shade=10 (the lens's shade number)  tint=true|green|bluegreen  mirror=1 (the arc's column mirrored whole in the liquid; 0 = sixteen glints, the old way)  liqsm=.3 (the liquid's normals smoothed, sigma mm; 0 = the raw grid)  liqf0= (the liquid's reflectance head on; default 1 - its emissivity)  eyed=400 (mm, the welder's eye from the arc: the eye's glare and metering go by its angles; 0 = the camera's)  meter=view|puddle (what the eye adapts to: what it sees round the arc, or the puddle's own glow)  fovea=1 (degrees)  obs=eye|camera (what's behind the lens: it meters the puddle, has a limit, a noise floor and its own glare)
          lw=180 (fix the white, cd/m2 through the lens, in place of the metering)  black=.01 (fix the floor)  tcol=6500 (the arc's colour, K)  bloom=.04 thr=1 rad=.4 (a set glow in place of the observer's glare)  soft=1.5 (lens softness, pixels)  grain=.025
        surface: plasma=0 (the arc's glow over the surface, share of the column's)  lf0=.35 lr=.15 (the liquid's reflectance head on, roughness)  bellr=1 (the arc column's width, times)  emb=-6 (where the oxide's emissivity starts, in melting ranges below the liquid)
        spatter: spat=1 (0 = don't draw the engine's spatter)  te=.0167 (s, how long the camera or the eye gathers light: a flying drop's streak)
+       after the weld (M8): stop=8 (s: the hand breaks the arc then, lifting the rod straight up, and takes it away)  cool=20 (s after the stop, the steel cooling)
+         shop=500 (lux: the shop's light with the hood up; the eye's white set to a white card under it unless lw= is given; use shade=1, no lens)  lampd=400 lampr=60 (mm, the lamp's distance behind the camera and its size)  amb=.3 (the room's share of it)  env=.25 (the albedo of the surroundings the shine mirrors)  xhalf=11 (mm of the steel drawn each side of the joint)
+         ly=-10 (mm along the joint from where the arc stopped: where the camera looks once the arc is out)  el below 0 looks from inside the pipe, at the root's underside
      tests/lab_still.py takes pictures of it. -->
 <div id="hud"></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
@@ -30,25 +33,28 @@
 'use strict';
 const Q = new URLSearchParams(location.search), q = (k, d) => Q.has(k) ? Q.get(k) : d, n = (k, d) => +q(k, d);
 const cfg = { detail: q('detail', 'medium'), amps: n('amps', 90), v: n('v', 2.5), arc: n('arc', 1.6), secs: n('secs', 6), rod: q('rod', '6010-1/8'), g: q('g', '0,0,-1').split(',').map(Number), drag: n('drag', 15), seed: n('seed', 5) };
-const S = WELDPHYS.create({ detail: cfg.detail, joint: 'vee', T0: 293, gap: n('gap', 2.0), land: n('land', 1.6), t: n('wall', 6.35) });
+const S = WELDPHYS.create({ detail: cfg.detail, joint: 'vee', T0: 293, gap: n('gap', 2.0), land: n('land', 1.6), t: n('wall', 6.35), behind: n('behind', 25) });
 const R = WELDPHYS.rod(S, cfg.rod, { amps: cfg.amps, dig: .3 }, { seed: cfg.seed });
 const th = cfg.drag * Math.PI / 180, d = [0, -Math.sin(th), -Math.cos(th)], dt = 1 / 60;
 let y = 0, t = 0, tz = cfg.arc, pose = null;
+const STOP = Q.has('stop') ? n('stop', 8) : null, COOL = n('cool', 20), lifted = () => STOP != null && t >= STOP;
 // the welder's hand: strikes on the bevel, then keeps the arc at its length by feel, travelling steadily
 function stepSim() {
+  if (lifted()) { t += dt; tz = Math.min(150, tz + 2); const tip = [0, y, tz]; pose = { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: cfg.g }; R.step(dt, pose); return }   // the hand lifts the rod away
   y += cfg.v * dt; t += dt;
   if (t >= .1) { if (R.state === 'arc') tz += .25 * (cfg.arc - R.La); else if (R.state === 'short' || R.state === 'stuck') tz += .08; else tz -= .1; tz = Math.max(0, Math.min(12, tz)) }
   const tip = t < .1 ? [1.2, y, 1.5] : [0, y, tz];
   pose = { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d, g: cfg.g };
   R.step(dt, pose);
 }
-const t0 = performance.now(); while (t < cfg.secs) stepSim(); const simMs = performance.now() - t0;
+const t0 = performance.now(), tEnd = STOP != null ? STOP + COOL : cfg.secs; while (t < tEnd) stepSim(); const simMs = performance.now() - t0;
 // the view
 const w = innerWidth, h = innerHeight, renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(w, h); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(n('fov', 30), w / h, 1, 2000);
-const LW = () => Q.has('lw') || (window.CAMQ && new URLSearchParams(window.CAMQ).has('lw')) ? n2('lw', 180) : 'auto';
-const FX = WELDFX.create(renderer, scene, S, R, { shade: n('shade', 10), lw: Q.has('lw') ? n('lw', 180) : 'auto', obs: q('obs', 'eye'), tint: q('tint', 'true'), meter: q('meter', 'view'), liqSm: n('liqsm', .3), mirror: n('mirror', 1), liqF0: Q.has('liqf0') ? n('liqf0', .6) : null, Tcol: n('tcol', 6500), fume: n('fume', .02), spatter: n('spat', 1) > 0, smoke: n('smoke', 1) > 0, smkW: n('smkw', .5), smkK: n('smkk', 4), smkG: n('smkg', .3), smkAg: n('smkag', .1), smkC: n('smkc', .5), smkY: n('smky', .1), te: n('te', 1 / 60) });
+const LW = () => Q.has('lw') || (window.CAMQ && new URLSearchParams(window.CAMQ).has('lw')) ? n2('lw', 180) : shopWhite() ? shopWhite() : 'auto';
+const shopWhite = () => n('shop', 0) > 0 && R.state !== 'arc' ? n('shop', 0) / Math.PI : 0;     // a white card under the shop's light, cd/m2
+const FX = WELDFX.create(renderer, scene, S, R, { xHalf: n('xhalf', 11), shop: n('shop', 0), lampR: n('lampr', 60), amb: n('amb', .3), env: n('env', .25), shade: n('shade', 10), lw: Q.has('lw') ? n('lw', 180) : 'auto', obs: q('obs', 'eye'), tint: q('tint', 'true'), meter: q('meter', 'view'), liqSm: n('liqsm', .3), mirror: n('mirror', 1), liqF0: Q.has('liqf0') ? n('liqf0', .6) : null, Tcol: n('tcol', 6500), fume: n('fume', .02), spatter: n('spat', 1) > 0, smoke: n('smoke', 1) > 0, smkW: n('smkw', .5), smkK: n('smkk', 4), smkG: n('smkg', .3), smkAg: n('smkag', .1), smkC: n('smkc', .5), smkY: n('smky', .1), te: n('te', 1 / 60) });
 const C = WELDFX.composer(renderer, scene, cam, w, h, { exposure: n('exp', 1), bloom: n('bloom', .04), threshold: n('thr', 1), radius: n('rad', .4), fov: Q.has('bloom') ? 0 : n('fov', 30), obs: q('obs', 'eye') });
 // a picture tool can change the view's settings without a new run: window.CAMQ = 'el=40&exp=.5' (address settings) over the page's own
 const Q2 = () => window.CAMQ ? new URLSearchParams(window.CAMQ) : null, n2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? +z.get(k) : n(k, dd) }, q2 = (k, dd) => { const z = Q2(); return z && z.has(k) ? z.get(k) : q(k, dd) };
@@ -57,14 +63,15 @@ function place() {
   const tip = R.tip || [0, y, tz], W3 = FX.world, dw = new THREE.Vector3(d[0], d[2], -d[1]).normalize();
   const tw = W3(tip[0], tip[1], tip[2]), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(dw, up).normalize();
   cam.position.copy(tw).addScaledVector(dw, -n2('dist', 35)).addScaledVector(up, n2('up', 6)).addScaledVector(side, n2('side', 4));
-  const look = R.root ? W3(R.root[0], R.root[1], R.root[2]).lerp(tw, .4) : tw; cam.lookAt(look);
+  const look = lifted() ? W3(0, y + n2('ly', -10), 0) : R.root ? W3(R.root[0], R.root[1], R.root[2]).lerp(tw, .4) : tw; cam.lookAt(look);
   if (q2('el', '') !== '') {          // or by elevation above the steel and bearing round the arc (0 = from ahead, along the joint, the holder's side; 90 = from the right)
     const el = n2('el', 50) * Math.PI / 180, az = n2('az', 0) * Math.PI / 180, D = n2('dist', 35);
-    cam.position.copy(tw).add(new THREE.Vector3(D * Math.cos(el) * Math.sin(az), D * Math.sin(el), -D * Math.cos(el) * Math.cos(az))); cam.lookAt(look) }
+    cam.position.copy(lifted() ? look : tw).add(new THREE.Vector3(D * Math.cos(el) * Math.sin(az), D * Math.sin(el), -D * Math.cos(el) * Math.cos(az))); cam.lookAt(look) }
   if (q2('view', 'lens') === 'side') { cam.position.copy(tw).add(new THREE.Vector3(n2('dist', 35), n2('up', 6), n2('side', 0))); cam.lookAt(tw) }   // from beside the joint, across it
   if (q2('view', 'lens') === 'cut') { FX.mesh.material.side = THREE.DoubleSide; cam.position.copy(tw).add(new THREE.Vector3(0, n2('up', 2), -n2('dist', 35))); cam.lookAt(tw) }   // from ahead, along the joint
   cam.rotateZ(n2('roll', 0) * Math.PI / 180);       // the helmet's tilt
   cam.translateX(n2('px', 0)); cam.translateY(n2('py', 0));     // and where the arc sits in the picture (mm, sideways and up)
+  FX.lamp = cam.position.clone().sub(look).normalize().multiplyScalar(n2('lampd', 400)).add(look).add(new THREE.Vector3(0, 0, 0));
 }
 const eyeFov = () => n2('eyed', 400) > 0 ? 2 * Math.atan(Math.tan(n('fov', 30) * Math.PI / 360) * n2('dist', 35) / n2('eyed', 400)) * 180 / Math.PI : n('fov', 30);
 function frame() {
@@ -75,11 +82,12 @@ function frame() {
   const gfov = q2('obs', 'eye') === 'eye' ? eyeFov() : n('fov', 30);
   if (C.glare && (C.glare.obs !== q2('obs', 'eye') || Math.abs(C.glare.fov - gfov) > 1e-4)) C.glareFor(gfov, q2('obs', 'eye'));
   FX.update(cam, pose); place(); FX.update(cam, pose); if (!showBell) FX.parts.bell.visible = false;
+  if (lifted()) for (const k of ['rod', 'cup', 'drop', 'bell']) FX.parts[k].visible = false;
   { const vw = FX.view(h / n('fov', 30)); C.fin.uniforms.uBlack.value = Q.has('black') ? n2('black', .01) : vw.black; C.fin.uniforms.uBeta.value = Q.has('black') ? 0 : vw.beta;
     if (!Q.has('soft') && !Q.has('black')) C.fin.uniforms.uSoft.value = vw.soft; if (!Q.has('grain')) C.fin.uniforms.uGrain.value = Q.has('black') ? .025 : vw.grain }
   C.render();
   // the eye adapts toward the arc (Shad's doc, M3): meter what it sees round where the arc meets the work, then draw again with that white
-  if (FX.o.meter === 'view' && !Q.has('lw') && !(window.CAMQ && new URLSearchParams(window.CAMQ).has('lw'))) {
+  if (FX.o.meter === 'view' && !shopWhite() && !Q.has('lw') && !(window.CAMQ && new URLSearchParams(window.CAMQ).has('lw'))) {
     const r = R.root ? FX.world(R.root[0], R.root[1], R.root[2]) : FX.world(...(R.tip || [0, y, tz])); r.project(cam);
     C.metering = true; C.render(); C.metering = false;
     const ppd = h / n('fov', 30), La = C.meter((r.x + 1) / 2, (r.y + 1) / 2, n2('fovea', 1) * h / gfov) * FX.lw();

@@ -138,7 +138,7 @@ function spriteTex(soft) {
 // S: the engine's window, R: its rod. o: {xHalf: mm across to draw, shade (the lens), lw (the eye's white, cd/m2 through the lens), Tcol (the arc's colour),
 //    LB (the arc's blue-light radiance, W/(m2 sr), at Iref amps), emL, emO, emS (emissivity of liquid steel, oxidised solid, slag)}
 function create(renderer, scene, S, R, o) {
-  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: null, liqR: .15, emB: -6, liqSm: .3, spatter: true, te: 1 / 60, kSt: .03, pupil: 3 }, o || {});
+  o = Object.assign({ xHalf: 11, shade: 10, lw: 'auto', obs: 'eye', tint: 'true', meter: 'view', tau: .3, Tcol: 6500, LB: 1.05e5, Iref: 120, emL: .4, emO: .7, emS: .85, dropT: 2500, fume: .02, plasma: 0, liqF0: null, liqR: .15, emB: -6, liqSm: .3, spatter: true, te: 1 / 60, kSt: .03, pupil: 3, shop: 0, lampR: 60, amb: .3, env: .25 }, o || {});
   // the liquid is opaque, so what it doesn't emit it reflects (Kirchhoff): its reflectance head on is 1 - its emissivity (about 0.6), and no matte part
   if (o.liqF0 == null) o.liqF0 = 1 - o.emL;
   const glowT = new THREE.DataTexture(new Float32Array(SPEC.tab), SPEC.N, 1, THREE.RGBAFormat, THREE.FloatType); glowT.magFilter = glowT.minFilter = THREE.NearestFilter; glowT.needsUpdate = true;
@@ -256,6 +256,79 @@ function create(renderer, scene, S, R, o) {
         gl_FragColor = vec4(col, 1.);
       }` });
   const mesh = new THREE.Mesh(geo, steel); mesh.frustumCulled = false; scene.add(mesh); fx.mesh = mesh;
+  // ---- M8, the steel's underside (the root's inside), drawn from the engine's zb: seen from inside the pipe with the hood up, by the shop's
+  // light (o.shop, lux; a lamp of radius o.lampR mm at fx.lamp, plus o.amb of it coming evenly from the room), and by its own glow while hot.
+  // Its look from what the engine says happened there: steel that melted (its bottom's peak temperature past the solidus) is new weld metal,
+  // the rest keeps the pipe's own inside, a pale rust and mill scale; on both the oxide film the engine grew (S.oxB, Paidassi's rate) colours
+  // it: on bare metal by thin-film interference (Airy's sum, a magnetite film on iron, stated optical constants), over rust by hiding it
+  const bPos = new Float32Array(W * H * 3), bT = new Float32Array(W * H), bP = new Float32Array(W * H), bX = new Float32Array(W * H), bH = new Float32Array(W * H);
+  const bIdx = []; for (let j = 0; j < H - 1; j++) for (let k = 0; k < W - 1; k++) { const a = j * W + k, b = a + 1, c = a + W, d = c + 1; bIdx.push(a, c, b, b, c, d) }   // wound to face into the pipe (-Y)
+  const bGeo = new THREE.BufferGeometry(); bGeo.setIndex(bIdx);
+  bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3)); bGeo.setAttribute('aT', new THREE.BufferAttribute(bT, 1)); bGeo.setAttribute('aP', new THREE.BufferAttribute(bP, 1)); bGeo.setAttribute('aX', new THREE.BufferAttribute(bX, 1)); bGeo.setAttribute('aH', new THREE.BufferAttribute(bH, 1));
+  Object.assign(U, { uShopE: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3(0, -400, 0) }, uLampR: { value: o.lampR }, uAmb: { value: o.amb }, uEnv: { value: o.env }, uTs: { value: S.mat.M.Ts } });
+  // the shop's light on a surface: the lamp as a sphere light (Lambert, and GGX for its highlight, widened by the lamp's size as the arc's is),
+  // and the room's share evenly from all round (matte: albedo E / pi; shine: the room mirrored, which is lit surfaces, not lamps, so F times
+  // their albedo o.env (stated, a pipe's dim inside and the shop round it) times E / pi). uShopE is the lamp's illuminance
+  // where the camera looks (lux) times the exposure; it falls off with the square of the distance from there
+  const shopLight = `
+      uniform vec3 uShopE; uniform vec3 uLamp; uniform float uLampR; uniform float uAmb; uniform float uEnv;
+      vec3 shopLit(vec3 P, vec3 n, vec3 alb, float rough, vec3 F0) {
+        vec3 v = normalize(uCam - P), l = uLamp - P; float d = length(l); l /= d; float d0 = length(uLamp - uCam) + 60.;
+        float nl = max(dot(n, l), 0.), nv = max(dot(n, v), .05); vec3 E = uShopE * (1. - uAmb) * d0 * d0 / (d * d);
+        vec3 h = normalize(l + v); float nh = max(dot(n, h), 0.); vec3 F = F0 + (1. - F0) * pow(1. - max(dot(v, h), 0.), 5.);
+        float al = min(1., rough * rough + uLampR / (2. * d)), a2 = al * al, dd = nh * nh * (a2 - 1.) + 1., D = a2 / (3.14159 * dd * dd);
+        float Vs = .5 / (nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2) + 1e-5);
+        vec3 Fv = F0 + (1. - F0) * pow(1. - nv, 5.);
+        return E * nl * (alb / 3.14159 + F * D * Vs) + uShopE * uAmb * (alb + Fv * uEnv) / 3.14159; }`;
+  const under = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `
+      attribute float aT; attribute float aP; attribute float aX; attribute float aH; varying float vT; varying float vP; varying float vX; varying float vH; varying vec3 vPos; varying vec3 vN;
+      void main() { vT = aT; vP = aP; vX = aX; vH = aH; vPos = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: glsl.glow + `uniform vec3 uCam; uniform float uTs; uniform vec3 uEm;` + shopLight + `
+      varying float vT; varying float vP; varying float vX; varying float vH; varying vec3 vPos; varying vec3 vN;
+      float hs(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(mix(hs(i), hs(i + vec3(1, 0, 0)), f.x), mix(hs(i + vec3(0, 1, 0)), hs(i + vec3(1, 1, 0)), f.x), f.y),
+                   mix(mix(hs(i + vec3(0, 0, 1)), hs(i + vec3(1, 0, 1)), f.x), mix(hs(i + vec3(0, 1, 1)), hs(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      vec2 cm(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+      vec2 cd(vec2 a, vec2 b) { return vec2(a.x * b.x + a.y * b.y, a.y * b.x - a.x * b.y) / dot(b, b); }
+      // a film of thickness x (um) and index nf on a metal of index nm, from air, head on (Airy): its reflectance at wavelength lam (um)
+      float film(float x, float lam, vec2 nf, vec2 nm) {
+        vec2 one = vec2(1., 0.), r01 = cd(one - nf, one + nf), r12 = cd(nf - nm, nf + nm);
+        vec2 b = 2. * 3.14159 * x / lam * nf * 2.;                       // the round trip's phase (2 beta), complex: its imaginary part is the film's absorption
+        vec2 e = exp(-b.y) * vec2(cos(b.x), sin(b.x)), t = cm(r12, e);
+        vec2 r = cd(r01 + t, one + cm(r01, t)); return dot(r, r); }
+      void main() {
+        if (vH < .5) discard;                                            // the open gap, or a hole burnt through
+        vec3 n = normalize(vN); float melted = smoothstep(uTs - 30., uTs, vP), x = max(vX, 0.);
+        // stated optical constants: iron (Johnson and Christy) and magnetite (its n about 2.4, k 0.45 to 0.6 across the visible)
+        vec3 Ff = vec3(film(x, .61, vec2(2.35, .45), vec2(2.95, 3.)), film(x, .55, vec2(2.4, .5), vec2(2.87, 2.95)), film(x, .465, vec2(2.45, .6), vec2(2.6, 2.8)));
+        // the oxide hides what's under it by its absorption, twice through (alpha = 4 pi k / lam); a thick scale is black glass with some shine
+        vec3 hide = 1. - exp(-x * 4. * 3.14159 * vec3(.45 / .61, .5 / .55, .6 / .465) * 2.);
+        // the pipe's inside: pale rust over mill scale (stated albedo, its colour from the reference's tan; patchy over a few mm), rough and matte
+        // (its grain: patches of a few mm, and pits and flakes a few tenths of a mm across)
+        float pat = .8 + .25 * vn(vPos * .35) + .15 * vn(vPos * 1.9) + .2 * (vn(vPos * 6.) - .5) + .15 * (vn(vPos * 14.) - .5);
+        vec3 rust = vec3(.40, .33, .27) * pat;
+        // a used pipe's inside is pitted and flaked (stated): in each 1 mm square a pit a third of the time, 0.08 to 0.3 mm across, and in each
+        // 3 mm square a flake of scale a sixth of the time, 0.3 to 0.7 mm, ragged; both dark, the pits' bottoms catching a glint
+        vec2 g = vPos.xz; float pit = 0., flk = 0.;
+        { vec2 c = floor(g), f = g - c; float h1 = hs(vec3(c, 1.)), h2 = hs(vec3(c, 2.)), h3 = hs(vec3(c, 3.)), h4 = hs(vec3(c, 4.));
+          float r = .04 + .11 * h3; if (h4 < .33) pit = 1. - smoothstep(r * .7, r, length(f - vec2(.2 + .6 * h1, .2 + .6 * h2))); }
+        { vec2 G = g / 3., c = floor(G), f = G - c; float h1 = hs(vec3(c, 5.)), h2 = hs(vec3(c, 6.)), h3 = hs(vec3(c, 7.)), h4 = hs(vec3(c, 8.));
+          float r = (.05 + .07 * h3) * (.75 + .5 * vn(vPos * 4.)); if (h4 < .17) flk = 1. - smoothstep(r * .8, r, length(f - vec2(.2 + .6 * h1, .2 + .6 * h2))); }
+        // over rust a film makes no colours (rust is no mirror). The rust goes black as the scale grows down through it, over xr um (stated 1 um,
+        // matched to the reference's dark band, about twice the bead's width; thicker where the rust is thicker, so the band's edge is blotchy).
+        // The black is porous scale: a blue-black powder (stated albedo, the reference's), with almost no shine of its own
+        float hr = 1. - exp(-x / (1. * (.45 + 1.1 * vn(vPos * .7))));
+        vec3 scale = vec3(.022, .026, .034);
+        vec3 albB = mix(rust, scale, hr) * (1. - .75 * max(pit, flk)), F0B = vec3(.03) + vec3(.05) * pit; float rB = mix(.8, .45, pit);
+        // the weld metal: its own frozen surface, smooth from the liquid, coloured by its film; a little matte from its fine ripples
+        vec3 albW = vec3(.02) + scale * hide, F0W = Ff; float rW = .3;
+        vec3 alb = mix(albB, albW, melted), F0 = mix(F0B, F0W, melted); float rough = mix(rB, rW, melted);
+        vec3 col = shopLit(vPos, n, alb, rough, F0) + mix(uEm.y, uEm.x, smoothstep(uTs - 30., uTs + 30., vT)) * glow(vT);
+        gl_FragColor = vec4(col, 1.);
+      }` });
+  const bMesh = new THREE.Mesh(bGeo, under); bMesh.frustumCulled = false; scene.add(bMesh); fx.under = bMesh;
+  fx.lamp = null;           // where the shop's lamp is (a THREE.Vector3, world mm); none: behind the camera
   // ---- the rod: its coating (lit by the arc), the coating's glowing cup at the end, and the droplet hanging off the core
   const rodMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: `varying vec3 vP; varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: glsl.glow + arcLight + `varying vec3 vP; varying vec3 vN;
@@ -471,7 +544,9 @@ function create(renderer, scene, S, R, o) {
       // surface's temperature (the engine's Tsl, cooler than the metal under it), over its cover (1 - exp(-h / 20 um), as the shader's)
       const hsl = th > .005 && S.sl ? S.sl[c] / (S.wx[i] * S.dy) : 0, z = th > .005 ? S.zt[c] + hsl : 0; pos[q * 3] = S.xc[i]; pos[q * 3 + 1] = z; pos[q * 3 + 2] = -(y - fx.yRef);
       const Tm = th > .005 ? S.T[c * nz + nz - 1] : 293, Tsl = S.Tsl && S.Tsl[c] > 0 ? S.Tsl[c] : Tm, Tt = Tm + (Tsl - Tm) * (1 - Math.exp(-hsl / .02));
-      aT[q] = Tt; aS[q] = hsl; aL[q] = (Tm - S.mat.M.Ts) / (S.mat.M.Tl - S.mat.M.Ts); aM[q] = th > .005 ? Math.min(1, Math.max(0, (S.Tmax[c * nz + nz - 1] - 900) / 900)) : 0 } }
+      aT[q] = Tt; aS[q] = hsl; aL[q] = (Tm - S.mat.M.Ts) / (S.mat.M.Tl - S.mat.M.Ts); aM[q] = th > .005 ? Math.min(1, Math.max(0, (S.Tmax[c * nz + nz - 1] - 900) / 900)) : 0
+      bPos[q * 3] = S.xc[i]; bPos[q * 3 + 1] = th > .005 ? S.zb[c] : 0; bPos[q * 3 + 2] = pos[q * 3 + 2]; bH[q] = th > .005 ? 1 : 0;
+      bT[q] = th > .005 ? S.T[c * nz] : 293; bP[q] = th > .005 ? S.Tmax[c * nz] : 293; bX[q] = S.oxB ? Math.sqrt(S.oxB[c]) : 0 } }
     { let A = 0, sx = 0, sy = 0, sz = 0, g = [0, 0, 0];
       for (let q = 0; q < W * H; q++) if (aL[q] > .5) { const pl = glowNow(aT[q]), cell = S.wx[ii[q % W]] * S.dy; A += cell; sx += pos[q * 3] * cell; sy += pos[q * 3 + 1] * cell; sz += pos[q * 3 + 2] * cell; for (let c = 0; c < 3; c++) g[c] += o.emL * pl[c] * cell }
       // the observer meters the puddle: its mean luminance through the lens (La, cd/m2) at middle grey, no brighter than its limit lets it
@@ -480,12 +555,15 @@ function create(renderer, scene, S, R, o) {
       wbNow = SPEC.wb(tau, fx.La); U.uWB.value.set(wbNow[0], wbNow[1], wbNow[2]);
       if (typeof o.lw !== 'number' && o.meter !== 'view') { const ob = fx.obs(), want = whiteFor(ob, fx.La); setLw(dt > 0 && o.tau > 0 ? lw * Math.pow(want / lw, 1 - Math.exp(-dt / o.tau)) : want) } else setLw(lw)
       if (A > 0) { const e = expo(); U.uPool.value.set(sx / A, sy / A + .2, sz / A); U.uPoolL.value.set(g[0] / A * e * wbNow[0], g[1] / A * e * wbNow[1], g[2] / A * e * wbNow[2]); U.uPoolR.value = Math.sqrt(A / Math.PI) } else U.uPoolL.value.set(0, 0, 0) }
+    for (const k of ['position', 'aT', 'aP', 'aX', 'aH']) bGeo.attributes[k].needsUpdate = true; bGeo.computeVertexNormals();
     geo.attributes.position.needsUpdate = true; geo.attributes.aT.needsUpdate = true; geo.attributes.aL.needsUpdate = true; geo.attributes.aM.needsUpdate = true; geo.attributes.aS.needsUpdate = true; geo.computeVertexNormals();
     // M5, the pool a smooth moving mirror: a liquid's ripples shorter than about 1.2 mm die (viscous damping, 2 nu k^2, steel's nu about 8.6e-7 m2/s)
     // faster than the drops (about 50 a second) renew them, and the grid's are finer still; so the liquid's normals come from its surface smoothed
     // over o.liqSm (sigma, mm), blended in by how liquid it is, and the solid keeps its own (the edge shows as a change in shine)
     if (o.liqSm > 0) smoothLiquid(o.liqSm);
     U.uCam.value.copy(cam.position);
+    { const e = expo() * o.shop; U.uShopE.value.set(e * wbNow[0], e * wbNow[1], e * wbNow[2]);
+      if (fx.lamp) U.uLamp.value.copy(fx.lamp); else { const f = new THREE.Vector3(); cam.getWorldDirection(f); U.uLamp.value.copy(cam.position).addScaledVector(f, -400) } U.uLampR.value = o.lampR; U.uAmb.value = o.amb }
     // the rod, from the holder's jaws to its tip along d
     const d = pose.d, h = pose.h, tip = R.tip || [h[0] + d[0] * R.L, h[1] + d[1] * R.L, h[2] + d[2] * R.L], cupL = R.spec.cup || 1;
     const a = W3(h[0], h[1], h[2]), b = W3(tip[0] + d[0] * cupL, tip[1] + d[1] * cupL, tip[2] + d[2] * cupL), mid = a.clone().add(b).multiplyScalar(.5), len = a.distanceTo(b);

@@ -101,6 +101,12 @@ const SHR = { sA: .2, sD: .05, Tl: 873, Lr: 50, Lt: 160 };
 // which burn almost clean; a 6010's orange flame is mostly sodium's glow from the coating's binder, not soot)
 const PK = { rhoA: 1.2e-9, Cd: .47, eps: .6, kA: 2.6e-5, nuA: 15, Tstick: 1700, rest: .3, fric: .7, Tg0: 1900, v0: 500, alpha: .1, turb: .3, R: 109.5,
   heat: 12e6, air: 3.1, cp: 1200, Tad: 2400, soot: .001 };
+// M8, the oxide film each steel surface grows in air while it's hot and solid (the heat tint): parabolic, x^2 grows by kp dt, Paidassi's rate for
+// iron in air, kp = 6.1 exp(-40500 cal/mol / RT) g^2 cm^-4 s^-1 (Paidassi 1958, as reviewed by Chen and Yuen 2003; measured 700 to 1250 C, used
+// below that too, stated), turned into thickness by the scale's mass gain (FeO: 5.7 g/cm3, 22.3% oxygen), so kp = A exp(-QR / T) in um^2/s.
+// A liquid surface keeps none (its oxide goes into the slag); slag on top keeps the air off (cover 1 - exp(-h / 20 um), as the drawing's);
+// the root's underside, inside an open pipe, has the air (air: 1, stated)
+const OX = { A: 6.1 * 1e8 / Math.pow(.223 * 5.7, 2), QR: 40500 / 1.987, hSl: .02, air: 1 };
 const GAS = { fH: 1.9, fN: 2.4, trap: .01, km: 30, pBulk: 3, kA: 50, kS: .2, ksH: 1, ksN: .3, pNuc: 1.6, air0: .01, airMm: 1, tStir: .1, rP: 1 };
 function create(o) {
   o = Object.assign({ detail: 'medium', t: 6.35, behind: 25, ahead: 12, xf: 8, xmax: 40, T0: 293, joint: 'vee', bevel: 30, land: 1.6, gap: 2.0, losses: true }, o || {});
@@ -126,8 +132,10 @@ function create(o) {
   const sl = new Float64Array(NC), sb = new Float64Array(NC), sbz = new Float64Array(NC);
   // Tsl: the slag's own top surface (K), cooler than the metal under it (M8); 0 where there's none
   const Tsl = new Float32Array(NC);
-  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg, sl, sb, sbz, Tsl];
-  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, Lg, sl, sb, sbz, Tsl, inclusions: [], slagAcc: { made: 0, through: 0, out: 0, inclOut: 0 }, pores: [], hRecord: new Map(), shield: null, dropGas: null,
+  // oxT, oxB: the oxide film on each column's top (outside) and its underside (the root's inside), its thickness squared (um^2) (M8, OX)
+  const oxT = new Float32Array(NC), oxB = new Float32Array(NC);
+  const GASA = [aH, aN, sHa, sNa, sV, pV, pG, pZ, pS, pVs, pT, Lg, sl, sb, sbz, Tsl, oxT, oxB];
+  const S = { o, D, mat, nx, ny, nz, dx, dy, wx, xc, zb, zt, e, T, Tmax, base, mlow, uf, vf, aH, aN, sHa, sNa, sV, Lg, sl, sb, sbz, Tsl, oxT, oxB, inclusions: [], slagAcc: { made: 0, through: 0, out: 0, inclOut: 0 }, pores: [], hRecord: new Map(), shield: null, dropGas: null,
     gas: { inH: 0, inN: 0, outH: 0, outN: 0, poreN: 0, boilN: 0, frontN: 0, lastN: 0, dropN: 0, dripH: 0, dripN: 0, lostH: 0, lostN: 0, leftH: 0, leftN: 0 }, g: [0, 0, -1], arcP: null, Y0: -o.behind, rowBehind: Math.round(o.behind / dy), time: 0, record: new Map(), Q: 0, lost: 0, inEdge: 0, inV: 0, outV: 0 };
   // the joint's shape across, for a column at x: its slab
   S.shape = (x, yp) => {
@@ -829,8 +837,14 @@ function create(o) {
     gasPhase(); gasRest(dt);
     S.partStep(dt);
     for (let id = 0; id < N; id++) if (T[id] > Tmax[id]) Tmax[id] = T[id];
+    S.oxidise(dt);
     S.time += dt;
   };
+  // M8: the heat tint. Each surface's oxide film grows while it's solid and hot (OX): the top under no slag, the underside open to the air
+  S.oxidise = dt => { const Ts = mat.M.Ts, kp = T => T > 500 ? OX.A * Math.exp(-OX.QR / T) : 0;
+    for (let c = 0; c < NC; c++) { const th = zt[c] - zb[c]; if (th <= 1e-6) continue; const b = c * nz, Tb = T[b], Tt = T[b + nz - 1];
+      if (Tt >= Ts) oxT[c] = 0; else oxT[c] += kp(Tt) * dt * Math.exp(-(sl[c] / (wx[c % nx] * dy)) / OX.hSl);
+      if (Tb >= Ts) oxB[c] = 0; else oxB[c] += kp(Tb) * dt * OX.air } };
   // the temperature at a point of the window (x across, yp pipe position, layer k, top by default), bilinear across columns
   S.Tat = (x, yp, k) => {
     k = k == null ? nz - 1 : k; const yl = (yp - S.Y0) / dy - .5, j = Math.max(0, Math.min(ny - 2, Math.floor(yl))), fy = Math.max(0, Math.min(1, yl - j));
@@ -996,6 +1010,6 @@ function rod(S, type, machine, o) {
   return st;
 }
 
-const API = { create, material, rod, RODS, STEEL, DETAIL, SIG, GAS, SLAG, SHR, PK };
+const API = { create, material, rod, RODS, STEEL, DETAIL, SIG, GAS, SLAG, SHR, PK, OX };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else window.WELDPHYS = API;
 })();

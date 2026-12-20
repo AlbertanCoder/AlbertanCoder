@@ -69,6 +69,7 @@ Also searched, with lens moments found (`find/`) but nothing grabbed yet:
 | file | link, time | channel | what it shows |
 |---|---|---|---|
 | SgLNm3KNdJI_0088.jpg, _0091.jpg | https://www.youtube.com/watch?v=SgLNm3KNdJI at 1:28 and 1:31 | WeldTube | 6 inch sch 40 pipe (3/32 land and gap), the 6010 root's underside seen from inside the pipe: a narrow, even, dark blue-grey ring, smooth, the pipe's inside rusty tan with scattered dark spatter. THE RULER for the root's inside. |
+| SgLNm3KNdJI_0091_crop.jpg, _0091_close.jpg | same at 1:31, cropped (380 to 1100 by 560 to 1080; and 640 to 1210 by 740 to 1060) | WeldTube | the root's inside close: a round bead with a silvery-blue crown and a dark crease at one toe, a blue-black scorch about as wide as the bead each side, the pipe's inside tan with dark pits, scale flakes and tiny bright spatter balls. `_close` is THE RULER for M8 job 3 (the lab's flat plate can show a short straight stretch, not the pipe's bore). |
 | SgLNm3KNdJI_0084.jpg | same at 1:24 | WeldTube | the root being run, seen from inside (the arc's light through the gap) |
 | SgLNm3KNdJI_0094.jpg | same at 1:34 | WeldTube | grinding the root down after (hood up, shop light) |
 | 7Q3MDgSZWyc_0228.jpg | https://www.youtube.com/watch?v=7Q3MDgSZWyc at 3:48 | WeldTube | outside of a 6G coupon after the root and hot pass, cleaned: a bright ripply bead with a crater lump, ground faces |
