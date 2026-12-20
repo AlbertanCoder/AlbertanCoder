@@ -485,3 +485,7 @@ Attribution at this view (`d9_ap_t2_attr.jpg` and `d9_ap_walls.jpg`, the white f
 
 **The other three 9c jobs, 9d's regrade:**
 - Light from heat: not regraded. Its shot doesn't show the column at all (`d9_lfh_attr.jpg`: the same picture with and without it), so 9d can't change it.
+- The lens against the shade table: regraded once with the new column (same shot as 9c, `lens9d_c0_row.jpg` against `lens9d_c1_row.jpg`; pair `reports/before_after/pairs/lens_9d_try1.jpg`): **judged 3**, "barely better: at shades 12 and 13 the arc's white holds up slightly better and the halo is a little tighter". Still parked (9c's best 4): no readable puddle, bevels or keyhole at any shade (S3 and S4).
+- The bead cooling: regraded once (9c try 3's shot, `bead9d_t1.jpg`; pair `bead_cooling_9d_try1.jpg`): **judged 3**, "almost identical". Still parked: the bevel walls the brightest thing in the frame and the rod over the pool. The walls are the same fault as the arc and pool's: lit by an arc that roots high on a pool running ahead of it (9f).
+
+**9d done (20 Dec).** The column is now physics (sourced, a hard edge about the rod's width, steady under exposure), and it's kept. None of the four 9c jobs passes on it: in every one the biggest gap left is the groove's walls lit by the arc, the pool's own look, or the rod over the pool, all the engine's (9f: the keyhole, the hand riding the bevels, the pool's place). Regrade all four after 9f, the arc and pool at its new measured shot.
