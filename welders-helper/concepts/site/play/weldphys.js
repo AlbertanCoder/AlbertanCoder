@@ -1051,6 +1051,41 @@ function rod(S, type, machine, o) {
     if (o.rootJump && best) { const near = cand.filter(q => q[0] <= bc * (1 + o.rootJump)); const q = near[Math.floor(rnd() * near.length)]; cand.length = 0; return q.slice(1) }
     cand.length = 0; return best;
   }
+  // arc blow (step 8 job 3, M1's leftover; OFF unless o.blow is set). A magnetic field across the arc pushes on its current: I La (j x B)
+  // newtons sideways, j along the rod (DCEP: the current runs down the rod into the work). Against it stands the column's own stiffness, the
+  // axial momentum it carries: its plasma jet, Maecker's kM mu0 I^2 / 4 pi (kM = 1/2 + ln of the constriction from the rod's tip to the arc's
+  // foot; stated 1.5, about 2.7 times), plus the coating's gas jet and the drops, as in the arc's push on the pool (S.arcP.F). So the column
+  // tilts by tan th = I La |j x B| / F, and its foot is found by the usual nearest-metal rule round the bent axis: La tan th off the rod's
+  // line, the arc a little longer. Fields, all stated inputs:
+  //   o.blow.Br [across, along] gauss: the pipe's residual magnetism in the root gap. Specs cap it at 15 to 25 G (DNV-OS-F101: 20 average,
+  //   25 any one reading); a district-heating study saw the arc unsettle at about 20 G and deflect at about 40 (Energiforsk 2023:982, DN150);
+  //   TWI: arc blow may be met over about 50 G. A field across the gap (along the pipe) blows the arc along the joint; one along the joint
+  //   blows it across, into a bevel.
+  //   o.blow.clamp {side: +1 or -1}: the ground clamp on the pipe across the joint that way. The work current runs along that pipe to the
+  //   clamp as a tube, whose field at the joint's rim is about mu0 I / (4 pi R) round the pipe (R its radius, o.blow.R, an 8 inch pipe's by
+  //   default), pushing the arc away from the clamp: on pipe about a degree, as practice finds. A clamp within a pipe's radius of the
+  //   joint (a plate's end, the classic case) isn't modelled.
+  // st.blow: the last tilt {tan, deg, t (the tilt vector)}.
+  const BL = o.blow ? Object.assign({ Br: [0, 0], clamp: null, R: 109.5, kM: 1.5 }, o.blow) : null; st.blow = null;
+  function blowD(d) {
+    if (!BL) return d;
+    const I = st.I || M.amps, La = (st.La > .2 ? st.La : 3) * 1e-3, mdot = I * R.Ve / Math.max(1e5, eDrop - mat.eOf(st.Trod));
+    const F = 1e-3 * (BL.kM * 1e-4 * I * I + R.coatG * 1e-3 * R.gas * (mdot / (A * rho)) * 3e4 + mdot * 1500);   // N
+    const B = [BL.Br[0] * 1e-4, BL.Br[1] * 1e-4, 0];
+    if (BL.clamp) B[1] -= (BL.clamp.side >= 0 ? 1 : -1) * 1e-7 * I / (BL.R * 1e-3);   // round the pipe at the arc: the push comes out away from the clamp
+    const c = [d[1] * B[2] - d[2] * B[1], d[2] * B[0] - d[0] * B[2], d[0] * B[1] - d[1] * B[0]], k = I * La / F, t = c.map(v => v * k);
+    const tn = Math.hypot(t[0], t[1], t[2]), dn = [d[0] + t[0], d[1] + t[1], d[2] + t[2]], m = Math.hypot(dn[0], dn[1], dn[2]);
+    st.blow = { tan: tn, deg: Math.atan(tn) * 180 / Math.PI, t }; return dn.map(v => v / m);
+  }
+  // the foot carried by the bend: found on the rod's line by the usual rule (rt), then moved La tan th sideways (the tilt vector times the
+  // column's length) and the metal found straight from the tip toward there, the arc's length the new distance. Not the nearest-metal search
+  // round a tilted axis: that rule takes the shortest path and undid a strong blow (at 60 G the foot moved less than at 40)
+  function blowRoot(tip, d, rt) {
+    if (!BL || !rt) return rt; blowD(d); const t = st.blow.t, La = rt[0];
+    const q = [rt[1] + t[0] * La - tip[0], rt[2] + t[1] * La - tip[1], rt[3] + t[2] * La - tip[2]], m = Math.hypot(q[0], q[1], q[2]); if (m < 1e-6) return rt;
+    const r = q.map(v => v / m), s = S.ray(tip, r, 25); if (s < 0) return rt;
+    return [s, tip[0] + r[0] * s, tip[1] + r[1] * s, tip[2] + r[2] * s, r[0] * d[0] + r[1] * d[1] + r[2] * d[2]];
+  }
   const resist = () => lerpTab(RES.T, RES.r, st.Trod) * (st.L * 1e-3) / (A * 1e-6);
   const sparks = (m, at, d, n) => {           // spatter: m kg thrown as n particles (mean 0.3 mm, speeds 1.3/d m/s, S7)
     st.spatM += m; const room = (S.o.sparkMax || 400) - st.spat.length;
@@ -1075,7 +1110,7 @@ function rod(S, type, machine, o) {
       st.t += h; const f = (q + 1) / n, ph = lerp ? [0, 1, 2].map(i => hp.h[i] + (pose.h[i] - hp.h[i]) * f) : pose.h;
       let pd = d; if (lerp) { pd = [0, 1, 2].map(i => hp.d[i] + (d[i] - hp.d[i]) * f); const m = Math.hypot(pd[0], pd[1], pd[2]) || 1; pd = pd.map(v => v / m) }
       const tip = [ph[0] + pd[0] * st.L, ph[1] + pd[1] * st.L, ph[2] + pd[2] * st.L]; st.tip = tip;
-      const sa = S.ray(tip, d, 25), touch = sa >= 0 && sa < .05, rt = findRoot(tip, d, 20), rd = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
+      const sa = S.ray(tip, d, 25), touch = sa >= 0 && sa < .05, rt = BL ? blowRoot(tip, d, findRoot(tip, d, 20)) : findRoot(tip, d, 20), rd = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
       st.drop = rd;
       // the machine: constant current, dig below 18 V, the droop above the knee; a short's current ramps with the dig (2 ms, the circuit's inductance; stated)
       const Iset = M.amps, Idig = Iset * (1 + M.dig), U2 = 20 + .04 * Iset, Ic = V => Iset * (1 - .0107 * (V - U2));
@@ -1117,7 +1152,7 @@ function rod(S, type, machine, o) {
             const Pw = Math.max(0, o.eta * V * I - Pt) * (S.o.jet && S.o.jetLoss ? 1 - S.o.jetLoss * (st.pk0 || 0) : 1), sq = 1e3 * (.161 * Math.pow(La * 1e-3, .976) + 2.23e-4 * Math.pow(I, .395));
             // 9f (o.jet): the arc's heat lands round where the rod points (the axis met at the root's height), as its push does: the root
             // itself wanders over both lands on a real open root, where the nearest-metal rule pins it to one
-            let ax = rt[1], ay = rt[2]; if (S.o.jet) { const tq = Math.max(0, (tip[2] - rt[3]) / Math.max(.2, -pd[2])); ax = tip[0] + pd[0] * tq; ay = tip[1] + pd[1] * tq }
+            let ax = rt[1], ay = rt[2]; if (S.o.jet) { const pb = BL ? blowD(pd) : pd, tq = Math.max(0, (tip[2] - rt[3]) / Math.max(.2, -pb[2])); ax = tip[0] + pb[0] * tq; ay = tip[1] + pb[1] * tq }
             Eh += Pw * h; hx += Pw * h * ax; hy += Pw * h * ay; hr += Pw * h * sq; st.arcE += o.eta * V * I * h;
             // the droplet: bridging, bursting or falling
             const rd2 = Math.cbrt(st.dropV * 3 / (4 * Math.PI));
@@ -1158,7 +1193,7 @@ function rod(S, type, machine, o) {
     if (st.state === 'arc' && st.root) { const I = st.I, La = Math.max(.3, st.La) * 1e-3, sp = 1e3 * (7.03e-2 * Math.pow(La, .823) + 2.04e-4 * Math.pow(I, .376)), mdot = st.I * R.Ve / Math.max(1e5, eDrop - mat.eOf(st.Trod));
       S.arcP = { x: st.root[0], y: st.root[1], F: 1e-4 * I * I + R.coatG * 1e-3 * R.gas * (mdot / (A * rho)) * 3e4 + mdot * 1500, s: sp, d: pose.d };
       // 9f (o.jet): the push goes where the rod points, the axis met at the arc's root's height, over the cup's width (stated 0.7 mm)
-      if (S.o.jet && st.tip) { const d = pose.d, t = Math.max(0, (st.tip[2] - st.root[2]) / Math.max(.2, -d[2])); S.arcP.x = st.tip[0] + d[0] * t; S.arcP.y = st.tip[1] + d[1] * t; S.arcP.s = S.o.jetS || .7; S.arcP.F *= S.o.jetK || 1; S.arcP.jet = 1; S.arcP.rc = S.o.jetR || Math.sqrt(I / (Math.PI * 2500 * R.Ea * 1e3)) * 1e3 } } else S.arcP = null;   // rc: the plasma channel's radius (Elenbaas and Heller, as the column's light in weldfx.js: I = pi Rc^2 sigma E, sigma 2,500 S/m)
+      if (S.o.jet && st.tip) { const d = BL ? blowD(pose.d) : pose.d, t = Math.max(0, (st.tip[2] - st.root[2]) / Math.max(.2, -d[2])); S.arcP.x = st.tip[0] + d[0] * t; S.arcP.y = st.tip[1] + d[1] * t; S.arcP.s = S.o.jetS || .7; S.arcP.F *= S.o.jetK || 1; S.arcP.jet = 1; S.arcP.rc = S.o.jetR || Math.sqrt(I / (Math.PI * 2500 * R.Ea * 1e3)) * 1e3 } } else S.arcP = null;   // rc: the plasma channel's radius (Elenbaas and Heller, as the column's light in weldfx.js: I = pi Rc^2 sigma E, sigma 2,500 S/m)
     // the shield: the coating's gas (cellulosic about 40% hydrogen, unverified) with air drawn in as the arc lengthens; drops take up gas
     // crossing the arc at about 2500 K
     if (st.state === 'arc') { const air = Math.min(.5, GAS.air0 * Math.pow(2, (st.La - 3) / GAS.airMm)), pH = (R.h2 || 0) * (1 - air), pN = .79 * air;

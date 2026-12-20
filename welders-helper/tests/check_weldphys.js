@@ -19,6 +19,7 @@
 //   particles  a spark's fall against drag; spatter's books and where it sticks; the flame's height; the smoke rising and spreading
 //   ripples    ripples on flat liquid against the real wave rule, with and without the smoothing of the shortest; the sub-steps it saves
 //   liquid     a root's pool size, penetration, fusion; too hot drips through, too cold doesn't fuse, overhead sucks back
+//   blow       arc blow: the foot off the rod's line by residual magnetism (20, 40, 60 G), its direction, amps, arc length, the ground clamp
 //   time       ms per step of the real joint at each detail level (PC first; noted, not failed)
 'use strict';
 const path = require('path');
@@ -134,6 +135,34 @@ if (run('rod')) {
     ok(n >= 30 && R.subH > 0 && R.subH <= 1e-3, `M1 power: the arc's power logged ${n} times a step (${(1 / R.subH).toFixed(0)} a second) for the sound`) }
 }
 
+// ---- step 8 job 3, arc blow (M1's leftover): a field across the arc bends it against its own stiffness, so its foot lands off the rod's line.
+// A 1/8 6010 on a plate, the tip held a set height over it, dragged 15 degrees along travel; the foot measured from where the rod's line meets
+// the plate, over 2 s of arc. The real limits: specs cap residual magnetism in the gap at 15 to 25 G (DNV-OS-F101 20 average); a district-heating
+// study saw the arc unsettle at about 20 G and deflect at about 40 (Energiforsk 2023:982); TWI warns from about 50. Lincoln's first cure: a short arc.
+function blowRun(amps, La, blow) {
+  const S = W.create({ detail: 'low', joint: 'plate', t: 8, T0: 293 }), R = W.rod(S, '6010-1/8', { amps, dig: .3 }, { seed: 4, spread: 4, blow });
+  const th = 15 * Math.PI / 180, d = [0, Math.sin(th), -Math.cos(th)], dt = 1 / 60; let y = 0, t = 0, ox = 0, oy = 0, n = 0, deg = 0, Ls = 0;
+  while (t < 2.5) { y += 4 * dt; t += dt; const tip = [0, y, 8 + (t < .1 ? -.05 : La)];
+    R.step(dt, { h: [tip[0] - d[0] * R.L, tip[1] - d[1] * R.L, tip[2] - d[2] * R.L], d });
+    if (t > .5 && R.state === 'arc' && R.root) { const tp = R.tip, q = (tp[2] - 8) / -d[2]; ox += R.root[0] - (tp[0] + d[0] * q); oy += R.root[1] - (tp[1] + d[1] * q); n++; Ls += R.La; if (R.blow) deg += R.blow.deg } }
+  return { x: ox / Math.max(1, n), y: oy / Math.max(1, n), deg: deg / Math.max(1, n), La: Ls / Math.max(1, n), n };
+}
+if (run('blow')) {
+  const b0 = blowRun(100, 3, null), r20 = blowRun(100, 3, { Br: [20, 0] }), r40 = blowRun(100, 3, { Br: [40, 0] }), r60 = blowRun(100, 3, { Br: [60, 0] }), m40 = blowRun(100, 3, { Br: [-40, 0] });
+  const d20 = Math.hypot(r20.x - b0.x, r20.y - b0.y), d40 = Math.hypot(r40.x - b0.x, r40.y - b0.y), d60 = Math.hypot(r60.x - b0.x, r60.y - b0.y);
+  ok(r20.deg > 8 && r20.deg < 20 && d20 > .3 && d20 < 1.1, `blow at 20 G (specs' limit; the arc unsettles): a 3 mm arc at 100 A tilts ${r20.deg.toFixed(1)} degrees, its foot ${d20.toFixed(2)} mm off the rod's line`);
+  ok(r40.deg > 18 && r40.deg < 35 && d40 > .8 && d40 > 1.6 * d20, `blow at 40 G (the arc deflects): ${r40.deg.toFixed(1)} degrees, the foot ${d40.toFixed(2)} mm off, half a root gap or more; 60 G ${r60.deg.toFixed(1)} degrees, ${d60.toFixed(2)} mm`);
+  ok(Math.abs(r40.y - b0.y) > 4 * Math.abs(r40.x - b0.x) && Math.sign(r40.y - b0.y) === -Math.sign(m40.y - b0.y), `blow's direction: a field across the gap moves the foot along the joint (${(r40.y - b0.y).toFixed(2)} mm along, ${(r40.x - b0.x).toFixed(2)} across), the other way when the field turns round (${(m40.y - b0.y).toFixed(2)})`);
+  const a40 = blowRun(100, 3, { Br: [0, 40] });
+  ok(Math.abs(a40.x - b0.x) > 4 * Math.abs(a40.y - b0.y), `blow's direction: a field along the joint moves the foot across it, into a bevel (${(a40.x - b0.x).toFixed(2)} mm across, ${(a40.y - b0.y).toFixed(2)} along)`);
+  const h40 = blowRun(130, 3, { Br: [40, 0] }), l40 = blowRun(80, 3, { Br: [40, 0] });
+  ok(h40.deg < r40.deg && r40.deg < l40.deg, `blow and amps: at 40 G the arc stiffens faster than the push grows (its jet as I squared, the push as I): 80 A tilts ${l40.deg.toFixed(1)}, 100 A ${r40.deg.toFixed(1)}, 130 A ${h40.deg.toFixed(1)} degrees`);
+  const k0 = blowRun(100, 4.5, null), k40 = blowRun(100, 4.5, { Br: [40, 0] }), dk = Math.hypot(k40.x - k0.x, k40.y - k0.y);
+  ok(dk > 1.6 * d40, `blow and arc length (Lincoln: hold a short arc): at 40 G a 4.5 mm arc's foot moves ${dk.toFixed(2)} mm, a 3 mm one ${d40.toFixed(2)}`);
+  const c1 = blowRun(100, 3, { clamp: { side: 1 } }), c2 = blowRun(100, 3, { clamp: { side: -1 } });
+  ok(c1.deg > .3 && c1.deg < 3 && c1.x - b0.x < 0 && c2.x - b0.x > 0, `blow from the ground clamp on the pipe: about a degree (${c1.deg.toFixed(2)}), away from the clamp (on the +x pipe the foot moves ${(c1.x - b0.x).toFixed(3)} mm, on the -x pipe ${(c2.x - b0.x).toFixed(3)})`);
+  ok(b0.n > 60 && !blowRun(100, 3, undefined).deg, `blow off by default: no field, no tilt (${b0.n} frames of arc measured)`);
+}
 // ---- steps 3 and 4: the liquid and the root's underside. A welder's hand: strikes on the bevel, then keeps the arc at its length by feel
 // (closer when it's long, back off on a short), dragging at 15 degrees (lean: degrees of drag, less than 0 pushes), at a steady travel. g: gravity in the
 // joint's frame (top of the pipe [0,0,-1]). pre(S): done to the joint before the strike (slag left on it). each(S, R, t): after every frame. stop: when (s) the hand breaks the arc.
