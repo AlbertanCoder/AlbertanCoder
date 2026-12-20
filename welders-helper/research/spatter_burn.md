@@ -38,3 +38,19 @@ bursts it into fine pieces.
 - Micro-explosion with carbon: https://figshare.le.ac.uk/articles/journal_contribution/Micro-explosion_of_burning_iron_particles_with_carbon_impurity/28322792
 - Spark testing (mild steel's sparks fork): https://en.wikipedia.org/wiki/Spark_testing
 - Real frame: research/ref/lens/root/4fuSXbIuuiU_0115_clip/f0062.jpg (local only)
+
+## The camera's white (try 4, 20 Dec)
+- Measured on the real frames: the thin burst lines are pale (blue 0.82 of red, green 0.82), the cooling bead is pink-grey (0.66), and the one
+  thick streak and the pool are orange. Our try 3 lines: 0.34 to 0.52. Not the video's compression: our frames sent through the real clip's
+  own encoding (H.264, 1280 x 720, 1.45 Mbps, 4:2:0) stayed 0.37 to 0.53. Not colour coarseness: blurring the colour (not the brightness)
+  by up to 6 pixels moved them only to about 0.5.
+- What fits: a camera whose white balance is warm. Our camera kept a 6,500 K body white; with its white at about 2,800 K, a 1,500 to 1,700 K
+  bead comes out 0.66 and a 2,500 K burning piece 0.82 (blackbody through the camera's colours, the sRGB curve), two separate things in the
+  frame agreeing, and the arc comes out blue-white, which is what the judges of the parked arc and pool (M2 and M5) said ours lacks.
+- Built: `SPEC.camWB(W)` (gains, green kept at 1) and `uWBc` in the final pass; the lab's `wb=` (kelvin, camera only, default 6500, so nothing
+  else changes). Try 4 used `wb=2800`.
+- Rendered, it overshoots: the streaks come out 0.96 to 1.56 (the arc mirrored in the drops and the arc-lit steel get the blue gain too) and
+  the steel beside the arc purple (1.3). The fit above was for blackbody light alone, before our film curve, and the camera's deep-red leak
+  (8%, fitted earlier to the same reference's pink bead under a 6,500 K white) now partly counts the same thing twice. Next, in step 9c (the
+  camera model): fit the white and the leak together on the whole frame (the bead, the pool, the streaks and the arc's tint at once), then
+  regrade the jobs graded with the camera against this reference.

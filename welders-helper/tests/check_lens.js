@@ -11,7 +11,7 @@
 // tint      a true-colour lens changes no colour; green glass makes a 6500 K white greener than it is red or blue, more so at a darker
 //           shade; the eye's gains take most of it back (CIECAM02's D)
 'use strict';
-global.window = {}; global.THREE = { Vector2: function () {} };
+global.window = {}; global.THREE = { Vector2: function () {}, Vector3: function () {} };
 require(require('path').join(__dirname, '..', 'concepts', 'site', 'play', 'weldfx.js'));
 const { SPEC, OBS, gsf, glareFit, whiteFor } = window.WELDFX.lens;
 let fails = 0;

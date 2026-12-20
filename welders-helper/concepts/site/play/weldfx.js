@@ -55,7 +55,12 @@ const SPEC = (() => {
   // body seen through it) back toward white, to the degree D of CIECAM02 at the adapting luminance La (F = 1): about 0.83 at 1 cd/m2, 0.9 at 100
   const wb = (tau, La) => { if (!tau) return [1, 1, 1]; const w = rgb(l => B(l, 6500) * tau(l)), n = rgb(l => B(l, 6500)), D = 1 - Math.exp((-La - 42) / 92) / 3.6;
     return w.map((v, k) => Math.pow(n[k] / Math.max(v, 1e-30) * (.2126 * w[0] + .7152 * w[1] + .0722 * w[2]) / (.2126 * n[0] + .7152 * n[1] + .0722 * n[2]), D)) };
-  return { N, tab, tabC, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7), tint, tabFor, arcT, wb };
+  // a camera's white balance (step 9a(2) try 4, 20 Dec): the per-channel gains that make a body at W kelvin come out as a 6500 K body does
+  // (white), green kept at 1 as a camera keeps it. A camera set for tungsten light (about 2,800 to 3,200 K) shows glowing steel paler and the
+  // arc blue; the 6010 root reference (4fuSXbIuuiU at 1:55) fits about 2,800 K by two things in it: its cooling bead (blue 0.66 of red) and
+  // its burning spatter (0.82): research/spatter_burn.md, "The camera's white"
+  const camWB = W => { const a = rgbC(l => B(l, 6500)), b = rgbC(l => B(l, W)), g = a.map((v, k) => v / b[k]); return g.map(v => v / g[1]) };
+  return { N, tab, tabC, glow, arc, shadeT: S => Math.pow(10, -3 * (S - 1) / 7), tint, tabFor, arcT, wb, camWB };
 })();
 // A real lens (Shad's five steps, step 2, 19 Dec). What's behind the filter is drawn as the real footage was filmed, a camera behind the lens
 // (the 'eye' is the other observer), with three physical traits in place of a stated white, glow and floor:
@@ -723,17 +728,17 @@ function create(renderer, scene, S, R, o) {
   };
   return fx;
 }
-// the final pass: exposure, the sensor's toe (its faintest light fades smoothly to black), a film curve (ACES), sRGB, and the black level
+// the final pass: exposure, a camera's white balance (uWBc, SPEC.camWB; 1 for the eye), the sensor's toe (its faintest light fades smoothly to black), a film curve (ACES), sRGB, and the black level
 // (compressed video sits a little above black)
-const FinalShader = { uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uLift: { value: .055 }, uBlack: { value: .01 }, uBeta: { value: 0 }, uPx: { value: new THREE.Vector2() }, uSoft: { value: 1.5 }, uGrain: { value: .025 }, uSeed: { value: 0 } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uExp; uniform float uLift; uniform float uBlack; uniform float uBeta; uniform vec2 uPx; uniform float uSoft; uniform float uGrain; uniform float uSeed; varying vec2 vUv;
+const FinalShader = { uniforms: { tDiffuse: { value: null }, uExp: { value: 1 }, uLift: { value: .055 }, uBlack: { value: .01 }, uBeta: { value: 0 }, uPx: { value: new THREE.Vector2() }, uSoft: { value: 1.5 }, uGrain: { value: .025 }, uSeed: { value: 0 }, uWBc: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uExp; uniform float uLift; uniform float uBlack; uniform float uBeta; uniform vec2 uPx; uniform float uSoft; uniform float uGrain; uniform float uSeed; uniform vec3 uWBc; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uSeed) * 43758.5453); }
     vec3 aces(vec3 x){ x *= .6; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
     void main(){
       // the lens's softness at this range: a small Gaussian (uSoft pixels)
       vec3 c = vec3(0.); float ws = 0.;
       for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) { vec2 o = vec2(float(i), float(j)); float w = exp(-dot(o, o) / 2.); c += texture2D(tDiffuse, vUv + o * uPx * uSoft * .5).rgb * w; ws += w; }
-      c = c / ws * uExp; if (uBeta > 0.) { float y = dot(c, vec3(.2126, .7152, .0722)); c *= 1. - exp(-pow(max(y, 0.) / uBlack, uBeta)); } else c = c * c / (c + uBlack); c = aces(c); c = pow(c, vec3(1./2.2)); c += (hash(vUv * 977.) - .5) * uGrain; gl_FragColor = vec4(uLift + (1. - uLift) * c, 1.); }   // and the sensor's grain` };
+      c = c / ws * uExp * uWBc; if (uBeta > 0.) { float y = dot(c, vec3(.2126, .7152, .0722)); c *= 1. - exp(-pow(max(y, 0.) / uBlack, uBeta)); } else c = c * c / (c + uBlack); c = aces(c); c = pow(c, vec3(1./2.2)); c += (hash(vUv * 977.) - .5) * uGrain; gl_FragColor = vec4(uLift + (1. - uLift) * c, 1.); }   // and the sensor's grain` };
 // a composer: the scene in HDR, the lens's glare (bloom), then the film curve
 function composer(renderer, scene, camera, w, h, o) {
   o = Object.assign({ bloom: .04, radius: .4, threshold: 1, exposure: 1, cap: 200, soft: 1.5, grain: .025 }, o || {});
