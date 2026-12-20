@@ -33,7 +33,7 @@
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 // the hood and air for a root, fitted by tests/twin_sound.py --fit (refitted 20 Dec, 9e, with the micro-bursts; dB, half-octave bands from 250 Hz to 16 kHz); the pipe's wall notes
 // (Hz, quality, dB: 6 dB stands them about 4.5 dB proud, as on the real root) and its inside's repeats (ms on an 8 inch pipe, each one's weight)
-const ROOT = { eq: [10.5, 10.0, 2.7, -2.7, 0.1, -9.0, -11.7, -2.2, 1.1, -0.7, 6.2, -5.5], ring: [[1133, 30, 6], [2750, 30, 6], [3830, 25, 6], [6110, 30, 6], [7180, 30, 6]], tube: { d: [2.22, 2.44, 2.69], w: [.14, .17, .14] } };
+const ROOT = { eq: [10.1, 9.6, 3.4, -1.7, 0.0, -9.1, -11.2, -2.6, 0.2, -0.4, 5.9, -5.0], ring: [[1133, 30, 6], [2750, 30, 6], [3830, 25, 6], [6110, 30, 6], [7180, 30, 6]], tube: { d: [2.22, 2.44, 2.69], w: [.14, .17, .14] } };
 const ED = [250, 355, 500, 710, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 11000, 16000];
 // The micro-bursts (9e, 20 Dec; research/parked_rootcause/sound.md): a 6010's coating gas forms inside the hanging drop and the pool and bursts
 // out (explosive transfer, the most spatter of any rod: Xu, Liu and Bang 2004), each burst throwing the arc's root over it for a moment, as
@@ -63,13 +63,28 @@ const ED = [250, 355, 500, 710, 1000, 1400, 2000, 2800, 4000, 5600, 8000, 11000,
 //    smooth flicker (fry) on the tight root: that was smooth random noise, which is hiss through any filter (Shad: "hiss not crackle"). The fry is kept only for a column longer than
 //    the tight root's (la0): a long arc's column is unsteady, and it thins to hiss and flutter (Shad's doc); fry (7e-4 a la0 past it, was
 //    1.8e-3 at every length) set so tests/twin_sound.py --behave still holds with the bursts riding the arc's length too.
+// The drop's gas bursting (9e try 4, 20 Dec): a 6010's drop leaves the tip by bursting (the engine's R.bursts, about 45 a second on the tight
+// root), and until now that was heard only as the arc's power changing as the drop went (over erise, 0.3 ms: a dull thump under 1 kHz). The
+// gas itself rushing out is a second sound source, a burst of volume: its pressure goes as the rate of change of the flow, so a pulse of flow
+// sounds as a sharp push then a pull, either of which can be the bigger (the flow can start or stop the faster). Stated here as a pulse added
+// to the power (a share gb, 2%, of the arc's power, by the drop's volume over a rd0 drop's), rising and falling over two random times each between
+// gt's (0.1 to 0.5 ms: a 0.6 mm drop emptying at 1 to 6 m/s). Without it the real root's big pops stood 8 to 10 dB over its floor from 0.5
+// to 14 kHz and ours 1 to 3 dB between 1 and 8 kHz (they were thumps); with it 4 to 10 dB, its big pops as often up as down (the
+// real 32 to 52% down; ours had been 87%). gb with the filter refitted: at 2% every measure of tests/twin_sound.py --check holds but the
+// gaps' spread (the engine's drops bursting nearly by the clock); at 3% and over the old ruler's spikiness passes 25.
+// Tried and left out (try 4): the space round the arc as early reflections (the bevel, glove, hood and chest sending each pop back 0.1 to
+// 6 ms late, random sign, dying over 1 ms). A few distinct ones gave the real pops' 2 ms ring, but a fixed set combs the spectrum into
+// lines, wandering ones into wavy lines, and each random set colours the tone its own way (the fine crackle 0.33 to 1.49, the ring 0.66 to
+// 3.45 ms across four draws); twenty a millisecond smear the fine crackle into hiss. Echoes ring the floor as much as the pops; a real
+// root's pops ring and its floor stays crisp, so the ring belongs to the pop's source. Tried and left out: random sizes for the gas
+// pockets (log-normal) left the gaps' spread unmoved and made the old ruler's spikiness 38 to 115.
 // The pool settling (9e, 20 Dec): a landed drop's metal stands under the arc until the engine's liquid step (once a frame) spreads it, so
 // the arc's length jumped back at every frame's start, 60 clicks a second (half the engine's big changes). A real pool spreads a drop's bump
 // over its capillary time, sqrt(rho r^3 / gamma), about 3 ms for 1.2 mm of liquid steel (7,000 kg/m3, 1.5 N/m): so a change on a frame's
 // first sub-step is followed over settle seconds, not the arc's 20 microseconds.
 function render(pw, hs, o, pd, pa, pk, pg, pf) {
   o = Object.assign({ sr: 44100, rise: 2e-5, kick: .15, dec: 5e-4, fry: 7e-4, frytight: 0, rd0: .6, fl: 0, thr: 10, ref: 1.275e5, lvl: .125, la0: 1.6, wander: .5, wf: 25, seed: 7, gx: 1.25, eq: ROOT.eq, ring: ROOT.ring, tube: ROOT.tube, pipe: 202.7, keyhole: 1, k0: .45,
-    mb: 3e4, mbp: 9e-4, mba: 2.7, mbc: 20, body: 1.3e-3, settle: 3e-3, mbw: .7, lam: [.6, 2], gamma: 1.5, rho: 7000, evw: .2, erise: 3e-4, epow: 1.5, elec: .25, swet: 3e-4 }, o || {});
+    mb: 3e4, mbp: 9e-4, mba: 2.7, mbc: 20, body: 1.3e-3, settle: 3e-3, mbw: .7, lam: [.6, 2], gamma: 1.5, rho: 7000, evw: .2, erise: 3e-4, epow: 1.5, elec: .25, swet: 3e-4, gb: .02, gt: [1e-4, 5e-4] }, o || {});
   const sr = o.sr, r = rng(o.seed), T = hs.reduce((a, b) => a + b, 0), n = Math.ceil(T * sr) + 2;
   const gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
   // the power at audio rate. Small changes (under thr watts a sub-step: the drop growing, the tip burning back) are the engine sampling a
@@ -77,7 +92,7 @@ function render(pw, hs, o, pd, pa, pk, pg, pf) {
   // ones are events: a step taken up at a random moment inside its sub-step, followed with the arc's rise time, and setting the root jumping
   // (kick times the change, dying over dec)
   const ev = [], sm = new Float64Array(pw.length); let t = 0, off = 0;
-  for (let k = 0; k < pw.length; k++) { const d = k ? pw[k] - pw[k - 1] : 0; if (Math.abs(d) > o.thr) { ev.push([t + r() * hs[k], d, pf && pf[k] ? 1 : Math.abs(d) < o.elec * Math.max(pw[k], pw[k - 1]) ? 2 : d < 0 ? 3 : 0, pd && o.epow ? Math.pow(Math.max(.2, (pd[k - 1] || o.rd0) / o.rd0), o.epow) : 1]); off += d } sm[k] = pw[k] - off; t += hs[k] }
+  for (let k = 0; k < pw.length; k++) { const d = k ? pw[k] - pw[k - 1] : 0; if (Math.abs(d) > o.thr) { ev.push([t + r() * hs[k], d, pf && pf[k] ? 1 : Math.abs(d) < o.elec * Math.max(pw[k], pw[k - 1]) ? 2 : d < 0 ? 3 : 0, pd && o.epow ? Math.pow(Math.max(.2, (pd[k - 1] || o.rd0) / o.rd0), o.epow) : 1, pd && pd[k] < .5 * (pd[k - 1] || 0) ? pd[k - 1] : 0]); off += d } sm[k] = pw[k] - off; t += hs[k] }
   const P = new Float64Array(n), a = 1 - Math.exp(-1 / (sr * o.rise));
   let ae = 1 - Math.exp(-1 / (sr * (o.erise || o.rise)));
   const ad = Math.exp(-1 / (sr * o.dec)), as = 1 - Math.exp(-1 / (sr * o.settle)); let stS = 0, curS = 0, stD = 0, curD = 0;
@@ -85,13 +100,14 @@ function render(pw, hs, o, pd, pa, pk, pg, pf) {
   let tc = hs[0] / 2, k = 0, e = 0, stp = 0, cur = 0, amp = 0, wn = 0, kv = pk ? (pk[0] || 0) / o.k0 : 0; const aw = 1 - Math.exp(-2 * Math.PI * o.wf / sr), gw = Math.sqrt(2 * sr / (2 * Math.PI * o.wf));
   // the surge to the power gx, over its mean so the bursts' mean rate stays mb
   let gm = 1; if (pg && pg.length) { gm = 0; for (let i = 0; i < pg.length; i++) gm += Math.pow(pg[i] || 1, o.gx); gm /= pg.length }
-  const rb = rng(o.seed * 7919 + 13), ab = Math.exp(-1 / (sr * o.body)); let bt = 0, bc = 0; const rg = [];
+  const rb = rng(o.seed * 7919 + 13), ab = Math.exp(-1 / (sr * o.body)); let bt = 0, bc = 0; const rg = [], gpl = [];
   // a ripple of amplitude A W ringing under the arc (see above); the engine's own big changes (a drop leaving or landing) set one ringing too, a share evw of the change
   const ripple = A => { const lam = o.lam[0] * Math.pow(o.lam[1] / o.lam[0], rb()) * 1e-3, kk = 2 * Math.PI / lam, w = Math.sqrt(o.gamma * kk * kk * kk / o.rho) / sr; rg.push([A, 0, ab * Math.cos(w), ab * Math.sin(w)]) };   // the micro-bursts: their own random stream; target and level; the ripples ringing [re, im, rotation re, im]
   for (let s = 0; s < n; s++) { const ts = s / sr;
     while (k < pw.length - 1 && tc + (hs[k] + hs[k + 1]) / 2 < ts) { tc += (hs[k] + hs[k + 1]) / 2; k++ }
     const u = k < pw.length - 1 ? Math.min(1, Math.max(0, (ts - tc) / ((hs[k] + hs[k + 1]) / 2))) : 0, base = sm[k] + (k < pw.length - 1 ? (sm[k + 1] - sm[k]) * u : 0);
-    while (e < ev.length && ev[e][0] <= ts) { const [, d, kind, sl] = ev[e]; if (kind === 1) stS += d; else { if (kind === 2) { stD += d; ae = 1 - Math.exp(-1 / (sr * o.erise * sl)) } else if (kind === 3) { stD += d; ae = 1 - Math.exp(-1 / (sr * o.swet)) } else stp += d; amp += o.kick * Math.abs(d); if (o.evw > 0) ripple(d * o.evw) } e++ }
+    while (e < ev.length && ev[e][0] <= ts) { const [, d, kind, sl, rl] = ev[e]; if (kind === 1) stS += d; else { if (kind === 2) { stD += d; ae = 1 - Math.exp(-1 / (sr * o.erise * sl));
+        if (rl && o.gb > 0) { const ed = () => Math.max(1, Math.round(o.gt[0] * Math.pow(o.gt[1] / o.gt[0], rb()) * sr)); gpl.push([s, ed(), ed(), o.gb * Math.pow(rl / o.rd0, 3)]) } } else if (kind === 3) { stD += d; ae = 1 - Math.exp(-1 / (sr * o.swet)) } else stp += d; amp += o.kick * Math.abs(d); if (o.evw > 0) ripple(d * o.evw) } e++ }
     cur += (stp - cur) * a; curD += (stD - curD) * ae; curS += (stS - curS) * as; amp *= ad;
     wn += (gauss() * gw - wn) * aw; const la = pa ? pa[k] || 0 : o.la0, long = Math.max(0, la - o.la0) / o.la0;
     const ride = (pd ? o.fl + (pd[k] || 0) / o.rd0 : 1) * (pg ? Math.pow(pg[k] || 1, o.gx) / gm : 1) * (la / o.la0) * Math.max(0, 1 + o.wander * long * wn), Pt = base + cur + curD + curS;
@@ -103,7 +119,9 @@ function render(pw, hs, o, pd, pa, pk, pg, pf) {
     let ring = 0; for (let i = rg.length - 1; i >= 0; i--) { const z = rg[i], x0 = z[0]; z[0] = x0 * z[2] - z[1] * z[3]; z[1] = x0 * z[3] + z[1] * z[2]; ring += z[0];
       if (Math.abs(z[0]) + Math.abs(z[1]) < 1e-3 * Pt * o.mbp) rg.splice(i, 1) }
     bt *= ab; bc += (bt + ring - bc) * a;
-    P[s] = Pt * (1 + fr * gauss()) + amp * gauss() + bc;
+    let gas = 0; for (let i = gpl.length - 1; i >= 0; i--) { const [s0, n1, n2, B] = gpl[i], j = s - s0; if (j >= n1 + n2) { gpl.splice(i, 1); continue }
+      gas += B * (j < n1 ? .5 - .5 * Math.cos(Math.PI * j / n1) : .5 + .5 * Math.cos(Math.PI * (j - n1) / n2)) }
+    P[s] = Pt * (1 + fr * gauss()) + amp * gauss() + bc + gas * Pt;
     if (kf) { kv += ((pk[k] || 0) / o.k0 - kv) * ak; kf[s] = kv } }
   // pressure: the rate of change of the power
   let x = new Float64Array(n); for (let s = 1; s < n; s++) x[s] = (P[s] - P[s - 1]) * sr;
