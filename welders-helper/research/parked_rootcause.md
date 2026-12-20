@@ -41,6 +41,7 @@ The scores below are the investigators' predictions, not yet tried. Each retry c
 - 9d. The arc's column with a hard edge (shared 4); regrade the same.
 - 9e. The sound's micro-bursts and texture measures; unlabelled clips for Shad.
 - 9f. The engine: settings, the underside's pressure, the arc's push on the keyhole; then regrade the root's inside.
+  - Added 20 Dec (from 9c's bead cooling, parked at 3): (1) the pool runs 1.8 to 4.3 mm ahead of the rod's tip at every drag (15 to 35 degrees) and speed (4.5, 6 mm/s) tried, so the rod's end covers its front; a real root's arc sits at the pool's front in the keyhole. (2) The lab's hand holds a 1.6 mm arc with the 5/32 rod's coating (5.6 mm) cutting about 1 mm into each wall of the 30 degree V (5 mm wide at the rod's end); a real 5/32 rides the bevels on its coating (the V is 5.6 mm wide at z 5.1), burying the arc in the root. Both change what the lens sees (the pool open behind the rod, the walls dark) and the camera's exposure. Regrade the bead cooling, the arc and pool, and light from heat after.
 - 9g. The bottom of the pipe, the kneeling view and Griff: glove and stinger now; the body once Shad answers.
 Each job gets up to 4 new tries, judged as strictly. Still under 8: the note says exactly what blocks it and what it would take.
 
